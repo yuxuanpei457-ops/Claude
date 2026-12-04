@@ -25,14 +25,23 @@ body.playing.solo #bB{display:none}
 .btn.on{transform:scale(.9);filter:brightness(1.35)}
 #bA{width:86px;height:86px;right:calc(22px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));background:radial-gradient(circle at 35% 30%,rgba(255,150,70,.88),rgba(210,80,15,.78));font-size:18px}
 #bB{width:64px;height:64px;right:calc(122px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));background:radial-gradient(circle at 35% 30%,rgba(90,160,255,.82),rgba(30,90,200,.72))}
-#bD{width:54px;height:54px;right:calc(118px + env(safe-area-inset-right,0px));bottom:calc(94px + env(safe-area-inset-bottom,0px));background:radial-gradient(circle at 35% 30%,rgba(190,130,255,.85),rgba(110,60,200,.75));font-size:13px}
+#bD{width:58px;height:58px;font-size:12px!important;letter-spacing:0!important;line-height:1.15;text-align:center;padding:0 6px;right:calc(118px + env(safe-area-inset-right,0px));bottom:calc(94px + env(safe-area-inset-bottom,0px));background:radial-gradient(circle at 35% 30%,rgba(190,130,255,.85),rgba(110,60,200,.75));font-size:13px}
 body.playing.solo #bD{display:none}
-#ipRow{position:fixed;right:calc(186px + env(safe-area-inset-right,0px));bottom:calc(86px + env(safe-area-inset-bottom,0px));display:none;gap:8px;z-index:6}
-body.playing #ipRow.show{display:flex}
-.ipb{width:54px;height:54px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:22px;line-height:1;touch-action:none;
+#ipRow{position:fixed;inset:0;display:none;z-index:6;pointer-events:none}
+body.playing #ipRow.show{display:block}
+.ipb{position:absolute;pointer-events:auto;width:48px;height:48px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:20px;line-height:1;touch-action:none;
   background:radial-gradient(circle at 35% 30%,rgba(190,130,255,.95),rgba(100,50,190,.9));border:2px solid rgba(255,255,255,.7);box-shadow:0 3px 10px rgba(0,0,0,.45)}
-.ipb small{font-size:9px;font-weight:700;margin-top:2px;opacity:.92;letter-spacing:0}
+.ipb small{font-size:8px;font-weight:700;margin-top:2px;opacity:.92;letter-spacing:0}
 .ipb.on{transform:scale(.9);filter:brightness(1.3)}
+.ipb.hl{transform:scale(1.22);filter:brightness(1.4);box-shadow:0 0 0 3px #ffd34d,0 3px 12px rgba(0,0,0,.5)}
+#numRow{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(196px + env(safe-area-inset-bottom,0px));display:none;gap:6px;z-index:6}
+body.playing #numRow.show{display:flex}
+.nb{width:42px;height:42px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:17px;line-height:1;touch-action:none;
+  border:2px solid rgba(255,255,255,.6);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.nb small{font-size:8px;font-weight:700;margin-top:1px;opacity:.9}
+#numRow.pass .nb{background:radial-gradient(circle at 35% 30%,rgba(190,130,255,.92),rgba(100,50,190,.85))}
+#numRow.switch .nb{background:radial-gradient(circle at 35% 30%,rgba(90,215,200,.9),rgba(20,130,120,.82))}
+.nb.on{transform:scale(.88);filter:brightness(1.35)}
 #bC{width:64px;height:64px;right:calc(34px + env(safe-area-inset-right,0px));bottom:calc(118px + env(safe-area-inset-bottom,0px));background:radial-gradient(circle at 35% 30%,rgba(90,220,150,.82),rgba(20,140,85,.72))}
 .topbtn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--fg);font-size:14px;font-weight:800;display:none;align-items:center;justify-content:center;z-index:6;padding:0 12px;font-family:var(--font-body)}
 body.playing .topbtn{display:flex}
@@ -90,8 +99,9 @@ table.box th{color:var(--muted);font-weight:600}
 <div class="btn" id="bA">投篮</div>
 <div class="btn" id="bB">传球</div>
 <div class="btn" id="bC">叫掩护</div>
-<div class="btn" id="bD">精准传</div>
+<div class="btn" id="bD">自动防守</div>
 <div id="ipRow"></div>
+<div id="numRow"></div>
 
 <div id="rotate"><div class="ph"></div><div>请把手机横过来玩</div><div style="color:var(--muted);font-size:13px">建议关闭竖屏锁定</div></div>
 
@@ -153,10 +163,11 @@ table.box th{color:var(--muted);font-weight:600}
         <span>突破中←→</span><span>欧洲步上篮</span>
       </div>
       <ul>
-        <li><b>传球</b>（传给摇杆指向的队友）：轻点=胸前；长按松开=击地；按住上划=高吊，队友切向篮下时自动变<b>空中接力</b>；<b>精准传</b>键=精准传球：出手最快、提前量算到队友跑动的落点，最不容易被断，传球能力越高越准；<b>边线/底线发球</b>：你控制接球人，用摇杆跑位甩开防守，按「传球」（或「要球」）发球队员就把球传给你，传球路线上有人照样可能被断</li>
+        <li><b>传球</b>：<b>点一下</b>=传球键周围弹出队友号码，点几号=精准传给几号（再点一下传球键=普通传球）；<b>长按</b>=号码弹出，手指不松开滑到几号再松手=传给几号；<b>快速上划</b>=高吊，队友切向篮下时自动变<b>空中接力</b>；<b>切换</b>（防守/无球时）：点一下=右上角弹出1-5号，点几号就换成控制几号；再点一次「切换」=换成离球最近的人；<b>自动防守</b>（防守时出现）：按住=电脑帮你防，松开=你自己防；<b>边线/底线发球</b>：你控制接球人，用摇杆跑位甩开防守，按「传球」（或「要球」）发球队员就把球传给你，传球路线上有人照样可能被断</li>
         <li><b>战术板</b>：挡拆顺下/外弹、单打、无球掩护；防守可选换防、联防、包夹、紧逼、收缩内线</li>
         <li><b>全场 5v5（NBA规则）</b>：跳球开场；6犯离场；全队第5次犯规起进入罚球线；投篮犯规罚2/3球（打进加罚1球）；普通犯规边线发球；24秒、8秒、回场、三秒、防守三秒、5秒发球、干扰球；中场换边；可叫暂停</li>
         <li><b>3v3 / 1v1（FIBA 3x3规则）</b>：弧内1分、弧外2分，先得21分或时间到；12秒进攻；投篮犯规弧内罚1、弧外罚2；全队7犯起罚2球，10犯起罚2球加球权；进攻犯规不罚球；抢到防守篮板或抢断要带出弧外</li>
+        <li style="opacity:.75">跑步与跳投动作采用真人动作捕捉数据：CMU Graphics Lab Motion Capture Database（mocap.cs.cmu.edu，NSF EIA-0196217 资助）</li>
       </ul>
     </div>
   </div>
@@ -561,7 +572,7 @@ function pickCpuScheme(){ if(game.size===1) return 'man'; const r=Math.random();
 // ===== input =====
 const joy={id:null,ox:0,oy:0,x:0,y:0,active:false};
 const gest={id:null,x0:0,y0:0,last:null,prevAng:null,turn:0,len:0,done:false,trail:[]};
-const input={jx:0,jz:0,mag:0,aDown:false,aUp:false,aHeld:false,bDown:false,cDown:false,dDown:false,bHeld:false,cHeld:false,dHeld:false,bUp:false,cUp:false,dUp:false,move:null,passRel:null,ipTarget:null};
+const input={jx:0,jz:0,mag:0,aDown:false,aUp:false,aHeld:false,bDown:false,cDown:false,dDown:false,bHeld:false,cHeld:false,dHeld:false,bUp:false,cUp:false,dUp:false,move:null,passRel:null,ipTarget:null,swTarget:null};
 const keys={};
 hud.addEventListener('pointerdown',e=>{
   if(game.ipOpen>0&&game.ipHits){ for(const h of game.ipHits) if(Math.hypot(e.clientX-h.x,e.clientY-h.y)<30){ input.ipTarget=h.i; e.preventDefault(); return; } }
@@ -617,15 +628,27 @@ function bindBtn(id,key){
 }
 bindBtn('bA','a'); bindBtn('bB','b'); bindBtn('bC','c'); bindBtn('bD','d');
 // pass button: tap = chest pass, hold = bounce pass, swipe up = lob (alley-oop when a teammate is cutting to the rim)
-(()=>{ const el=document.getElementById('bB'); let t0=0,y0=0,yMin=0;
-  el.addEventListener('pointerdown',e=>{ t0=performance.now(); y0=e.clientY; yMin=e.clientY; });
-  el.addEventListener('pointermove',e=>{ yMin=Math.min(yMin,e.clientY); });
-  const rel=()=>{ if(!t0) return; const up=y0-yMin, dur=performance.now()-t0; t0=0; input.passRel=up>28?'lob':dur>260?'bounce':'chest'; };
+// 传球 button: tap = a ring of teammate numbers pops up around it, tap a number = precise pass, tap 传球 again = normal pass;
+// press and hold = the ring pops up under your thumb, slide onto a number and let go = pass to him; quick flick up = lob
+function canPickPass(){ const u=game.user; return game.mode==='game'&&game.size>1&&u&&game.ball.holder===u&&(u.state==='idle'||u.state==='move'); }
+const passPress={t0:0,y0:0,yMin:0,openedNow:false};
+(()=>{ const el=document.getElementById('bB'); let wasOpen=false,cur=-1; const P=passPress;
+  const canPick=canPickPass;
+  const hit=(x,y)=>{ let best=-1,bd=36; for(const c of (game.ringPts||[])){ const d=Math.hypot(x-c.x,y-c.y); if(d<bd){bd=d;best=c.i;} } return best; };
+  const hl=i=>document.querySelectorAll('#ipRow .ipb').forEach(d=>d.classList.toggle('hl',+d.dataset.i===i));
+  el.addEventListener('pointerdown',e=>{ P.t0=performance.now(); P.y0=e.clientY; P.yMin=e.clientY; P.openedNow=false; wasOpen=game.ipOpen>0; P.armed=!wasOpen; cur=-1; game.passHold=true; });   // the hold itself is timed in the game loop
+  el.addEventListener('pointermove',e=>{ P.yMin=Math.min(P.yMin,e.clientY); if(P.t0&&game.ipOpen>0){ const i=hit(e.clientX,e.clientY); if(i!==cur){ cur=i; hl(cur); } } });
+  const rel=e=>{ game.passHold=false; if(!P.t0) return; const dt=performance.now()-P.t0, up=P.y0-P.yMin, openedNow=P.openedNow; P.t0=0; P.armed=false; hl(-1);
+    if(game.ipOpen>0&&e&&e.type==='pointerup'){ const i=hit(e.clientX,e.clientY); if(i>=0){ input.ipTarget=i; return; } }   // let go on a number
+    if(!openedNow&&dt<260&&up>28){ game.ipOpen=0; input.passRel='lob'; return; }                                           // flick up
+    if(openedNow) return;                                                    // held and let go off the ring: numbers stay up to be tapped
+    if(wasOpen){ game.ipOpen=0; input.passRel='auto'; return; }             // second tap on 传球 = normal pass
+    if(canPick()) game.ipOpen=3; else input.passRel='auto'; };              // first tap: show the numbers
   el.addEventListener('pointerup',rel); el.addEventListener('pointercancel',rel);
 })();
 const KEYMAP={KeyJ:'a',Space:'a',KeyK:'b',KeyL:'c',KeyU:'d'};
 const KEYMOVE={KeyG:['tap',0],KeyQ:['cross',-1],KeyE:['cross',1],KeyR:['spin',1],KeyF:['stepback',0],KeyT:['hesi',0],KeyZ:['btl',-1],KeyX:['btb',1]};
-addEventListener('keydown',e=>{if(e.repeat)return;keys[e.code]=true; if(e.code==='KeyK') input.passRel='chest'; if(e.code==='KeyB') input.passRel='bounce'; if(e.code==='KeyN') input.passRel='lob'; if(/^Digit[1-5]$/.test(e.code)) input.ipTarget=+e.code.slice(5)-1;const k=KEYMAP[e.code];if(k){input[k+'Down']=true;input[k+'Held']=true;} const m=KEYMOVE[e.code]; if(m) fireGesture(m[0],m[1]);});
+addEventListener('keydown',e=>{if(e.repeat)return;keys[e.code]=true; if(e.code==='KeyK') input.passRel='auto'; if(e.code==='KeyB') input.passRel='bounce'; if(e.code==='KeyN') input.passRel='lob'; if(/^Digit[1-5]$/.test(e.code)){ const n=+e.code.slice(5)-1; if(game.user&&game.ball&&game.ball.holder===game.user) input.ipTarget=n; else input.swTarget=n; }const k=KEYMAP[e.code];if(k){input[k+'Down']=true;input[k+'Held']=true;} const m=KEYMOVE[e.code]; if(m) fireGesture(m[0],m[1]);});
 addEventListener('keyup',e=>{keys[e.code]=false;const k=KEYMAP[e.code];if(k){input[k+'Held']=false;input[k+'Up']=true;}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('gesturestart',e=>e.preventDefault());
@@ -643,7 +666,7 @@ function readInput(){
   if(l<7){input.jx=0;input.jz=0;input.mag=0;return;}
   input.jx=dx/l; input.jz=dy/l; input.mag=Math.min(1,l/R);
 }
-function clearEdges(){input.aDown=input.aUp=input.bDown=input.cDown=input.dDown=input.bUp=input.cUp=input.dUp=false; input.passRel=null; input.ipTarget=null;}
+function clearEdges(){input.aDown=input.aUp=input.bDown=input.cDown=input.dDown=input.bUp=input.cUp=input.dUp=false; input.passRel=null; input.ipTarget=null; input.swTarget=null;}
 const camS={fx:0,fz:6,R:{x:1,z:0},F:{x:0,z:-1}};
 function screenToWorld(sx,sy){ const k=game.flip?-1:1; return {x:k*(camS.R.x*sx-camS.F.x*sy), z:k*(camS.R.z*sx-camS.F.z*sy)}; }
 
@@ -741,7 +764,7 @@ function startJumper(p,user){
   p.sbWindow=0;
 }
 function releaseShot(p){
-  const b=game.ball; p.released=true; p.followT=0.95;
+  const b=game.ball; p.released=true; p.followT=0.95; p.relAtT=p.t;
   if(b.holder!==p) return;
   if(p.ftShot){ p.ftShot=false;   // free throw: unguarded set shot from 4.2 m, its own timing window
     const err=p.t-p.idealT, win=0.05, perfect=Math.abs(err)<=win;
@@ -880,7 +903,7 @@ function startMove(p,type,side){
   p.yaw=yawF;
   p.combo=p.comboT>0?Math.min(4,p.combo+1):1;
   drain(p,({cross:5,btl:4,btb:4.5,hesi:4.5,spin:7,stepback:6,jab:2.5,inout:4.5})[type]||4);
-  sSqueak(0.5);
+  sSqueak(0.7,{x:p.x,y:0,z:p.z});
   return true;
 }
 function updateMove(p,dt){
@@ -1008,21 +1031,41 @@ function iconPass(p,slot){
   if(!t||t===p||game.ball.holder!==p) return;
   let bd=9; for(const o of opponents(p)){ const dl=distToSeg(o,p,t); if(dl<bd) bd=dl; }
   const d=Math.hypot(t.x-p.x,t.z-p.z);
-  const type=oopOK(p,t)&&!game.inb&&bd>0.9&&t.a.dunk>=70&&distHoop(t)<3?'oop':bd>=0.9?'precise':(d>7.5?'lob':'bounce');
+  const type=oopOK(p,t)&&!game.inb&&bd>0.9&&t.a.dunk>=70&&distHoop(t)<3?'oop':smartType(p,t);
   doPass(p,t,type);
 }
-function updateIconPass(dt){
-  const el=document.getElementById('ipRow'), u=game.user, b=game.ball;
-  const ok=game.mode==='game'&&game.size>1&&u&&b.holder===u&&(u.state==='idle'||u.state==='move');
-  if(!ok) game.ipOpen=0; else if(game.ipOpen>0) game.ipOpen-=dt;
-  const show=game.ipOpen>0;
-  if(el.classList.contains('show')!==show) el.classList.toggle('show',show);
-  if(!show){ game.ipHits=null; return; }
+function updateNumRow(dt){
+  const el=document.getElementById('numRow'), u=game.user, b=game.ball;
+  if(game.numOpen>0) game.numOpen-=dt;
+  const live=game.numOpen>0&&game.mode==='game'&&game.size>1&&u&&!game.ft&&!(game.jb&&!game.jb.tipped)&&!(game.ipOpen>0)&&b.holder!==u;
+  if(!live) game.numOpen=0;
+  const mode=live?'switch':null;
+  if(!mode){ if(el.classList.contains('show')) el.classList.remove('show'); return; }
+  if(!el.classList.contains('show')) el.classList.add('show');
+  if(!el.classList.contains(mode)){ el.classList.remove('pass','switch'); el.classList.add(mode); }
   const T=game.teams[u.team], key=T.map(q=>q.name).join()+u.name;
   if(el.dataset.k!==key){ el.dataset.k=key; el.innerHTML='';
-    T.forEach((q,i)=>{ if(q===u) return; const d=document.createElement('div'); d.className='ipb'; d.innerHTML=(i+1)+'<small>'+posLabel(q)+'</small>';
+    T.forEach((q,i)=>{ if(q===u) return; const d=document.createElement('div'); d.className='nb'; d.innerHTML=(i+1)+'<small>'+posLabel(q)+'</small>';
+      d.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); if(el.classList.contains('pass')) input.ipTarget=i; else input.swTarget=i; d.classList.add('on'); setTimeout(()=>d.classList.remove('on'),150); });
+      el.appendChild(d); }); }
+}
+function updateIconPass(dt){
+  const P=passPress; if(P.armed&&P.t0&&performance.now()-P.t0>200){ P.armed=false; if(P.y0-P.yMin<24&&canPickPass()){ game.ipOpen=3; P.openedNow=true; } }   // held 0.2 s: the ring opens under the thumb
+  const el=document.getElementById('ipRow'), u=game.user, b=game.ball;
+  const ok=game.mode==='game'&&game.size>1&&u&&b.holder===u&&(u.state==='idle'||u.state==='move');
+  if(!ok) game.ipOpen=0; else if(game.ipOpen>0&&!game.passHold) game.ipOpen-=dt;
+  const show=game.ipOpen>0;
+  if(el.classList.contains('show')!==show) el.classList.toggle('show',show);
+  if(!show){ game.ipHits=null; game.ringPts=null; return; }
+  const T=game.teams[u.team], key=T.map(q=>q.name).join()+u.name;
+  if(el.dataset.k!==key){ el.dataset.k=key; el.innerHTML='';
+    T.forEach((q,i)=>{ if(q===u) return; const d=document.createElement('div'); d.className='ipb'; d.dataset.i=i; d.innerHTML=(i+1)+'<small>'+posLabel(q)+'</small>';
       d.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); input.ipTarget=i; d.classList.add('on'); setTimeout(()=>d.classList.remove('on'),150); });
       el.appendChild(d); }); }
+  // lay the numbers on an arc above and to the left of the pass button, within reach of the thumb
+  const br=document.getElementById('bB').getBoundingClientRect(), cx=br.left+br.width/2, cy=br.top+br.height/2, kids=[...el.children], n=kids.length, R=84;
+  game.ringPts=kids.map((d,k)=>{ const a=(n>1?90+k*(95/(n-1)):130)*Math.PI/180, x=cx+R*Math.cos(a), y=cy-R*Math.sin(a);
+    const l=(x-24)+'px', t=(y-24)+'px'; if(d.style.left!==l) d.style.left=l; if(d.style.top!==t) d.style.top=t; return {x,y,i:+d.dataset.i}; });
 }
 function choosePassType(p,t){
   if(oopOK(p,t)&&t.a.dunk>=70&&nearestOpp(t).d>0.9&&Math.random()<0.6) return 'oop';
@@ -1032,8 +1075,25 @@ function choosePassType(p,t){
   if(p.a.pass>=84&&Math.random()<0.45) return 'precise';
   return 'chest';
 }
+// the passer reads the lane: flat pass when it is open, bounce it under a defender up close, lob it over one far away
+// where a pass can actually be caught: for a lob, the spot where it comes back down to about chest height
+function passCatchPoint(b){
+  if(b.passType==='lob'){ const yc=1.45, a=-0.5*G, bb=b.vy, c=b.y-yc, disc=bb*bb-4*a*c;
+    if(disc>=0){ const t=(-bb-Math.sqrt(disc))/(2*a); if(t>0) return {x:clamp(b.x+b.vx*t,-7.2,7.2),z:clamp(b.z+b.vz*t,0.4,courtLen()-0.4)}; } }
+  return b.passTX!==undefined?{x:b.passTX,z:b.passTZ}:null;
+}
+function smartType(p,t){
+  let bd=9,blk=null; for(const o of opponents(p)){ const dl=distToSeg(o,p,t); if(dl<bd){ bd=dl; blk=o; } }
+  const d=Math.hypot(t.x-p.x,t.z-p.z);
+  if(bd>=0.9) return p.a.pass>=80&&d>5?'precise':'chest';
+  const nearRecv=blk&&Math.hypot(blk.x-t.x,blk.z-t.z)<1.6, nearMe=blk&&Math.hypot(blk.x-p.x,blk.z-p.z)<1.6;
+  if(nearRecv&&d>3.5) return 'lob';     // he is being denied: float it over the top to his far side
+  if(nearMe) return 'bounce';           // the man on you has his hands up: under them
+  return d>7.5?'lob':'bounce';
+}
 function doPass(p,t,type){
   const b=game.ball; if(b.holder!==p||!t) return;
+  if(type==='auto') type=smartType(p,t);
   type=type||'chest';
   if(game.inb&&game.inb.p===p){ game.inb=null; p.inbounder='back'; if(type==='oop') type='lob'; }
   b.holder=null; b.state='pass'; b.passTo=t; b.passFrom=p; b.passT=game.time; b.lastTeam=p.team; b.fromShot=false;
@@ -1050,12 +1110,15 @@ function doPass(p,t,type){
     if(isUser(p)||t.team===0) floatText('空中接力!',t.x,t.h+0.8,t.z,'#ffd34d',18);
   } else {
     const sp={chest:9+p.a.pass*0.05,precise:10+p.a.pass*0.05,bounce:7+p.a.pass*0.035,lob:6+p.a.pass*0.02}[type];
-    const lead=type==='precise'?1.0:0.85, ty=type==='lob'?1.95:1.25;
+    const lead=type==='precise'?1.0:0.85, ty=type==='lob'?2.3:1.25;   // a lob comes down to him above a defender's hands
     if(type==='precise'){ err*=0.35; drain(p,1); } else if(type==='lob') err*=1.1; else if(type==='bounce') err*=0.8;
     const extra=type==='lob'?0.28:0.08;
     let tt=Math.hypot(t.x-sx,t.z-sz)/sp+extra, tx=t.x+t.vx*tt*lead, tz=t.z+t.vz*tt*lead;
     tt=Math.hypot(tx-sx,tz-sz)/sp+extra; tx=t.x+t.vx*tt*lead; tz=t.z+t.vz*tt*lead;
     if(type==='precise'){ const v=Math.hypot(t.vx,t.vz); if(v>1){ tx+=t.vx/v*0.35; tz+=t.vz/v*0.35; } }   // into his stride
+    { const mx=type==='lob'?1.4:2.2, dx=tx-t.x, dz=tz-t.z, dl=Math.hypot(dx,dz); if(dl>mx){ tx=t.x+dx/dl*mx; tz=t.z+dz/dl*mx; } }   // don't lead him into nowhere
+    tx=clamp(tx,-7.0,7.0); tz=clamp(tz,0.6,courtLen()-0.6);                                                                        // never throw it out of bounds
+    tt=Math.hypot(tx-sx,tz-sz)/sp+extra;
     b.passTX=tx; b.passTZ=tz;
     if(type==='bounce'){
       const D=Math.hypot(tx-sx,tz-sz)||1, ux=(tx-sx)/D, uz=(tz-sz)/D, vh=D/tt, t1=D*0.6/vh;
@@ -1416,7 +1479,7 @@ function think(p,dt){
     if(game.inb&&p===game.inb.p){
       p.desire.mag=0;
       if(b.holder===p&&p.state==='idle'){
-        if(isUser(p)){ if(input.ipTarget!=null) iconPass(p,input.ipTarget); else if(input.dDown&&game.size>1) game.ipOpen=game.ipOpen>0?0:5; else if(input.passRel||input.aDown){ const t=pickPassTarget(p); if(t) doPass(p,t,input.dDown?'precise':(input.passRel==='lob'?'lob':input.passRel==='bounce'?'bounce':'chest')); } }
+        if(isUser(p)){ if(input.ipTarget!=null) iconPass(p,input.ipTarget); else if(input.dDown&&game.size>1) game.ipOpen=game.ipOpen>0?0:5; else if(input.passRel||input.aDown){ const t=pickPassTarget(p); if(t) doPass(p,t,input.passRel==='lob'?'lob':'auto'); } }
         else if(!game.auto&&game.user&&p.team===game.user.team&&game.user!==p){   // you are the receiver: the inbounder waits for your call
           const c=game.inb.call; if(c&&game.inb.t>0.35){ game.inb.call=null; doPass(p,game.user,c); }
           else if(game.inb.t>4.4){ let best=null,bo=-1; for(const t of teammates(p)){ const o=nearestOpp(t).d; if(o>bo){bo=o;best=t;} } if(best) doPass(p,best); }   // about to get a 5-second call: he throws it himself
@@ -1430,7 +1493,7 @@ function think(p,dt){
       return;
     }
   }
-  if(isUser(p)){ userControl(p,dt); return; }
+  if(isUser(p)){ const auto=input.dHeld&&game.mode==='game'&&p.team!==game.off; game.autoDefOn=auto; if(!auto){ userControl(p,dt); return; } }
   p.desire.mag=0;
   if(p.state!=='idle'||p.stumbleT>0||p.fall>0||p.biteT>0) return;
   if(game.mode==='practice') return;
@@ -1446,6 +1509,7 @@ function userControl(p,dt){
   }
   const w=screenToWorld(input.jx,input.jz);
   p.desire.x=w.x; p.desire.z=w.z; p.desire.mag=input.mag; p.desire.sprint=input.mag>0.9;
+  if(b.state==='pass'&&b.passTo===p&&input.mag<0.3){ const cp=passCatchPoint(b); if(cp) setDesire(p,cp.x,cp.z,Math.hypot(cp.x-p.x,cp.z-p.z)>1.2); }   // a pass is coming to you: step to it unless you are steering
   const mv=input.move; input.move=null;
   if(p.state==='move'){ if(input.aDown) p.queueShot=true; if(mv) p.queueMove=mv; return; }
   if(p.state!=='idle'||p.stumbleT>0||p.fall>0||p.biteT>0) return;
@@ -1457,13 +1521,13 @@ function userControl(p,dt){
     else if(input.dDown&&game.size>1){ game.ipOpen=game.ipOpen>0?0:5; }   // icon pass: numbers over every teammate, pick one
     else if(input.cDown){ if(game.size>1&&game.mode==='game') callPlay(0,'pnr'); else startMove(p,'stepback',null); }
   } else if(game.inb&&game.inb.team===p.team&&game.inb.p!==p){   // receiving an inbound: ask for the ball
-    if(input.passRel) game.inb.call=input.passRel==='lob'?'lob':input.passRel;
+    if(input.passRel) game.inb.call=input.passRel==='lob'?'lob':'auto';
     else if(input.aDown) game.inb.call='chest';
     else if(input.dDown) game.inb.call='precise';
   } else {
     if(input.aDown) doJump(p,'block',w.x*input.mag*0.8,w.z*input.mag*0.8);
     if(input.cDown) tryStealUser(p);
-    if(input.bDown&&game.mode==='game'&&game.size>1) switchUser();
+    if(input.bDown&&game.mode==='game'&&game.size>1){ if(game.numOpen>0){ game.numOpen=0; switchUser(); } else game.numOpen=4; }
   }
 }
 
@@ -1557,7 +1621,7 @@ function offBallAI(p,dt){
   const b=game.ball, h=b.holder, pl=game.play&&game.play.team===p.team?game.play:null;
   if(game.inb&&game.inb.team===p.team&&p.inbSpot){ const k=Math.floor(game.time/1.1+p.idx)%2; setDesire(p,clamp(p.inbSpot.x+(k?1.1:-1.1),-7.1,7.1),clamp(p.inbSpot.z+(k?-0.8:0.8),0.6,courtLen()-0.6),true); return; }   // get open for the inbound
   if(game.full&&(p.lane3||0)>1.7){ setDesire(p,(p.x>=0?1:-1)*3.0,Math.max(p.z,2.2),true); return; }   // out of the lane before 3 seconds
-  if(b.state==='pass'&&b.passTo===p){ if(b.passTX!==undefined) setDesire(p,b.passTX,b.passTZ,Math.hypot(b.passTX-p.x,b.passTZ-p.z)>0.6); else setDesire(p,b.x+b.vx*0.12,b.z+b.vz*0.12,true); return; }   // meet the ball where it is going
+  if(b.state==='pass'&&b.passTo===p){ const cp=passCatchPoint(b); if(cp) setDesire(p,cp.x,cp.z,Math.hypot(cp.x-p.x,cp.z-p.z)>0.6); else setDesire(p,b.x+b.vx*0.12,b.z+b.vz*0.12,true); return; }   // meet the ball where it is going
   if(pl){
     if((pl.type==='pnr'||pl.type==='pnp')&&p===pl.screener){
       if(pl.stage==='go'&&pl.spot){ setDesire(p,pl.spot.x,pl.spot.z,true); return; }
@@ -1856,7 +1920,7 @@ function movePlayer(p,dt){
     if(p.stumbleT>0) acc=4;
     const dvx=tvx-p.vx, dvz=tvz-p.vz, dl=Math.hypot(dvx,dvz), mx=acc*dt;
     if(dl>mx){p.vx+=dvx/dl*mx;p.vz+=dvz/dl*mx;}else{p.vx=tvx;p.vz=tvz;}
-    if(dl>6.5&&Math.hypot(p.vx,p.vz)>3&&Math.random()<0.04) sSqueak(0.25);
+    if(dl>6.5&&Math.hypot(p.vx,p.vz)>2.5&&Math.random()<0.12&&!(p.sqT>game.time)){ p.sqT=game.time+0.35; sSqueak(Math.min(1,dl/12),{x:p.x,y:0,z:p.z}); }   // shoes bite on a hard cut or stop
     p.x+=p.vx*dt; p.z+=p.vz*dt;
   }
   if(!p.inbounder){
@@ -1899,6 +1963,7 @@ function crouchBase(p){
 }
 function ballLocal(p){
   const h=p.h,S=h/2,b=game.ball,st=p.state;
+  if(st==='shoot'&&!p.ftShot){ const M=mcShotPose(p).ball; if(p.t<0.14&&p.shotY0!==undefined){ const k=smooth(p.t/0.14); M.y=lerp(p.shotY0,M.y,k); } return M; }
   if(st==='shoot'){
     const ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set, g=p.gather||GATHER;
     if(!p.jumped){ const u=clamp(p.t/g,0,1), y0=p.shotY0||0.5*h;  // the dip: ball sinks to the hip pocket, then starts rising
@@ -1967,11 +2032,12 @@ function updateBall(dt){
       const hd=Math.hypot(b.x-d.x,b.z-d.z), air=d.y>0.05, top=d.h*1.25+d.y+(air?0.15:0), reachR=air||d.state==='steal'?0.85:0.62;
       if(hd>reachR||b.y>top||b.y<0.22) continue;
       b.passTried.push(d);   // one chance per defender per pass
-      let pr={chest:0.34,precise:0.2,bounce:0.28,lob:0.3,oop:0.36}[pt]*(d.a.def/80)*clamp(1.5-hs/20,0.5,1);
+      let pr={chest:0.22,precise:0.12,bounce:0.15,lob:0.14,oop:0.26}[pt]*(d.a.def/80)*clamp(1.5-hs/20,0.5,1);
       if(pt==='bounce'&&b.y<0.65) pr*=d.h>2.0?0.45:0.7;                                   // big men struggle to get down to it
       const toB=((b.x-d.x)*Math.sin(d.yaw)+(b.z-d.z)*Math.cos(d.yaw))/(hd||1); if(toB<0) pr*=0.4;   // ball came from behind him
       if(d.biteT>0||d.screenedT>0||d.stumbleT>0) pr*=0.35;
       pr*=1-0.3*tiredK(d,0.5);
+      if(b.passFrom===game.user&&!game.auto){ const dl=distToSeg(d,b.passFrom,b.passTo||b); pr*=dl<0.35?0.75:0.45; }   // your passes: only a defender squarely in the lane really gets to it
       if(Math.random()<pr){
         if(Math.random()<0.55){ gain(d,'intercept'); }
         else { b.state='loose'; b.lastTeam=d.team; b.bouncePass=false; b.vx=b.vx*-0.25+rand(-1.5,1.5); b.vz=b.vz*-0.25+rand(-1.5,1.5); b.vy=rand(0.5,2); sPoke(); floatText('碰掉了!',d.x,d.h+0.5,d.z,'#36d27a',16); game.crossed=false; }
@@ -1981,8 +2047,8 @@ function updateBall(dt){
     const r=b.passTo;
     if(pt==='oop'){
       if(r&&r.state==='oop'&&r.y>0.15&&Math.hypot(b.x-r.x,b.y-(r.y+r.h*1.2),b.z-r.z)<0.6){ oopFinish(r); return; }
-    } else if(r&&Math.hypot(b.x-r.x,b.z-r.z)<0.85&&b.y<r.h*1.25+r.y&&b.y>0.15){ b.bouncePass=false; gain(r,'catch'); sCatch(); return; }
-    if(game.time-b.passT>2.2){ b.state='loose'; b.bouncePass=false; }
+    } else if(r&&Math.hypot(b.x-r.x,b.z-r.z)<(pt==='lob'?1.15:0.95)&&b.y<r.h*(pt==='lob'?1.38:1.25)+r.y&&b.y>0.15){ b.bouncePass=false; gain(r,'catch'); sCatch(); return; }   // he reaches for it (high for a lob)
+    if(game.time-b.passT>(pt==='lob'?3.0:2.2)){ b.state='loose'; b.bouncePass=false; }
   }
   if(b.state==='shot'&&!b.touched&&game.time-b.releaseT<0.6&&b.vy>-0.3&&Math.hypot(b.x-RIM.x,b.z-RIM.z)>1.0){
     for(const d of game.players){
@@ -2087,7 +2153,9 @@ function rules(dt){
   }
   const running=b.state==='held'||b.state==='pass'||(b.state==='loose'&&!b.fromShot);
   const scOn=game.gameClock>game.shotClock;
-  if(running&&scOn&&!halted){ game.shotClock-=dt; if(game.shotClock<=0){ game.shotClock=0; sBuzzer(); turnover(1-game.off,SC()+'秒违例',1.4,{x:b.x>=0?7.9:-7.9,z:b.z}); return; } }
+  if(running&&scOn&&!halted){ game.shotClock-=dt;
+    const sec=Math.ceil(game.shotClock); if(sec>5) game.scBeep=null; else if(sec>=1&&sec!==game.scBeep){ game.scBeep=sec; sClockBeep(sec===1); }   // last 5 seconds: warning beeps
+    if(game.shotClock<=0){ game.shotClock=0; sBuzzer(); turnover(1-game.off,SC()+'秒违例',1.4,{x:b.x>=0?7.9:-7.9,z:b.z}); return; } }
   if(game.needClear&&b.holder&&b.holder.team===game.off&&isThree(b.holder.x,b.holder.z)&&(distHoop(b.holder)>THREE_R+0.15||b.holder.z<CORNER_Z)){
     game.needClear=false; if(b.holder.team===0) floatText('已清球',b.holder.x,b.holder.h+0.6,b.holder.z,'#36d27a',15);
     const pend=game.pending[game.off]; if(pend){ game.pending[game.off]=null; startPlay(game.off,pend); }
@@ -2113,6 +2181,7 @@ function update(dt){
   game.time+=dt;
   readInput();
   if(game.mode==='game') updateJumpBall(dt);
+  if(input.swTarget!=null&&game.user&&game.ball.holder!==game.user){ const t=game.teams[game.user.team][input.swTarget]; if(t&&t!==game.user&&!t.inbounder) game.user=t; input.swTarget=null; game.numOpen=0; }   // precise switch: take over exactly that teammate
   for(const p of game.players) think(p,dt);
   for(const p of game.players) updatePlayer(p,dt);
   for(const p of game.players) movePlayer(p,dt);
@@ -2126,7 +2195,7 @@ function update(dt){
   game.netSwish=Math.max(0,game.netSwish-dt*1.6);
   for(let i=floats.length-1;i>=0;i--){ floats[i].t+=dt; if(floats[i].t>1.4) floats.splice(i,1); }
   if(game.banner){ game.banner.t+=dt; if(game.banner.t>game.banner.dur) game.banner=null; }
-  updateIconPass(dt); updateLabels();
+  updateIconPass(dt); updateNumRow(dt); updateLabels(); audioTick(dt);
   clearEdges();
 }
 function floatText(text,x,y,z,color,size){ floats.push({text,x,y,z,color,size,t:0}); }
@@ -2145,8 +2214,9 @@ function updateLabels(){
   }
   if(key==='o'&&game.ipOpen>0) key='op';
   lastLabelsKey=key;
-  const L={o:['投篮','传球','叫掩护','精准传'],op:['投篮','传球','叫掩护','取消'],s:['投篮','—','后撤步','—'],d:['盖帽','切换','抢断','—'],r:['起跳','切换','抢断','—'],j:['跳球','—','—','—'],i:['发球','传球','—','精准传'],k:['要球','传球','—','精准传'],f:['罚球','—','—','—']}[key];
+  const L={o:['投篮','传球','叫掩护',''],op:['投篮','传球','叫掩护',''],s:['投篮','—','后撤步',''],d:['盖帽','切换','抢断','自动防守'],r:['起跳','切换','抢断','自动防守'],j:['跳球','—','—',''],i:['发球','传球','—',''],k:['要球','传球','—',''],f:['罚球','—','—','']}[key];
   ['bA','bB','bC','bD'].forEach((id,i)=>{ const el=document.getElementById(id); if(el.textContent!==L[i]) el.textContent=L[i]; });
+  const dEl=document.getElementById('bD'), dv=L[3]?'':'none'; if(dEl.style.display!==dv){ dEl.style.display=dv; if(!L[3]){ input.dHeld=false; dEl.classList.remove('on'); } }
 }
 
 // ===================== 3D RENDERING =====================
@@ -2419,16 +2489,43 @@ function shortsTex(T){
   g.fillStyle=T.trim; g.fillRect(0,0,256,9);
   return canvasTex(c);
 }
+// sculpted sneaker: foot-shaped bevelled sole (heel + forefoot, hinged at the ball of the foot), a curved upper that is high at
+// the heel and slopes to the toe, a padded collar and a curved side stripe
+const SHOE_GEO={};
+function shoeW(z){   // half-width of the foot outline at length position z (units of S; heel -0.115 .. toe 0.215)
+  const k=[[-0.118,0.0],[-0.11,0.036],[-0.085,0.048],[-0.04,0.048],[0.0,0.046],[0.05,0.056],[0.11,0.066],[0.16,0.062],[0.195,0.048],[0.212,0.026],[0.218,0.0]];
+  for(let i=1;i<k.length;i++) if(z<=k[i][0]){ const a=k[i-1],b=k[i],t=(z-a[0])/(b[0]-a[0]); return lerp(a[1],b[1],smooth(t)); } return 0;
+}
+function shoeGeos(S){
+  const key=S.toFixed(3); if(SHOE_GEO[key]) return SHOE_GEO[key];
+  const soleShape=(z0,z1,cut0,cut1)=>{ const sh=new THREE.Shape(), N=18, pts=[];
+    for(let i=0;i<=N;i++){ const z=lerp(z0,z1,i/N); pts.push([shoeW(z)*S,z*S]); }
+    sh.moveTo(cut0?pts[0][0]:0,pts[0][1]); for(const p of pts) sh.lineTo(p[0],p[1]); if(!cut1) sh.lineTo(0,pts[N][1]);
+    for(let i=N;i>=0;i--) sh.lineTo(-pts[i][0],pts[i][1]); sh.closePath(); return sh; };
+  const ext=(shape,zOff)=>{ const d=0.026*S, g=new THREE.ExtrudeGeometry(shape,{depth:d,bevelEnabled:true,bevelThickness:0.006*S,bevelSize:0.005*S,bevelSegments:2,curveSegments:6});
+    g.rotateX(Math.PI/2); g.translate(0,d+0.006*S,-zOff*S); g.computeVertexNormals(); return g; };
+  const rear=ext(soleShape(-0.118,0.1,false,true),0), fore=ext(soleShape(0.1,0.218,true,false),0.1);
+  // upper: a loft of arched cross-sections along the foot (tall rounded heel counter, low toe box), closed at both ends
+  const shell=(z0,z1,hFn,zOff,M=22,A=14)=>{ const pos=[],idx=[], base=0.033;
+    for(let m=0;m<=M;m++){ const t=m/M, Z=lerp(z0,z1,t), hw=Math.max(0.018,shoeW(Z)-0.002), hh=hFn(Z);
+      for(let a=0;a<=A;a++){ const th=Math.PI*a/A, bulge=1+0.08*Math.sin(th); pos.push(Math.cos(th)*hw*bulge*S,(base+Math.sin(th)*hh)*S,(Z-zOff)*S); } }
+    for(let m=0;m<M;m++) for(let a=0;a<A;a++){ const i=m*(A+1)+a, j=i+A+1; idx.push(i,i+1,j,i+1,j+1,j); }
+    for(const [m,flip] of [[0,true],[M,false]]){ const c=pos.length/3, Z=lerp(z0,z1,m/M); pos.push(0,(base+hFn(Z)*0.4)*S,(Z-zOff)*S);
+      for(let a=0;a<A;a++){ const i=m*(A+1)+a; if(flip) idx.push(c,i+1,i); else idx.push(c,i,i+1); } }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+  const hUp=Z=>Z<0.0?0.098+0.012*smooth((-Z-0.06)/0.05):lerp(0.098,0.042,smooth(Z/0.17));
+  const upper=shell(-0.116,0.118,hUp,0), toe=shell(0.06,0.212,Z=>hUp(Z)*(1-0.55*smooth((Z-0.17)/0.045)),0.1);
+  const collar=new THREE.TorusGeometry(0.045*S,0.012*S,8,18); collar.rotateX(Math.PI/2); collar.scale(1.05,1,1.25); collar.translate(0,0.126*S,-0.008*S);
+  const stripe=side=>{ const pts=[[-0.095,0.05],[-0.05,0.07],[0.0,0.085],[0.05,0.075],[0.085,0.055]].map(([z,y])=>new THREE.Vector3(side*(shoeW(z)-0.001)*S,y*S,z*S));
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,0.0065*S,5,false); };
+  return SHOE_GEO[key]={rear,fore,upper,toe,collar,stripeL:stripe(1),stripeR:stripe(-1)};
+}
 function makeShoe(S,T,white){
-  const s=new THREE.Group();
-  const soleM=std(T.color,0.5);
-  const sole=new THREE.Mesh(new THREE.BoxGeometry(0.13*S,0.035*S,0.215*S),soleM); sole.position.set(0,0.0175*S,-0.0075*S); sole.castShadow=true; s.add(sole);
+  const G=shoeGeos(S), s=new THREE.Group(), soleM=std(T.color,0.5), dark=std('#16171c',0.6), trim=std(T.trim||T.color,0.45);
+  const m=(g,mat,parent,sh=true)=>{ const o=new THREE.Mesh(g,mat); o.castShadow=sh; parent.add(o); return o; };
+  m(G.rear,soleM,s); m(G.upper,white,s); m(G.collar,dark,s,false); m(G.stripeL,trim,s,false); m(G.stripeR,trim,s,false);
   const fore=new THREE.Group(); fore.position.set(0,0,0.1*S); s.add(fore); s.userData.fore=fore;   // ball-of-foot joint: forefoot bends on push-off
-  const fs=new THREE.Mesh(new THREE.BoxGeometry(0.128*S,0.033*S,0.115*S),soleM); fs.position.set(0,0.0165*S,0.0575*S); fs.castShadow=true; fore.add(fs);
-  const up=new THREE.Mesh(new THREE.BoxGeometry(0.118*S,0.08*S,0.24*S),white); up.position.set(0,0.07*S,0.0); up.castShadow=true; s.add(up);
-  const toe=new THREE.Mesh(new THREE.SphereGeometry(1,12,8,0,Math.PI*2,0,Math.PI/2),white); toe.scale.set(0.059*S,0.065*S,0.1*S); toe.position.set(0,0.035*S,0.015*S); fore.add(toe);
-  const stripe=new THREE.Mesh(new THREE.BoxGeometry(0.122*S,0.022*S,0.16*S),std(T.color,0.5)); stripe.position.set(0,0.075*S,0.01*S); stripe.rotation.x=0.25; s.add(stripe);
-  const collar=new THREE.Mesh(new THREE.CylinderGeometry(0.056*S,0.062*S,0.05*S,12),std('#16171c',0.6)); collar.position.set(0,0.115*S,-0.04*S); s.add(collar);
+  m(G.fore,soleM,fore); m(G.toe,white,fore);
   return s;
 }
 function faceTex(p){
@@ -2731,15 +2828,19 @@ function makeHand(S,mat,right){
 // torso: one jersey mesh bent along a spine curve on the CPU, lower rings follow the pelvis, upper rings the rib cage
 function makeTorso(R,p,T,h,S){
   const tl=0.33*h;
-  const prof=[[0,0.165],[0.15,0.163],[0.28,0.168],[0.4,0.18],[0.52,0.197],[0.65,0.214],[0.82,0.224],[0.92,0.19],[0.98,0.11],[1,0.07]];
+  const prof=[[0,0.165],[0.15,0.163],[0.28,0.168],[0.4,0.18],[0.52,0.197],[0.65,0.214],[0.82,0.228],[0.92,0.218],[0.98,0.165],[1,0.085]];   // broad, flat shoulder line at the top
   const geo=new THREE.LatheGeometry(prof.map(q=>new THREE.Vector2(q[1]*S,q[0]*tl)),26,-Math.PI/2,Math.PI*2);
   // keep the jersey print where it was on the old 8-point profile
   const uv=geo.attributes.uv, np=prof.length, oldV=[0,1/7,1.5/7,2/7,2.5/7,3/7,4/7,5/7,6/7,1];
   for(let i=0;i<uv.count;i++) uv.setY(i,oldV[i%np]);
   const pos=geo.attributes.position, nor=geo.attributes.normal, n=pos.count;
   const base=new Float32Array(n*3), bn=new Float32Array(n*3), ringY=new Float32Array(np);
-  for(let i=0;i<n;i++){ base[i*3]=pos.getX(i); base[i*3+1]=pos.getY(i)+0.02*h; base[i*3+2]=pos.getZ(i)*0.7;
-    let nx=nor.getX(i),ny=nor.getY(i),nz=nor.getZ(i)/0.7; const l=Math.hypot(nx,ny,nz)||1; bn[i*3]=nx/l; bn[i*3+1]=ny/l; bn[i*3+2]=nz/l; ringY[i%np]=base[i*3+1]; }
+  // cross-section: rounder at the waist, wider than deep at the chest (pecs a touch forward, shoulder blades behind)
+  for(let i=0;i<n;i++){ const t=prof[i%np][0], z=pos.getZ(i);
+    let zs=lerp(0.72,0.58,smooth((t-0.6)/0.4)); if(t>0.55&&t<0.95) zs*=z>0?1+0.07*Math.sin((t-0.55)/0.4*Math.PI):1+0.04*Math.sin((t-0.55)/0.4*Math.PI);
+    base[i*3]=pos.getX(i); base[i*3+1]=pos.getY(i)+0.02*h; base[i*3+2]=z*zs; ringY[i%np]=base[i*3+1]; }
+  { const tg=new THREE.BufferGeometry(); tg.setAttribute('position',new THREE.BufferAttribute(base.slice(),3)); tg.setIndex(geo.index); tg.computeVertexNormals();
+    const tn=tg.attributes.normal; for(let i=0;i<n;i++){ bn[i*3]=tn.getX(i); bn[i*3+1]=tn.getY(i); bn[i*3+2]=tn.getZ(i); } }
   pos.setUsage(THREE.DynamicDrawUsage); nor.setUsage(THREE.DynamicDrawUsage);
   R.tm=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:jerseyTex(p,T),roughness:0.7})); R.tm.castShadow=true; R.tm.frustumCulled=false;
   R.tb={base,bn,ringY,np,L:tl+0.02*h,q:prof.map(()=>new THREE.Quaternion()),c:prof.map(()=>new THREE.Vector3())};
@@ -2757,6 +2858,54 @@ function deformTorso(R,P0,dp,dc,Qp,Qc){
     _tv.set(T.bn[i*3],T.bn[i*3+1],T.bn[i*3+2]).applyQuaternion(q); nor[i*3]=_tv.x; nor[i*3+1]=_tv.y; nor[i*3+2]=_tv.z; }
   R.tm.geometry.attributes.position.needsUpdate=true; R.tm.geometry.attributes.normal.needsUpdate=true;
 }
+// ----- skeletal skinning -----
+// A limb is one tube skinned to two bones (root -> middle joint). Profile rows: [t along the limb, radius, front bulge, back bulge]
+// (radii as a fraction of half the height). The front is the side the joint bends away from: kneecap / quads / shins in front,
+// calf behind; biceps in front, triceps and the elbow point behind.
+const LIMB_ARM={id:'arm',cap:[[-0.16,0.0],[-0.13,0.05],[-0.09,0.078],[-0.04,0.09]],p:[[0,0.088,0.06,0.04],[0.1,0.086,0.04,0.06],[0.25,0.08,0.16,0.1],[0.4,0.066,0.06,0.04],[0.5,0.056,0,0.16],[0.58,0.062,0.04,0.06],[0.68,0.064,0.06,0.04],[0.86,0.047,0,0],[1,0.04,0,0]]};
+const LIMB_LEG={id:'leg',split:0.8,p:[[0,0.104,0,0],[0.15,0.106,0.02,0.01],[0.3,0.1,0.06,0.02],[0.38,0.095,0.1,0.02],[0.46,0.079,0.06,0],[0.51,0.071,0.16,0],[0.6,0.072,0.02,0.24],[0.7,0.077,0,0.3],[0.8,0.064,0,0.14],[0.92,0.05,0,0],[1,0.046,0,0]]};
+const LIMB_GEO={};
+function limbGeo(S,L1,L2,prof){
+  const key=[S.toFixed(3),L1.toFixed(3),L2.toFixed(3),prof.id].join('|'); if(LIMB_GEO[key]) return LIMB_GEO[key];
+  const P=prof.p, L=L1+L2, tj=L1/L, seg=14, pos=[],si=[],sw=[],idx=[];
+  const at=t=>{ t=clamp(t,0,1); for(let i=1;i<P.length;i++) if(t<=P[i][0]){ const a=P[i-1],b=P[i],e=smooth((t-a[0])/((b[0]-a[0])||1)); return [lerp(a[1],b[1],e),lerp(a[2],b[2],e),lerp(a[3],b[3],e)]; } return P[P.length-1].slice(1); };
+  const top=prof.cap||[[-0.03,0]], ts=top.map(c=>c[0]); ts.push(0); for(let i=1;i<=30;i++){ const u=i/30; ts.push(u); } ts.push(1.02);   // rounded top (deltoid over the shoulder joint), closed end
+  const capR=t=>{ const c=top.find(q=>q[0]===t); return c?c[1]:null; };
+  ts.forEach((t,ri)=>{ const cr=capR(t), cap=ri===ts.length-1||cr===0, [r0,fr,bk]=at(t), r=cr!==null?cr:r0, y=t*L, wj=smooth((t-tj+0.07)/0.14);
+    for(let j=0;j<=seg;j++){ const a=j/seg*Math.PI*2, c=Math.cos(a), sn=Math.sin(a), rr=cap?0:r*S;
+      pos.push(c*rr,y,sn*rr*(sn>0?1+fr:1+bk)); si.push(0,1,0,0); sw.push(1-wj,wj,0,0); } });
+  for(let i=0;i<ts.length-1;i++) for(let j=0;j<seg;j++){ const a=i*(seg+1)+j, b=a+seg+1; idx.push(a,b,a+1,b,b+1,a+1); }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4)); g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));
+  g.setIndex(idx); g.computeVertexNormals();
+  if(prof.split){ const si0=ts.findIndex(t=>t>=prof.split), cut=si0*seg*6; g.addGroup(0,cut,0); g.addGroup(cut,idx.length-cut,1); }   // lower leg = sock, same skin mesh (no seam)
+  return LIMB_GEO[key]=g;
+}
+const SKIN_MAT=new Map();
+function skinMat(m){ if(!SKIN_MAT.has(m)){ const c=m.clone(); c.skinning=true; SKIN_MAT.set(m,c); } return SKIN_MAT.get(m); }
+function makeLimb(S,L1,L2,prof,mat,mat2){
+  const mesh=new THREE.SkinnedMesh(limbGeo(S,L1,L2,prof),mat2?[skinMat(mat),skinMat(mat2)]:skinMat(mat));
+  const b0=new THREE.Bone(), b1=new THREE.Bone(); b1.position.y=L1; b0.add(b1); mesh.add(b0);
+  mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton([b0,b1]));
+  mesh.castShadow=true; mesh.frustumCulled=false;
+  return {mesh,b0,b1};
+}
+let _lm=null,_lq0=null,_lq1=null,_lx=null,_ly=null,_lz=null;
+function basisQ(q,dx,dy,dz,rx,ry,rz){   // y along (dx,dy,dz), z toward the reference (rx,ry,rz)
+  let l=Math.hypot(dx,dy,dz)||1; _ly.set(dx/l,dy/l,dz/l);
+  const d=rx*_ly.x+ry*_ly.y+rz*_ly.z; _lz.set(rx-_ly.x*d,ry-_ly.y*d,rz-_ly.z*d);
+  if(_lz.lengthSq()<1e-6){ _lz.set(1,0,0).cross(_ly); if(_lz.lengthSq()<1e-6) _lz.set(0,0,1); }
+  _lz.normalize(); _lx.crossVectors(_ly,_lz); _lm.makeBasis(_lx,_ly,_lz); q.setFromRotationMatrix(_lm);
+}
+// sign: +1 legs (the knee points forward, its convex side is the front), -1 arms (the elbow point is the back)
+function poseLimb(lb,A,B,C,sign){
+  if(!_lm){ _lm=new THREE.Matrix4(); _lq0=new THREE.Quaternion(); _lq1=new THREE.Quaternion(); _lx=new THREE.Vector3(); _ly=new THREE.Vector3(); _lz=new THREE.Vector3(); }
+  let ox=B.x-(A.x+C.x)/2, oy=B.y-(A.y+C.y)/2, oz=B.z-(A.z+C.z)/2; const ol=Math.hypot(ox,oy,oz), k=clamp(ol/0.04,0,1)*sign/(ol||1);
+  const rx=ox*k, ry=oy*k, rz=oz*k+(1-Math.abs(k*ol))*sign*0+0.25*(sign>0?1:0.6);   // falls back to facing forward when the limb is straight
+  basisQ(_lq0,B.x-A.x,B.y-A.y,B.z-A.z,rx,ry,rz); basisQ(_lq1,C.x-B.x,C.y-B.y,C.z-B.z,rx,ry,rz);
+  lb.b0.position.set(A.x,A.y,A.z); lb.b0.quaternion.copy(_lq0);
+  lb.b1.quaternion.copy(_lq0).invert().multiply(_lq1);
+}
 function makeRig(p){
   const T=TEAMS[p.team], h=p.h, S=h/2, hr=0.062*h;
   const g=new THREE.Group(); (simRoot||scene).add(g);
@@ -2771,21 +2920,16 @@ function makeRig(p){
   const shorts=new THREE.Mesh(new THREE.LatheGeometry(sp,22,-Math.PI/2,Math.PI*2),shortsM); shorts.scale.z=0.78; shorts.castShadow=true; R.pelvis.add(shorts);
   R.head=new THREE.Group(); g.add(R.head); R.headPivot=makeHead(p,T,hr,skin,hairM,trimM); R.head.add(R.headPivot);
   R.neck=add(new THREE.Mesh(new THREE.CylinderGeometry(0.056*S,0.085*S,1,12),skin));
-  const trapG=new THREE.CylinderGeometry(0.05*S,0.062*S,1,10); R.trL=add(new THREE.Mesh(trapG,skin)); R.trR=add(new THREE.Mesh(trapG,skin));   // trapezius: neck to shoulder, shrugs with the arm
+  const trapG=new THREE.SphereGeometry(1,14,10); trapG.scale(0.042*S,0.62,0.034*S);   /* a rounded, tapering muscle rather than a pipe */ R.trL=add(new THREE.Mesh(trapG,skin)); R.trR=add(new THREE.Mesh(trapG,skin));   // trapezius: neck to shoulder, shrugs with the arm
   const armL=p.sleeve?sleeveM:skin;
-  R.uaL=add(new THREE.Mesh(profileGeo(PROF.UA,S),armL)); R.uaR=add(new THREE.Mesh(profileGeo(PROF.UA,S),skin));
-  R.faL=add(new THREE.Mesh(profileGeo(PROF.FA,S),armL)); R.faR=add(new THREE.Mesh(profileGeo(PROF.FA,S),skin));
-  R.shL=sph(0.084*S,armL); R.shR=sph(0.084*S,skin);
-  R.elL=sph(0.049*S,armL); R.elR=sph(0.049*S,skin);
+  // skinned limbs: one continuous mesh per arm / leg on a two-bone chain
+  R.armL=makeLimb(S,0.17*h,0.165*h,LIMB_ARM,armL); R.armR=makeLimb(S,0.17*h,0.165*h,LIMB_ARM,skin); g.add(R.armL.mesh); g.add(R.armR.mesh);
+
   R.hdL=makeHand(S,skin,false); R.hdR=makeHand(S,skin,true); g.add(R.hdL); g.add(R.hdR);
   if(p.wrist){ const wg=new THREE.CylinderGeometry(0.045*S,0.045*S,1,12); R.wbL=add(new THREE.Mesh(wg,trimM),false); R.wbR=add(new THREE.Mesh(wg,trimM),false); }
   const legM=p.ref?std('#141414',0.85):skin;
-  R.thL=add(new THREE.Mesh(profileGeo(PROF.TH,S),legM)); R.thR=add(new THREE.Mesh(profileGeo(PROF.TH,S),legM));
+  const sockMat=p.ref?legM:sockM; R.legL=makeLimb(S,0.245*h,0.235*h,LIMB_LEG,legM,sockMat); R.legR=makeLimb(S,0.245*h,0.235*h,LIMB_LEG,legM,sockMat); g.add(R.legL.mesh); g.add(R.legR.mesh);
   R.slL=add(new THREE.Mesh(profileGeo(PROF.SL,S,18),shortsM)); R.slR=add(new THREE.Mesh(profileGeo(PROF.SL,S,18),shortsM));
-  R.shinL=add(new THREE.Mesh(profileGeo(PROF.CA,S),legM)); R.shinR=add(new THREE.Mesh(profileGeo(PROF.CA,S),legM));
-  R.knL=sph(0.066*S,legM); R.knR=sph(0.066*S,legM);
-  const sg=new THREE.CylinderGeometry(0.052*S,0.05*S,1,12);
-  R.sockL=add(new THREE.Mesh(sg,sockM),false); R.sockR=add(new THREE.Mesh(sg,sockM),false);
   R.shoeL=makeShoe(S,T,white); R.shoeR=makeShoe(S,T,white); g.add(R.shoeL); g.add(R.shoeR);
   return R;
 }
@@ -2797,6 +2941,66 @@ function ik(A,C,L1,L2,pole){
   const a=(L1*L1-L2*L2+d*d)/(2*d), hh=Math.sqrt(Math.max(0,L1*L1-a*a));
   const pd=pole.x*ux+pole.y*uy+pole.z*uz; let px=pole.x-ux*pd,py=pole.y-uy*pd,pz=pole.z-uz*pd; const pl=Math.hypot(px,py,pz)||1; px/=pl;py/=pl;pz/=pl;
   return {B:{x:A.x+ux*a+px*hh,y:A.y+uy*a+py*hh,z:A.z+uz*a+pz*hh},C};
+}
+// ===== motion capture =====
+// Real captured human motion from the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu, free to use;
+// "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.")
+// BVH conversion: github.com/una-dinosauria/cmu-mocap. Clips: subject 35 trial 17 (running stride), subject 6 trial 15 (jump shot).
+// Stored hip-relative in the player frame (x left, y up, z forward), unit = standing hip height; last value = hip height above floor.
+const MOCAP={"keys":["pel","neck","head","shL","shR","elL","elR","hL","hR","hipL","hipR","knL","knR","anL","anR","toL","toR"],"run":{"fps":60,"T":0.7417,"loop":true,"frames":[[0.0,0.0,0.0,0.01,0.22,0.074,0.005,0.418,0.061,0.197,0.293,0.044,-0.196,0.261,0.064,0.216,0.068,-0.139,-0.209,-0.037,-0.012,0.196,-0.019,0.048,-0.138,-0.044,0.18,0.091,-0.12,0.013,-0.1,-0.101,0.022,0.125,-0.475,0.244,-0.007,-0.524,0.081,0.102,-0.693,-0.155,0.009,-0.89,-0.195,0.088,-0.82,-0.126,0.018,-0.954,-0.077,0.955],[0.0,0.0,0.0,0.008,0.22,0.074,0.002,0.417,0.057,0.194,0.293,0.037,-0.198,0.262,0.073,0.208,0.075,-0.154,-0.211,-0.038,0.005,0.192,-0.016,0.031,-0.134,-0.03,0.195,0.092,-0.12,0.009,-0.1,-0.102,0.022,0.118,-0.466,0.256,-0.008,-0.528,0.044,0.101,-0.722,-0.119,0.006,-0.886,-0.243,0.091,-0.844,-0.071,0.018,-0.959,-0.131,0.965],[0.0,0.0,0.0,0.006,0.221,0.072,-0.001,0.418,0.054,0.191,0.293,0.03,-0.2,0.263,0.076,0.198,0.082,-0.17,-0.213,-0.038,0.014,0.189,-0.011,0.015,-0.13,-0.018,0.201,0.092,-0.12,0.009,-0.1,-0.102,0.021,0.11,-0.461,0.263,-0.013,-0.53,0.01,0.098,-0.756,-0.084,0.001,-0.878,-0.288,0.09,-0.868,-0.015,0.018,-0.963,-0.184,0.978],[0.0,0.0,0.0,0.005,0.221,0.072,-0.002,0.418,0.054,0.189,0.293,0.025,-0.201,0.263,0.079,0.187,0.087,-0.181,-0.215,-0.04,0.022,0.186,-0.009,0.002,-0.126,-0.009,0.205,0.092,-0.12,0.008,-0.1,-0.102,0.021,0.102,-0.458,0.266,-0.018,-0.53,-0.015,0.096,-0.792,-0.042,-0.004,-0.87,-0.323,0.087,-0.894,0.041,0.017,-0.967,-0.233,0.991],[0.0,0.0,0.0,0.003,0.222,0.07,-0.004,0.419,0.052,0.187,0.293,0.021,-0.202,0.263,0.08,0.175,0.092,-0.189,-0.218,-0.04,0.029,0.182,-0.009,-0.008,-0.123,-0.004,0.208,0.092,-0.12,0.007,-0.099,-0.102,0.022,0.095,-0.459,0.264,-0.025,-0.529,-0.037,0.092,-0.829,0.0,-0.011,-0.862,-0.352,0.081,-0.916,0.098,0.014,-0.971,-0.279,1.004],[0.0,0.0,0.0,0.003,0.223,0.068,-0.006,0.419,0.048,0.185,0.293,0.016,-0.203,0.265,0.082,0.165,0.095,-0.196,-0.218,-0.039,0.035,0.18,-0.009,-0.018,-0.121,-0.0,0.212,0.094,-0.119,0.007,-0.098,-0.103,0.024,0.089,-0.463,0.257,-0.033,-0.528,-0.057,0.089,-0.864,0.042,-0.018,-0.856,-0.377,0.075,-0.934,0.151,0.008,-0.977,-0.326,1.016],[0.0,0.0,0.0,0.002,0.224,0.063,-0.007,0.421,0.046,0.183,0.295,0.008,-0.204,0.265,0.079,0.154,0.099,-0.205,-0.219,-0.04,0.036,0.176,-0.008,-0.029,-0.12,0.002,0.211,0.095,-0.118,0.007,-0.097,-0.104,0.025,0.086,-0.469,0.247,-0.041,-0.526,-0.077,0.085,-0.894,0.087,-0.026,-0.848,-0.402,0.066,-0.949,0.205,-0.003,-0.977,-0.372,1.027],[0.0,0.0,0.0,0.001,0.225,0.06,-0.008,0.422,0.043,0.182,0.296,0.001,-0.204,0.266,0.078,0.146,0.101,-0.212,-0.221,-0.039,0.035,0.174,-0.007,-0.038,-0.117,0.002,0.207,0.097,-0.117,0.007,-0.095,-0.105,0.025,0.084,-0.476,0.234,-0.046,-0.523,-0.092,0.081,-0.919,0.132,-0.036,-0.84,-0.424,0.057,-0.961,0.254,-0.015,-0.973,-0.417,1.036],[0.0,0.0,0.0,0.001,0.226,0.057,-0.008,0.423,0.042,0.181,0.296,-0.004,-0.204,0.266,0.076,0.142,0.102,-0.217,-0.221,-0.038,0.033,0.173,-0.007,-0.044,-0.115,0.003,0.204,0.096,-0.117,0.008,-0.096,-0.105,0.025,0.082,-0.485,0.221,-0.049,-0.521,-0.1,0.079,-0.937,0.174,-0.045,-0.826,-0.443,0.051,-0.973,0.297,-0.03,-0.959,-0.454,1.042],[0.0,0.0,0.0,0.001,0.226,0.056,-0.009,0.423,0.039,0.181,0.295,-0.006,-0.205,0.267,0.075,0.139,0.102,-0.219,-0.221,-0.037,0.034,0.172,-0.005,-0.045,-0.112,0.003,0.203,0.095,-0.118,0.008,-0.097,-0.104,0.024,0.08,-0.492,0.209,-0.05,-0.519,-0.103,0.074,-0.947,0.211,-0.054,-0.807,-0.461,0.045,-0.981,0.335,-0.043,-0.939,-0.482,1.045],[0.0,0.0,0.0,0.0,0.226,0.054,-0.009,0.423,0.037,0.18,0.296,-0.008,-0.205,0.268,0.074,0.138,0.102,-0.221,-0.221,-0.037,0.031,0.171,-0.004,-0.045,-0.11,0.002,0.2,0.094,-0.119,0.009,-0.098,-0.103,0.024,0.078,-0.498,0.2,-0.051,-0.519,-0.102,0.067,-0.952,0.232,-0.062,-0.784,-0.476,0.038,-0.98,0.357,-0.052,-0.915,-0.503,1.045],[0.0,0.0,0.0,0.0,0.227,0.053,-0.009,0.424,0.036,0.181,0.295,-0.008,-0.205,0.268,0.071,0.139,0.101,-0.22,-0.22,-0.036,0.026,0.169,-0.002,-0.043,-0.108,-0.001,0.196,0.092,-0.12,0.01,-0.099,-0.102,0.024,0.076,-0.502,0.196,-0.051,-0.519,-0.095,0.059,-0.955,0.24,-0.071,-0.758,-0.486,0.036,-0.976,0.368,-0.064,-0.889,-0.515,1.042],[0.0,0.0,0.0,0.002,0.227,0.052,-0.008,0.424,0.034,0.183,0.295,-0.006,-0.204,0.269,0.069,0.142,0.098,-0.216,-0.217,-0.035,0.021,0.17,-0.001,-0.036,-0.106,-0.004,0.191,0.092,-0.119,0.012,-0.099,-0.102,0.024,0.074,-0.503,0.195,-0.048,-0.523,-0.081,0.054,-0.955,0.24,-0.078,-0.732,-0.489,0.031,-0.977,0.367,-0.075,-0.862,-0.522,1.035],[0.0,0.0,0.0,0.003,0.227,0.052,-0.005,0.424,0.034,0.185,0.294,-0.006,-0.202,0.271,0.067,0.147,0.092,-0.211,-0.214,-0.033,0.016,0.17,-0.003,-0.029,-0.103,-0.007,0.187,0.094,-0.118,0.013,-0.098,-0.103,0.025,0.075,-0.503,0.194,-0.047,-0.527,-0.064,0.05,-0.956,0.228,-0.084,-0.705,-0.485,0.023,-0.982,0.354,-0.083,-0.834,-0.524,1.025],[0.0,0.0,0.0,0.005,0.227,0.052,-0.003,0.424,0.034,0.188,0.292,-0.006,-0.2,0.273,0.066,0.154,0.085,-0.207,-0.21,-0.03,0.011,0.171,-0.004,-0.021,-0.1,-0.011,0.184,0.096,-0.116,0.013,-0.096,-0.104,0.027,0.078,-0.5,0.195,-0.046,-0.533,-0.042,0.046,-0.954,0.201,-0.088,-0.681,-0.474,0.02,-0.984,0.326,-0.091,-0.809,-0.516,1.014],[0.0,0.0,0.0,0.006,0.227,0.052,0.001,0.424,0.035,0.19,0.291,-0.002,-0.198,0.273,0.063,0.163,0.076,-0.196,-0.208,-0.029,0.006,0.172,-0.005,-0.006,-0.099,-0.018,0.18,0.097,-0.116,0.015,-0.096,-0.104,0.029,0.079,-0.498,0.2,-0.048,-0.536,-0.015,0.04,-0.949,0.157,-0.091,-0.66,-0.454,0.02,-0.974,0.284,-0.097,-0.787,-0.497,0.999],[0.0,0.0,0.0,0.006,0.226,0.054,0.002,0.423,0.036,0.192,0.29,0.003,-0.198,0.274,0.062,0.171,0.067,-0.183,-0.206,-0.027,-0.002,0.171,-0.006,0.011,-0.099,-0.027,0.173,0.1,-0.114,0.011,-0.092,-0.106,0.033,0.081,-0.494,0.2,-0.052,-0.541,0.014,0.033,-0.937,0.107,-0.092,-0.641,-0.432,0.016,-0.964,0.234,-0.099,-0.768,-0.474,0.987],[0.0,0.0,0.0,0.009,0.225,0.058,0.005,0.422,0.039,0.196,0.288,0.011,-0.195,0.275,0.063,0.183,0.054,-0.161,-0.201,-0.025,-0.01,0.173,-0.01,0.035,-0.101,-0.033,0.17,0.104,-0.11,0.012,-0.088,-0.11,0.032,0.08,-0.492,0.198,-0.058,-0.545,0.052,0.03,-0.923,0.062,-0.091,-0.633,-0.397,0.02,-0.955,0.189,-0.101,-0.761,-0.435,0.976],[0.0,0.0,0.0,0.013,0.224,0.063,0.011,0.42,0.043,0.201,0.285,0.019,-0.191,0.274,0.065,0.198,0.039,-0.134,-0.197,-0.023,-0.016,0.177,-0.015,0.065,-0.097,-0.047,0.162,0.107,-0.106,0.017,-0.086,-0.113,0.028,0.079,-0.494,0.19,-0.065,-0.544,0.096,0.031,-0.912,0.017,-0.087,-0.632,-0.353,0.025,-0.947,0.143,-0.098,-0.762,-0.386,0.964],[0.0,0.0,0.0,0.012,0.223,0.065,0.011,0.42,0.046,0.201,0.284,0.026,-0.191,0.275,0.064,0.206,0.026,-0.108,-0.197,-0.017,-0.032,0.174,-0.014,0.092,-0.105,-0.055,0.148,0.107,-0.106,0.018,-0.086,-0.113,0.026,0.077,-0.501,0.174,-0.072,-0.535,0.137,0.031,-0.906,-0.027,-0.083,-0.638,-0.31,0.026,-0.943,0.099,-0.095,-0.77,-0.333,0.958],[0.0,0.0,0.0,0.011,0.222,0.068,0.01,0.419,0.048,0.201,0.284,0.033,-0.193,0.275,0.062,0.212,0.017,-0.082,-0.199,-0.013,-0.046,0.172,-0.01,0.119,-0.113,-0.06,0.134,0.106,-0.107,0.017,-0.087,-0.112,0.024,0.074,-0.509,0.152,-0.079,-0.523,0.174,0.028,-0.901,-0.074,-0.079,-0.652,-0.266,0.026,-0.943,0.051,-0.091,-0.786,-0.275,0.956],[0.0,0.0,0.0,0.01,0.223,0.067,0.011,0.419,0.048,0.201,0.286,0.042,-0.193,0.273,0.053,0.215,0.012,-0.056,-0.203,-0.01,-0.067,0.168,0.001,0.145,-0.121,-0.063,0.114,0.106,-0.107,0.017,-0.087,-0.113,0.021,0.07,-0.517,0.125,-0.083,-0.509,0.206,0.025,-0.895,-0.124,-0.074,-0.673,-0.222,0.025,-0.942,-0.001,-0.086,-0.806,-0.215,0.954],[0.0,0.0,0.0,0.009,0.223,0.067,0.009,0.42,0.049,0.201,0.285,0.045,-0.194,0.274,0.049,0.217,0.007,-0.04,-0.207,-0.005,-0.08,0.164,0.013,0.16,-0.129,-0.059,0.102,0.106,-0.106,0.016,-0.086,-0.114,0.021,0.066,-0.522,0.095,-0.087,-0.496,0.234,0.021,-0.89,-0.169,-0.069,-0.701,-0.176,0.023,-0.944,-0.049,-0.081,-0.832,-0.15,0.957],[0.0,0.0,0.0,0.009,0.222,0.069,0.009,0.419,0.051,0.201,0.285,0.053,-0.193,0.273,0.043,0.219,0.005,-0.021,-0.21,-0.002,-0.096,0.162,0.026,0.176,-0.135,-0.057,0.087,0.106,-0.106,0.017,-0.086,-0.114,0.021,0.064,-0.527,0.064,-0.086,-0.484,0.254,0.022,-0.884,-0.214,-0.062,-0.735,-0.13,0.02,-0.947,-0.099,-0.073,-0.859,-0.081,0.965],[0.0,0.0,0.0,0.011,0.222,0.069,0.01,0.42,0.056,0.203,0.286,0.058,-0.191,0.27,0.034,0.221,0.004,-0.01,-0.21,0.002,-0.116,0.16,0.04,0.184,-0.14,-0.054,0.068,0.106,-0.106,0.02,-0.087,-0.114,0.018,0.062,-0.529,0.036,-0.086,-0.473,0.268,0.025,-0.877,-0.255,-0.056,-0.772,-0.079,0.013,-0.951,-0.146,-0.066,-0.89,-0.015,0.974],[0.0,0.0,0.0,0.011,0.222,0.069,0.009,0.419,0.049,0.203,0.287,0.066,-0.19,0.27,0.029,0.224,0.003,0.007,-0.21,0.006,-0.128,0.158,0.051,0.197,-0.145,-0.053,0.058,0.106,-0.107,0.02,-0.087,-0.114,0.017,0.063,-0.53,0.004,-0.082,-0.468,0.273,0.03,-0.871,-0.295,-0.048,-0.811,-0.029,0.012,-0.958,-0.198,-0.058,-0.916,0.054,0.988],[0.0,0.0,0.0,0.009,0.223,0.067,0.008,0.419,0.046,0.201,0.289,0.07,-0.191,0.269,0.022,0.227,0.005,0.016,-0.208,0.01,-0.143,0.156,0.061,0.203,-0.15,-0.053,0.044,0.104,-0.108,0.022,-0.089,-0.113,0.015,0.064,-0.529,-0.024,-0.079,-0.464,0.274,0.035,-0.864,-0.33,-0.042,-0.847,0.024,0.006,-0.963,-0.249,-0.051,-0.938,0.122,1.001],[0.0,0.0,0.0,0.007,0.223,0.065,0.005,0.42,0.044,0.198,0.29,0.071,-0.192,0.269,0.015,0.229,0.005,0.022,-0.204,0.014,-0.157,0.154,0.066,0.205,-0.153,-0.053,0.03,0.103,-0.109,0.024,-0.09,-0.112,0.013,0.065,-0.526,-0.049,-0.076,-0.464,0.271,0.041,-0.859,-0.359,-0.038,-0.878,0.078,0.003,-0.967,-0.294,-0.045,-0.954,0.189,1.013],[0.0,0.0,0.0,0.005,0.224,0.065,0.004,0.42,0.043,0.196,0.29,0.074,-0.193,0.269,0.009,0.233,0.006,0.029,-0.199,0.017,-0.167,0.153,0.068,0.209,-0.155,-0.053,0.021,0.102,-0.108,0.03,-0.09,-0.113,0.01,0.065,-0.519,-0.072,-0.077,-0.466,0.266,0.047,-0.851,-0.382,-0.037,-0.904,0.135,0.005,-0.969,-0.341,-0.042,-0.962,0.256,1.023],[0.0,0.0,0.0,0.003,0.224,0.062,0.002,0.421,0.04,0.193,0.292,0.075,-0.194,0.269,0.002,0.235,0.008,0.03,-0.195,0.019,-0.178,0.152,0.07,0.209,-0.157,-0.054,0.01,0.103,-0.107,0.029,-0.089,-0.113,0.009,0.066,-0.513,-0.093,-0.073,-0.473,0.258,0.056,-0.846,-0.403,-0.034,-0.923,0.183,0.013,-0.968,-0.382,-0.037,-0.966,0.31,1.033],[0.0,0.0,0.0,-0.0,0.225,0.061,-0.001,0.421,0.039,0.19,0.293,0.075,-0.196,0.268,-0.002,0.237,0.01,0.03,-0.191,0.021,-0.186,0.149,0.069,0.208,-0.159,-0.055,0.003,0.103,-0.107,0.028,-0.088,-0.114,0.009,0.067,-0.51,-0.103,-0.069,-0.479,0.247,0.064,-0.835,-0.421,-0.03,-0.936,0.226,0.017,-0.958,-0.414,-0.032,-0.967,0.357,1.041],[0.0,0.0,0.0,-0.001,0.225,0.06,-0.001,0.422,0.036,0.189,0.293,0.076,-0.196,0.268,-0.005,0.24,0.01,0.03,-0.185,0.022,-0.19,0.149,0.065,0.207,-0.158,-0.054,-0.001,0.104,-0.107,0.026,-0.088,-0.114,0.009,0.069,-0.509,-0.106,-0.064,-0.485,0.238,0.073,-0.822,-0.437,-0.024,-0.942,0.259,0.029,-0.945,-0.445,-0.028,-0.963,0.392,1.044],[0.0,0.0,0.0,-0.002,0.225,0.058,-0.002,0.422,0.035,0.188,0.294,0.076,-0.197,0.268,-0.008,0.242,0.013,0.027,-0.18,0.022,-0.193,0.149,0.061,0.205,-0.157,-0.053,-0.003,0.106,-0.105,0.028,-0.086,-0.115,0.009,0.07,-0.507,-0.107,-0.06,-0.488,0.236,0.083,-0.8,-0.454,-0.018,-0.943,0.278,0.038,-0.922,-0.478,-0.026,-0.962,0.411,1.043],[0.0,0.0,0.0,-0.004,0.226,0.056,-0.003,0.423,0.034,0.186,0.295,0.075,-0.199,0.268,-0.011,0.241,0.015,0.022,-0.178,0.021,-0.193,0.147,0.055,0.202,-0.157,-0.053,-0.003,0.107,-0.104,0.026,-0.085,-0.116,0.01,0.071,-0.509,-0.099,-0.056,-0.488,0.237,0.092,-0.783,-0.462,-0.009,-0.943,0.278,0.044,-0.903,-0.481,-0.023,-0.967,0.41,1.042],[0.0,0.0,0.0,-0.005,0.226,0.056,-0.004,0.423,0.035,0.185,0.296,0.075,-0.2,0.268,-0.011,0.24,0.016,0.017,-0.177,0.017,-0.189,0.147,0.047,0.199,-0.156,-0.054,0.003,0.106,-0.104,0.028,-0.086,-0.115,0.012,0.073,-0.513,-0.083,-0.053,-0.487,0.239,0.102,-0.762,-0.463,0.002,-0.941,0.268,0.056,-0.881,-0.494,-0.015,-0.975,0.397,1.035],[0.0,0.0,0.0,-0.005,0.226,0.056,-0.005,0.423,0.036,0.184,0.296,0.075,-0.2,0.266,-0.011,0.239,0.018,0.013,-0.176,0.012,-0.182,0.148,0.038,0.197,-0.155,-0.056,0.011,0.104,-0.105,0.032,-0.087,-0.114,0.011,0.074,-0.518,-0.064,-0.052,-0.486,0.238,0.112,-0.74,-0.459,0.01,-0.941,0.245,0.067,-0.858,-0.494,-0.003,-0.983,0.371,1.027],[0.0,0.0,0.0,-0.005,0.226,0.056,-0.005,0.423,0.036,0.184,0.297,0.075,-0.2,0.267,-0.01,0.239,0.019,0.008,-0.176,0.007,-0.173,0.15,0.027,0.194,-0.154,-0.057,0.021,0.103,-0.105,0.036,-0.088,-0.114,0.011,0.077,-0.523,-0.038,-0.052,-0.485,0.238,0.118,-0.72,-0.446,0.018,-0.938,0.216,0.08,-0.839,-0.487,0.016,-0.989,0.34,1.016],[0.0,0.0,0.0,-0.004,0.226,0.056,-0.005,0.423,0.038,0.185,0.297,0.074,-0.199,0.266,-0.01,0.239,0.022,-0.004,-0.176,0.0,-0.164,0.145,0.02,0.18,-0.152,-0.059,0.031,0.102,-0.105,0.041,-0.089,-0.113,0.012,0.083,-0.526,-0.011,-0.051,-0.485,0.238,0.123,-0.695,-0.431,0.028,-0.932,0.175,0.085,-0.814,-0.471,0.032,-0.986,0.298,1.002],[0.0,0.0,0.0,-0.004,0.226,0.054,-0.005,0.423,0.035,0.185,0.298,0.07,-0.2,0.266,-0.011,0.237,0.023,-0.009,-0.178,-0.005,-0.154,0.154,0.009,0.18,-0.151,-0.059,0.042,0.1,-0.105,0.043,-0.09,-0.112,0.011,0.09,-0.53,0.018,-0.045,-0.486,0.233,0.126,-0.673,-0.413,0.037,-0.924,0.123,0.091,-0.795,-0.446,0.037,-0.98,0.245,0.989],[0.0,0.0,0.0,-0.004,0.225,0.057,-0.006,0.423,0.038,0.185,0.297,0.071,-0.201,0.265,-0.004,0.234,0.025,-0.019,-0.179,-0.013,-0.136,0.157,-0.0,0.171,-0.149,-0.06,0.062,0.1,-0.107,0.039,-0.092,-0.111,0.014,0.101,-0.532,0.055,-0.035,-0.487,0.229,0.13,-0.661,-0.381,0.045,-0.914,0.08,0.102,-0.785,-0.412,0.04,-0.972,0.201,0.978],[0.0,0.0,0.0,-0.005,0.225,0.06,-0.008,0.422,0.041,0.184,0.297,0.071,-0.203,0.263,0.003,0.232,0.027,-0.026,-0.183,-0.02,-0.116,0.158,-0.011,0.163,-0.148,-0.062,0.082,0.094,-0.113,0.039,-0.098,-0.105,0.013,0.112,-0.534,0.097,-0.028,-0.488,0.212,0.132,-0.65,-0.342,0.055,-0.901,0.03,0.111,-0.777,-0.366,0.045,-0.963,0.149,0.966],[0.0,0.0,0.0,-0.005,0.224,0.061,-0.01,0.421,0.041,0.183,0.297,0.069,-0.205,0.263,0.007,0.229,0.031,-0.038,-0.188,-0.025,-0.099,0.161,-0.018,0.151,-0.146,-0.06,0.099,0.092,-0.115,0.036,-0.099,-0.104,0.015,0.12,-0.528,0.133,-0.023,-0.495,0.193,0.132,-0.645,-0.307,0.06,-0.894,-0.018,0.12,-0.775,-0.322,0.044,-0.957,0.1,0.958],[0.0,0.0,0.0,-0.004,0.224,0.062,-0.008,0.421,0.043,0.185,0.297,0.067,-0.204,0.262,0.013,0.228,0.036,-0.053,-0.191,-0.03,-0.081,0.166,-0.024,0.136,-0.143,-0.056,0.117,0.092,-0.114,0.037,-0.099,-0.104,0.013,0.128,-0.516,0.171,-0.02,-0.504,0.172,0.131,-0.648,-0.265,0.061,-0.889,-0.063,0.126,-0.779,-0.27,0.043,-0.954,0.053,0.954],[0.0,0.0,0.0,-0.003,0.224,0.063,-0.008,0.42,0.042,0.186,0.297,0.063,-0.205,0.263,0.02,0.227,0.041,-0.068,-0.193,-0.033,-0.065,0.17,-0.025,0.119,-0.14,-0.048,0.133,0.094,-0.114,0.034,-0.098,-0.105,0.015,0.133,-0.501,0.206,-0.017,-0.514,0.146,0.13,-0.659,-0.22,0.06,-0.885,-0.111,0.129,-0.79,-0.212,0.043,-0.951,0.005,0.953],[0.0,0.0,0.0,-0.003,0.224,0.064,-0.008,0.42,0.042,0.186,0.297,0.058,-0.205,0.263,0.025,0.226,0.047,-0.085,-0.197,-0.035,-0.051,0.172,-0.024,0.102,-0.136,-0.04,0.145,0.092,-0.115,0.034,-0.099,-0.104,0.013,0.135,-0.486,0.237,-0.018,-0.521,0.114,0.126,-0.676,-0.176,0.059,-0.879,-0.163,0.129,-0.805,-0.149,0.044,-0.949,-0.049,0.954]]},"shot":{"fps":60,"loop":false,"frames":[[0.0,0.0,0.0,-0.007,0.228,0.042,-0.007,0.428,0.033,0.169,0.309,0.068,-0.176,0.295,-0.013,0.06,0.142,0.279,-0.316,0.112,0.195,-0.077,0.267,0.359,-0.295,0.265,0.286,0.099,-0.103,0.05,-0.09,-0.103,0.048,0.052,-0.476,0.208,-0.107,-0.476,0.241,0.004,-0.92,0.067,-0.161,-0.903,0.063,-0.013,-0.955,0.179,-0.161,-0.949,0.182,0.969],[0.0,0.0,0.0,-0.003,0.229,0.037,-0.004,0.429,0.028,0.173,0.31,0.059,-0.174,0.295,-0.014,0.062,0.149,0.274,-0.316,0.119,0.199,-0.075,0.275,0.353,-0.292,0.273,0.288,0.1,-0.102,0.048,-0.089,-0.103,0.05,0.056,-0.476,0.206,-0.103,-0.476,0.243,0.007,-0.919,0.062,-0.164,-0.905,0.074,-0.008,-0.954,0.174,-0.158,-0.949,0.193,0.968],[0.0,0.0,0.0,-0.002,0.229,0.035,-0.0,0.429,0.025,0.173,0.312,0.058,-0.173,0.294,-0.017,0.061,0.154,0.274,-0.317,0.126,0.201,-0.075,0.282,0.351,-0.291,0.281,0.288,0.102,-0.102,0.047,-0.088,-0.104,0.051,0.059,-0.476,0.204,-0.1,-0.475,0.246,0.009,-0.917,0.056,-0.164,-0.906,0.082,-0.006,-0.951,0.169,-0.156,-0.949,0.201,0.966],[0.0,0.0,0.0,-0.001,0.229,0.035,0.001,0.429,0.023,0.175,0.311,0.056,-0.172,0.295,-0.017,0.062,0.158,0.276,-0.319,0.136,0.206,-0.073,0.289,0.35,-0.289,0.292,0.291,0.102,-0.102,0.047,-0.088,-0.103,0.053,0.062,-0.476,0.205,-0.096,-0.475,0.248,0.013,-0.915,0.051,-0.163,-0.906,0.086,-0.001,-0.949,0.164,-0.153,-0.95,0.205,0.964],[0.0,0.0,0.0,-0.001,0.229,0.034,0.003,0.429,0.02,0.175,0.311,0.054,-0.172,0.295,-0.017,0.06,0.165,0.278,-0.322,0.146,0.21,-0.073,0.3,0.349,-0.288,0.302,0.291,0.102,-0.102,0.046,-0.087,-0.103,0.055,0.066,-0.475,0.206,-0.094,-0.475,0.249,0.016,-0.913,0.046,-0.161,-0.906,0.086,0.002,-0.946,0.159,-0.151,-0.95,0.205,0.961],[0.0,0.0,0.0,-0.001,0.229,0.033,0.004,0.429,0.018,0.176,0.309,0.051,-0.172,0.296,-0.018,0.06,0.172,0.279,-0.324,0.157,0.214,-0.071,0.308,0.35,-0.285,0.315,0.29,0.103,-0.101,0.045,-0.086,-0.103,0.056,0.07,-0.475,0.206,-0.091,-0.475,0.249,0.018,-0.91,0.042,-0.156,-0.904,0.079,0.005,-0.943,0.155,-0.149,-0.95,0.198,0.959],[0.0,0.0,0.0,-0.0,0.229,0.032,0.004,0.429,0.016,0.177,0.309,0.049,-0.171,0.296,-0.018,0.061,0.181,0.282,-0.326,0.169,0.219,-0.069,0.32,0.35,-0.281,0.327,0.29,0.104,-0.101,0.044,-0.085,-0.103,0.057,0.074,-0.473,0.207,-0.09,-0.475,0.251,0.021,-0.906,0.038,-0.152,-0.901,0.073,0.008,-0.94,0.152,-0.146,-0.947,0.192,0.955],[0.0,0.0,0.0,-0.0,0.229,0.032,0.005,0.429,0.015,0.177,0.309,0.046,-0.172,0.296,-0.017,0.061,0.19,0.284,-0.329,0.18,0.224,-0.067,0.332,0.349,-0.279,0.34,0.29,0.103,-0.101,0.044,-0.086,-0.102,0.058,0.077,-0.473,0.209,-0.087,-0.475,0.251,0.025,-0.904,0.033,-0.146,-0.898,0.066,0.012,-0.937,0.147,-0.14,-0.944,0.185,0.952],[0.0,0.0,0.0,0.0,0.23,0.03,0.006,0.429,0.014,0.178,0.309,0.043,-0.171,0.296,-0.018,0.061,0.198,0.285,-0.329,0.191,0.227,-0.064,0.344,0.348,-0.276,0.352,0.288,0.104,-0.101,0.044,-0.085,-0.102,0.059,0.081,-0.473,0.21,-0.084,-0.475,0.252,0.028,-0.9,0.027,-0.143,-0.895,0.06,0.014,-0.934,0.14,-0.137,-0.941,0.178,0.949],[0.0,0.0,0.0,0.002,0.23,0.029,0.005,0.429,0.011,0.179,0.31,0.042,-0.17,0.296,-0.02,0.063,0.209,0.288,-0.33,0.205,0.229,-0.061,0.358,0.348,-0.271,0.365,0.284,0.104,-0.101,0.044,-0.085,-0.102,0.06,0.085,-0.472,0.212,-0.081,-0.474,0.254,0.031,-0.896,0.023,-0.14,-0.891,0.055,0.017,-0.93,0.136,-0.135,-0.938,0.173,0.944],[0.0,0.0,0.0,0.002,0.23,0.028,0.005,0.429,0.007,0.18,0.311,0.039,-0.17,0.296,-0.019,0.064,0.218,0.289,-0.331,0.217,0.234,-0.056,0.37,0.345,-0.268,0.378,0.284,0.104,-0.101,0.044,-0.085,-0.102,0.06,0.086,-0.471,0.215,-0.078,-0.471,0.259,0.034,-0.892,0.018,-0.137,-0.885,0.054,0.02,-0.927,0.132,-0.131,-0.932,0.172,0.941],[0.0,0.0,0.0,0.003,0.23,0.026,0.004,0.429,0.005,0.181,0.31,0.035,-0.169,0.297,-0.021,0.066,0.226,0.288,-0.33,0.228,0.236,-0.052,0.382,0.342,-0.265,0.389,0.283,0.106,-0.098,0.045,-0.083,-0.103,0.06,0.088,-0.468,0.216,-0.077,-0.471,0.262,0.034,-0.887,0.015,-0.133,-0.88,0.048,0.022,-0.922,0.128,-0.129,-0.928,0.166,0.934],[0.0,0.0,0.0,0.005,0.23,0.023,0.01,0.43,0.004,0.183,0.31,0.032,-0.167,0.297,-0.025,0.069,0.236,0.288,-0.33,0.242,0.234,-0.045,0.396,0.338,-0.262,0.403,0.276,0.109,-0.094,0.045,-0.079,-0.104,0.063,0.091,-0.465,0.216,-0.075,-0.472,0.266,0.035,-0.88,0.007,-0.13,-0.876,0.04,0.025,-0.915,0.12,-0.127,-0.923,0.158,0.928],[0.0,0.0,0.0,0.004,0.23,0.023,0.013,0.429,0.002,0.183,0.309,0.031,-0.168,0.297,-0.023,0.07,0.245,0.291,-0.331,0.255,0.237,-0.04,0.408,0.335,-0.262,0.416,0.276,0.109,-0.094,0.046,-0.08,-0.104,0.063,0.093,-0.463,0.22,-0.074,-0.47,0.269,0.037,-0.874,0.004,-0.126,-0.87,0.036,0.028,-0.91,0.117,-0.125,-0.918,0.154,0.922],[0.0,0.0,0.0,0.005,0.23,0.022,0.013,0.429,0.001,0.184,0.309,0.029,-0.167,0.297,-0.024,0.072,0.253,0.291,-0.332,0.266,0.237,-0.035,0.42,0.332,-0.261,0.427,0.273,0.108,-0.095,0.047,-0.08,-0.103,0.064,0.094,-0.462,0.225,-0.072,-0.468,0.271,0.038,-0.868,-0.0,-0.122,-0.864,0.03,0.03,-0.905,0.113,-0.121,-0.912,0.148,0.917],[0.0,0.0,0.0,0.005,0.231,0.022,0.014,0.429,-0.001,0.184,0.308,0.027,-0.167,0.298,-0.025,0.073,0.26,0.291,-0.333,0.277,0.237,-0.029,0.43,0.327,-0.261,0.438,0.27,0.108,-0.095,0.048,-0.081,-0.102,0.064,0.095,-0.46,0.23,-0.072,-0.465,0.276,0.04,-0.861,-0.005,-0.117,-0.857,0.029,0.031,-0.899,0.107,-0.116,-0.907,0.146,0.91],[0.0,0.0,0.0,0.007,0.231,0.019,0.015,0.429,-0.003,0.186,0.308,0.023,-0.165,0.298,-0.025,0.077,0.268,0.289,-0.334,0.287,0.236,-0.022,0.441,0.322,-0.26,0.448,0.267,0.106,-0.096,0.049,-0.082,-0.101,0.065,0.097,-0.459,0.234,-0.07,-0.462,0.278,0.043,-0.855,-0.01,-0.112,-0.849,0.023,0.034,-0.894,0.102,-0.112,-0.9,0.14,0.903],[0.0,0.0,0.0,0.007,0.231,0.019,0.016,0.43,-0.003,0.187,0.307,0.022,-0.165,0.299,-0.026,0.078,0.273,0.289,-0.334,0.297,0.234,-0.018,0.449,0.317,-0.258,0.457,0.263,0.106,-0.096,0.049,-0.083,-0.1,0.065,0.099,-0.457,0.239,-0.07,-0.46,0.281,0.045,-0.847,-0.014,-0.108,-0.842,0.018,0.036,-0.887,0.097,-0.11,-0.894,0.134,0.896],[0.0,0.0,0.0,0.007,0.231,0.019,0.016,0.43,-0.001,0.188,0.304,0.017,-0.164,0.301,-0.025,0.081,0.277,0.286,-0.335,0.306,0.235,-0.012,0.455,0.31,-0.257,0.466,0.262,0.105,-0.097,0.05,-0.083,-0.099,0.066,0.102,-0.455,0.244,-0.069,-0.457,0.284,0.047,-0.839,-0.018,-0.105,-0.835,0.014,0.039,-0.88,0.094,-0.106,-0.886,0.131,0.889],[0.0,0.0,0.0,0.005,0.231,0.021,0.017,0.429,-0.002,0.187,0.303,0.018,-0.166,0.302,-0.023,0.081,0.281,0.287,-0.338,0.313,0.235,-0.01,0.46,0.307,-0.258,0.472,0.261,0.107,-0.096,0.049,-0.082,-0.1,0.066,0.104,-0.452,0.247,-0.068,-0.456,0.288,0.047,-0.83,-0.023,-0.103,-0.829,0.012,0.04,-0.873,0.088,-0.104,-0.881,0.128,0.883],[0.0,0.0,0.0,0.008,0.231,0.019,0.021,0.429,-0.007,0.191,0.302,0.013,-0.163,0.302,-0.025,0.086,0.283,0.283,-0.336,0.32,0.232,-0.004,0.464,0.299,-0.253,0.478,0.255,0.098,-0.102,0.054,-0.091,-0.091,0.067,0.109,-0.455,0.259,-0.065,-0.448,0.288,0.051,-0.823,-0.025,-0.093,-0.817,0.006,0.05,-0.868,0.086,-0.096,-0.87,0.121,0.875],[0.0,0.0,0.0,0.01,0.231,0.018,0.023,0.429,-0.011,0.192,0.302,0.012,-0.161,0.302,-0.026,0.089,0.287,0.284,-0.336,0.327,0.23,-0.001,0.468,0.295,-0.25,0.483,0.251,0.095,-0.103,0.057,-0.094,-0.088,0.067,0.115,-0.453,0.266,-0.062,-0.443,0.289,0.054,-0.812,-0.028,-0.087,-0.809,0.002,0.054,-0.859,0.081,-0.092,-0.864,0.117,0.868],[0.0,0.0,0.0,0.011,0.231,0.017,0.024,0.429,-0.011,0.193,0.301,0.01,-0.16,0.303,-0.026,0.092,0.291,0.282,-0.336,0.332,0.228,0.001,0.471,0.289,-0.248,0.487,0.248,0.095,-0.103,0.057,-0.093,-0.088,0.068,0.12,-0.451,0.269,-0.06,-0.442,0.292,0.057,-0.803,-0.032,-0.084,-0.801,-0.002,0.056,-0.851,0.076,-0.089,-0.857,0.112,0.862],[0.0,0.0,0.0,0.012,0.231,0.017,0.026,0.428,-0.014,0.194,0.3,0.009,-0.159,0.303,-0.026,0.096,0.294,0.282,-0.337,0.336,0.227,0.004,0.473,0.286,-0.246,0.49,0.246,0.095,-0.103,0.057,-0.093,-0.088,0.068,0.125,-0.447,0.274,-0.057,-0.439,0.296,0.061,-0.794,-0.034,-0.081,-0.793,-0.005,0.059,-0.844,0.074,-0.085,-0.851,0.109,0.855],[0.0,0.0,0.0,0.012,0.231,0.016,0.029,0.428,-0.017,0.194,0.301,0.01,-0.159,0.303,-0.028,0.098,0.296,0.284,-0.337,0.339,0.224,0.005,0.476,0.285,-0.245,0.492,0.243,0.096,-0.103,0.057,-0.093,-0.088,0.069,0.13,-0.444,0.277,-0.056,-0.436,0.3,0.066,-0.786,-0.036,-0.077,-0.784,-0.009,0.062,-0.838,0.071,-0.083,-0.844,0.104,0.849],[0.0,0.0,0.0,0.013,0.231,0.015,0.03,0.428,-0.018,0.196,0.299,0.006,-0.157,0.304,-0.027,0.102,0.298,0.281,-0.336,0.342,0.224,0.009,0.477,0.28,-0.243,0.494,0.242,0.096,-0.103,0.057,-0.093,-0.087,0.07,0.137,-0.441,0.281,-0.054,-0.433,0.304,0.071,-0.778,-0.037,-0.073,-0.776,-0.01,0.066,-0.832,0.069,-0.081,-0.838,0.101,0.844],[0.0,0.0,0.0,0.014,0.231,0.014,0.032,0.428,-0.019,0.197,0.298,0.004,-0.156,0.305,-0.028,0.106,0.3,0.279,-0.336,0.345,0.223,0.011,0.479,0.276,-0.241,0.496,0.241,0.096,-0.102,0.057,-0.093,-0.087,0.07,0.142,-0.439,0.283,-0.051,-0.431,0.308,0.076,-0.772,-0.039,-0.071,-0.77,-0.009,0.071,-0.827,0.066,-0.078,-0.835,0.1,0.841],[0.0,0.0,0.0,0.015,0.231,0.014,0.033,0.428,-0.019,0.198,0.297,0.002,-0.156,0.305,-0.026,0.11,0.302,0.279,-0.336,0.346,0.223,0.013,0.48,0.275,-0.24,0.497,0.242,0.095,-0.102,0.059,-0.094,-0.087,0.069,0.147,-0.437,0.286,-0.05,-0.428,0.31,0.08,-0.767,-0.039,-0.068,-0.765,-0.01,0.075,-0.822,0.067,-0.075,-0.831,0.098,0.837],[0.0,0.0,0.0,0.015,0.231,0.012,0.034,0.428,-0.021,0.199,0.297,-0.0,-0.155,0.306,-0.028,0.113,0.304,0.277,-0.335,0.347,0.222,0.016,0.481,0.273,-0.238,0.497,0.24,0.096,-0.102,0.058,-0.092,-0.087,0.071,0.153,-0.436,0.284,-0.047,-0.429,0.31,0.085,-0.764,-0.043,-0.065,-0.761,-0.016,0.077,-0.82,0.062,-0.07,-0.829,0.092,0.835],[0.0,0.0,0.0,0.017,0.231,0.009,0.034,0.428,-0.021,0.202,0.293,-0.007,-0.152,0.308,-0.03,0.119,0.303,0.271,-0.333,0.35,0.219,0.02,0.479,0.267,-0.234,0.499,0.237,0.096,-0.102,0.058,-0.093,-0.086,0.071,0.157,-0.437,0.282,-0.044,-0.429,0.308,0.087,-0.763,-0.047,-0.061,-0.759,-0.02,0.079,-0.819,0.057,-0.068,-0.827,0.088,0.834],[0.0,0.0,0.0,0.017,0.231,0.009,0.036,0.427,-0.025,0.201,0.295,-0.007,-0.154,0.307,-0.028,0.12,0.308,0.272,-0.334,0.348,0.222,0.019,0.483,0.268,-0.235,0.497,0.24,0.095,-0.102,0.058,-0.093,-0.086,0.071,0.161,-0.439,0.279,-0.041,-0.43,0.306,0.09,-0.763,-0.051,-0.055,-0.758,-0.025,0.081,-0.82,0.053,-0.065,-0.828,0.081,0.835],[0.0,0.0,0.0,0.016,0.231,0.008,0.035,0.428,-0.023,0.201,0.294,-0.01,-0.154,0.307,-0.029,0.122,0.308,0.27,-0.334,0.349,0.22,0.019,0.482,0.266,-0.235,0.498,0.239,0.096,-0.102,0.057,-0.092,-0.086,0.072,0.162,-0.442,0.273,-0.039,-0.433,0.303,0.091,-0.768,-0.054,-0.052,-0.76,-0.028,0.083,-0.824,0.05,-0.061,-0.831,0.077,0.839],[0.0,0.0,0.0,0.018,0.231,0.007,0.035,0.428,-0.024,0.202,0.293,-0.013,-0.153,0.308,-0.029,0.125,0.309,0.267,-0.333,0.35,0.22,0.021,0.482,0.264,-0.235,0.499,0.24,0.099,-0.101,0.054,-0.089,-0.088,0.073,0.163,-0.444,0.265,-0.034,-0.437,0.3,0.093,-0.776,-0.057,-0.05,-0.766,-0.029,0.086,-0.832,0.048,-0.057,-0.838,0.076,0.846],[0.0,0.0,0.0,0.018,0.231,0.006,0.035,0.428,-0.026,0.202,0.293,-0.016,-0.152,0.308,-0.03,0.128,0.31,0.264,-0.332,0.349,0.221,0.023,0.483,0.263,-0.234,0.499,0.241,0.107,-0.097,0.046,-0.081,-0.096,0.074,0.159,-0.445,0.251,-0.032,-0.449,0.296,0.092,-0.785,-0.063,-0.051,-0.778,-0.032,0.084,-0.841,0.042,-0.056,-0.85,0.073,0.855],[0.0,0.0,0.0,0.019,0.231,0.004,0.038,0.428,-0.028,0.203,0.292,-0.02,-0.151,0.308,-0.029,0.129,0.311,0.26,-0.33,0.348,0.221,0.023,0.483,0.261,-0.234,0.498,0.243,0.107,-0.098,0.044,-0.08,-0.095,0.076,0.161,-0.451,0.241,-0.028,-0.454,0.286,0.096,-0.798,-0.066,-0.048,-0.785,-0.04,0.087,-0.854,0.038,-0.055,-0.858,0.064,0.866],[0.0,0.0,0.0,0.019,0.231,0.004,0.038,0.427,-0.03,0.202,0.293,-0.023,-0.152,0.308,-0.028,0.129,0.312,0.257,-0.332,0.347,0.223,0.021,0.482,0.261,-0.235,0.497,0.246,0.108,-0.098,0.039,-0.077,-0.097,0.076,0.161,-0.457,0.227,-0.026,-0.462,0.276,0.097,-0.813,-0.07,-0.047,-0.8,-0.043,0.087,-0.869,0.034,-0.053,-0.874,0.06,0.881],[0.0,0.0,0.0,0.02,0.231,0.002,0.038,0.427,-0.032,0.203,0.293,-0.029,-0.152,0.308,-0.026,0.13,0.311,0.251,-0.331,0.344,0.226,0.02,0.48,0.257,-0.236,0.495,0.251,0.109,-0.099,0.036,-0.076,-0.097,0.077,0.161,-0.464,0.21,-0.024,-0.47,0.263,0.1,-0.83,-0.074,-0.045,-0.817,-0.047,0.088,-0.888,0.029,-0.05,-0.891,0.056,0.899],[0.0,0.0,0.0,0.021,0.231,-0.001,0.038,0.428,-0.034,0.204,0.291,-0.035,-0.151,0.308,-0.028,0.132,0.308,0.245,-0.329,0.341,0.224,0.02,0.476,0.255,-0.237,0.493,0.252,0.11,-0.1,0.031,-0.074,-0.097,0.079,0.161,-0.471,0.191,-0.021,-0.479,0.246,0.104,-0.849,-0.079,-0.044,-0.834,-0.053,0.09,-0.909,0.023,-0.047,-0.911,0.049,0.922],[0.0,0.0,0.0,0.02,0.231,-0.001,0.036,0.428,-0.036,0.201,0.292,-0.041,-0.153,0.308,-0.024,0.131,0.307,0.24,-0.329,0.338,0.23,0.017,0.473,0.254,-0.243,0.492,0.264,0.111,-0.1,0.025,-0.071,-0.099,0.079,0.159,-0.477,0.172,-0.021,-0.488,0.23,0.108,-0.868,-0.081,-0.048,-0.855,-0.055,0.092,-0.936,0.015,-0.046,-0.935,0.045,0.948],[0.0,0.0,0.0,0.022,0.231,-0.004,0.038,0.427,-0.039,0.203,0.293,-0.046,-0.151,0.306,-0.023,0.133,0.307,0.236,-0.325,0.334,0.234,0.017,0.471,0.254,-0.247,0.49,0.276,0.106,-0.105,0.026,-0.075,-0.094,0.082,0.16,-0.487,0.16,-0.015,-0.489,0.211,0.12,-0.887,-0.08,-0.046,-0.87,-0.054,0.104,-0.963,0.01,-0.041,-0.955,0.041,0.976],[0.0,0.0,0.0,0.022,0.231,-0.003,0.038,0.427,-0.041,0.202,0.294,-0.049,-0.152,0.306,-0.019,0.134,0.305,0.234,-0.321,0.331,0.24,0.016,0.467,0.257,-0.256,0.489,0.295,0.103,-0.108,0.024,-0.076,-0.091,0.084,0.159,-0.492,0.149,-0.013,-0.491,0.195,0.13,-0.904,-0.072,-0.049,-0.887,-0.047,0.115,-0.99,0.009,-0.04,-0.979,0.04,1.006],[0.0,0.0,0.0,0.021,0.231,-0.004,0.036,0.427,-0.045,0.2,0.295,-0.052,-0.153,0.305,-0.018,0.135,0.304,0.231,-0.315,0.331,0.246,0.014,0.463,0.259,-0.267,0.489,0.317,0.107,-0.106,0.017,-0.07,-0.096,0.084,0.156,-0.494,0.132,-0.012,-0.5,0.183,0.136,-0.92,-0.061,-0.053,-0.907,-0.038,0.127,-1.016,0.009,-0.044,-1.008,0.04,1.037],[0.0,0.0,0.0,0.022,0.231,-0.007,0.037,0.427,-0.044,0.199,0.294,-0.061,-0.153,0.306,-0.015,0.137,0.304,0.223,-0.304,0.338,0.254,0.013,0.46,0.256,-0.277,0.492,0.342,0.106,-0.107,0.015,-0.07,-0.096,0.083,0.154,-0.498,0.12,-0.01,-0.502,0.171,0.145,-0.936,-0.044,-0.058,-0.922,-0.024,0.147,-1.04,0.014,-0.054,-1.027,0.049,1.067],[0.0,0.0,0.0,0.018,0.231,-0.006,0.034,0.428,-0.041,0.194,0.295,-0.063,-0.158,0.306,-0.011,0.135,0.306,0.222,-0.296,0.353,0.262,0.01,0.46,0.259,-0.291,0.498,0.368,0.108,-0.105,0.011,-0.067,-0.099,0.082,0.153,-0.498,0.111,-0.015,-0.508,0.163,0.145,-0.945,-0.03,-0.064,-0.938,-0.008,0.152,-1.049,0.027,-0.068,-1.044,0.062,1.094],[0.0,0.0,0.0,0.017,0.231,-0.008,0.031,0.427,-0.045,0.191,0.296,-0.069,-0.159,0.305,-0.008,0.135,0.309,0.216,-0.282,0.378,0.267,0.009,0.462,0.257,-0.299,0.507,0.391,0.107,-0.107,0.011,-0.069,-0.097,0.084,0.153,-0.5,0.109,-0.017,-0.508,0.155,0.145,-0.949,-0.026,-0.067,-0.944,0.002,0.158,-1.05,0.036,-0.073,-1.05,0.073,1.119],[0.0,0.0,0.0,0.014,0.232,-0.005,0.027,0.428,-0.043,0.187,0.298,-0.069,-0.162,0.304,-0.002,0.132,0.315,0.216,-0.272,0.398,0.273,0.007,0.468,0.26,-0.303,0.514,0.407,0.107,-0.107,0.009,-0.067,-0.098,0.083,0.153,-0.5,0.107,-0.018,-0.51,0.152,0.136,-0.949,-0.026,-0.072,-0.95,0.011,0.16,-1.043,0.043,-0.074,-1.052,0.087,1.14],[0.0,0.0,0.0,0.012,0.232,-0.002,0.025,0.428,-0.039,0.182,0.3,-0.069,-0.164,0.303,0.007,0.131,0.319,0.216,-0.26,0.406,0.284,0.006,0.471,0.262,-0.302,0.515,0.42,0.107,-0.106,0.006,-0.066,-0.099,0.084,0.154,-0.499,0.106,-0.017,-0.511,0.152,0.127,-0.947,-0.027,-0.075,-0.951,0.014,0.16,-1.036,0.044,-0.067,-1.053,0.091,1.158],[0.0,0.0,0.0,0.013,0.232,-0.001,0.023,0.428,-0.035,0.181,0.297,-0.076,-0.162,0.305,0.016,0.134,0.32,0.21,-0.247,0.414,0.294,0.009,0.472,0.257,-0.298,0.517,0.431,0.107,-0.107,0.005,-0.064,-0.098,0.086,0.158,-0.498,0.108,-0.013,-0.51,0.149,0.12,-0.945,-0.028,-0.074,-0.95,0.011,0.159,-1.031,0.044,-0.059,-1.049,0.09,1.173],[0.0,0.0,0.0,0.014,0.232,0.0,0.023,0.428,-0.034,0.18,0.299,-0.079,-0.16,0.304,0.024,0.139,0.324,0.208,-0.247,0.404,0.305,0.013,0.474,0.256,-0.295,0.508,0.443,0.107,-0.107,0.003,-0.062,-0.097,0.089,0.164,-0.497,0.108,-0.009,-0.51,0.146,0.117,-0.941,-0.034,-0.071,-0.95,0.008,0.162,-1.026,0.038,-0.052,-1.045,0.091,1.186],[0.0,0.0,0.0,0.017,0.232,0.0,0.022,0.428,-0.029,0.183,0.297,-0.079,-0.157,0.305,0.023,0.148,0.325,0.208,-0.246,0.395,0.307,0.021,0.474,0.257,-0.288,0.499,0.447,0.106,-0.108,0.0,-0.06,-0.097,0.091,0.169,-0.497,0.105,-0.003,-0.509,0.147,0.114,-0.94,-0.037,-0.071,-0.949,0.011,0.159,-1.025,0.033,-0.05,-1.039,0.098,1.195],[0.0,0.0,0.0,0.016,0.232,0.001,0.025,0.428,-0.028,0.18,0.3,-0.08,-0.158,0.304,0.028,0.154,0.33,0.208,-0.248,0.387,0.313,0.025,0.478,0.255,-0.282,0.491,0.455,0.11,-0.103,-0.009,-0.052,-0.103,0.088,0.171,-0.492,0.097,0.002,-0.515,0.148,0.106,-0.934,-0.042,-0.069,-0.953,0.009,0.152,-1.022,0.024,-0.045,-1.046,0.093,1.204],[0.0,0.0,0.0,0.017,0.231,-0.001,0.027,0.428,-0.03,0.181,0.302,-0.081,-0.158,0.302,0.025,0.157,0.334,0.207,-0.248,0.378,0.312,0.028,0.483,0.252,-0.276,0.482,0.456,0.105,-0.109,-0.005,-0.057,-0.096,0.093,0.177,-0.497,0.097,0.007,-0.508,0.145,0.107,-0.937,-0.045,-0.064,-0.946,0.005,0.153,-1.028,0.016,-0.038,-1.04,0.087,1.209],[0.0,0.0,0.0,0.017,0.231,-0.001,0.025,0.428,-0.029,0.18,0.304,-0.081,-0.159,0.301,0.027,0.163,0.338,0.207,-0.243,0.373,0.317,0.034,0.486,0.255,-0.27,0.473,0.463,0.104,-0.11,-0.005,-0.056,-0.095,0.095,0.178,-0.498,0.095,0.011,-0.506,0.146,0.102,-0.938,-0.046,-0.064,-0.944,0.007,0.148,-1.032,0.011,-0.036,-1.039,0.088,1.21],[0.0,0.0,0.0,0.013,0.232,0.001,0.023,0.428,-0.026,0.176,0.304,-0.081,-0.161,0.301,0.031,0.165,0.34,0.207,-0.241,0.369,0.323,0.037,0.487,0.258,-0.267,0.468,0.471,0.107,-0.106,-0.012,-0.051,-0.101,0.091,0.175,-0.496,0.085,0.014,-0.511,0.151,0.095,-0.936,-0.051,-0.066,-0.948,0.012,0.142,-1.031,0.003,-0.037,-1.046,0.089,1.21],[0.0,0.0,0.0,0.011,0.232,0.002,0.02,0.429,-0.023,0.173,0.304,-0.081,-0.163,0.301,0.035,0.168,0.341,0.207,-0.239,0.366,0.329,0.041,0.488,0.261,-0.263,0.465,0.477,0.109,-0.104,-0.015,-0.049,-0.102,0.091,0.173,-0.496,0.078,0.018,-0.512,0.154,0.088,-0.937,-0.053,-0.066,-0.948,0.014,0.134,-1.033,0.0,-0.035,-1.047,0.087,1.206],[0.0,0.0,0.0,0.011,0.232,0.001,0.02,0.429,-0.023,0.17,0.303,-0.087,-0.162,0.302,0.038,0.17,0.341,0.201,-0.234,0.367,0.333,0.044,0.489,0.257,-0.257,0.466,0.481,0.108,-0.104,-0.016,-0.048,-0.102,0.092,0.172,-0.498,0.072,0.025,-0.511,0.152,0.085,-0.939,-0.057,-0.064,-0.947,0.014,0.132,-1.035,-0.004,-0.032,-1.047,0.084,1.199],[0.0,0.0,0.0,0.008,0.232,0.004,0.018,0.429,-0.02,0.165,0.304,-0.088,-0.164,0.301,0.045,0.171,0.343,0.2,-0.233,0.368,0.34,0.047,0.492,0.258,-0.255,0.467,0.489,0.111,-0.101,-0.021,-0.043,-0.105,0.09,0.169,-0.495,0.065,0.027,-0.515,0.152,0.078,-0.937,-0.06,-0.065,-0.951,0.017,0.123,-1.033,-0.006,-0.03,-1.053,0.084,1.19],[0.0,0.0,0.0,0.009,0.232,0.002,0.018,0.428,-0.021,0.164,0.304,-0.092,-0.163,0.301,0.046,0.174,0.343,0.195,-0.229,0.37,0.341,0.052,0.493,0.255,-0.249,0.469,0.49,0.11,-0.102,-0.021,-0.043,-0.104,0.092,0.168,-0.498,0.059,0.033,-0.513,0.149,0.077,-0.94,-0.065,-0.062,-0.949,0.016,0.124,-1.035,-0.011,-0.026,-1.053,0.081,1.179],[0.0,0.0,0.0,0.006,0.232,0.002,0.015,0.428,-0.021,0.161,0.304,-0.093,-0.165,0.302,0.049,0.179,0.345,0.194,-0.227,0.371,0.345,0.057,0.494,0.256,-0.244,0.471,0.493,0.11,-0.101,-0.024,-0.04,-0.105,0.092,0.166,-0.498,0.053,0.036,-0.514,0.148,0.073,-0.941,-0.068,-0.061,-0.95,0.017,0.119,-1.038,-0.017,-0.025,-1.055,0.08,1.165],[0.0,0.0,0.0,0.005,0.232,0.002,0.014,0.428,-0.021,0.156,0.305,-0.098,-0.165,0.301,0.053,0.18,0.346,0.188,-0.223,0.371,0.35,0.059,0.494,0.253,-0.24,0.471,0.498,0.11,-0.1,-0.026,-0.038,-0.106,0.092,0.163,-0.498,0.046,0.041,-0.515,0.145,0.069,-0.941,-0.072,-0.06,-0.95,0.014,0.114,-1.039,-0.022,-0.026,-1.056,0.077,1.147],[0.0,0.0,0.0,0.003,0.232,0.002,0.012,0.428,-0.02,0.152,0.305,-0.1,-0.166,0.301,0.056,0.184,0.346,0.186,-0.221,0.373,0.353,0.064,0.495,0.253,-0.235,0.475,0.5,0.11,-0.1,-0.028,-0.036,-0.107,0.092,0.161,-0.499,0.041,0.044,-0.516,0.143,0.066,-0.941,-0.078,-0.059,-0.95,0.011,0.112,-1.04,-0.03,-0.028,-1.056,0.075,1.127],[0.0,0.0,0.0,0.002,0.232,0.002,0.011,0.428,-0.02,0.15,0.304,-0.102,-0.167,0.302,0.058,0.191,0.347,0.182,-0.219,0.374,0.356,0.072,0.494,0.253,-0.231,0.478,0.502,0.11,-0.099,-0.03,-0.034,-0.107,0.092,0.159,-0.499,0.036,0.048,-0.516,0.138,0.063,-0.941,-0.082,-0.058,-0.95,0.007,0.108,-1.041,-0.036,-0.027,-1.056,0.068,1.105],[0.0,0.0,0.0,0.001,0.232,0.001,0.01,0.428,-0.02,0.148,0.304,-0.104,-0.167,0.301,0.059,0.198,0.347,0.179,-0.217,0.374,0.356,0.08,0.494,0.252,-0.227,0.479,0.502,0.11,-0.099,-0.032,-0.032,-0.107,0.093,0.159,-0.499,0.032,0.052,-0.516,0.136,0.06,-0.939,-0.091,-0.063,-0.944,-0.006,0.106,-1.037,-0.041,-0.021,-1.044,0.061,1.08],[0.0,0.0,0.0,0.001,0.232,0.001,0.011,0.428,-0.019,0.146,0.304,-0.108,-0.166,0.302,0.062,0.206,0.347,0.173,-0.221,0.374,0.359,0.089,0.493,0.249,-0.223,0.481,0.503,0.11,-0.098,-0.034,-0.03,-0.107,0.093,0.159,-0.498,0.026,0.056,-0.516,0.136,0.045,-0.932,-0.108,-0.075,-0.932,-0.027,0.093,-1.018,-0.041,-0.022,-1.023,0.046,1.051],[0.0,0.0,0.0,0.001,0.232,0.003,0.012,0.427,-0.016,0.144,0.303,-0.109,-0.164,0.302,0.066,0.213,0.344,0.17,-0.21,0.372,0.365,0.098,0.489,0.25,-0.213,0.477,0.511,0.111,-0.097,-0.035,-0.028,-0.108,0.094,0.163,-0.497,0.023,0.062,-0.516,0.135,0.031,-0.923,-0.121,-0.086,-0.923,-0.036,0.087,-0.997,-0.047,-0.023,-1.0,0.044,1.024],[0.0,0.0,0.0,0.002,0.232,0.006,0.014,0.427,-0.012,0.143,0.303,-0.109,-0.162,0.301,0.073,0.222,0.337,0.169,-0.2,0.366,0.374,0.11,0.483,0.253,-0.203,0.47,0.521,0.111,-0.096,-0.036,-0.025,-0.107,0.095,0.168,-0.496,0.021,0.068,-0.514,0.138,0.027,-0.918,-0.126,-0.086,-0.916,-0.039,0.089,-0.98,-0.045,-0.019,-0.986,0.042,1.002],[0.0,0.0,0.0,0.003,0.232,0.008,0.014,0.427,-0.009,0.142,0.305,-0.108,-0.161,0.3,0.077,0.232,0.326,0.168,-0.193,0.356,0.38,0.122,0.47,0.256,-0.196,0.456,0.53,0.11,-0.097,-0.037,-0.025,-0.106,0.096,0.174,-0.496,0.018,0.074,-0.512,0.143,0.022,-0.915,-0.125,-0.086,-0.909,-0.04,0.09,-0.969,-0.043,-0.014,-0.971,0.045,0.985],[0.0,0.0,0.0,0.004,0.232,0.007,0.015,0.427,-0.009,0.142,0.306,-0.11,-0.16,0.3,0.077,0.242,0.309,0.163,-0.194,0.34,0.384,0.134,0.452,0.257,-0.194,0.434,0.536,0.109,-0.098,-0.038,-0.025,-0.106,0.096,0.173,-0.496,0.023,0.081,-0.509,0.147,0.017,-0.913,-0.121,-0.077,-0.903,-0.045,0.091,-0.96,-0.04,-0.004,-0.957,0.044,0.971],[0.0,0.0,0.0,0.004,0.232,0.006,0.014,0.427,-0.006,0.139,0.306,-0.114,-0.156,0.3,0.082,0.252,0.288,0.153,-0.194,0.321,0.39,0.147,0.426,0.255,-0.192,0.406,0.548,0.108,-0.098,-0.04,-0.023,-0.107,0.096,0.175,-0.495,0.026,0.086,-0.508,0.153,0.013,-0.912,-0.111,-0.07,-0.9,-0.044,0.093,-0.953,-0.034,0.004,-0.95,0.047,0.962],[0.0,0.0,0.0,0.004,0.232,0.006,0.015,0.427,-0.004,0.139,0.306,-0.114,-0.155,0.3,0.084,0.263,0.264,0.145,-0.195,0.297,0.392,0.16,0.398,0.256,-0.192,0.37,0.556,0.109,-0.097,-0.042,-0.021,-0.107,0.096,0.179,-0.492,0.027,0.089,-0.508,0.154,0.013,-0.909,-0.108,-0.064,-0.9,-0.045,0.094,-0.948,-0.03,0.002,-0.951,0.051,0.957],[0.0,0.0,0.0,0.005,0.232,0.007,0.016,0.427,-0.002,0.14,0.305,-0.114,-0.153,0.301,0.087,0.272,0.234,0.135,-0.197,0.272,0.393,0.174,0.363,0.256,-0.192,0.33,0.563,0.109,-0.096,-0.041,-0.02,-0.106,0.097,0.184,-0.491,0.031,0.093,-0.507,0.154,0.019,-0.907,-0.105,-0.062,-0.899,-0.042,0.101,-0.947,-0.028,0.003,-0.952,0.054,0.955],[0.0,0.0,0.0,0.006,0.232,0.007,0.017,0.427,-0.001,0.14,0.306,-0.114,-0.151,0.301,0.09,0.278,0.203,0.119,-0.197,0.242,0.391,0.189,0.322,0.255,-0.193,0.281,0.566,0.11,-0.095,-0.041,-0.018,-0.105,0.098,0.183,-0.489,0.037,0.094,-0.506,0.155,0.026,-0.906,-0.105,-0.061,-0.9,-0.038,0.104,-0.948,-0.026,0.008,-0.951,0.057,0.957],[0.0,0.0,0.0,0.006,0.231,0.006,0.016,0.427,-0.001,0.138,0.306,-0.117,-0.15,0.301,0.091,0.282,0.171,0.097,-0.201,0.211,0.383,0.204,0.278,0.249,-0.196,0.231,0.562,0.11,-0.096,-0.041,-0.018,-0.105,0.099,0.183,-0.49,0.035,0.09,-0.507,0.151,0.031,-0.909,-0.107,-0.059,-0.905,-0.04,0.107,-0.952,-0.025,0.011,-0.955,0.054,0.962],[0.0,0.0,0.0,0.005,0.232,0.006,0.016,0.427,-0.002,0.137,0.307,-0.117,-0.15,0.3,0.092,0.281,0.141,0.073,-0.201,0.179,0.373,0.218,0.23,0.242,-0.199,0.178,0.553,0.11,-0.096,-0.041,-0.019,-0.105,0.099,0.179,-0.491,0.033,0.084,-0.51,0.145,0.033,-0.914,-0.106,-0.058,-0.912,-0.041,0.109,-0.957,-0.026,0.009,-0.964,0.054,0.969],[0.0,0.0,0.0,0.004,0.232,0.007,0.015,0.427,-0.002,0.136,0.307,-0.115,-0.152,0.301,0.092,0.278,0.112,0.047,-0.203,0.15,0.359,0.234,0.181,0.232,-0.204,0.128,0.537,0.109,-0.097,-0.04,-0.021,-0.106,0.098,0.175,-0.494,0.025,0.074,-0.512,0.14,0.034,-0.919,-0.109,-0.06,-0.92,-0.041,0.11,-0.963,-0.028,0.007,-0.971,0.054,0.977],[0.0,0.0,0.0,0.004,0.232,0.006,0.015,0.427,-0.004,0.136,0.309,-0.115,-0.152,0.299,0.092,0.271,0.089,0.019,-0.202,0.121,0.341,0.248,0.133,0.215,-0.206,0.077,0.515,0.109,-0.098,-0.04,-0.023,-0.106,0.097,0.169,-0.497,0.018,0.065,-0.515,0.134,0.035,-0.925,-0.114,-0.067,-0.926,-0.041,0.11,-0.969,-0.033,0.009,-0.973,0.05,0.983],[0.0,0.0,0.0,0.003,0.232,0.009,0.013,0.427,-0.003,0.135,0.309,-0.113,-0.153,0.298,0.094,0.261,0.069,-0.01,-0.203,0.098,0.326,0.258,0.085,0.192,-0.21,0.034,0.494,0.108,-0.099,-0.04,-0.025,-0.107,0.095,0.162,-0.499,0.013,0.058,-0.517,0.129,0.033,-0.931,-0.115,-0.068,-0.931,-0.042,0.109,-0.975,-0.034,0.004,-0.979,0.051,0.99],[0.0,0.0,0.0,0.003,0.232,0.01,0.011,0.427,-0.001,0.135,0.311,-0.111,-0.153,0.298,0.096,0.251,0.055,-0.036,-0.202,0.074,0.306,0.268,0.04,0.165,-0.212,-0.007,0.466,0.106,-0.1,-0.041,-0.027,-0.108,0.094,0.157,-0.502,0.007,0.052,-0.519,0.124,0.032,-0.936,-0.115,-0.069,-0.936,-0.044,0.109,-0.98,-0.035,0.004,-0.983,0.049,0.996],[0.0,0.0,0.0,0.004,0.232,0.012,0.012,0.427,-0.001,0.136,0.311,-0.108,-0.153,0.297,0.099,0.238,0.043,-0.063,-0.201,0.054,0.286,0.274,-0.002,0.131,-0.214,-0.044,0.436,0.106,-0.1,-0.041,-0.029,-0.109,0.092,0.151,-0.503,0.005,0.047,-0.521,0.117,0.033,-0.939,-0.117,-0.072,-0.941,-0.045,0.109,-0.983,-0.037,0.004,-0.987,0.047,1.0],[0.0,0.0,0.0,0.005,0.231,0.016,0.012,0.427,0.002,0.138,0.312,-0.103,-0.152,0.296,0.102,0.224,0.035,-0.085,-0.199,0.036,0.266,0.282,-0.038,0.094,-0.215,-0.076,0.405,0.105,-0.101,-0.041,-0.031,-0.109,0.091,0.147,-0.504,0.004,0.042,-0.522,0.112,0.034,-0.941,-0.119,-0.074,-0.945,-0.044,0.11,-0.985,-0.039,0.005,-0.989,0.045,1.001],[0.0,0.0,0.0,0.007,0.231,0.019,0.014,0.426,0.004,0.141,0.314,-0.098,-0.15,0.294,0.105,0.21,0.032,-0.106,-0.198,0.021,0.244,0.284,-0.068,0.053,-0.215,-0.105,0.371,0.104,-0.102,-0.041,-0.033,-0.11,0.09,0.145,-0.505,0.003,0.04,-0.523,0.108,0.034,-0.943,-0.12,-0.074,-0.947,-0.045,0.111,-0.986,-0.04,0.006,-0.991,0.044,1.003],[0.0,0.0,0.0,0.009,0.231,0.023,0.014,0.426,0.009,0.143,0.314,-0.093,-0.148,0.294,0.11,0.197,0.031,-0.126,-0.194,0.008,0.222,0.283,-0.092,0.009,-0.214,-0.129,0.336,0.103,-0.102,-0.042,-0.034,-0.11,0.088,0.141,-0.506,0.004,0.039,-0.523,0.105,0.033,-0.944,-0.12,-0.073,-0.949,-0.046,0.11,-0.987,-0.04,0.006,-0.992,0.044,1.003],[0.0,0.0,0.0,0.011,0.23,0.027,0.016,0.425,0.014,0.145,0.313,-0.088,-0.146,0.294,0.115,0.184,0.031,-0.142,-0.191,-0.002,0.198,0.275,-0.113,-0.031,-0.214,-0.148,0.3,0.103,-0.103,-0.041,-0.036,-0.11,0.088,0.137,-0.507,0.004,0.038,-0.523,0.106,0.034,-0.946,-0.121,-0.073,-0.949,-0.045,0.11,-0.988,-0.04,0.007,-0.992,0.044,1.004],[0.0,0.0,0.0,0.013,0.23,0.03,0.017,0.424,0.02,0.149,0.312,-0.083,-0.144,0.294,0.117,0.176,0.032,-0.155,-0.19,-0.007,0.174,0.269,-0.128,-0.074,-0.213,-0.162,0.262,0.103,-0.103,-0.04,-0.038,-0.11,0.087,0.136,-0.508,0.002,0.037,-0.523,0.108,0.034,-0.948,-0.121,-0.076,-0.949,-0.041,0.111,-0.989,-0.041,0.009,-0.99,0.044,1.005]]}};
+const MCI={}; MOCAP.keys.forEach((k,i)=>MCI[k]=i*3);
+function mcSample(clip,t){
+  const F=clip.frames, n=F.length, x=t*clip.fps; let i=Math.floor(x), a=x-i, i1;
+  if(clip.loop){ i=((i%n)+n)%n; i1=(i+1)%n; } else { if(i<0){ i=0; a=0; } if(i>=n-1){ i=n-1; a=0; } i1=Math.min(n-1,i+1); }
+  const f0=F[i], f1=F[i1], o=new Array(f0.length); for(let k=0;k<f0.length;k++) o[k]=f0[k]+(f1[k]-f0[k])*a; return o;
+}
+const mcG=(f,k)=>{ const i=MCI[k]; return {x:f[i],y:f[i+1],z:f[i+2]}; };
+const mcSub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
+(()=>{ for(const c of [MOCAP.run,MOCAP.shot]){ let s=0,al=0; for(const f of c.frames){ s+=f[f.length-1];
+    const sh=mcG(f,'shR'),el=mcG(f,'elR'),hd=mcG(f,'hR'); al+=Math.hypot(el.x-sh.x,el.y-sh.y,el.z-sh.z)+Math.hypot(hd.x-el.x,hd.y-el.y,hd.z-el.z); }
+    c.hip0=s/c.frames.length; c.arm=al/c.frames.length; } })();
+// each foot's swing window in the captured stride (toe-off -> heel-strike), with the ankle path relative to the hips
+const MC_SW=(()=>{ const R=MOCAP.run, F=R.frames, n=F.length, out={};
+  for(const sd of ['L','R']){ const wy=F.map(f=>f[f.length-1]+mcG(f,'an'+sd).y), mn=Math.min(...wy), on=wy.map(v=>v-mn<0.035);
+    let off=-1,strike=-1; for(let i=0;i<n;i++){ const a=on[i], b=on[(i+1)%n]; if(a&&!b) off=(i+1)%n; if(!a&&b) strike=(i+1)%n; }
+    const len=((strike-off)%n+n)%n||Math.round(n*0.7);
+    let base=0,cnt=0; for(let i=0;i<n;i++) if(on[i]){ const a=mcG(F[i],'an'+sd), t=mcG(F[i],'to'+sd); base+=Math.atan2(a.y-t.y,Math.max(0.01,t.z-a.z)); cnt++; }
+    out[sd]={off,len,mn,base:cnt?base/cnt:0}; }
+  return out; })();
+function mcFoot(sd,fi){   // fractional frame index -> ankle {x,z} rel. hips, height above floor, toe-down pitch (all hip-height units)
+  const R=MOCAP.run, F=R.frames, n=F.length, i=Math.floor(fi), a=fi-i, f0=F[((i%n)+n)%n], f1=F[(((i+1)%n)+n)%n], W=MC_SW[sd];
+  const g=(f)=>{ const an=mcG(f,'an'+sd), to=mcG(f,'to'+sd); return [an.x,an.z,f[f.length-1]+an.y-W.mn,Math.atan2(an.y-to.y,Math.max(0.01,to.z-an.z))-W.base]; };
+  const A=g(f0), B=g(f1); return {x:lerp(A[0],B[0],a),z:lerp(A[1],B[1],a),y:Math.max(0,lerp(A[2],B[2],a)),pitch:lerp(A[3],B[3],a)};
+}
+// shared helpers: spine direction, shoulder/hip twist, hands placed from our shoulders with the captured arm vector
+function mcUpper(f,clip,h,pel){
+  const S=h/2, kH=0.5*h, nk=mcG(f,'neck'), nl=Math.hypot(nk.x,nk.y,nk.z)||1;
+  const chest=V(pel.x+nk.x/nl*0.3*h,pel.y+nk.y/nl*0.3*h,pel.z+nk.z/nl*0.3*h);
+  const sl=mcSub(mcG(f,'shL'),mcG(f,'shR')), hl=mcSub(mcG(f,'hipL'),mcG(f,'hipR'));
+  const twist=Math.atan2(-sl.z,sl.x), hipTw=Math.atan2(-hl.z,hl.x);
+  const ct=Math.cos(twist), st=Math.sin(twist), shY=chest.y-0.02*h, armK=0.335*h/clip.arm;
+  const shL=V(chest.x+0.21*S*ct,shY,chest.z-0.21*S*st), shR=V(chest.x-0.21*S*ct,shY,chest.z+0.21*S*st);
+  const hand=(side)=>{ const d=mcSub(mcG(f,'h'+side),mcG(f,'sh'+side)), b=side==='L'?shL:shR; return V(b.x+d.x*armK,b.y+d.y*armK,b.z+d.z*armK); };
+  const pole=(side)=>{ const sh=mcG(f,'sh'+side), el=mcG(f,'el'+side), hd=mcG(f,'h'+side); const v=V(el.x-(sh.x+hd.x)/2,el.y-(sh.y+hd.y)/2,el.z-(sh.z+hd.z)/2), l=Math.hypot(v.x,v.y,v.z)||1; return V(v.x/l,v.y/l,v.z/l); };
+  return {chest,twist,hipTw,hL:hand('L'),hR:hand('R'),poleL:pole('L'),poleR:pole('R'),kH};
+}
+// jump shot: the game's own shot timing is mapped onto the captured dip / take-off / release
+const MC_TAKE=0.70, MC_REL=0.87;
+function mcShotTime(p){
+  const g=p.gather||GATHER, rel=p.released&&p.relAtT!==undefined?p.relAtT:Math.max(g+0.06,(isUser(p)?p.idealT:p.aiRelease)||g+0.25);
+  if(!p.jumped) return 0.05+clamp(p.t/g,0,1)*(MC_TAKE-0.05);
+  if(!p.released) return MC_TAKE+clamp((p.t-g)/Math.max(0.05,rel-g),0,1)*(MC_REL-MC_TAKE);
+  return MC_REL+(p.t-p.relAtT);
+}
+function mcShotPose(p){
+  const h=p.h, f=mcSample(MOCAP.shot,mcShotTime(p)), kH=0.5*h, hip=f[f.length-1];
+  const pel=V(0,p.jumped?0.5*h:0.5*h+(hip-MOCAP.shot.hip0)*kH,0);
+  const U=mcUpper(f,MOCAP.shot,h,pel);
+  const mid=V((U.hL.x+U.hR.x)/2,(U.hL.y+U.hR.y)/2,(U.hL.z+U.hR.z)/2), sm=V(U.chest.x,U.chest.y,U.chest.z);
+  const dv=V(mid.x-sm.x,mid.y-sm.y,mid.z-sm.z), dl=Math.hypot(dv.x,dv.y,dv.z)||1;
+  const ball=V(mid.x+dv.x/dl*0.1,mid.y+dv.y/dl*0.1,mid.z+dv.z/dl*0.1);
+  const foot=(side)=>{ const a=mcG(f,'an'+side); return V(pel.x+a.x*kH,Math.max(0,pel.y+a.y*kH-0.045*h),pel.z+a.z*kH); };
+  return Object.assign(U,{pel,ball,fL:foot('L'),fR:foot('R')});
 }
 function targetPose(p){
   const h=p.h,S=h/2,b=game.ball,has=b.holder===p,st=p.state,T=game.time;
@@ -2821,13 +3025,14 @@ function targetPose(p){
   const breathe=Math.sin(T*2.1+p.idx*1.7)*0.005*h*idle;
   const shift=def?0:Math.sin(T*0.8+p.idx*2.3)*0.014*h*idle;
   const runK=clamp((sp-2.6)/1.6,0,1);
-  let pel=V(shift,0.5*h-crouch+Math.abs(sw)*0.022*h*run*(2*runK-1)-0.012*h*run*runK-0.015*h*sprint,0);
+  // running tall: hips ride higher so the stance leg is nearly straight at push-off (no seated, bent-knee shuffle)
+  let pel=V(shift,0.5*h-crouch*(1-0.6*runK)+0.035*h*runK+Math.abs(sw)*0.022*h*run*(2*runK-1)-0.012*h*run*runK-0.008*h*sprint,0);
   let heel=0, toePt=0, hm='free';
   const al=toL(p.accX||0,p.accZ||0);
   const leanF=0.06*h*run*dirz+0.045*h*sprint+crouch*0.7+clamp(al.z*0.006*h,-0.05*h,0.07*h);
-  const leanX=0.035*h*run*dirx+clamp(al.x*0.005*h,-0.045*h,0.045*h);
+  const leanX=0.035*h*run*dirx+clamp(al.x*(0.005+0.004*run)*h,-0.075*h,0.075*h);   // bank into turns like a runner leaning on the curve
   let chest=V(pel.x+leanX,pel.y+0.3*h+breathe,leanF);
-  let twist=-0.24*sw*run*(def?0.3:1), hipTw=0.15*sw*run*(def?0.3:1);
+  let twist=-0.28*sw*run*(def?0.3:1), hipTw=0.2*sw*run*(def?0.3:1);   // shoulders counter-rotate against the hips
   if(p.biteT>0){ const bl=toL(p.biteV.x,p.biteV.z); chest.x+=bl.x*0.05*h; chest.z+=bl.z*0.05*h; pel.x+=bl.x*0.02*h; }
   if(air&&st!=='move'){ const k=clamp(p.vy*0.3+0.5,0,1); fL=V(0.11*S,(0.08+0.08*(1-k))*h,-0.05*h); fR=V(-0.11*S,(0.12+0.1*(1-k))*h,0.06*h); }
   if(st==='layup'&&p.jumped){ fR=V(-0.1*S,0.32*h,0.16*h); fL=V(0.1*S,0.05*h,-0.08*h); toePt=1; }
@@ -2923,9 +3128,31 @@ function targetPose(p){
     if(run>0.3){ poleL=V(0.45,-0.35,-1); poleR=V(-0.45,-0.35,-1); }
     hm=run>0.3?'run':'free';
   }
+  // --- motion capture layers ---
+  if(st==='shoot'&&!p.ftShot&&p.fall<=0){   // the captured jump shot drives the whole body; the ball sits between its hands
+    const M=mcShotPose(p), w=0.92;
+    pel=V(lerp(pel.x,M.pel.x,w),lerp(pel.y,M.pel.y,w),lerp(pel.z,M.pel.z,w)); chest=V(lerp(chest.x,M.chest.x,w),lerp(chest.y,M.chest.y,w),lerp(chest.z,M.chest.z,w));
+    twist=lerp(twist,M.twist,w); hipTw=lerp(hipTw,M.hipTw,w); fL=M.fL; fR=M.fR; toePt=p.jumped?0.6:0;
+    if(!p.released){ hL=M.hL; hR=M.hR; poleL=M.poleL; poleR=M.poleR; }
+    else { hL=V(lerp(hL.x,M.hL.x,0.6),lerp(hL.y,M.hL.y,0.6),lerp(hL.z,M.hL.z,0.6)); hR=V(lerp(hR.x,M.hR.x,0.5),lerp(hR.y,M.hR.y,0.5),lerp(hR.z,M.hR.z,0.5)); }
+  } else if(hm==='run'&&!air){   // the captured running stride, phase-locked to this player's own footsteps
+    const w=clamp((sp-1.4)/1.8,0,1);
+    if(!p.mc) p.mc={ph:0,Tg:0.62,last:sw,lt:T};
+    const mc=p.mc, dtp=clamp(T-mc.lt,0,0.1); mc.lt=T; mc.ph=(mc.ph+dtp/mc.Tg)%1;
+    if(mc.last<0&&sw>=0){ if(mc.cross!==undefined){ const per=T-mc.cross; if(per>0.25&&per<1.4) mc.Tg+=(per-mc.Tg)*0.5; } mc.cross=T; let e=mc.ph; if(e>0.5) e-=1; mc.ph-=e*0.6; if(mc.ph<0) mc.ph+=1; }
+    mc.last=sw;
+    if(w>0.01){ const R=MOCAP.run, f=mcSample(R,mc.ph*R.T), U=mcUpper(f,R,h,pel);
+      pel.y+=(f[f.length-1]-R.hip0)*U.kH*w*0.8;
+      chest=V(lerp(chest.x,U.chest.x+(chest.x-pel.x)*0,w*0.7),lerp(chest.y,U.chest.y,w*0.7),lerp(chest.z,U.chest.z+(leanF*0.35),w*0.7));
+      twist=lerp(twist,U.twist,w); hipTw=lerp(hipTw,U.hipTw,w);
+      const up=0.05*h*sprint;   // at a full sprint the arms carry a little higher than in the captured jog
+      hL=V(lerp(hL.x,U.hL.x,w),lerp(hL.y,U.hL.y+up,w),lerp(hL.z,U.hL.z,w)); hR=V(lerp(hR.x,U.hR.x,w),lerp(hR.y,U.hR.y+up,w),lerp(hR.z,U.hR.z,w));
+      poleL=V(lerp(poleL.x,U.poleL.x,w),lerp(poleL.y,U.poleL.y,w),lerp(poleL.z,U.poleL.z,w)); poleR=V(lerp(poleR.x,U.poleR.x,w),lerp(poleR.y,U.poleR.y,w),lerp(poleR.z,U.poleR.z,w)); }
+  }
   const shY=chest.y-0.02*h, ct=Math.cos(twist), stw=Math.sin(twist);
   const shrug=hy0=>clamp((hy0-shY)/(0.38*h),0,1)*0.03*h, prot=hz=>clamp(hz/(0.5*h),-0.4,1)*0.022*h;
-  const shL=V(chest.x+0.21*S*ct,shY+shrug(hL.y),chest.z-0.21*S*stw+prot(hL.z)), shR=V(chest.x-0.21*S*ct,shY+shrug(hR.y),chest.z+0.21*S*stw+prot(hR.z));
+  const armSw=(hm==='run'||hm==='free')?sw*0.018*h*run:0;   // the shoulder girdle rides forward with the arm that swings forward
+  const shL=V(chest.x+0.21*S*ct,shY+shrug(hL.y)+Math.max(0,-armSw)*0.3,chest.z-0.21*S*stw+prot(hL.z)-armSw), shR=V(chest.x-0.21*S*ct,shY+shrug(hR.y)+Math.max(0,armSw)*0.3,chest.z+0.21*S*stw+prot(hR.z)+armSw);
   // palms, finger curl, wrist cock
   let nL=V(-1,0,0.25), nR=V(1,0,0.25), cL=0.55, cR=0.55, cock=0;
   const toB=(hh)=>ball?V(ball.x-hh.x,ball.y-hh.y,ball.z-hh.z):V(0,0,1);
@@ -2943,11 +3170,11 @@ function targetPose(p){
   if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; }
   else if(p.fall>0){ look=null; }
   let headYaw=0,pitch=0;
-  if(look){ const dx=look.x-p.x,dz=look.z-p.z; headYaw=clamp(angDiff(p.yaw,Math.atan2(dx,dz))-twist*0.5,-1.1,1.1); pitch=clamp(-Math.atan2(ly-(p.y+0.9*h),Math.hypot(dx,dz)||1),-0.5,0.35); }
-  return {homeL,homeR,pel,chest,head,shL,shR,hL,hR,fL,fR,tw:V(twist,hipTw,headYaw),hp:V(pitch,0,0),ex:V(heel,toePt,cock),poleL,poleR,goose,ballHand:!!ball&&(st==='idle'||st==='move'),nL,nR,cL,cR};
+  if(look){ const dx=look.x-p.x,dz=look.z-p.z; headYaw=clamp(angDiff(p.yaw,Math.atan2(dx,dz))-twist*0.5,-1.1,1.1); pitch=clamp(-Math.atan2(ly-(p.y+0.9*h),Math.hypot(dx,dz)||1),-0.5+0.38*run,0.35); }   // on the run the eyes stay on the floor ahead, not up at the rim
+  return {homeL,homeR,pel,chest,head,shL,shR,hL,hR,fL,fR,tw:V(twist,hipTw,headYaw),hp:V(pitch,0,0),ex:V(heel,toePt,cock),poleL,poleR,goose,ballHand:!!ball&&(st==='idle'||st==='move'),fast:hm==='run'&&run>0.4&&!air,nL,nR,cL,cR};
 }
 const POSE_KEYS=['pel','chest','head','shL','shR','hL','hR','fL','fR','tw','hp','ex'];
-const POSE_W={pel:16,chest:14,head:15,shL:16,shR:16,hL:20,hR:20,fL:36,fR:36,tw:12,hp:7,ex:16};
+const POSE_W={pel:20,chest:18,head:15,shL:16,shR:16,hL:20,hR:20,fL:36,fR:36,tw:12,hp:7,ex:16};
 // critically damped spring: smooth, no overshoot, frame-rate independent
 function sdamp(a,v,b,w,dt){
   const x=w*dt, e=1/(1+x+0.48*x*x+0.235*x*x*x);
@@ -2964,7 +3191,8 @@ function procFeet(p,tp,dt){
   const toLc=w=>{const dx=w.x-x0,dz=w.z-z0; return {x:dx*c-dz*s,z:dx*s+dz*c};};
   if(!p.feet) p.feet=[{},{}];
   const F=p.feet, home=[tp.homeL,tp.homeR], cur=[p.pose.fL,p.pose.fR];
-  const far=F[0].px!==undefined&&(Math.hypot(F[0].px-x0,F[0].pz-z0)>0.9*h||Math.hypot(F[1].px-x0,F[1].pz-z0)>0.9*h);  // teleported (dead-ball reset)
+  const farF=f=>f.sw?Math.hypot(f.sw.rx0+(f.sw.ox??x0)-x0,f.sw.rz0+(f.sw.oz??z0)-z0)>1.2*h:Math.hypot(f.px-x0,f.pz-z0)>0.9*h;
+  const far=F[0].px!==undefined&&(farF(F[0])||farF(F[1]));  // teleported (dead-ball reset); a swinging foot is checked where it is now, not where it lifted off
   if(p.footW<0.05||F[0].px===undefined||far){ for(let i=0;i<2;i++){ const w=toW(cur[i]); F[i].px=w.x; F[i].pz=w.z; F[i].sw=null; } }
   const vx=p.vx||0, vz=p.vz||0, sp=Math.hypot(vx,vz);
   const lead=0.03;
@@ -2972,8 +3200,9 @@ function procFeet(p,tp,dt){
   if(dt>0){
     for(let i=0;i<2;i++){ const f=F[i]; if(!f.sw) continue;
       f.sw.u+=dt/f.sw.dur;
-      const ld=sp>3?0.05:0.035; f.sw.tx=hw[i].x+vx*ld; f.sw.tz=hw[i].z+vz*ld;   // land a little ahead of the hips, re-aimed as the body moves
-      if(f.sw.u>=1){ f.px=f.sw.tx; f.pz=f.sw.tz; f.sw=null; }
+      const ld=sp>3?0.015:0.035; f.sw.tx=hw[i].x+vx*ld; f.sw.tz=hw[i].z+vz*ld;   // land just ahead of the hips (no over-striding), re-aimed as the body moves
+      if(f.sw.u>=1){ f.px=f.sw.tx; f.pz=f.sw.tz; f.sw=null; if(p===game.user&&sp>1.2) sStep(Math.min(1,sp/6),{x:f.px,y:0,z:f.pz}); }   // your own footsteps
+      else f.sw.ox=x0, f.sw.oz=z0;
     }
     const thr=sp<0.3?0.22*h/2:(0.08+0.075*sp)*h/2;
     let bi=-1,be=0;
@@ -2982,16 +3211,30 @@ function procFeet(p,tp,dt){
     const slide=p._slide&&sp>0.5, lat=vx*c-vz*s;
     if(slide&&Math.abs(lat)>0.6){ const lead=lat>0?0:1; if(!F[lead].sw&&Math.hypot(F[lead].px-hw[lead].x,F[lead].pz-hw[lead].z)>thr*0.55) bi=lead; else if(bi===1-lead&&F[lead].sw) bi=-1; }
     if(bi>=0){
-      const o=F[1-bi], ok=!o.sw||o.sw.u>(slide?0.75:sp>3.5?0.5:0.9);
+      const o=F[1-bi], ok=!o.sw||o.sw.u>(slide?0.75:lerp(0.9,0.3,clamp((sp-2)/2.2,0,1)));   // running: short stance (~0.12 s) and a flight phase where both feet are off the floor
       if(ok){ const dur=slide?clamp(0.21-sp*0.012,0.15,0.21):sp<2.5?clamp(0.36-sp*0.03,0.27,0.36):clamp(0.24+0.026*sp,0.3,0.41);   // swing time stays ~0.3-0.4 s; faster running = longer strides + a flight phase, not frantic shuffling
-        F[bi].sw={u:0,dur,fx:F[bi].px,fz:F[bi].pz,tx:hw[bi].x+vx*0.035,tz:hw[bi].z+vz*0.035,hgt:slide?0.022*h:(0.03+0.034*Math.min(sp,6.5))*h/2}; }
+        // the swing is planned relative to the hips: the foot leaves the floor moving with the body (no leg left trailing behind),
+        // the heel kicks up toward the seat at speed, then the knee drives it through to land under the hips
+        F[bi].sw={u:0,dur,p0:F[bi].lp||0,fx:F[bi].px,fz:F[bi].pz,rx0:F[bi].px-x0,rz0:F[bi].pz-z0,ox:x0,oz:z0,tx:hw[bi].x+vx*0.035,tz:hw[bi].z+vz*0.035,
+          hgt:slide?0.022*h:(0.03+0.034*Math.min(sp,6.5))*h/2+Math.max(0,Math.min(sp,7)-3.5)*0.03*h}; }
     }
   }
   const out=[];
   for(let i=0;i<2;i++){ const f=F[i]; let w,y=0,pitch=0;
-    if(f.sw){ const u=clamp(f.sw.u,0,1), e=smooth(u); w={x:lerp(f.sw.fx,f.sw.tx,e),z:lerp(f.sw.fz,f.sw.tz,e)}; y=Math.sin(Math.PI*Math.pow(u,0.8))*f.sw.hgt;   // heel comes up early (kick-back), then the knee drives it through
-      pitch=u<0.35?0.6*u/0.35:u<0.8?0.6-1.05*(u-0.35)/0.45:-0.45*(1-(u-0.8)/0.2); }   // heel-off, swing, heel-strike
-    else w={x:f.px,z:f.pz};
+    if(f.sw){ const u=clamp(f.sw.u,0,1), e=smooth(u), ox=f.sw.ox??x0, oz=f.sw.oz??z0;
+      w={x:ox+lerp(f.sw.rx0,f.sw.tx-ox,e),z:oz+lerp(f.sw.rz0,f.sw.tz-oz,e)}; y=Math.sin(Math.PI*Math.pow(u,0.7))*f.sw.hgt;   // heel comes up early (kick-back), then the knee drives it through
+      const p0=f.sw.p0||0; pitch=u<0.25?lerp(p0,0.6,u/0.25):u<0.8?0.6-1.05*(u-0.25)/0.55:-0.45*(1-(u-0.8)/0.2);   // toe-off, swing, heel-strike
+      const rm=p._slide?0:clamp((sp-2.4)/1.2,0,1);
+      if(rm>0){   // running: the foot follows the captured ankle path (drifts back, heel up toward the seat, knee drives it through), stretched to our lift-off and landing spots
+        const sd=i===0?'L':'R', W=MC_SW[sd], k=0.5*h, m=mcFoot(sd,W.off+u*W.len), m0=mcFoot(sd,W.off), m1=mcFoot(sd,W.off+W.len);
+        const wv=(lx,lz)=>({x:lx*c+lz*s,z:-lx*s+lz*c}), Mw=wv(m.x*k,m.z*k), M0=wv(m0.x*k,m0.z*k), M1=wv(m1.x*k,m1.z*k);
+        const rx=Mw.x+(1-e)*(f.sw.rx0-M0.x)+e*(f.sw.tx-ox-M1.x), rz=Mw.z+(1-e)*(f.sw.rz0-M0.z)+e*(f.sw.tz-oz-M1.z);
+        const lift=1+0.6*clamp((sp-3.2)/3,0,1);   // faster = higher heel recovery
+        w={x:lerp(w.x,ox+rx,rm),z:lerp(w.z,oz+rz,rm)}; y=lerp(y,m.y*k*lift,rm); pitch=lerp(pitch,m.pitch,rm);
+      } }
+    else { w={x:f.px,z:f.pz};
+      if(sp>1.5){ const rel=((f.px-x0)*vx+(f.pz-z0)*vz)/sp, hr=clamp((-rel-0.05)/0.3,0,1)*Math.min(1,(sp-1.5)/2); y=hr*0.03*h; pitch=hr*0.55; }   // heel peels off as the hips pass over the foot
+      f.lp=pitch; }
     const l=toLc(w); out.push({x:l.x,y,z:l.z,pitch});
   }
   const gap=0.13*h/2; if(out[0].x<out[1].x+gap){ const m=(out[0].x+out[1].x)/2; out[0].x=m+gap/2; out[1].x=m-gap/2; }  // feet never cross
@@ -3004,7 +3247,7 @@ function poseRig(p,dt){
   const tp=targetPose(p);
   if(!p.pose){ p.pose={}; p.poseV={}; for(const k of POSE_KEYS){ p.pose[k]={...tp[k]}; p.poseV[k]={x:0,y:0,z:0}; } }
   for(const k of POSE_KEYS) if(!p.pose[k]){ p.pose[k]={...tp[k]}; p.poseV[k]={x:0,y:0,z:0}; }
-  if(dt>0) for(const k of POSE_KEYS){ let w=POSE_W[k]; if((k==='hL'||k==='hR')&&tp.ballHand) w=70; sdamp(p.pose[k],p.poseV[k],tp[k],w,dt); }
+  if(dt>0) for(const k of POSE_KEYS){ let w=POSE_W[k]; if((k==='hL'||k==='hR')&&tp.ballHand) w=70; else if(tp.fast&&k!=='fL'&&k!=='fR') w=Math.max(w*2.3,42);   /* running: follow the captured bounce and arm swing closely instead of smoothing it away */ sdamp(p.pose[k],p.poseV[k],tp[k],w,dt); }
   const P=p.pose, h=p.h, S=h/2;
   if(!_q2) _q2=new THREE.Quaternion();
   const proc=p.state==='idle'&&!(p.fall>0)&&(p.y||0)<0.02&&!(p.hang>0);
@@ -3015,7 +3258,7 @@ function poseRig(p,dt){
     pitchL=pf[0].pitch*w; pitchR=pf[1].pitch*w; }
   else { p.feet=null; }
   // weight shifts over the planted foot while the other one swings (small at walking pace)
-  const shiftX=p.footW>0.5?clamp((FL.y-FR.y)/(0.05*h),-1,1)*-0.02*h*clamp(1-(p.animSp||0)/4,0,1):0;
+  const shiftX=p.footW>0.5?clamp((FL.y-FR.y)/(0.05*h),-1,1)*-(0.02*h*clamp(1-(p.animSp||0)/4,0,1)+0.009*h*clamp((p.animSp||0)/4,0,1)):0;
   R.g.position.set(p.rx??p.x,p.ry??p.y,p.rz??p.z); R.g.rotation.y=p.ryaw??p.yaw;
   if(!_qa){ _qa=new THREE.Quaternion(); _qb=new THREE.Quaternion(); _qc=new THREE.Quaternion(); _tv=new THREE.Vector3(); }
   // pelvis drops on the swing-leg side while running; the rib cage counter-rolls
@@ -3036,12 +3279,11 @@ function poseRig(p,dt){
   const hipL=V(P.pel.x+shiftX+hc,P.pel.y-0.03*h+hr0,P.pel.z-hs), hipR=V(P.pel.x+shiftX-hc,P.pel.y-0.03*h-hr0,P.pel.z+hs);
   const ankL=V(FL.x,FL.y+0.045*h,FL.z), ankR=V(FR.x,FR.y+0.045*h,FR.z);
   const kL=ik(hipL,ankL,0.245*h,0.235*h,V(0.15,0,1)), kR=ik(hipR,ankR,0.245*h,0.235*h,V(-0.15,0,1));
-  placeSeg(R.thL,hipL,kL.B); placeSeg(R.thR,hipR,kR.B);
+  poseLimb(R.legL,hipL,kL.B,kL.C,1); poseLimb(R.legR,hipR,kR.B,kR.C,1);
   const mid=(A,B,t)=>V(A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t,A.z+(B.z-A.z)*t);
-  placeSeg(R.slL,V(hipL.x,hipL.y+0.03*h,hipL.z),mid(hipL,kL.B,0.66)); placeSeg(R.slR,V(hipR.x,hipR.y+0.03*h,hipR.z),mid(hipR,kR.B,0.66));
-  placeSeg(R.shinL,kL.B,kL.C); placeSeg(R.shinR,kR.B,kR.C);
-  R.knL.position.set(kL.B.x,kL.B.y,kL.B.z); R.knR.position.set(kR.B.x,kR.B.y,kR.B.z);
-  placeSeg(R.sockL,kL.C,mid(kL.C,kL.B,0.36)); placeSeg(R.sockR,kR.C,mid(kR.C,kR.B,0.36));
+  { const ext=(A,B)=>{ const dx=A.x-B.x,dy=A.y-B.y,dz=A.z-B.z,l=Math.hypot(dx,dy,dz)||1; return V(A.x+dx/l*0.035*h,A.y+dy/l*0.035*h,A.z+dz/l*0.035*h); };   // shorts leg rides on the thigh's own axis
+    placeSeg(R.slL,ext(hipL,kL.B),mid(hipL,kL.B,0.66)); placeSeg(R.slR,ext(hipR,kR.B),mid(hipR,kR.B,0.66)); }
+
   for(const [shoe,C,f,sd,pt] of [[R.shoeL,kL.C,FL,1,pitchL],[R.shoeR,kR.C,FR,-1,pitchR]]){
     shoe.position.set(C.x,C.y-0.045*h,C.z);
     const lf=clamp(f.y/(0.08*h),0,1), poseP=lf*(f.z<P.pel.z?0.6:-0.25);
@@ -3051,14 +3293,13 @@ function poseRig(p,dt){
     const onFloor=(p.y||0)<0.02?clamp(1-f.y/(0.09*h),0,1):0;                              // forefoot stays flat while the heel peels off the floor
     shoe.userData.fore.rotation.x=pitch>0?-Math.min(pitch,0.9)*0.9*onFloor:0;
   }
-  R.shL.position.set(P.shL.x,P.shL.y,P.shL.z); R.shR.position.set(P.shR.x,P.shR.y,P.shR.z);
+
   if(!p.poles) p.poles={L:{...tp.poleL},R:{...tp.poleR},g:0};
   const kp=dt>0?1-Math.exp(-dt*12):0;
   for(const [k,t] of [['L',tp.poleL],['R',tp.poleR]]){ const q=p.poles[k]; q.x+=(t.x-q.x)*kp; q.y+=(t.y-q.y)*kp; q.z+=(t.z-q.z)*kp; }
   p.poles.g+=((tp.goose?1:0)-p.poles.g)*(dt>0?1-Math.exp(-dt*14):0);
   const aL=ik(P.shL,P.hL,0.17*h,0.165*h,p.poles.L), aR=ik(P.shR,P.hR,0.17*h,0.165*h,p.poles.R);
-  placeSeg(R.uaL,P.shL,aL.B); placeSeg(R.uaR,P.shR,aR.B); placeSeg(R.faL,aL.B,aL.C); placeSeg(R.faR,aR.B,aR.C);
-  R.elL.position.set(aL.B.x,aL.B.y,aL.B.z); R.elR.position.set(aR.B.x,aR.B.y,aR.B.z);
+  poseLimb(R.armL,P.shL,aL.B,aL.C,-1); poseLimb(R.armR,P.shR,aR.B,aR.C,-1);
   if(!p.hand) p.hand={nL:{...tp.nL},nR:{...tp.nR},cL:tp.cL,cR:tp.cR};
   const kh=dt>0?1-Math.exp(-dt*11):0, H=p.hand;
   for(const k of ['nL','nR']){ const a=H[k], t=tp[k]; a.x+=(t.x-a.x)*kh; a.y+=(t.y-a.y)*kh; a.z+=(t.z-a.z)*kh; }
@@ -3212,7 +3453,9 @@ function drawHUD(){
     }
     ctx.fillStyle='#000'; rr(W/2-cw/2+4,y+5,cw-8,h-10,6); ctx.fill();
     const scShow=!game.full||game.gameClock>game.shotClock;
-    ctx.fillStyle=game.shotClock<5?'#ff3b3b':'#ffb02e'; ctx.font='700 20px Oswald, monospace'; ctx.textAlign='center';
+    const scWarn=scShow&&game.shotClock<=5&&game.mode==='game'&&!game.dead;
+    if(scWarn){ const ph=game.shotClock%1; ctx.strokeStyle=`rgba(255,59,59,${0.35+0.65*ph})`; ctx.lineWidth=3; rr(W/2-cw/2+3,y+4,cw-6,h-8,7); ctx.stroke(); }   // flashing frame with the beeps
+    ctx.fillStyle=scWarn?(game.shotClock%1>0.5?'#ff3b3b':'#ffd6d6'):game.shotClock<5?'#ff3b3b':'#ffb02e'; ctx.font='700 20px Oswald, monospace'; ctx.textAlign='center';
     ctx.fillText(scShow?Math.ceil(game.shotClock):'--',W/2,y+h/2+1);
     ctx.font=`700 10px ${FONT}`; ctx.textBaseline='middle';
     for(let t=0;t<2;t++){ const tx2=(game.full?'犯规':'全队犯规')+game.teamFouls[t]+(inBonus(t)?' 罚球线':'')+' · 暂停'+game.timeouts[t];
@@ -3249,6 +3492,13 @@ function drawHUD(){
     ctx.fillStyle='rgba(12,14,20,.88)'; rr(W/2-tw/2,top,tw,34,10); ctx.fill();
     ctx.fillStyle='#e8eaf0'; ctx.textAlign='center'; ctx.fillText(tx,W/2,top+17);
   }
+  if(game.autoDefOn&&input.dHeld&&game.user){ const u=game.user, pp=project3(u.rx??u.x,(u.ry??u.y)+u.h+0.5,u.rz??u.z);
+    if(pp){ ctx.font=`800 12px ${FONT}`; ctx.textAlign='center'; ctx.textBaseline='middle'; const tw=ctx.measureText('自动防守中').width+16;
+      ctx.fillStyle='rgba(110,60,200,.9)'; rr(pp.x-tw/2,pp.y-11,tw,22,11); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillText('自动防守中',pp.x,pp.y); } }
+  if(!(game.ipOpen>0)&&game.user&&game.mode==='game'&&game.size>1&&document.getElementById('numRow').classList.contains('show')){ const u=game.user, sw=document.getElementById('numRow').classList.contains('switch');
+    game.teams[u.team].forEach((q,i)=>{ if(q===u) return; const pp=project3(q.rx??q.x,(q.ry??q.y)+q.h+0.32,q.rz??q.z); if(!pp) return;
+      ctx.beginPath(); ctx.arc(pp.x,pp.y,9,0,Math.PI*2); ctx.fillStyle=sw?'rgba(20,140,125,.85)':'rgba(110,60,200,.85)'; ctx.fill(); ctx.lineWidth=1.5; ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.stroke();
+      ctx.fillStyle='#fff'; ctx.font=`900 11px ${FONT}`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(String(i+1),pp.x,pp.y+0.5); }); }
   if(game.ipOpen>0&&game.user){ const u=game.user; game.ipHits=[];
     game.teams[u.team].forEach((q,i)=>{ if(q===u) return; const pp=project3(q.rx??q.x,(q.ry??q.y)+q.h+0.42,q.rz??q.z); if(!pp) return;
       ctx.beginPath(); ctx.arc(pp.x,pp.y,15,0,Math.PI*2); ctx.fillStyle='rgba(120,60,210,.92)'; ctx.fill(); ctx.lineWidth=2.5; ctx.strokeStyle='#fff'; ctx.stroke();
@@ -3359,49 +3609,118 @@ function drawGestureHint(cx,cy){
   ctx.restore();
 }
 
-// ===== audio (synthesised) =====
-const AC={ctx:null,master:null,noise:null};
+// ===== audio (synthesised, no sound files) =====
+// Everything goes through an arena: a dry path plus a send into a generated 2-second gym reverb, then a compressor.
+// Ball, rim, board, net, shoes and catches are panned and attenuated by where they happen on screen.
+const AC={ctx:null,master:null,noise:null,verb:null,crowd:null,cheer:null};
 function audioInit(){
   if(AC.ctx) return;
   try{
-    const C=window.AudioContext||window.webkitAudioContext; AC.ctx=new C();
-    AC.master=AC.ctx.createGain(); AC.master.gain.value=0.8; AC.master.connect(AC.ctx.destination);
-    const len=AC.ctx.sampleRate*2, buf=AC.ctx.createBuffer(1,len,AC.ctx.sampleRate), d=buf.getChannelData(0);
+    const C=window.AudioContext||window.webkitAudioContext; const c=AC.ctx=new C();
+    const comp=c.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=4; comp.attack.value=0.003; comp.release.value=0.25; comp.connect(c.destination);
+    AC.master=c.createGain(); AC.master.gain.value=0.9; AC.master.connect(comp);
+    const len=c.sampleRate*2, buf=c.createBuffer(1,len,c.sampleRate), d=buf.getChannelData(0);
     for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
     AC.noise=buf;
-    const src=AC.ctx.createBufferSource(); src.buffer=buf; src.loop=true;
-    const f=AC.ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=700; f.Q.value=0.5;
-    const g=AC.ctx.createGain(); g.gain.value=0.035; src.connect(f); f.connect(g); g.connect(AC.master); src.start();
+    // arena impulse response: a few early reflections off the floor and the stands, then a long diffuse tail
+    const il=Math.floor(c.sampleRate*2.2), ir=c.createBuffer(2,il,c.sampleRate);
+    for(let ch=0;ch<2;ch++){ const o=ir.getChannelData(ch);
+      for(let i=0;i<il;i++){ const t=i/c.sampleRate; o[i]=(Math.random()*2-1)*Math.exp(-t*2.6)*(t<0.012?t/0.012:1)*0.6; }
+      for(const [t,a] of [[0.019,0.5],[0.031,0.35],[0.047,0.3],[0.066,0.22],[0.09,0.16]]){ const k=Math.floor((t+ch*0.003)*c.sampleRate); o[k]+=a; o[k+1]-=a*0.6; } }
+    AC.verb=c.createConvolver(); AC.verb.buffer=ir; const vg=c.createGain(); vg.gain.value=0.55; AC.verb.connect(vg); vg.connect(AC.master);
+    // crowd bed: a murmur that is always there, and a cheer layer that swells with game.cheer
+    const mk=(fq,q,gv)=>{ const s=c.createBufferSource(); s.buffer=buf; s.loop=true; s.playbackRate.value=0.5+Math.random()*0.2;
+      const f=c.createBiquadFilter(); f.type='bandpass'; f.frequency.value=fq; f.Q.value=q; const g=c.createGain(); g.gain.value=gv;
+      s.connect(f); f.connect(g); g.connect(AC.master); g.connect(AC.verb); s.start(); return {g,f}; };
+    AC.crowd=mk(520,0.6,0.03); AC.cheer=mk(1100,0.5,0.0001); AC.cheer2=mk(2300,0.8,0.0001);
   }catch(e){AC.ctx=null;}
 }
 function audioResume(){ if(AC.ctx&&AC.ctx.state==='suspended') AC.ctx.resume(); }
-function env(g,t0,a,peak,dec){ g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(peak,t0+a); g.gain.exponentialRampToValueAtTime(0.0001,t0+a+dec); }
-function tone(type,f0,f1,dur,vol,delay=0){
+// crowd follows the action every frame
+let _crowdT=0;
+function audioTick(dt){
+  if(!AC.ctx||!AC.crowd) return; _crowdT+=dt; const t=AC.ctx.currentTime;
+  const on=game.crowdOn===false?0.45:1, live=game.mode==='game'?1:0.5;
+  const murmur=(0.026+0.008*Math.sin(_crowdT*0.37)+0.005*Math.sin(_crowdT*1.3))*on*live;
+  const ch=Math.min(1,(game.cheer||0)/2.4);
+  AC.crowd.g.gain.setTargetAtTime(murmur,t,0.3);
+  AC.cheer.g.gain.setTargetAtTime(Math.max(0.0001,0.16*ch*ch*on),t,0.12);
+  AC.cheer2.g.gain.setTargetAtTime(Math.max(0.0001,0.05*ch*ch*on),t,0.12);
+  AC.cheer.f.frequency.setTargetAtTime(900+500*ch,t,0.2);
+}
+// where a sound happens -> stereo pan and loudness (louder near the camera)
+function spat(pos){
+  if(!pos||typeof project3!=='function'||!camera3) return {pan:0,gain:1};
+  const pp=project3(pos.x,pos.y??0.5,pos.z); if(!pp) return {pan:0,gain:0.55};
+  const cx=camera3.position, wp=(simRoot&&simRoot.localToWorld)?simRoot.localToWorld(new THREE.Vector3(pos.x,pos.y??0.5,pos.z)):new THREE.Vector3(pos.x,pos.y??0.5,pos.z);
+  const dist=cx.distanceTo(wp);
+  return {pan:clamp((pp.x/W-0.5)*1.5,-0.85,0.85), gain:clamp(11/(dist+3),0.35,1.25)};
+}
+function out(node,pos,wet){   // node -> panner -> dry master + reverb send
+  const c=AC.ctx, sp=spat(pos); let last=node;
+  if(c.createStereoPanner){ const p=c.createStereoPanner(); p.pan.value=sp.pan; node.connect(p); last=p; }
+  const g=c.createGain(); g.gain.value=sp.gain; last.connect(g); g.connect(AC.master);
+  if(wet>0){ const w=c.createGain(); w.gain.value=wet*sp.gain; last.connect(w); w.connect(AC.verb); }
+}
+// linear attack, then a natural exponential decay (falls to ~2% by the end of 'dec')
+function env(g,t0,a,peak,dec){ g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(peak,t0+a); g.gain.setTargetAtTime(0,t0+a,Math.max(0.004,dec/4)); }
+function tone(type,f0,f1,dur,vol,delay=0,pos=null,wet=0.25,attack=0.003){
   if(!AC.ctx||vol<=0.001) return; const t=AC.ctx.currentTime+delay;
-  const o=AC.ctx.createOscillator(), g=AC.ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f0,t); if(f1) o.frequency.exponentialRampToValueAtTime(f1,t+dur);
-  env(g,t,0.004,vol,dur); o.connect(g); g.connect(AC.master); o.start(t); o.stop(t+dur+0.05);
+  const o=AC.ctx.createOscillator(), g=AC.ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f0,t); if(f1&&f1!==f0) o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  env(g,t,attack,vol,dur); o.connect(g); out(g,pos,wet); o.start(t); o.stop(t+dur+attack+0.05);
 }
-function noise(type,freq,q,dur,vol,attack=0.005){
-  if(!AC.ctx||vol<=0.001) return; const t=AC.ctx.currentTime;
+function noise(type,freq,q,dur,vol,attack=0.005,delay=0,pos=null,wet=0.25){
+  if(!AC.ctx||vol<=0.001) return; const t=AC.ctx.currentTime+delay;
   const s=AC.ctx.createBufferSource(); s.buffer=AC.noise; const f=AC.ctx.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=q;
-  const g=AC.ctx.createGain(); env(g,t,attack,vol,dur); s.connect(f); f.connect(g); g.connect(AC.master); s.start(t,Math.random()); s.stop(t+dur+attack+0.05);
+  const g=AC.ctx.createGain(); env(g,t,attack,vol,dur); s.connect(f); f.connect(g); out(g,pos,wet); s.start(t,Math.random()*1.5); s.stop(t+dur+attack+0.05);
 }
+const ballPos=()=>game.ball?{x:game.ball.x,y:game.ball.y,z:game.ball.z}:null;
 let lastBounce=0;
-function sBounce(v){ const n=performance.now(); if(n-lastBounce<40) return; lastBounce=n; tone('sine',140,55,0.12,0.5*v+0.05); noise('lowpass',500,0.7,0.05,0.25*v); }
-function sRim(v){ tone('triangle',620,560,0.35,0.22*v+0.05); tone('sine',1530,1480,0.25,0.1*v+0.02); noise('bandpass',2500,2,0.06,0.2*v); }
-function sBoard(v){ tone('sine',180,110,0.15,0.35*v+0.05); noise('lowpass',900,0.8,0.08,0.3*v); }
-function sSwish(){ noise('bandpass',3200,0.9,0.32,0.22,0.03); }
-function sSlam(){ tone('sine',90,45,0.3,0.6); sRim(1); noise('lowpass',1200,0.6,0.25,0.35); }
-function sSwipe(v=1){ noise('bandpass',1700,1.4,0.1,0.12*v,0.01); }
-function sPoke(){ noise('lowpass',1400,0.7,0.06,0.4); tone('sine',260,120,0.08,0.18); }
-function sBlock(){ tone('sine',220,90,0.12,0.4); noise('lowpass',1500,0.6,0.1,0.35); }
-function sPass(){ noise('bandpass',1400,1.2,0.12,0.08,0.02); }
-function sCatch(){ noise('lowpass',800,0.8,0.05,0.25); }
-function sWhistle(){ if(!AC.ctx) return; const t=AC.ctx.currentTime; const o=AC.ctx.createOscillator(),l=AC.ctx.createOscillator(),lg=AC.ctx.createGain(),g=AC.ctx.createGain();
-  o.frequency.value=2900; l.frequency.value=38; lg.gain.value=120; l.connect(lg); lg.connect(o.frequency); env(g,t,0.01,0.12,0.45); o.connect(g); g.connect(AC.master); o.start(t); l.start(t); o.stop(t+0.5); l.stop(t+0.5); }
-function sBuzzer(){ tone('sawtooth',196,190,0.9,0.18); tone('square',98,96,0.9,0.08); }
-function sSqueak(v=0.6){ tone('sine',2300+Math.random()*600,3300,0.07,0.05*v); }
-function sCrowd(v,dur){ noise('bandpass',900,0.4,dur,v,0.25); }
+// leather ball on hardwood: a low thump from the floor, the ball's hollow "pung", a wood click, and the gym answering back
+function sBounce(v,pos){ const n=performance.now(); if(n-lastBounce<40) return; lastBounce=n; pos=pos||ballPos(); v=Math.min(1,v);
+  tone('sine',150,62,0.11,0.55*v+0.06,0,pos,0.45); tone('triangle',760+Math.random()*60,700,0.06,0.09*v+0.02,0,pos,0.45);
+  noise('highpass',2600,0.7,0.012,0.18*v+0.03,0.001,0,pos,0.3); }
+// steel ring: inharmonic partials that die at different rates, plus the net rattling a moment later
+function sRim(v,pos){ pos=pos||ballPos(); v=Math.min(1,v);
+  for(const [f,d,a] of [[512,0.6,0.26],[1338,0.42,0.15],[2387,0.26,0.1],[3541,0.16,0.06]]) tone('sine',f,f*0.995,d,(a*v+a*0.15),0,pos,0.4,0.001);
+  noise('bandpass',3000,1.5,0.03,0.22*v,0.001,0,pos,0.3); noise('bandpass',5200,1.2,0.18,0.05*v,0.01,0.03,pos,0.2); }
+// glass and frame: a heavy thud, a mid "bonk" and the stanchion rattling
+function sBoard(v,pos){ pos=pos||ballPos(); v=Math.min(1,v);
+  tone('sine',120,80,0.16,0.4*v+0.05,0,pos,0.45); tone('triangle',380,340,0.09,0.12*v,0,pos,0.4); noise('bandpass',1300,1.8,0.12,0.1*v,0.002,0.01,pos,0.35); }
+// nylon net: a quick bright zip with a flutter
+function sSwish(pos){ pos=pos||ballPos();
+  noise('highpass',4200,0.8,0.09,0.32,0.004,0,pos,0.25); noise('bandpass',6800,1.2,0.22,0.08,0.02,0.04,pos,0.25); noise('bandpass',3400,2,0.06,0.07,0.003,0.11,pos,0.2); }
+function sSlam(pos){ pos=pos||ballPos(); tone('sine',70,40,0.45,0.6,0,pos,0.5); sRim(1,pos); noise('lowpass',900,0.6,0.35,0.3,0.003,0.02,pos,0.5); noise('bandpass',220,1,0.6,0.15,0.01,0.05,pos,0.5); }
+function sSwipe(v=1,pos){ noise('bandpass',1700,1.4,0.1,0.12*v,0.01,0,pos,0.15); }
+function sPoke(pos){ pos=pos||ballPos(); noise('lowpass',1500,0.7,0.05,0.38,0.001,0,pos,0.3); tone('sine',300,140,0.07,0.2,0,pos,0.3); }
+function sBlock(pos){ pos=pos||ballPos(); tone('sine',240,90,0.12,0.45,0,pos,0.4); noise('lowpass',1800,0.6,0.08,0.4,0.001,0,pos,0.4); }
+function sPass(pos){ noise('bandpass',900,1.0,0.16,0.22,0.03,0,pos||ballPos(),0.15); }
+// hands meeting leather: a short slap with a little body
+function sCatch(pos){ pos=pos||ballPos(); noise('bandpass',1900,0.9,0.03,0.6,0.001,0,pos,0.3); tone('sine',260,180,0.05,0.22,0,pos,0.3); }
+// pea whistle: a ~3 kHz tone trilled by the pea, with breath noise
+function sWhistle(long=false){ if(!AC.ctx) return; const c=AC.ctx, t=c.currentTime, dur=long?0.9:0.55;
+  const o=c.createOscillator(), o2=c.createOscillator(), l=c.createOscillator(), lg=c.createGain(), g=c.createGain();
+  o.frequency.value=3050; o2.frequency.value=3050*1.5; o2.type='sine'; l.frequency.value=42; lg.gain.value=180; l.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.14,t+0.02); g.gain.setValueAtTime(0.14,t+dur-0.12); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  const g2=c.createGain(); g2.gain.value=0.15; o2.connect(g2); g2.connect(g); o.connect(g); out(g,null,0.35);
+  o.start(t); o2.start(t); l.start(t); o.stop(t+dur+0.05); o2.stop(t+dur+0.05); l.stop(t+dur+0.05);
+  noise('bandpass',3000,1.5,dur*0.9,0.025,0.02,0,null,0.3); }
+// arena horn: two detuned buzzy tones beating against each other, filtered like a big loudspeaker
+function sBuzzer(){ if(!AC.ctx) return; const c=AC.ctx, t=c.currentTime, dur=1.1, f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=2400; const g=c.createGain();
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.12,t+0.02); g.gain.setValueAtTime(0.12,t+dur-0.08); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  for(const [ty,fr] of [['sawtooth',233],['sawtooth',246],['square',117]]){ const o=c.createOscillator(); o.type=ty; o.frequency.value=fr; o.connect(f); o.start(t); o.stop(t+dur+0.05); }
+  f.connect(g); out(g,null,0.4); }
+// shot-clock warning: a short electronic beep each second from 5 down; the last one is higher
+function sClockBeep(last){ const f=last?1568:1175; tone('square',f,null,0.1,0.16,0,null,0.2,0.002); tone('sine',f,null,0.14,0.16,0,null,0.25,0.002); if(last) tone('sine',f*1.5,null,0.16,0.08,0.02,null,0.25,0.002); }
+// rubber on hardwood: a chirp that glides up and wobbles
+function sSqueak(v=0.6,pos){ if(!AC.ctx) return; const c=AC.ctx, t=c.currentTime, f0=1700+Math.random()*700, dur=0.06+Math.random()*0.08;
+  const o=c.createOscillator(), l=c.createOscillator(), lg=c.createGain(), g=c.createGain(); o.type='sawtooth';
+  o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f0*1.55,t+dur*0.6); o.frequency.exponentialRampToValueAtTime(f0*1.3,t+dur);
+  l.frequency.value=60+Math.random()*40; lg.gain.value=90; l.connect(lg); lg.connect(o.frequency);
+  const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=f0*1.3; bp.Q.value=3;
+  env(g,t,0.004,0.4*v,dur); o.connect(bp); bp.connect(g); out(g,pos,0.3); o.start(t); l.start(t); o.stop(t+dur+0.05); l.stop(t+dur+0.05); }
+function sStep(v,pos){ tone('sine',95,60,0.05,0.03*v,0,pos,0.2); noise('lowpass',700,0.7,0.02,0.02*v,0.001,0,pos,0.15); }
+function sCrowd(v,dur){ game.cheer=Math.max(game.cheer||0,v*4.5); }   // the crowd bed swells (see audioTick)
 
 // ===== loop & UI =====
 const $=id=>document.getElementById(id);
