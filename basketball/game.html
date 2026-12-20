@@ -1754,7 +1754,7 @@ function init3D(){
   const hA=new THREE.Group(); scene.add(hA); HOOPM.push(buildHoop(hA));
   const hB=new THREE.Group(); hB.rotation.y=Math.PI; hB.position.z=28; scene.add(hB); HOOPM.push(buildHoop(hB));
   ({rimMesh,boardGroup,netPosAttr}=HOOPM[0]);
-  buildBall(); buildExtras();
+  buildBall(); buildExtras(); loadBody();
   try{ const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(buildEnvScene(),0.035).texture; pm.dispose(); }catch(e){ console.warn(e); }
   const zm=()=>new THREE.MeshBasicMaterial({color:0x36d27a,transparent:true,opacity:0.3,depthWrite:false,side:THREE.DoubleSide});
   zoneFan=new THREE.Mesh(new THREE.RingGeometry(0.5,ZONE_R,36,1,-ZONE_HALF,ZONE_HALF*2),zm()); zoneFan.renderOrder=2;
@@ -2310,6 +2310,7 @@ function makeHead(p,T,hr,skin,hairM,trimM){
   return hp;
 }
 function makeRig(p){
+  if(BODY.ready) return makeSkinRig(p);
   const T=TEAMS[p.team], K=p.kit?Object.assign({},T,p.kit):T, h=p.h, S=h/2, hr=0.062*h;   // K: player's own jersey colours (shoes keep the team colour)
   const g=new THREE.Group(); (simRoot||scene).add(g);
   const skin=std(p.skin,0.55), white=std('#f4f4f4',0.5), hairM=std(p.hair,0.95), trimM=std(K.trim,0.6);
@@ -2343,6 +2344,201 @@ function makeRig(p){
   R.sockL=add(new THREE.Mesh(sg,sockM),false); R.sockR=add(new THREE.Mesh(sg,sockM),false);
   R.shoeL=makeShoe(S,T,white); R.shoeR=makeShoe(S,T,white); g.add(R.shoeL); g.add(R.shoeR);
   return R;
+}
+// ===== skinned body =====
+// One continuous human body mesh (assets/body/body.json, made by tools/convert_body.js) bound to a 22-bone skeleton.
+// Every bone's bind frame is a pure translation, so a bone's quaternion is simply its rotation away from the rest pose.
+// Each frame poseSkin() builds a pose from two sources and solves the skeleton from it:
+//  - the game's own targets (pelvis, chest lean, hands on the ball, planted feet) for basketball actions
+//  - motion capture (idle / walk / run) for ordinary standing and running
+// Until the file is loaded (or if it cannot be, e.g. opened from file://) the old segment rig is used.
+const BODY={ready:false,dead:false,tex:{}};
+let SK=null;
+function loadBody(){
+  const fail=e=>{ BODY.dead=true; console.warn('body model not usable here (serve the game over http)',e); };
+  try{ fetch('assets/body/body.json').then(x=>{ if(!x.ok) throw 0; return x.json(); }).then(d=>{
+    const g=new THREE.BufferGeometry(), n=d.pos.length/3, si=new Uint16Array(n*4), sw=new Float32Array(n*4);
+    for(let i=0;i<n;i++) for(let k=0;k<3;k++){ si[i*4+k]=d.si[i*3+k]; sw[i*4+k]=d.sw[i*3+k]; }
+    g.setAttribute('position',new THREE.Float32BufferAttribute(d.pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(d.nor,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(d.uv,2));
+    g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4)); g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4)); g.setIndex(d.idx);
+    const NB=d.bones.length, rest=[], off=[], len=[];
+    for(let i=0;i<NB;i++) rest.push(new THREE.Vector3(d.rest[i*3],d.rest[i*3+1],d.rest[i*3+2]));
+    for(let i=0;i<NB;i++){ const o=d.parent[i]<0?rest[i].clone():rest[i].clone().sub(rest[d.parent[i]]); off.push(o); len.push(o.length()); }
+    // rest direction / hinge of the limb bones, as the transpose of their rest basis (see aimQ)
+    const aimT=[], basisT=(dir,hn)=>{ const e1=dir.clone().normalize(), e2=hn.clone().addScaledVector(e1,-hn.dot(e1)).normalize(), e3=new THREE.Vector3().crossVectors(e1,e2); return new THREE.Matrix4().makeBasis(e1,e2,e3).transpose(); };
+    for(const [cl,sd] of [[6,1],[10,-1]]){ aimT[cl+1]=basisT(off[cl+2],new THREE.Vector3(0,-sd,0)); aimT[cl+2]=basisT(off[cl+3],new THREE.Vector3(0,-sd,0)); aimT[cl+3]=basisT(new THREE.Vector3(sd,0,0),new THREE.Vector3(0,-1,0)); }
+    for(const th of [14,18]){ aimT[th]=basisT(off[th+1],new THREE.Vector3(1,0,0)); aimT[th+1]=basisT(off[th+2],new THREE.Vector3(1,0,0)); }
+    const clips={}; for(const k in d.clips){ const c=d.clips[k]; clips[k]={n:c.n,dur:c.dur,speed:c.speed,off:c.off,hips:new Float32Array(c.hips),q:new Float32Array(c.q)}; }
+    const v=()=>new THREE.Vector3(), q=()=>new THREE.Quaternion(), arr=(f,m)=>Array.from({length:m},f);
+    SK={pos:arr(v,NB),q:arr(q,NB),ma:arr(q,NB),mb:arr(q,NB),mpos:arr(v,NB),hipA:v(),hipB:v(),v:arr(v,16),qs:arr(q,10),m1:new THREE.Matrix4(),eu:new THREE.Euler(),X:new THREE.Vector3(1,0,0),Z:new THREE.Vector3(0,0,1)};
+    Object.assign(BODY,{geo:g,d,NB,rest,off,len,aimT,clips,par:d.parent,reg:d.regions,inv:rest.map(r=>new THREE.Matrix4().makeTranslation(-r.x,-r.y,-r.z)),ready:true});
+    rebuildRigs();
+  }).catch(fail); }catch(e){ fail(e); }
+}
+function rebuildRigs(){   // swap rigs made before the body finished loading
+  const all=game.players.concat(game.refs||[],(game.bench&&game.bench[0])||[],(game.bench&&game.bench[1])||[]);
+  for(const p of all){ if(!p.rig||p.rig.skin) continue; const vis=p.rig.g.visible; if(p.rig.g.parent) p.rig.g.parent.remove(p.rig.g); p.rig=makeRig(p); p.rig.g.visible=vis; }
+}
+// player atlas (1024x512): jersey wrapped round the torso, shorts round the hips, one strip up the leg (shoe, sock, skin),
+// one strip along each arm (sleeve, wristband), skin for the rest. Layout must match tools/convert_body.js.
+function bodyTex(p,K,T){
+  const key=p.team+'|'+p.num+'|'+p.name+'|'+p.skin; if(BODY.tex[key]) return BODY.tex[key];
+  const c=document.createElement('canvas'); c.width=1024; c.height=512; const g=c.getContext('2d'), ref=!!p.ref;
+  g.fillStyle=p.skin; g.fillRect(0,0,1024,512);
+  // jersey: x = angle round the body (0 right side, 128 front, 256 left side, 384 back), y = neck (0) .. waist (256)
+  g.fillStyle=K.color; g.fillRect(0,0,512,256);
+  if(ref){ g.fillStyle='#141414'; for(let x=0;x<512;x+=32) g.fillRect(x,0,15,256); }
+  else { g.fillStyle='rgba(0,0,0,.07)'; for(let y=0;y<256;y+=4) for(let x=(y/4%2)*2;x<512;x+=4) g.fillRect(x,y,1.5,1.5);
+    g.fillStyle=K.dark; g.fillRect(0,0,20,256); g.fillRect(492,0,20,256); g.fillRect(236,0,40,256);
+    g.fillStyle=K.trim; g.fillRect(20,0,4,256); g.fillRect(488,0,4,256); g.fillRect(232,0,4,256); g.fillRect(276,0,4,256); }
+  g.lineWidth=7; g.strokeStyle=ref?'#1d1d1d':K.trim; g.fillStyle=p.skin;
+  if(!ref) for(const x of [0,256,512]){ g.beginPath(); g.ellipse(x,0,50,104,0,0,Math.PI*2); g.fill(); g.beginPath(); g.ellipse(x,0,53,107,0,0,Math.PI); g.stroke(); }   // arm holes
+  g.beginPath(); g.moveTo(74,0); g.quadraticCurveTo(128,ref?60:92,182,0); g.closePath(); g.fill(); g.beginPath(); g.moveTo(72,0); g.quadraticCurveTo(128,ref?64:96,184,0); g.stroke();   // front collar
+  g.beginPath(); g.ellipse(384,0,56,30,0,0,Math.PI*2); g.fill(); g.beginPath(); g.ellipse(384,0,59,33,0,0,Math.PI); g.stroke();                                    // back collar
+  if(!ref){
+    g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=K.trim; g.strokeStyle=K.dark; g.lineWidth=6;
+    g.font='700 21px Oswald, Arial Narrow, sans-serif'; g.fillText(K.word,128,82);
+    g.font='700 60px Oswald, Arial Narrow, sans-serif'; g.strokeText(p.num,128,130); g.fillText(p.num,128,130);
+    g.font='800 24px '+FONT; g.fillText(p.name,384,66);
+    g.font='700 92px Oswald, Arial Narrow, sans-serif'; g.strokeText(p.num,384,138); g.fillText(p.num,384,138);
+  }
+  // shorts: y 256 (waistband) .. 384 (hem)
+  g.fillStyle=ref?'#141414':K.dark; g.fillRect(0,256,512,128);
+  if(!ref){ g.fillStyle='rgba(255,255,255,.05)'; for(let y=256;y<384;y+=4) g.fillRect(0,y,512,1);
+    for(const x of [0,256,512]){ g.fillStyle=K.trim; g.fillRect(x-16,256,32,128); g.fillStyle=K.color; g.fillRect(x-7,256,14,128); }
+    g.fillStyle=K.trim; g.fillRect(0,256,512,10); g.fillRect(0,378,512,6); }
+  g.drawImage(c,0,0,32,384,512,0,32,384);   // repeat the first columns past the seam
+  // leg strip (x 560..600): y = 512 (floor) .. 0 (top of the leg)
+  const R=BODY.reg, ly=yh=>512-yh/R.legTop*512, band=(x,y0,y1,col)=>{ g.fillStyle=col; g.fillRect(x,Math.min(y0,y1),40,Math.abs(y1-y0)); };
+  if(ref) band(560,ly(0),0,'#141414');
+  else band(560,ly(0.058),ly(0.135),'#f2f2f2');                            // sock
+  band(560,ly(0),ly(0.07),ref?'#0e0e10':'#f4f4f4'); band(560,ly(0),ly(0.014),ref?'#2a2a2e':T.color);   // shoe, sole
+  if(!ref) band(560,ly(0.036),ly(0.046),T.color);
+  // arm strips (left x 640..680, right x 720..760): y = 4 (shoulder) .. 508 (fingertips)
+  const ay=t=>4+t*504, sleeveC=p.team===0?'#141519':'#f2f2f2';
+  if(ref){ band(640,ay(0),ay(0.2),'#e9e9e9'); band(720,ay(0),ay(0.2),'#e9e9e9'); band(640,ay(0.17),ay(0.2),'#141414'); band(720,ay(0.17),ay(0.2),'#141414'); }
+  if(p.sleeve) band(640,ay(0.1),ay(0.72),sleeveC);
+  if(p.wrist){ band(640,ay(0.68),ay(0.725),K.trim); band(720,ay(0.68),ay(0.725),K.trim); }
+  return BODY.tex[key]=canvasTex(c);
+}
+function makeSkinRig(p){
+  const T=TEAMS[p.team], K=p.kit?Object.assign({},T,p.kit):T, h=p.h, hr=0.064*h;
+  const g=new THREE.Group(); (simRoot||scene).add(g);
+  const R={g,skin:true,bones:[]};
+  for(let i=0;i<BODY.NB;i++){ const b=new THREE.Bone(); b.scale.setScalar(h); g.add(b); R.bones.push(b); }
+  const mesh=new THREE.SkinnedMesh(BODY.geo,new THREE.MeshStandardMaterial({map:bodyTex(p,K,T),roughness:0.62,skinning:true}));
+  mesh.castShadow=true; mesh.frustumCulled=false; g.add(mesh); mesh.bind(new THREE.Skeleton(R.bones,BODY.inv.map(m=>m.clone())),new THREE.Matrix4());
+  R.mesh=mesh;
+  R.head=new THREE.Group(); g.add(R.head); R.headPivot=makeHead(p,T,hr,std(p.skin,0.55),std(p.hair,0.95),std(K.trim,0.6)); R.head.add(R.headPivot);
+  return R;
+}
+function sampleClip(c,u,hip,q){
+  u=((u%1)+1)%1; const f=u*c.n, i0=Math.floor(f)%c.n, i1=(i0+1)%c.n, a=f-Math.floor(f), H=c.hips, Qa=c.q, NB=BODY.NB;
+  hip.set(H[i0*3]+(H[i1*3]-H[i0*3])*a,H[i0*3+1]+(H[i1*3+1]-H[i0*3+1])*a,H[i0*3+2]+(H[i1*3+2]-H[i0*3+2])*a);
+  for(let b=0;b<NB;b++){ const o0=(i0*NB+b)*4, o1=(i1*NB+b)*4, sg=(Qa[o0]*Qa[o1]+Qa[o0+1]*Qa[o1+1]+Qa[o0+2]*Qa[o1+2]+Qa[o0+3]*Qa[o1+3])<0?-a:a, k=1-a;
+    q[b].set(Qa[o0]*k+Qa[o1]*sg,Qa[o0+1]*k+Qa[o1+1]*sg,Qa[o0+2]*k+Qa[o1+2]*sg,Qa[o0+3]*k+Qa[o1+3]*sg).normalize(); }
+}
+// rotation that takes bone i's rest direction and hinge axis onto dir and hn
+function aimQ(out,i,dir,hn){
+  const S=SK, e1=S.v[13].copy(dir).normalize(), e2=S.v[14].copy(hn).addScaledVector(e1,-hn.dot(e1));
+  if(e2.lengthSq()<1e-10){ e2.set(e1.y,e1.z,e1.x); e2.addScaledVector(e1,-e2.dot(e1)); }
+  e2.normalize(); const e3=S.v[15].crossVectors(e1,e2);
+  S.m1.makeBasis(e1,e2,e3).multiply(BODY.aimT[i]); return out.setFromRotationMatrix(S.m1);
+}
+function poseSkin(p,dt,tp,P,FL,FR,pitchL,pitchR,shiftX){
+  const R=p.rig, h=p.h, S=SK, B=BODY, rest=B.rest, pos=S.pos, Q=S.q, v=S.v, qs=S.qs, kd=dt>0?dt:0, par=B.par;
+  const fk=i=>pos[i].copy(B.off[i]).multiplyScalar(h).applyQuaternion(Q[par[i]]).add(pos[par[i]]);
+  // ---- the game's own pose ----
+  const lx=P.chest.x-P.pel.x, ly=Math.max(0.05*h,P.chest.y-P.pel.y), lz=P.chest.z-P.pel.z;
+  const qP=qs[0], qC=qs[1], qH=qs[2], qy=qs[3];
+  qC.setFromUnitVectors(_up,v[0].set(lx,ly,lz).normalize()).multiply(qy.setFromAxisAngle(_up,P.tw.x*0.7));
+  qP.setFromUnitVectors(_up,v[0].set(lx*0.4,ly,lz*0.4).normalize()).multiply(qy.setFromAxisAngle(_up,P.tw.y));
+  qH.setFromUnitVectors(_up,v[0].set(lx*0.25,ly,lz*0.25).normalize()).multiply(qy.setFromEuler(S.eu.set(P.hp.x,P.tw.z,0,'YXZ')));
+  const hip=pos[0].set(P.pel.x+shiftX,rest[0].y*h*0.985+(P.pel.y-0.5*h),P.pel.z);
+  // ---- motion capture: idle / walk / run ----
+  const b=game.ball, has=!!b&&b.holder===p;
+  const proc=p.state==='idle'&&!(p.fall>0)&&(p.y||0)<0.02&&!(p.hang>0)&&!(p.biteT>0)&&!(p.stumbleT>0)&&!tp.def&&!p.screenSet;
+  const yaw=p.ryaw??p.yaw, cy=Math.cos(yaw), sy=Math.sin(yaw), lvx=p.vx*cy-p.vz*sy, lvz=p.vx*sy+p.vz*cy, sp=p.animSp||0;
+  const delta=sp>0.3?Math.atan2(lvx,lvz):0;
+  const tLoco=proc?smooth((sp-0.9)/0.9)*smooth((Math.cos(delta)-0.2)/0.5):0;
+  const tIdle=proc&&!has&&tp.freeL&&tp.freeR&&sp<0.45?1:0;
+  const ks=1-Math.exp(-kd*10);
+  p.wLoco=(p.wLoco||0)+(tLoco-(p.wLoco||0))*ks; p.wIdle=(p.wIdle||0)+(tIdle-(p.wIdle||0))*(1-Math.exp(-kd*5));
+  p.mDelta=(p.mDelta||0)+(clamp(delta,-1,1)-(p.mDelta||0))*ks;
+  let wm=0; const mq=S.ma, mpos=S.mpos, mhip=S.hipA;
+  if(p.wLoco>0.01||p.wIdle>0.01){
+    if(p.wLoco>=p.wIdle){
+      const Wk=B.clips.walk, Rn=B.clips.run, wr=smooth((sp-1.9)/1.6), st=clamp(Math.sqrt(sp/(Rn.speed*h)),0.85,1.3);
+      p.mph=((p.mph||0)+lerp(sp/(Wk.speed*Wk.dur*h),sp/(Rn.speed*Rn.dur*h*st),wr)*kd)%1;
+      if(wr<0.999) sampleClip(Wk,p.mph+Wk.off,mhip,mq);
+      if(wr>0.001){ if(wr<0.999){ sampleClip(Rn,p.mph+Rn.off,S.hipB,S.mb); mhip.lerp(S.hipB,wr); for(let i=0;i<B.NB;i++) mq[i].slerp(S.mb[i],wr); } else sampleClip(Rn,p.mph+Rn.off,mhip,mq); }
+      wm=p.wLoco;
+      // legs turn into the direction of travel, the chest follows part of the way; lean into a sprint or over the dribble
+      const dl=p.mDelta, lean=0.06*smooth((sp-4.4)/2)+(has?0.12:0);
+      qy.setFromAxisAngle(_up,dl); for(const i of [0,14,15,16,17,18,19,20,21]) mq[i].premultiply(qy);
+      const hx=mhip.x, hz=mhip.z, cd=Math.cos(dl), sd2=Math.sin(dl); mhip.x=hx*cd+hz*sd2; mhip.z=-hx*sd2+hz*cd;
+      qy.setFromAxisAngle(_up,dl*0.35); for(const i of [1,2,3,4,6,7,8,9,10,11,12,13]) mq[i].premultiply(qy);
+      if(lean>0){ qy.setFromAxisAngle(S.X,lean); for(const i of [1,2,3,4,6,7,8,9,10,11,12,13]) mq[i].premultiply(qy); }
+      mhip.y-=crouchOf(p)/h*0.9;
+    } else { const I=B.clips.idle; sampleClip(I,(game.time+(p.idx+p.team*3)*0.61)/I.dur,mhip,mq); wm=p.wIdle*0.9; }
+    mpos[0].copy(mhip).multiplyScalar(h);
+    for(let i=1;i<B.NB;i++) mpos[i].copy(B.off[i]).multiplyScalar(h).applyQuaternion(mq[par[i]]).add(mpos[par[i]]);
+    hip.lerp(mpos[0],wm); qP.slerp(mq[0],wm); qC.slerp(mq[3],wm); qH.slerp(mq[5],wm*0.6);
+  }
+  // ---- spine ----
+  Q[0].copy(qP); Q[1].copy(qP).slerp(qC,0.35); Q[2].copy(qP).slerp(qC,0.7); Q[3].copy(qC); Q[4].copy(qC).slerp(qH,0.5); Q[5].copy(qH);
+  for(let i=1;i<=5;i++) fk(i);
+  // ---- arms ----
+  for(const sd of [1,-1]){
+    const cl=sd>0?6:10, L=sd>0, palm=L?P.hL:P.hR, free=L?tp.freeL:tp.freeR, pole=L?p.poles.L:p.poles.R, gs=L?0:p.poles.g, wk=L?'wArmL':'wArmR';
+    p[wk]=(p[wk]||0)+((free?wm:0)-(p[wk]||0))*(1-Math.exp(-kd*9)); const wA=wm>0.01?Math.min(p[wk],wm):0;
+    // the shoulder girdle lifts when the hand goes up
+    const lift=clamp((palm.y-(pos[3].y+0.07*h))/(0.3*h),0,1)*0.42*(1-wA);
+    Q[cl].copy(Q[3]).multiply(qy.setFromAxisAngle(S.Z,sd*lift)); fk(cl); fk(cl+1);
+    const A=pos[cl+1], L1=B.len[cl+2]*h, L2=B.len[cl+3]*h;
+    const k1=ik(A,palm,L1,L2,pole), f=v[1].set(k1.C.x-k1.B.x,k1.C.y-k1.B.y,k1.C.z-k1.B.z).normalize();
+    // hand: along the forearm, palm on the ball when it has one
+    const d=v[2].copy(f), n=v[3]; let onBall=false;
+    if(tp.ball){ const bc=v[4].set(tp.ball.x,tp.ball.y,tp.ball.z), dist=Math.hypot(bc.x-palm.x,bc.y-palm.y,bc.z-palm.z);
+      if(dist<BALL_R*1.8&&dist>1e-4){ onBall=true; n.set(bc.x-palm.x,bc.y-palm.y,bc.z-palm.z).multiplyScalar(1/dist); d.addScaledVector(n,-d.dot(n));
+        if(d.lengthSq()<0.06){ d.set(0,0.35,-1); d.addScaledVector(n,-d.dot(n)); } d.normalize(); } }
+    if(!onBall){
+      if(gs>0) d.lerp(v[5].set(0,-0.72,0.7),gs).normalize();
+      const hint=L?tp.palmL:tp.palmR;
+      if(hint) n.set(hint.x,hint.y,hint.z); else { const u=smooth((f.y-0.1)/0.6); n.set(-sd*0.75,0,-0.5*(1-u)+1.6*u); }
+      if(gs>0) n.lerp(v[5].set(0,-0.7,-0.7),gs);
+    }
+    const qHand=qs[4]; aimQ(qHand,cl+3,d,n);
+    const nn=v[6].copy(n).addScaledVector(d,-n.dot(d)).normalize();
+    const wrist=v[7].set(palm.x,palm.y,palm.z).addScaledVector(d,-0.042*h).addScaledVector(nn,-0.012*h), poleV=v[8].set(pole.x,pole.y,pole.z);
+    if(wA>0.01){ wrist.lerp(mpos[cl+3],wA); const mp=v[5].copy(mpos[cl+1]).add(mpos[cl+3]).multiplyScalar(-0.5).add(mpos[cl+2]); if(mp.lengthSq()>1e-8) poleV.lerp(mp.normalize(),wA); qHand.slerp(mq[cl+3],wA); }
+    const k=ik(A,wrist,L1,L2,poleV); pos[cl+2].set(k.B.x,k.B.y,k.B.z); pos[cl+3].set(k.C.x,k.C.y,k.C.z);
+    const ua=v[1].subVectors(pos[cl+2],A), fo=v[2].subVectors(pos[cl+3],pos[cl+2]), hn=v[3].crossVectors(ua,fo);
+    if(hn.lengthSq()<1e-10) hn.crossVectors(poleV,v[4].subVectors(pos[cl+3],A));
+    aimQ(Q[cl+1],cl+1,ua,hn); aimQ(Q[cl+2],cl+2,fo,hn);
+    // the forearm takes half of the wrist's roll, so the skin does not pinch at the wrist
+    const rel=qs[5].copy(Q[cl+2]).invert().multiply(qHand), pr=rel.x*sd, tw=qs[6].set(sd*pr,0,0,rel.w);
+    if(tw.lengthSq()>1e-8){ tw.normalize(); if(tw.w<0) tw.set(-tw.x,0,0,-tw.w); Q[cl+2].multiply(qs[7].set(0,0,0,1).slerp(tw,0.5)); }
+    Q[cl+3].copy(qHand);
+  }
+  // ---- legs ----
+  const air=clamp((p.y||0)/0.25,0,1), wide=clamp(((FL.x-FR.x)/h-0.12)*2,0,0.5);
+  for(const sd of [1,-1]){
+    const th=sd>0?14:18, F=sd>0?FL:FR, pt=sd>0?pitchL:pitchR; fk(th);
+    const lf=clamp(F.y/(0.08*h),0,1), poseP=lf*(F.z<P.pel.z?0.6:-0.25);
+    let pitch=p.fall>0?-0.9:(pt===null?poseP:pt+poseP*(1-p.footW)); pitch=lerp(pitch,0.6,air);          // toes point down in the air
+    const up=Math.max(0,pitch), ank=v[0].set(F.x,F.y+Math.max(rest[16].y,rest[16].y*Math.cos(up)+B.off[17].z*Math.sin(up))*h,F.z);
+    const qF=qs[4].setFromAxisAngle(_up,sd*0.1).multiply(qy.setFromAxisAngle(S.X,pitch)), qT=qs[5].copy(qF);
+    if(pitch>0&&F.y<0.03*h) qT.setFromAxisAngle(_up,sd*0.1);                                             // pushing off: toes stay flat on the floor
+    const pole=v[1].set(sd*(0.12+wide),0,1);
+    if(wm>0.01){ ank.lerp(mpos[th+2],wm); const mp=v[5].copy(mpos[th]).add(mpos[th+2]).multiplyScalar(-0.5).add(mpos[th+1]); if(mp.lengthSq()>1e-8) pole.lerp(mp.normalize(),wm); qF.slerp(mq[th+2],wm); qT.slerp(mq[th+3],wm); }
+    const k=ik(pos[th],ank,B.len[th+1]*h,B.len[th+2]*h,pole); pos[th+1].set(k.B.x,k.B.y,k.B.z); pos[th+2].set(k.C.x,k.C.y,k.C.z);
+    const ua=v[2].subVectors(pos[th+1],pos[th]), fo=v[3].subVectors(pos[th+2],pos[th+1]), hn=v[4].crossVectors(ua,fo);
+    if(hn.lengthSq()<1e-10) hn.crossVectors(pole,v[6].subVectors(pos[th+2],pos[th]));
+    aimQ(Q[th],th,ua,hn); aimQ(Q[th+1],th+1,fo,hn); Q[th+2].copy(qF); fk(th+3); Q[th+3].copy(qT);
+  }
+  for(let i=0;i<B.NB;i++){ R.bones[i].position.copy(pos[i]); R.bones[i].quaternion.copy(Q[i]); }
+  R.head.position.copy(v[0].set(0,0.05*h,0.012*h).applyQuaternion(Q[5]).add(pos[5])); R.head.quaternion.copy(Q[5]);
 }
 // two-bone IK: middle joint for root A, end C, bending toward pole
 function ik(A,C,L1,L2,pole){
@@ -2397,7 +2593,7 @@ function targetPose(p){
     else if(m.type==='stepback'){ fL.z-=0.12; fR.z-=0.12; chest.z-=0.04*h; }
     else if(m.type==='spin'){ fL=V(0.12*S,fL.y,fL.z*0.4); fR=V(-0.12*S,fR.y,fR.z*0.4); }
   }
-  let hL,hR,poleL=V(0.6,-0.7,-0.4),poleR=V(-0.6,-0.7,-0.4),goose=false;
+  let hL,hR,poleL=V(0.6,-0.7,-0.4),poleR=V(-0.6,-0.7,-0.4),goose=false,freeL=false,freeR=false,palmL=null,palmR=null;
   const ball=(has&&(st==='idle'||st==='move'||st==='shoot'||st==='layup'||st==='dunk'))?ballLocal(p):null;
   if(p.fall>0){
     const k=p.fall>0.5?1:p.fall/0.5;
@@ -2430,19 +2626,20 @@ function targetPose(p){
     const side=ball.x>=0?1:-1;
     const other=V(-side*0.3*S,0.64*h-crouch,0.44);
     if(side>0){ hL=hand; hR=other; } else { hR=hand; hL=other; }
+    if(!(p.catchT>0)&&!(p.passAnim>0)){ freeL=side<0; freeR=side>0; }   // the off arm swings freely when running
     if(p.catchT>0){ hL=V(ball.x+BALL_R*1.05,ball.y,ball.z); hR=V(ball.x-BALL_R*1.05,ball.y,ball.z); }   // secure the picked-off pass with two hands
     if(p.passAnim>0){ hL=V(0.1*S,0.75*h,0.45); hR=V(-0.1*S,0.75*h,0.45); }
   } else if(p.screenSet){ hL=V(-0.04*S,0.58*h,0.16); hR=V(0.04*S,0.62*h,0.17); }
   else if(def){
     const wv=Math.sin(T*4+p.idx)*0.04*h, man=manOf(p);
     if(man&&(man.state==='shoot'||man.state==='layup')){ hL=V(0.16*S,1.15*h,0.2); hR=V(-0.16*S,1.15*h,0.2); }
-    else { hL=V(0.5*S,0.7*h-crouch+wv,0.42); hR=V(-0.48*S,0.66*h-crouch-wv,0.46); }
+    else { hL=V(0.5*S,0.7*h-crouch+wv,0.42); hR=V(-0.48*S,0.66*h-crouch-wv,0.46); palmL=palmR=V(0,-0.35,1); }
   } else if(p.passAnim>0){ hL=V(0.1*S,0.75*h,0.45); hR=V(-0.1*S,0.75*h,0.45); }
   else if(b.state==='pass'&&b.passTo===p){ hL=V(0.12*S,0.72*h,0.4); hR=V(-0.12*S,0.72*h,0.4); }
   else {
     const as=sw*(0.13+0.06*sprint)*h*run;
     const hy=0.45*h-crouch+run*0.05*h+sprint*0.08*h;
-    hL=V(0.24*S,hy+Math.max(0,-as)*0.5,-as+0.04*run); hR=V(-0.24*S,hy+Math.max(0,as)*0.5,as+0.04*run);
+    hL=V(0.24*S,hy+Math.max(0,-as)*0.5,-as+0.04*run); hR=V(-0.24*S,hy+Math.max(0,as)*0.5,as+0.04*run); freeL=freeR=true;
   }
   const shY=chest.y-0.02*h, ct=Math.cos(twist), stw=Math.sin(twist);
   const shL=V(chest.x+0.21*S*ct,shY,chest.z-0.21*S*stw), shR=V(chest.x-0.21*S*ct,shY,chest.z+0.21*S*stw);
@@ -2453,7 +2650,7 @@ function targetPose(p){
   else if(p.fall>0){ look=null; }
   let headYaw=0,pitch=0;
   if(look){ const dx=look.x-p.x,dz=look.z-p.z; headYaw=clamp(angDiff(p.yaw,Math.atan2(dx,dz))-twist*0.5,-1.1,1.1); pitch=clamp(-Math.atan2(ly-(p.y+0.9*h),Math.hypot(dx,dz)||1),-0.5,0.35); }
-  return {homeL,homeR,pel,chest,head,shL,shR,hL,hR,fL,fR,tw:V(twist,hipTw,headYaw),hp:V(pitch,0,0),poleL,poleR,goose,ballHand:!!ball&&(st==='idle'||st==='move')};
+  return {homeL,homeR,pel,chest,head,shL,shR,hL,hR,fL,fR,tw:V(twist,hipTw,headYaw),hp:V(pitch,0,0),poleL,poleR,goose,freeL,freeR,palmL,palmR,ball,def,ballHand:!!ball&&(st==='idle'||st==='move')};
 }
 const POSE_KEYS=['pel','chest','head','shL','shR','hL','hR','fL','fR','tw','hp'];
 const POSE_W={pel:16,chest:14,head:15,shL:16,shR:16,hL:20,hR:20,fL:36,fR:36,tw:12,hp:7};
@@ -2522,6 +2719,11 @@ function poseRig(p,dt){
   // weight shifts over the planted foot while the other one swings (small at walking pace)
   const shiftX=p.footW>0.5?clamp((FL.y-FR.y)/(0.05*h),-1,1)*-0.02*h*clamp(1-(p.animSp||0)/4,0,1):0;
   R.g.position.set(p.rx??p.x,p.ry??p.y,p.rz??p.z); R.g.rotation.y=p.ryaw??p.yaw;
+  if(!p.poles) p.poles={L:{...tp.poleL},R:{...tp.poleR},g:0};
+  { const kp=dt>0?1-Math.exp(-dt*12):0;
+    for(const [k,t] of [['L',tp.poleL],['R',tp.poleR]]){ const q=p.poles[k]; q.x+=(t.x-q.x)*kp; q.y+=(t.y-q.y)*kp; q.z+=(t.z-q.z)*kp; }
+    p.poles.g+=((tp.goose?1:0)-p.poles.g)*(dt>0?1-Math.exp(-dt*14):0); }
+  if(R.skin){ poseSkin(p,dt,tp,P,FL,FR,pitchL,pitchR,shiftX); return; }
   R.torso.position.set(P.pel.x+shiftX,P.pel.y,P.pel.z);
   _v.set(P.chest.x-P.pel.x,P.chest.y-P.pel.y,P.chest.z-P.pel.z).normalize(); R.torso.quaternion.setFromUnitVectors(_up,_v);
   _q2.setFromAxisAngle(_up,P.tw.x*0.7); R.torso.quaternion.multiply(_q2);
@@ -2543,10 +2745,6 @@ function poseRig(p,dt){
     shoe.rotation.set(p.fall>0?-0.9:(pt===null?poseP:pt+poseP*(1-p.footW)),sd*0.08,0);
   }
   R.shL.position.set(P.shL.x,P.shL.y,P.shL.z); R.shR.position.set(P.shR.x,P.shR.y,P.shR.z);
-  if(!p.poles) p.poles={L:{...tp.poleL},R:{...tp.poleR},g:0};
-  const kp=dt>0?1-Math.exp(-dt*12):0;
-  for(const [k,t] of [['L',tp.poleL],['R',tp.poleR]]){ const q=p.poles[k]; q.x+=(t.x-q.x)*kp; q.y+=(t.y-q.y)*kp; q.z+=(t.z-q.z)*kp; }
-  p.poles.g+=((tp.goose?1:0)-p.poles.g)*(dt>0?1-Math.exp(-dt*14):0);
   const aL=ik(P.shL,P.hL,0.17*h,0.165*h,p.poles.L), aR=ik(P.shR,P.hR,0.17*h,0.165*h,p.poles.R);
   placeSeg(R.uaL,P.shL,aL.B); placeSeg(R.uaR,P.shR,aR.B); placeSeg(R.faL,aL.B,aL.C); placeSeg(R.faR,aR.B,aR.C);
   R.elL.position.set(aL.B.x,aL.B.y,aL.B.z); R.elR.position.set(aR.B.x,aR.B.y,aR.B.z);
