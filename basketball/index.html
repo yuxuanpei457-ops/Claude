@@ -141,7 +141,7 @@ table.box th{color:var(--muted);font-weight:600}
         <button class="chip" data-q="0">流畅</button>
       </div>
       <div class="row">
-        <button class="big" id="startGame">3v3（FIBA）</button>
+        <button class="big" id="startGame">3v3</button>
         <button class="big alt" id="startFull">全场 5v5</button>
         <button class="big alt" id="start1v1">1v1 单挑</button>
         <button class="big alt" id="startPractice">练习</button>
@@ -167,8 +167,10 @@ table.box th{color:var(--muted);font-weight:600}
       <ul>
         <li><b>传球</b>：<b>点一下</b>=传球键周围弹出队友号码，点几号=精准传给几号（再点一下传球键=普通传球）；<b>长按</b>=号码弹出，手指不松开滑到几号再松手=传给几号；<b>快速上划</b>=高吊，队友切向篮下时自动变<b>空中接力</b>；<b>切换</b>（防守/无球时）：点一下=右上角弹出1-5号，点几号就换成控制几号；再点一次「切换」=换成离球最近的人；<b>自动防守</b>（防守时出现）：按住=电脑帮你防，松开=你自己防；<b>边线/底线发球</b>：你控制接球人，用摇杆跑位甩开防守，按「传球」（或「要球」）发球队员就把球传给你，传球路线上有人照样可能被断</li>
         <li><b>战术板</b>：挡拆顺下/外弹、单打、无球掩护；防守可选换防、联防、包夹、紧逼、收缩内线</li>
-        <li><b>全场 5v5（NBA规则）</b>：跳球开场；6犯离场；全队第5次犯规起进入罚球线；投篮犯规罚2/3球（打进加罚1球）；普通犯规边线发球；24秒、8秒、回场、三秒、防守三秒、5秒发球、干扰球；中场换边；可叫暂停</li>
-        <li><b>3v3 / 1v1（FIBA 3x3规则）</b>：弧内1分、弧外2分，先得21分或时间到；12秒进攻；投篮犯规弧内罚1、弧外罚2；全队7犯起罚2球，10犯起罚2球加球权；进攻犯规不罚球；抢到防守篮板或抢断要带出弧外</li>
+        <li><b>规则：NBA 现行规则</b>（所有模式都是两分/三分制）。<b>进攻时间</b>：24秒；投篮碰到篮筐后抢到前场篮板重置为14秒；出手时球在空中进攻时间继续走，没碰到篮筐又被进攻方拿到且时间已到=24秒违例；前场被犯规不足14秒补到14秒，后场发球重置24秒；对方碰出界、叫暂停时进攻时间不变</li>
+        <li><b>犯规</b>：6犯离场；每节全队第5次犯规起罚两球（加时第4次起），每节最后两分钟内第2次犯规也罚球；投篮犯规罚2/3球，打进加罚1球；进攻犯规不罚球、不计全队犯规；快攻中前方无人防守时被犯规=<b>进攻通畅犯规</b>（两罚一掷）；防守三秒=技术犯规（一罚一掷）；罚球要在10秒内出手</li>
+        <li><b>全场 5v5</b>：跳球开场，输掉跳球的一方发第2、3节的球，赢的一方发第4节；中场换边；8秒过半场、回场、进攻三秒、5秒发球、干扰球；进球后比赛时间继续走（前三节最后1分钟、第四节和加时最后2分钟停表）；平局打加时（时长为一节的5/12，相当于NBA的5分钟），加时跳球开始；<b>暂停</b>每队7次，第四节最多4次，第四节最后3分钟最多2次，每个加时2次，第四节和加时最后两分钟在后场叫暂停可以到前场发球</li>
+        <li><b>3v3 / 1v1（半场）</b>：计分和犯规同上；先得21分或时间到；抢到防守篮板或抢断要带出三分线，死球后在弧顶重新发球</li>
         <li style="opacity:.75">跑步与跳投动作采用真人动作捕捉数据：CMU Graphics Lab Motion Capture Database（mocap.cs.cmu.edu，NSF EIA-0196217 资助）</li>
       </ul>
     </div>
@@ -475,7 +477,7 @@ function newGame(mode){
   game.mode=mode==='practice'?'practice':'game';
   game.full=mode==='full'; game.size=mode==='full'?5:mode==='game3'?3:1;
   Object.assign(game,{teamFouls:[0,0],tfLast:[0,0],timeouts:game.full?[7,7]:[1,1],halfSwap:false,jbWinner:null,crossed:false,ft:null,inb:null,jb:null,
-    shotFoul:null,pendingFT:null,nextSpot:null,nextOpts:null,run0:0,cpuTO:false,sudden:false,suddenBase:null,gameClock:game.full?game.qLen:300,quarter:1,clockOut:false,pendEnd:false,qEndAfter:false});
+    shotFoul:null,pendingFT:null,nextSpot:null,nextOpts:null,run0:0,cpuTO:false,transT:-99,runDead:false,scHorn:false,sudden:false,suddenBase:null,gameClock:game.full?game.qLen:300,quarter:1,clockOut:false,pendEnd:false,qEndAfter:false});
   if(game.flip) setFlip(false);
   game.score=[0,0]; game.over=false; game.time=0; game.paused=false; floats.length=0; game.gestUsed=false;
   game.players.concat(game.refs||[],(game.bench&&game.bench[0])||[],(game.bench&&game.bench[1])||[]).forEach(p=>{ if(p.rig&&p.rig.g.parent) p.rig.g.parent.remove(p.rig.g); });
@@ -532,10 +534,11 @@ function flipWorld(){
 function ensureFrame(team){ if(game.full&&game.flip!==((team===1)!==!!game.halfSwap)) flipWorld(); }   // teams switch baskets at halftime
 function setupInbound(team){ ensureFrame(team); sideInbound(team,{x:1.2,z:28},{baseline:true}); }   // after a made basket: from under the basket
 function startQuarter(){
-  const q=game.quarter; game.gameClock=q>4?Math.min(60,game.qLen):game.qLen; game.clockOut=false; game.qBreak=false;
+  const q=game.quarter; game.gameClock=q>4?game.qLen*5/12:game.qLen; game.clockOut=false; game.qBreak=false;
   const rest=q===3?14:7;   // halftime rests more
   for(const p of game.players.concat(game.bench[0]||[],game.bench[1]||[])){ p.fatigue=Math.max(0,p.fatigue-rest); p.staMax=100-p.fatigue; p.sta=Math.min(p.staMax,p.sta+45); p.exh=false; }
   game.teamFouls=[0,0]; game.tfLast=[0,0];
+  if(q>4) game.timeouts=[2,2]; else capTimeouts();   // two timeouts in each overtime
   if(q===3) game.halfSwap=true;
   if(q>4){ startJumpBall(); banner('加时赛 OT'+(q-4)+' · 跳球',1.6); return; }
   const w=game.jbWinner??0, t=q===4?w:1-w;   // the team that lost the opening tip starts Q2 and Q3, the winner starts Q4
@@ -555,8 +558,8 @@ function endQuarter(){
   banner(q===2?'半场结束':(q>=4?'平局，进入加时':'第'+q+'节结束'),2.2);
 }
 function fmtClock(t){ t=Math.max(0,t); if(t<10) return t.toFixed(1); const m=Math.floor(Math.ceil(t)/60), s2=Math.ceil(t)%60; return m+':'+(s2<10?'0':'')+s2; }
-function setupCheck(team){
-  const b=game.ball; game.off=team; game.needClear=false; game.shotClock=SC(); game.dead=0; endPlay(); game.shotFoul=null; game.ft=null;
+function setupCheck(team,opts){
+  const b=game.ball; game.off=team; game.needClear=false; setShotClock(opts&&opts.sc,true); game.transT=-99; game.dead=0; endPlay(); game.shotFoul=null; game.ft=null;
   const O=game.teams[team], D=game.teams[1-team];
   const opos=game.size===1?[[0,10.4]]:[[0,10.4],[-5.7,6.6],[5.7,6.6]];
   O.forEach((p,i)=>resetP(p,opos[i][0],opos[i][1]));
@@ -809,11 +812,13 @@ function releaseShot(p){
 }
 function launch(p,pos,v,pts){
   const b=game.ball;
-  b.holder=null; b.state='shot'; b.shooter=p; b.pts=pts; b.releaseT=game.time; b.touched=false; b.scored=false;
+  b.holder=null; b.state='shot'; b.shooter=p; b.pts=pts; b.releaseT=game.time; b.touched=false; b.rimHit=false; b.scored=false;
   b.fromShot=true; b.blockTried=[]; b.lastTeam=p.team; b.noClear=game.needClear&&game.mode==='game';
   b.x=pos.x;b.y=pos.y;b.z=pos.z;b.vx=v.vx;b.vy=v.vy;b.vz=v.vz;b.wx=v.wx;b.wy=v.wy;b.wz=v.wz;
-  b.ftShot=false; b.three=pts===(isFIBA()?2:3);
-  p.stats.fga++; if(b.three)p.stats.tpa++;
+  b.ftShot=false; b.three=pts===3;
+  // heave rule: a miss from 36 feet or more in the last 3 seconds of the first three quarters is not charged to the shooter
+  b.heave=game.mode==='game'&&game.full&&game.quarter<=3&&game.gameClock<=3&&Math.hypot(pos.x-RIM.x,pos.z-RIM.z)>=10.97;
+  if(!b.heave){ p.stats.fga++; if(b.three)p.stats.tpa++; }
   if(game.mode==='practice'){game.prac.att++; if(b.three)game.prac.ta++;}
   game.landT=0; endPlay();
 }
@@ -956,7 +961,7 @@ function endMove(p){
   if(p.queueShot){ p.queueShot=false; const held=isUser(p)&&input.aHeld; tryShoot(p,held); return; }
   if(p.queueMove){ const q=p.queueMove; p.queueMove=null; doGestureMove(p,q); return; }
   if(!isUser(p)){
-    if(p.afterMove==='shoot'&&shotEP(p,p.x,p.z)>0.8*(isFIBA()?0.5:1)) tryShoot(p,false);
+    if(p.afterMove==='shoot'&&shotEP(p,p.x,p.z)>0.8) tryShoot(p,false);
     else { p.mode='drive'; p.decT=0.25; }
     p.afterMove=null;
   }
@@ -1182,7 +1187,7 @@ function switchUser(){
   if(best) game.user=best;
 }
 function gain(p,how){
-  const b=game.ball; const fromShot=b.fromShot, wasTouched=b.touched;
+  const b=game.ball; const fromShot=b.fromShot;
   b.holder=p; b.state='held'; b.passTo=null; b.lastTeam=p.team; p.holdT=0; p.decT=0.35; b.fromShot=false;
   if(game.mode==='practice') return;
   if(how==='catch'){ if(p.team===0) game.user=p; return; }
@@ -1191,19 +1196,20 @@ function gain(p,how){
   if(fromShot) game.crossed=p.z<14;
   if(p.team!==game.off){
     ensureFrame(p.team);
-    game.off=p.team; game.needClear=!game.full; game.shotClock=SC(); game.backT=0; game.crossed=game.full&&p.z<14; endPlay(); resetAssign();
+    game.off=p.team; game.needClear=!game.full; game.shotClock=SC(); game.transT=game.time; game.backT=0; game.crossed=game.full&&p.z<14; endPlay(); resetAssign();
     if(p.team===0) game.defScheme[1]=pickCpuScheme(); else if(game.size>1) game.pending[1]=pickCpuPlay();
     if(how==='intercept'){ p.catchT=0.4; sPoke(); p.stats.stl++; floatText('抢断!',p.x,p.h+0.5,p.z,'#36d27a',18); }
     else if(fromShot) floatText('篮板',p.x,p.h+0.5,p.z,'#ffffff',15);
     banner(TEAMS[p.team].name+(game.full?' 球权':' 球权 · 需清球'),1.2);
   } else if(fromShot){
-    if(wasTouched) game.shotClock=game.full?Math.max(game.shotClock,14):SC();
+    if(b.rimHit) game.shotClock=14;   // offensive rebound after the ball hit the rim: 14 seconds
+    else if(game.shotClock<=0&&scActive()){ sBuzzer(); turnover(1-game.off,'24秒违例 · 球未碰到篮筐',1.4,{x:p.x>=0?7.9:-7.9,z:p.z}); return; }   // the clock ran out while a shot that never hit the rim was in the air
     floatText('前场篮板',p.x,p.h+0.5,p.z,'#ffffff',15);
   }
   if(p.team===0) game.user=p;
 }
 function turnover(team,text,delay=1.4,spot=null,opts=null){
-  const b=game.ball; game.shotFoul=null; game.inb=null;
+  const b=game.ball; game.shotFoul=null; game.inb=null; game.runDead=false;
   game.nextSpot=spot&&game.full?Object.assign(toPhys(spot),{phys:true}):null; game.nextOpts=opts;
   if(b.holder){ const h=b.holder; b.holder=null; b.vx=h.vx*0.3; b.vz=h.vz*0.3; b.vy=1.2; h.meter=null; if(h.state==='move'){h.state='idle';h.mv=null;} }
   b.state='dead'; game.dead=delay; game.next=team; banner(text,delay); endPlay();
@@ -1222,6 +1228,7 @@ function onMake(){
 }
 function scoreFG(s,pts,text){
   const b=game.ball;
+  if(b.heave){ b.heave=false; s.stats.fga++; if(b.three)s.stats.tpa++; }
   game.score[s.team]+=pts; s.stats.pts+=pts; s.stats.fgm++; if(b.three)s.stats.tpm++;
   if(b.assistFrom&&b.assistFrom.team===s.team&&b.assistFrom!==s&&game.time-b.passT<4.5) b.assistFrom.stats.ast++;
   floatText('+'+pts,RIM.x,RIM.y+0.7,RIM.z,s.team===0?'#ff8a8a':'#8ab8ff',26);
@@ -1229,8 +1236,9 @@ function scoreFG(s,pts,text){
   b.state='dead'; game.dead=1.9; game.next=1-s.team; game.nextSpot=null; game.nextOpts=null;
   if(s.team===0){ game.run0+=pts; if(game.run0>=(game.full?8:5)&&game.timeouts[1]>0) game.cpuTO=true; } else game.run0=0;
   if(game.clockOut){ game.clockOut=false; game.gameClock=0; game.pendEnd=true; }
-  banner(text||(s.name+(b.three?(isFIBA()?' 弧外两分':' 三分命中'):' 得分')),1.6);
+  banner(text||(s.name+(b.three?' 三分命中':' 得分')),1.6);
   if(game.shotFoul&&game.shotFoul.o===s){ game.pendingFT=shotFoulFTs(game.shotFoul,true); game.shotFoul=null; game.dead=1.5; banner('打进 + 加罚!',1.5); }
+  game.runDead=game.full&&!game.pendingFT;   // the game clock keeps running after a basket, except late in a period
   checkWin(s.team);
 }
 function checkWin(t){
@@ -1240,22 +1248,34 @@ function checkWin(t){
 }
 
 // ===== rules of the game =====
-// Full court follows NBA rules: 6 fouls to foul out, bonus from the 5th team foul of a quarter (or the 2nd in its last
-// sixth), shooting fouls give 2 or 3 free throws (1 if the shot goes in), side-out after a common foul, 24/14-second
-// shot clock, 8 seconds to cross half court, no going back, 3 seconds in the lane (offence) and defensive 3 seconds
-// (technical: 1 free throw and the ball), 5 seconds to inbound, goaltending, jump ball to open and for overtime,
-// teams switch baskets at halftime, timeouts.
-// The half-court modes follow FIBA 3x3: 1 point inside the arc and 2 outside, 12-second shot clock, a shooting foul gives
-// 1 free throw (2 behind the arc), team fouls 7-9 give 2 free throws and 10+ add possession, offensive fouls never give
-// free throws, check ball after dead balls, a shortened game clock and a first-to-2 overtime.
-function isFIBA(){ return game.mode==='game'&&!game.full; }
-function SC(){ return game.full?24:12; }
-function ptsFor(x,z){ const t=isThree(x,z); return isFIBA()?(t?2:1):(t?3:2); }
-function inPts(){ return isFIBA()?1:2; }
+// Every mode follows the current NBA rulebook (official.nba.com/rulebook), scaled to the chosen quarter length.
+// Scoring: 2 points, 3 behind the arc. Shot clock (rule 7): 24 seconds; 14 after an offensive rebound of a shot that hit
+// the rim; a defensive foul or defensive three seconds with a frontcourt throw-in leaves it or lifts it to 14, a backcourt
+// throw-in gives 24; it is not reset when the defence knocks the ball out or on a timeout; it keeps running while a shot
+// is in the air and a shot that misses the rim after it expired is a violation unless the defence takes the ball.
+// Fouls (rule 12): 6 personal fouls, penalty from the 5th team foul of a quarter (4th in overtime) or the 2nd in its last
+// two minutes, 2 or 3 free throws on a shooting foul (1 if the shot goes in), offensive fouls are not team fouls and give
+// no free throws, clear-path foul (2 free throws and the ball), 10 seconds to shoot a free throw.
+// Full court adds: jump ball to open and for overtime, alternating quarter throw-ins, baskets switched at halftime, 8
+// seconds to cross half court, no going back, 3 seconds in the lane, defensive 3 seconds (technical: 1 free throw and
+// the ball), 5 seconds to inbound, goaltending, 5-minute overtimes, the clock running after baskets except in the last
+// minute of quarters 1-3 and the last two of the 4th and overtime, 7 timeouts (4 in the 4th, 2 after its 3-minute
+// mark, 2 per overtime) and the frontcourt throw-in after a late backcourt timeout.
+// The half-court modes keep the playground frame: check ball after dead balls, take it back behind the arc, first to 21.
+function SC(){ return 24; }
+function scActive(){ return !game.full||game.gameClock>game.shotClock; }
+function setShotClock(sc,front){   // sc: 'keep' = untouched, 'min14' = at least 14 on a frontcourt throw-in, 14, otherwise a full 24
+  if(sc==='keep'){ game.shotClock=Math.max(game.shotClock,0.1); return; }
+  game.shotClock=sc==='min14'&&front?Math.max(game.shotClock,14):sc===14?14:SC();
+}
+function ptsFor(x,z){ return isThree(x,z)?3:2; }
+function inPts(){ return 2; }
+function stopOnMake(){ return game.gameClock<=(game.quarter<=3?game.qLen/12:game.qLen/6); }
+function capTimeouts(){ if(!game.full||game.quarter!==4) return; const m=game.gameClock<=game.qLen/4?2:4; for(const t of [0,1]) game.timeouts[t]=Math.min(game.timeouts[t],m); }
 function toPhys(q){ return game.flip?{x:-q.x,z:28-q.z}:{x:q.x,z:q.z}; }
 function fromPhys(q){ return game.flip?{x:-q.x,z:28-q.z}:{x:q.x,z:q.z}; }
 function inLane(p){ return Math.abs(p.x)<2.44&&p.z<5.79; }
-function inBonus(t){ return game.full?(game.teamFouls[t]>=5||game.tfLast[t]>=2):game.teamFouls[t]>=7; }
+function inBonus(t){ return game.teamFouls[t]>=(game.full&&game.quarter>4?4:5)||game.tfLast[t]>=2; }
 function lastWindow(){ return game.full&&game.gameClock<=game.qLen/6; }
 function ftRating(p){ return clamp(Math.round(p.a.mid*0.5+p.a.three*0.38+14),45,95); }
 const FOUL_TAG={shoot:'投篮犯规',reach:'打手犯规',block:'阻挡犯规',charge:'带球撞人'};
@@ -1266,23 +1286,25 @@ function registerFoul(d,kind){
   if(game.full&&d.pf>=6&&!d.fouledOut){ d.fouledOut=true; banner(d.name+' 六次犯规离场',1.8); }
 }
 function stopBall(){ const b=game.ball; if(b.holder){ const h=b.holder; b.holder=null; b.vy=1; if(h.state==='move'){h.state='idle';h.mv=null;} } b.state='dead'; endPlay(); }
+// a foul on the ball handler in transition, past the backcourt tip of the centre circle, with no defender ahead of him
+function clearPath(d,o){
+  if(!game.full||game.time-game.transT>8||game.ball.holder!==o||o.z>15.83||o.state==='shoot'||o.state==='layup'||o.state==='dunk') return false;
+  for(const q of game.teams[d.team]) if(q.z<o.z-0.4) return false;
+  return true;
+}
 function commonFoul(d,o,kind){   // fouls away from a shot
+  const cp=kind!=='charge'&&clearPath(d,o);
   registerFoul(d,kind);
-  if(kind==='charge'){ turnover(1-d.team,'进攻犯规 · '+d.name,1.4,{x:d.x,z:d.z}); return; }
-  const tf=game.teamFouls[d.team];
-  if(inBonus(d.team)){ stopBall(); game.dead=1.1; game.pendingFT={o,n:2,keep:!game.full&&tf>=10,label:game.full?'犯规满罚球':'全队'+tf+'犯罚球'}; banner(FOUL_TAG[kind]+' · '+d.name+' · 罚球',1.1); return; }
-  turnover(o.team,FOUL_TAG[kind]+' · '+d.name+(game.full?' · 边线发球':' · 重新发球'),1.2,{x:o.x,z:o.z},{keepClock:true});
+  if(kind==='charge'){ turnover(1-d.team,'进攻犯规 · '+d.name,1.4,{x:d.x,z:d.z},{ftLine:true}); return; }
+  if(cp){ const spot=toPhys({x:o.x>=0?7.9:-7.9,z:o.z}); stopBall(); game.dead=1.3; game.pendingFT={o,n:2,keep:true,spot,label:'进攻通畅犯规罚球'}; banner('进攻通畅犯规 · '+d.name+' · 两罚一掷',1.3); return; }
+  if(inBonus(d.team)){ stopBall(); game.dead=1.1; game.pendingFT={o,n:2,label:'犯规满罚球'}; banner(FOUL_TAG[kind]+' · '+d.name+' · 罚球',1.1); return; }
+  turnover(o.team,FOUL_TAG[kind]+' · '+d.name+(game.full?' · 边线发球':' · 重新发球'),1.2,{x:o.x,z:o.z},{sc:'min14',ftLine:true});
 }
-function shotFoulFTs(f,made){
-  const tf=game.teamFouls[f.d.team];
-  let n=made?1:(game.full?f.pts:(f.pts>=2?2:1));
-  if(!made&&!game.full&&tf>=7) n=Math.max(n,2);
-  return {o:f.o,n,keep:!game.full&&tf>=10,label:made?'加罚':'投篮犯规罚球'};
-}
+function shotFoulFTs(f,made){ return {o:f.o,n:made?1:f.pts,label:made?'加罚':'投篮犯规罚球'}; }
 function startFT(F){
   const b=game.ball, o=F.o; game.pendingFT=null; game.shotFoul=null; game.inb=null; game.jb=null;
   if(game.full) ensureFrame(o.team);
-  game.off=o.team; game.needClear=false; endPlay(); game.dead=0;
+  game.off=o.team; game.needClear=false; endPlay(); game.dead=0; game.runDead=false; game.transT=-99;
   autoSubs(0,o); autoSubs(1,o);
   const O=game.teams[o.team].filter(q=>q!==o), D=game.teams[1-o.team];
   resetP(o,0,6.15);
@@ -1291,7 +1313,7 @@ function startFT(F){
   O.forEach((q,i)=>{ const c=i<laneO.length?laneO[i]:outO[(i-laneO.length)%3]; resetP(q,c[0],c[1]); });
   for(const q of game.players){ q.yaw=Math.atan2(RIM.x-q.x,RIM.z-q.z); q.syaw=q.yaw; q.pose=null; q.feet=null; }
   resetAssign(); giveBall(o); b.x=o.x; b.z=o.z; b.y=1;
-  game.ft={o,left:F.n,total:F.n,keep:!!F.keep,label:F.label||'罚球',t:0,live:false,nextT:0};
+  game.ft={o,left:F.n,total:F.n,keep:!!F.keep,spot:F.spot||null,label:F.label||'罚球',t:0,live:false,nextT:0};
   if(o.team===0) game.user=o;
   game.refs.forEach((r,i)=>{ r.x=i?(game.flip?8.1:-8.1):-3; r.z=i?8:-0.9; r.vx=r.vz=0; });
   banner(o.name+' '+game.ft.label+' · '+F.n+'次',1.4);
@@ -1310,21 +1332,31 @@ function ftAfter(made){
   if(F.left>0){ F.nextT=1.0; return; }
   const o=F.o; game.ft=null;
   if(game.over) return;
-  if(F.keep){ game.dead=1.2; game.next=o.team; game.nextSpot=game.full?Object.assign(toPhys({x:7.9,z:6.2}),{phys:true}):null; game.nextOpts={keepClock:false}; return; }
+  if(F.keep){ ftKeepBall(F); return; }
   if(made){ game.dead=1.4; game.next=1-o.team; game.nextSpot=null; game.nextOpts=null; return; }
   game.ball.fromShot=true;   // missed last free throw: live rebound
+}
+function ftKeepBall(F){   // free throws and the ball: throw-in at the spot of the foul, or at the free-throw line extended
+  game.dead=1.2; game.next=F.o.team; game.nextSpot=game.full?Object.assign(F.spot||toPhys({x:7.9,z:6.2}),{phys:true}):null; game.nextOpts={sc:'min14'};
+}
+function ftViolation(){   // the shooter has 10 seconds: the attempt is lost
+  const F=game.ft, o=F.o; sWhistle(); F.left--; o.stats.fta++;
+  if(F.left>0){ F.nextT=1.0; banner('罚球10秒违例 · 本次罚球作废',1.2); return; }
+  game.ft=null;
+  if(F.keep){ banner('罚球10秒违例',1.2); ftKeepBall(F); return; }
+  turnover(1-o.team,'罚球10秒违例',1.3,{x:7.9,z:5.8});
 }
 function sideInbound(team,spot,opts={}){
   const b=game.ball; ensureFrame(team);
   const sp=spot.phys?fromPhys(spot):spot, L=courtLen();
   game.off=team; game.needClear=false; game.dead=0; endPlay(); game.shotFoul=null; game.ft=null;
-  game.shotClock=opts.keepClock?Math.max(game.shotClock,14):24;
   autoSubs(0); autoSubs(1);
   const O=game.teams[team], D=game.teams[1-team];
   const baseline=!!opts.baseline||sp.z<=0.05||sp.z>=L-0.05;
   let ix,iz;
   if(baseline){ ix=clamp(sp.x,-5.6,5.6); if(Math.abs(ix)<1.3) ix=ix<0?-1.3:1.3; iz=sp.z>L/2?L+0.55:-0.55; }
-  else { ix=sp.x>=0?7.95:-7.95; iz=clamp(sp.z,2.5,L-2.5); }
+  else { ix=sp.x>=0?7.95:-7.95; iz=clamp(sp.z,opts.ftLine?5.8:2.5,opts.ftLine?L-5.8:L-2.5); }   // after a foul: no nearer the baseline than the free-throw line extended
+  setShotClock(opts.sc,iz<14);
   const inb=O.length>2?O[baseline?2:1]:O[0];   // the big takes it out of the net, a wing takes side-outs
   const recv=O.filter(q=>q!==inb);
   const spots=baseline?(iz>14?[[0,L-5],[-4.2,L-6.5],[4.2,L-8.5],[0,L-12]]:[[-ix*1.6,2.4],[ix*1.8,4.2],[0,7.6],[-4.5,7.2]])
@@ -1333,7 +1365,7 @@ function sideInbound(team,spot,opts={}){
   resetP(inb,ix,iz); inb.inbounder=true; inb.yaw=Math.atan2(-ix,baseline?(L/2-iz):0); inb.syaw=inb.yaw;
   D.forEach((q,i)=>{ const m=O[i]; const hx=RIM.x-m.x,hz=RIM.z-m.z,l=Math.hypot(hx,hz)||1; resetP(q,clamp(m.x+hx/l*1.3,-7.1,7.1),clamp(m.z+hz/l*1.3,0.6,L-0.6)); q.tx=q.x; q.tz=q.z; });
   resetAssign(); giveBall(inb); b.x=inb.x; b.z=inb.z; b.y=1;
-  game.inb={p:inb,t:0,team,wait:rand(0.9,2.0)};
+  game.inb={p:inb,t:0,team,wait:rand(0.9,2.0),run:!!game.runDead}; game.runDead=false; game.transT=-99;
   game.crossed=iz<14; game.backT=game.crossed?-99:0;
   // you play a receiver: get open with the stick, then press pass and the inbounder throws it to you
   if(team===0){ game.user=recv.length?(recv.includes(O[0])?O[0]:recv[0]):inb; game.defScheme[1]=pickCpuScheme(); } else { if(!game.user||game.user.team!==0) game.user=game.teams[0][0]; game.pending[1]=pickCpuPlay(); }
@@ -1341,7 +1373,7 @@ function sideInbound(team,spot,opts={}){
   banner(TEAMS[team].name+(baseline?' 底线发球':' 边线发球'),1.0);
 }
 function startJumpBall(){
-  const b=game.ball; game.off=0; ensureFrame(0); game.needClear=false; game.dead=0; endPlay(); game.shotClock=24; game.inb=null; game.ft=null; game.shotFoul=null;
+  const b=game.ball; game.off=0; ensureFrame(0); game.needClear=false; game.dead=0; endPlay(); game.shotClock=24; game.runDead=false; game.transT=-99; game.inb=null; game.ft=null; game.shotFoul=null;
   const A=game.teams[0], B=game.teams[1], cA=A[Math.min(2,A.length-1)], cB=B[Math.min(2,B.length-1)];
   resetP(cA,0,14.42); resetP(cB,0,13.58);
   const pa=[[-2.7,15.1],[2.7,15.1],[-1.5,17.3],[1.5,17.3]], pb=pa.map(q=>[-q[0],28-q[1]]);   // each team on its own side of the centre line: two on the circle, two back
@@ -1376,9 +1408,9 @@ function callTimeout(t){
   if(game.mode!=='game'||game.timeouts[t]<=0||game.ft||game.jb||game.inb||game.over) return false;
   const b=game.ball, own=b.holder&&b.holder.team===t&&b.state==='held', dead=game.dead>0;
   if(!own&&!dead) return false;
-  game.timeouts[t]--; sWhistle();
+  game.timeouts[t]--; sWhistle(); game.runDead=false;
   for(const q of game.players.concat(game.bench[0]||[],game.bench[1]||[])){ q.sta=Math.min(q.staMax,q.sta+25); q.fatigue=Math.max(0,q.fatigue-2); q.staMax=100-q.fatigue; q.exh=false; }
-  if(own&&!dead){ const h=b.holder; turnover(t,TEAMS[t].name+' 暂停（剩'+game.timeouts[t]+'次）',1.8,game.full?{x:h.x>=0?7.9:-7.9,z:lastWindow()?Math.min(h.z,8.5):h.z}:null,{keepClock:true}); }
+  if(own&&!dead){ const h=b.holder; turnover(t,TEAMS[t].name+' 暂停（剩'+game.timeouts[t]+'次）',1.8,game.full?{x:h.x>=0?7.9:-7.9,z:game.quarter>=4&&lastWindow()&&h.z>14?8.53:h.z}:null,{sc:'keep'}); }   // last two minutes of the 4th or overtime: a backcourt timeout moves the throw-in to the 28-foot mark
   else { game.dead+=1.6; banner(TEAMS[t].name+' 暂停（剩'+game.timeouts[t]+'次）',1.6); }
   return true;
 }
@@ -1580,7 +1612,7 @@ function handlerAI(p,dt){
       return;
     }
     const ep=shotEP(p,p.x,p.z);
-    let thr=(1.08-(SC()-clock)*0.012*24/SC())*(isFIBA()?0.5:1); if(clock<(game.full?3:2)) thr=0;
+    let thr=(1.08-(SC()-clock)*0.012*24/SC()); if(clock<3) thr=0;
     if(ep>thr&&p.holdT>0.6){ tryShoot(p,false); return; }
     const iso=pl&&pl.type==='iso';
     if(n.p&&n.d<1.9&&p.moveCool<=0&&p.holdT>0.4&&Math.random()<(0.22+p.a.handle/400)*(iso?1.6:1)){
@@ -2043,11 +2075,13 @@ function updateBall(dt){
   if(ev.rim){ sRim(Math.min(1,(ev.rimV||1)/5)); game.rimShake=Math.max(game.rimShake,Math.min(1,(ev.rimV||1)/6)); }
   if(ev.board) sBoard(Math.min(1,(ev.boardV||1)/6));
   if(ev.floor) sBounce(Math.min(1,(ev.floorV||1)/6));
-  if(ev.rim||ev.board) b.touched=true;
+  if(ev.rim||ev.board) b.touched=true; if(ev.rim) b.rimHit=true;
   if(ev.through&&b.state==='shot'&&!b.scored) onMake();
   if(ev.floor&&(b.state==='shot'||(b.state==='pass'&&!(b.bouncePass&&ev.floorV>1.0&&b.y<0.5&&!b._bounced)))) b.state='loose';
   if(ev.floor&&b.state==='pass'&&b.bouncePass) b._bounced=true;
-  if(game.mode==='game'&&b.state!=='dead'&&b.y<0.6&&(b.x<COURT.x0-0.05||b.x>COURT.x1+0.05||b.z<-0.05||b.z>courtLen()+0.05)){ turnover(1-b.lastTeam,'出界',1.4,{x:clamp(b.x,-7.6,7.6),z:clamp(b.z,-0.1,courtLen()+0.1)}); return; }
+  if(game.mode==='game'&&b.state!=='dead'&&b.y<0.6&&(b.x<COURT.x0-0.05||b.x>COURT.x1+0.05||b.z<-0.05||b.z>courtLen()+0.05)){ const to=1-b.lastTeam, kept=to===game.off&&!game.jbLive, spot={x:clamp(b.x,-7.6,7.6),z:clamp(b.z,-0.1,courtLen()+0.1)};
+    if(kept&&b.fromShot&&!b.rimHit&&!b.ftShot&&game.shotClock<=0&&scActive()){ sBuzzer(); turnover(1-game.off,'24秒违例 · 球未碰到篮筐',1.4,spot); return; }
+    turnover(to,'出界',1.4,spot,kept?{sc:b.fromShot&&b.rimHit?14:'keep'}:null); return; }   // knocked out by the defence: the shot clock is not reset
   if(b.state==='dead') return;
   if(b.state==='pass'){
     const pt=b.passType||'chest', hs=Math.hypot(b.vx,b.vz);
@@ -2136,18 +2170,21 @@ function rules(dt){
     } else game.retT=0;
     return;
   }
+  capTimeouts();
+  if(game.full&&game.runDead&&game.dead>0&&!game.over&&!game.pendEnd&&!stopOnMake()) game.gameClock-=dt;
   if(game.pendEnd&&game.dead>0){ game.pendEnd=false; game.dead=0.01; game.qEndAfter=true; }
   if(game.qEndAfter&&game.dead<=0.01){ game.qEndAfter=false; game.dead=0; endQuarter(); return; }
   if(game.cpuTO&&game.dead>0){ game.cpuTO=false; game.run0=0; if(callTimeout(1)) banner(TEAMS[1].name+' 叫暂停止血',1.6); }
   if(game.dead>0){ game.dead-=dt; if(game.dead<=0){ const ns=game.nextSpot, no=game.nextOpts||{}; game.nextSpot=null; game.nextOpts=null;
       if(game.over) endGame(); else if(game.pendingFT) startFT(game.pendingFT); else if(game.full&&game.qBreak) startQuarter();
-      else if(game.full){ if(ns) sideInbound(game.next,ns,no); else setupInbound(game.next); } else setupCheck(game.next); } return; }
+      else if(game.full){ if(ns) sideInbound(game.next,ns,no); else setupInbound(game.next); } else setupCheck(game.next,no); } return; }
   // shooting foul: the shot is allowed to finish, then free throws
   if(game.shotFoul&&!b.scored&&(b.state==='loose'||b.state==='held'||(b.state==='shot'&&((b.touched&&b.y<2.6)||(b.y<1.2&&b.vy<0))))){
     const f=game.shotFoul; game.shotFoul=null; stopBall(); game.dead=0.9; game.pendingFT=shotFoulFTs(f,false); banner(FOUL_TAG.shoot+' · '+f.d.name+' · 罚球',0.9); return; }
   // free throws in progress
   if(game.ft){ const F=game.ft; F.t+=dt;
     if(F.nextT>0){ F.nextT-=dt; if(F.nextT<=0){ const o=F.o; resetP(o,0,6.15); o.yaw=Math.PI; o.syaw=o.yaw; giveBall(o); F.t=0; } return; }
+    if(!F.live&&F.t>10&&b.holder===F.o&&F.o.state==='idle'){ ftViolation(); return; }
     if(b.state==='shot'&&b.ftShot&&!b.scored&&((b.touched&&b.y<2.6)||b.y<1.3)){ const live=F.live&&!F.keep; ftAfter(false); if(!live&&!game.ft) { b.state='dead'; } else if(game.ft) b.state='dead'; }
     if(game.ft&&!game.ft.live) return;
   }
@@ -2162,7 +2199,7 @@ function rules(dt){
       if(q.lane3D>3){ q.lane3D=0; sWhistle(); stopBall(); game.dead=1.1; const off=game.teams[game.off]; game.pendingFT={o:off.slice().sort((x,y)=>ftRating(y)-ftRating(x))[0],n:1,keep:true,label:'技术犯规罚球'}; banner('防守三秒 · '+q.name,1.1); return; }
       if(isUser(q)&&(q.lane3>2||q.lane3D>2)&&!q._3w){ q._3w=1; floatText('三秒区!',q.x,q.h+0.7,q.z,'#ff5a3a',16); } if(q.lane3<1&&q.lane3D<1) q._3w=0;
     }
-    if(b.state!=='dead'&&!halted){ game.gameClock-=dt;
+    if(b.state!=='dead'&&(!halted||(game.inb&&game.inb.run&&!stopOnMake()))){ game.gameClock-=dt;
       if(game.gameClock<=0){ game.gameClock=0;
         if(b.state==='shot'&&!b.touched&&!b.scored) game.clockOut=true;   // shot in the air at the horn still counts
         else { endQuarter(); return; } }
@@ -2175,11 +2212,15 @@ function rules(dt){
       else { game.crossed=true; game.backT=-99; const pend=game.pending[game.off]; if(pend&&h.z<11){ game.pending[game.off]=null; startPlay(game.off,pend); } }
     }
   }
-  const running=b.state==='held'||b.state==='pass'||(b.state==='loose'&&!b.fromShot);
-  const scOn=game.gameClock>game.shotClock;
-  if(running&&scOn&&!halted){ game.shotClock-=dt;
+  // a shot in the air does not stop the shot clock: only the rim does
+  const inAir=(b.state==='shot'||b.state==='loose')&&b.fromShot&&!b.ftShot&&!b.scored;
+  const running=b.state==='held'||b.state==='pass'||(b.state==='loose'&&!b.fromShot)||(inAir&&!b.rimHit);
+  const scOn=scActive();
+  if(game.shotClock>0) game.scHorn=false;
+  if(running&&scOn&&!halted&&inAir){ game.shotClock=Math.max(0,game.shotClock-dt); if(game.shotClock<=0&&!game.scHorn){ game.scHorn=true; sBuzzer(); } }
+  else if(running&&scOn&&!halted){ game.shotClock-=dt;
     const sec=Math.ceil(game.shotClock); if(sec>5) game.scBeep=null; else if(sec>=1&&sec!==game.scBeep){ game.scBeep=sec; sClockBeep(sec===1); }   // last 5 seconds: warning beeps
-    if(game.shotClock<=0){ game.shotClock=0; sBuzzer(); turnover(1-game.off,SC()+'秒违例',1.4,{x:b.x>=0?7.9:-7.9,z:b.z}); return; } }
+    if(game.shotClock<=0){ game.shotClock=0; sBuzzer(); turnover(1-game.off,'24秒违例',1.4,{x:b.x>=0?7.9:-7.9,z:b.z}); return; } }
   if(game.needClear&&b.holder&&b.holder.team===game.off&&isThree(b.holder.x,b.holder.z)&&(distHoop(b.holder)>THREE_R+0.15||b.holder.z<CORNER_Z)){
     game.needClear=false; if(b.holder.team===0) floatText('已清球',b.holder.x,b.holder.h+0.6,b.holder.z,'#36d27a',15);
     const pend=game.pending[game.off]; if(pend){ game.pending[game.off]=null; startPlay(game.off,pend); }
