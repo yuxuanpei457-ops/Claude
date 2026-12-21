@@ -1125,10 +1125,10 @@ function doPass(p,t,type){
     b.passTX=undefined; t.state='oop'; t.oop={t0:game.time,T,ax,az,jumped:false}; t.vx*=0.7; t.vz*=0.7;
     if(isUser(p)||t.team===0) floatText('空中接力!',t.x,t.h+0.8,t.z,'#ffd34d',18);
   } else {
-    const sp={chest:9+p.a.pass*0.05,precise:10+p.a.pass*0.05,bounce:7+p.a.pass*0.035,lob:6+p.a.pass*0.02}[type];
+    const sp={chest:12.5+p.a.pass*0.06,precise:14+p.a.pass*0.06,bounce:9.8+p.a.pass*0.045,lob:7.6+p.a.pass*0.025}[type];   // a crisp chest pass travels about 17 m/s
     const lead=type==='precise'?1.0:0.85, ty=type==='lob'?2.3:1.25;   // a lob comes down to him above a defender's hands
     if(type==='precise'){ err*=0.35; drain(p,1); } else if(type==='lob') err*=1.1; else if(type==='bounce') err*=0.8;
-    const extra=type==='lob'?0.28:0.08;
+    const extra=type==='lob'?0.24:0.05;
     let tt=Math.hypot(t.x-sx,t.z-sz)/sp+extra, tx=t.x+t.vx*tt*lead, tz=t.z+t.vz*tt*lead;
     tt=Math.hypot(tx-sx,tz-sz)/sp+extra; tx=t.x+t.vx*tt*lead; tz=t.z+t.vz*tt*lead;
     if(type==='precise'){ const v=Math.hypot(t.vx,t.vz); if(v>1){ tx+=t.vx/v*0.35; tz+=t.vz/v*0.35; } }   // into his stride
@@ -1343,7 +1343,7 @@ function startJumpBall(){
   const b=game.ball; game.off=0; ensureFrame(0); game.needClear=false; game.dead=0; endPlay(); game.shotClock=24; game.inb=null; game.ft=null; game.shotFoul=null;
   const A=game.teams[0], B=game.teams[1], cA=A[Math.min(2,A.length-1)], cB=B[Math.min(2,B.length-1)];
   resetP(cA,0,14.42); resetP(cB,0,13.58);
-  const pa=[[-2.5,15.5],[2.5,15.5],[-3.9,12.6],[3.9,12.8]], pb=[[-2.5,12.5],[2.5,12.5],[-3.9,15.4],[3.9,15.2]];
+  const pa=[[-2.7,15.1],[2.7,15.1],[-1.5,17.3],[1.5,17.3]], pb=pa.map(q=>[-q[0],28-q[1]]);   // each team on its own side of the centre line: two on the circle, two back
   A.filter(q=>q!==cA).forEach((q,i)=>resetP(q,pa[i][0],pa[i][1])); B.filter(q=>q!==cB).forEach((q,i)=>resetP(q,pb[i][0],pb[i][1]));
   for(const q of game.players){ q.yaw=Math.atan2(-q.x,14-q.z); q.syaw=q.yaw; }
   cA.jbReact=rand(-0.6,1.0); cB.jbReact=rand(-0.6,1.0)+(game.diff-1)*0.2;
@@ -1949,7 +1949,7 @@ function resolveCollisions(){
   const P=game.players;
   for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
     const a=P[i],c=P[j]; const dx=c.x-a.x,dz=c.z-a.z,d=Math.hypot(dx,dz);
-    const min=a.fall>0||c.fall>0?0.45:0.62; if(d>=min||d<1e-6) continue;
+    const min=a.fall>0||c.fall>0?0.45:0.7; if(d>=min||d<1e-6) continue;
     if(Math.abs(a.y-c.y)>1.0) continue;
     const nx=dx/d,nz=dz/d,push=(min-d)/2;
     let wa=a.hang>0?0:1, wc=c.hang>0?0:1;
@@ -1962,6 +1962,7 @@ function resolveCollisions(){
     const rv=(c.vx-a.vx)*nx+(c.vz-a.vz)*nz;
     if(rv<0){ const k=0.5*rv, ka=Math.min(1,wa), kc=Math.min(1,wc); a.vx+=nx*k*ka; a.vz+=nz*k*ka; c.vx-=nx*k*kc; c.vz-=nz*k*kc; }
   }
+  for(const r of game.refs||[]) for(const a of P){ const dx=r.x-a.x, dz=r.z-a.z, d=Math.hypot(dx,dz); if(d<0.75&&d>1e-6){ const k=(0.75-d)/d; r.x+=dx*k; r.z+=dz*k; } }   // the referee gives way
 }
 
 // player frame: +z forward, +x side -> world
@@ -1999,7 +2000,7 @@ function ballLocal(p){
   const crouch=crouchOf(p), sp=Math.hypot(p.vx,p.vz);
   if(p.catchT>0&&st==='idle') return V(0,0.84*h,0.42);
   const handY=(0.46-0.08*(p.pressure||0))*h-crouch*0.8;
-  let x=p.ballSideCur*0.31*S; let z=0.24+Math.min(0.22,sp*0.04);
+  let x=p.ballSideCur*0.34*S; let z=0.24+Math.min(0.22,sp*0.04);
   let ab=Math.abs(Math.cos(b.dribble));
   if(st==='move'){
     const m=p.mv, M=MOVES[m.type], u=clamp((m.t-M.fakeT*0.5)/(m.dur*0.6),0,1);
@@ -2012,7 +2013,12 @@ function ballLocal(p){
     if(m.type==='hesi'&&m.t<M.fakeT) ab=0.75;
     if(m.type==='inout') { x*=1-0.85*Math.sin(Math.PI*u); z=0.34; ab=Math.abs(Math.cos(Math.PI*u)); }
   }
-  return V(x,BALL_R+ab*(handY-BALL_R),z);
+  const by=BALL_R+ab*(handY-BALL_R);
+  { const c=Math.cos(p.yaw), sn=Math.sin(p.yaw); let wx=p.x+x*c+z*sn, wz=p.z-x*sn+z*c, moved=false;
+    for(const o of game.players){ if(o===p||o.team===p.team) continue; const dx=wx-o.x, dz=wz-o.z, d=Math.hypot(dx,dz), r=0.11*o.h+BALL_R+0.03;
+      if(d<r&&d>1e-4&&by<o.y+o.h){ wx+=dx/d*(r-d); wz+=dz/d*(r-d); moved=true; } }
+    if(moved){ const dx=wx-p.x, dz=wz-p.z; x=dx*c-dz*sn; z=dx*sn+dz*c; } }
+  return V(x,by,z);
 }
 function placeHeldBall(p,dt){
   const b=game.ball, sp=Math.hypot(p.vx,p.vz);
@@ -3595,6 +3601,23 @@ function procFeet(p,tp,dt){
   p.gaitLift=Math.max(out[0].y,out[1].y)/(0.05*h);
   return out;
 }
+// ----- no clipping: hands stay outside the player's own trunk and outside other people's bodies -----
+function handsClear(p,P){
+  const h=p.h, px=p.rx??p.x, pz=p.rz??p.z, yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw), out=Object.assign({},P);
+  const others=[]; for(const o of game.players.concat(game.refs||[])){ if(o===p||o.onCourt===false) continue; const ox=o.rx??o.x, oz=o.rz??o.z; if(Math.abs(ox-px)<1.4&&Math.abs(oz-pz)<1.4) others.push(o); }
+  for(const k of ['hL','hR']){ const q={x:P[k].x,y:P[k].y,z:P[k].z};
+    // own trunk: an elliptical tube from the hips to the shoulders
+    const t=clamp((q.y-P.pel.y)/Math.max(0.05*h,P.chest.y-P.pel.y),-0.25,1.12), cx=lerp(P.pel.x,P.chest.x,t), cz=lerp(P.pel.z,P.chest.z,t);
+    if(t>-0.25&&t<1.12){ const a=(0.165+0.03*clamp(t,0,1))*h*0.5+0.035*h, bz=0.118*h, dx=q.x-cx, dz=q.z-cz, e=Math.sqrt((dx/a)**2+(dz/bz)**2), edge=1-smooth((Math.abs(t-0.43)-0.5)/0.19);
+      if(e<1&&edge>0){ const g=lerp(1,1/Math.max(e,0.05),edge), fx=e<0.05?0:dx, fz=e<0.05?bz:dz; q.x=cx+fx*g; q.z=cz+(fz>=0||Math.abs(dx)>a*0.6?fz:-fz)*g; } }
+    // other bodies: an upright cylinder each (thighs to the top of the head)
+    if(others.length){ let wx=px+q.x*c+q.z*s, wz=pz-q.x*s+q.z*c; const wy=(p.ry??p.y)+q.y; let moved=false;
+      for(const o of others){ const oy=o.ry??o.y, r=0.115*o.h+0.045; if(wy<oy+0.3*o.h||wy>oy+1.04*o.h) continue; const dx=wx-(o.rx??o.x), dz=wz-(o.rz??o.z), d=Math.hypot(dx,dz);
+        if(d<r&&d>1e-4){ wx+=dx/d*(r-d); wz+=dz/d*(r-d); moved=true; } }
+      if(moved){ const dx=wx-px, dz=wz-pz; q.x=dx*c-dz*s; q.z=dx*s+dz*c; } }
+    out[k]=q; }
+  return out;
+}
 function poseRig(p,dt){
   const R=p.rig; if(!R) return;
   const tp=targetPose(p);
@@ -3625,7 +3648,7 @@ function poseRig(p,dt){
   const kh=dt>0?1-Math.exp(-dt*11):0, H=p.hand;
   for(const k of ['nL','nR']){ const a=H[k], t=tp[k]; a.x+=(t.x-a.x)*kh; a.y+=(t.y-a.y)*kh; a.z+=(t.z-a.z)*kh; }
   H.cL+=(tp.cL-H.cL)*kh; H.cR+=(tp.cR-H.cR)*kh;
-  if(R.skin){ poseSkin(p,dt,tp,P,FL,FR,pitchL,pitchR,shiftX); return; }
+  if(R.skin){ poseSkin(p,dt,tp,handsClear(p,P),FL,FR,pitchL,pitchR,shiftX); return; }
   if(!_qa){ _qa=new THREE.Quaternion(); _qb=new THREE.Quaternion(); _qc=new THREE.Quaternion(); _tv=new THREE.Vector3(); }
   // pelvis drops on the swing-leg side while running; the rib cage counter-rolls
   const roll=p.footW>0.3?-clamp((FL.y-FR.y)/(0.05*h),-1,1)*0.07*clamp((p.animSp||0)/3,0,1)*p.footW:0;
