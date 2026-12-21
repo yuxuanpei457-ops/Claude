@@ -2603,6 +2603,17 @@ function makeShoe(S,T,white){
   m(G.fore,soleM,fore); m(G.toe,white,fore);
   return s;
 }
+// the same shoe as two meshes (rear + forefoot) with the colours baked into the vertices: 2 draw calls instead of 7
+const SHOE2={};
+function makeShoe2(S,sole,upper,trim){
+  const key=S.toFixed(3)+sole+upper+trim; let G2=SHOE2[key];
+  if(!G2){ const G=shoeGeos(S), bake=list=>{ const pos=[],nor=[],col=[], c=new THREE.Color();
+      for(const [g,hex] of list){ const n=g.index?g.toNonIndexed():g; if(!n.attributes.normal) n.computeVertexNormals(); c.set(hex).convertSRGBToLinear();
+        const P=n.attributes.position.array, N=n.attributes.normal.array; for(let i=0;i<P.length;i+=3){ pos.push(P[i],P[i+1],P[i+2]); nor.push(N[i],N[i+1],N[i+2]); col.push(c.r,c.g,c.b); } }
+      const o=new THREE.BufferGeometry(); o.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); o.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); o.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); return o; };
+    G2=SHOE2[key]={rear:bake([[G.rear,sole],[G.upper,upper],[G.collar,'#16171c'],[G.stripeL,trim],[G.stripeR,trim]]),fore:bake([[G.fore,sole],[G.toe,upper]]),mat:new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.5})}; }
+  const s=new THREE.Group(), a=new THREE.Mesh(G2.rear,G2.mat), fore=new THREE.Mesh(G2.fore,G2.mat); a.castShadow=fore.castShadow=true; s.add(a); fore.position.set(0,0,0.1*S); s.add(fore); s.userData.fore=fore; return s;
+}
 function faceTex(p){
   const c=document.createElement('canvas'); c.width=512; c.height=256; const g=c.getContext('2d'); g.scale(2,2);
   const sk=new THREE.Color(p.skin), dk=sk.clone().multiplyScalar(0.72).getStyle(), dk2=sk.clone().multiplyScalar(0.55).getStyle(), hl=sk.clone().lerp(new THREE.Color('#ffffff'),0.18).getStyle();
@@ -3151,6 +3162,8 @@ function makeSkinRig(p){
   const mesh=new THREE.SkinnedMesh(BODY.geo,new THREE.MeshStandardMaterial({map:bodyTex(p,K,T),roughness:1,roughnessMap:bodyRough(),metalness:0,envMapIntensity:0.9,skinning:true}));
   mesh.castShadow=true; mesh.frustumCulled=false; g.add(mesh); mesh.bind(new THREE.Skeleton(R.bones,BODY.inv.map(m=>m.clone())),new THREE.Matrix4());
   R.mesh=mesh; addBlob(R,h);
+  // the body ends at the ankle: shoes are separate pieces that ride on the foot bones
+  if(BODY.d.regions.ankleCut){ const ref=!!p.ref, mk=()=>ref?makeShoe2(h/2,'#2a2a2e','#141416','#3a3a40'):makeShoe2(h/2,T.color,'#f4f4f4',T.trim||T.color); R.shoes=[mk(),mk()]; for(const sh of R.shoes) g.add(sh); }
   R.head=new THREE.Group(); g.add(R.head); R.headPivot=makeHead(p,T,hr,std(p.skin,0.55),std(p.hair,0.95),std(K.trim,0.6)); R.head.add(R.headPivot);
   return R;
 }
@@ -3262,7 +3275,10 @@ function poseSkin(p,dt,tp,P,FL,FR,pitchL,pitchR,shiftX){
     aimQ(Q[th],th,ua,hn); aimQ(Q[th+1],th+1,fo,hn); Q[th+2].copy(qF); fk(th+3); Q[th+3].copy(qT);
   }
   for(let i=0;i<B.NB;i++){ R.bones[i].position.copy(pos[i]); R.bones[i].quaternion.copy(Q[i]); }
-  R.head.position.copy(v[0].set(0,0.05*h,0.012*h).applyQuaternion(Q[5]).add(pos[5])); R.head.quaternion.copy(Q[5]);
+  if(R.shoes) for(let k=0;k<2;k++){ const ft=k?20:16, sh=R.shoes[k];   // sole under the ankle joint, forefoot follows the toe bone
+    sh.quaternion.copy(Q[ft]); sh.position.copy(v[0].set(0,-rest[ft].y*h,-0.012*h).applyQuaternion(Q[ft]).add(pos[ft]));
+    sh.userData.fore.quaternion.copy(qs[8].copy(Q[ft]).invert().multiply(Q[ft+1])); }
+  R.head.position.copy(v[0].set(0,0.05*h,(B.d.v>=2?-0.008:0.012)*h).applyQuaternion(Q[5]).add(pos[5])); R.head.quaternion.copy(Q[5]);
 }
 // two-bone IK: middle joint for root A, end C, bending toward pole
 function ik(A,C,L1,L2,pole){
