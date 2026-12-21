@@ -522,7 +522,8 @@ function flipWorld(){
     p.yaw+=Math.PI; if(p.syaw!==undefined) p.syaw+=Math.PI; if(p.ryaw!==undefined) p.ryaw+=Math.PI;
     for(const v of [p.lv,p.lvF,p.biteV,p.euro]) if(v){ v.x=-v.x; v.z=-v.z; }
     if(p.mv){ const m=p.mv; m.fx=-m.fx; m.fz=-m.fz; m.lx=-m.lx; m.lz=-m.lz; m.vx=-m.vx; m.vz=-m.vz; m.yaw0+=Math.PI; }
-    if(p.feet) for(const f of p.feet){ f.px=-f.px; f.pz=L-f.pz; if(f.sw){ f.sw.fx=-f.sw.fx; f.sw.fz=L-f.sw.fz; f.sw.tx=-f.sw.tx; f.sw.tz=L-f.sw.tz; } }
+    if(p.feet) for(const f of p.feet){ f.px=-f.px; f.pz=L-f.pz; if(f.sw){ const w=f.sw; w.fx=-w.fx; w.fz=L-w.fz; w.tx=-w.tx; w.tz=L-w.tz; w.rx0=-w.rx0; w.rz0=-w.rz0; if(w.ox!==undefined){ w.ox=-w.ox; w.oz=L-w.oz; } } }   // a foot in mid-swing keeps swinging through the change of ends
+    if(p.lay&&p.lay.f) for(const f of p.lay.f){ f.x0=-f.x0; f.z0=L-f.z0; if(f.px!==null){ f.px=-f.px; f.pz=L-f.pz; } }
     p.spot=null; p.isoSpot=null; p.reactT=0;
   }
   const b=game.ball; fx(b); b.vx=-b.vx; b.vz=-b.vz; b.wx=-b.wx; b.wz=-b.wz; b.landX=-b.landX; b.landZ=L-b.landZ;
