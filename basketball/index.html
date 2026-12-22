@@ -3138,7 +3138,8 @@ function loadBody(){
     const clips={}; for(const k in d.clips){ const c=d.clips[k]; clips[k]={n:c.n,dur:c.dur,speed:c.speed,off:c.off,hips:new Float32Array(c.hips),q:new Float32Array(c.q)}; }
     const v=()=>new THREE.Vector3(), q=()=>new THREE.Quaternion(), arr=(f,m)=>Array.from({length:m},f);
     SK={pos:arr(v,NB),q:arr(q,NB),ma:arr(q,NB),mb:arr(q,NB),mpos:arr(v,NB),hipA:v(),hipB:v(),v:arr(v,16),qs:arr(q,10),m1:new THREE.Matrix4(),eu:new THREE.Euler(),X:new THREE.Vector3(1,0,0),Z:new THREE.Vector3(0,0,1)};
-    Object.assign(BODY,{geo:g,d,NB,rest,off,len,aimT,clips,par:d.parent,reg:d.regions,inv:rest.map(r=>new THREE.Matrix4().makeTranslation(-r.x,-r.y,-r.z)),ready:true});
+    Object.assign(BODY,{geo:g,d,NB,rest,off,len,aimT,clips,par:d.parent,reg:d.regions,inv:rest.map((r,i)=>{ if(!d.bind) return new THREE.Matrix4().makeTranslation(-r.x,-r.y,-r.z);   // the mesh is stored in its sculpted pose: each bone first turns it to the T-pose the kinematics work in
+      return new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(d.tq[i*4],d.tq[i*4+1],d.tq[i*4+2],d.tq[i*4+3])).multiply(new THREE.Matrix4().makeTranslation(-d.bind[i*3],-d.bind[i*3+1],-d.bind[i*3+2])); }),ready:true});
     rebuildRigs();
   }).catch(fail); }catch(e){ fail(e); }
 }
@@ -3158,12 +3159,13 @@ function bodyTex(p,K,T){
   else { g.fillStyle='rgba(0,0,0,.07)'; for(let y=0;y<256;y+=4) for(let x=(y/4%2)*2;x<512;x+=4) g.fillRect(x,y,1.5,1.5);
     g.fillStyle=K.dark; g.fillRect(0,0,20,256); g.fillRect(492,0,20,256); g.fillRect(236,0,40,256);
     g.fillStyle=K.trim; g.fillRect(20,0,4,256); g.fillRect(488,0,4,256); g.fillRect(232,0,4,256); g.fillRect(276,0,4,256); }
-  g.fillStyle=ref?'#1d1d1d':K.trim; g.fillRect(0,0,512,13); g.fillStyle=p.skin; g.fillRect(0,0,512,9);   // top rows are skin: the shoulder above the straps reads them
+  const CL=!!BODY.reg.cloth; g.fillStyle=ref?'#1d1d1d':K.trim; g.fillRect(900-16,40-16,32,32);   // trim texel: the binding round the arm holes, collar and hem
+  if(!CL){ g.fillStyle=ref?'#1d1d1d':K.trim; g.fillRect(0,0,512,13); g.fillStyle=p.skin; g.fillRect(0,0,512,9);   // top rows are skin: the shoulder above the straps reads them
   g.lineWidth=7; g.strokeStyle=ref?'#1d1d1d':K.trim; g.fillStyle=p.skin;
   if(!ref) for(const x of [0,256,512]){ g.beginPath(); g.ellipse(x,0,50,104,0,0,Math.PI*2); g.fill(); g.beginPath(); g.ellipse(x,0,53,107,0,0,Math.PI); g.stroke(); }   // arm holes
   g.beginPath(); g.moveTo(74,0); g.quadraticCurveTo(128,ref?60:92,182,0); g.closePath(); g.fill(); g.beginPath(); g.moveTo(72,0); g.quadraticCurveTo(128,ref?64:96,184,0); g.stroke();   // front collar
   g.beginPath(); g.ellipse(384,0,56,30,0,0,Math.PI*2); g.fill(); g.beginPath(); g.ellipse(384,0,59,33,0,0,Math.PI); g.stroke();                                    // back collar
-  g.fillStyle=p.skin; g.fillRect(0,0,512,7);   // the neck and the top of the shoulders read these rows: plain skin, no collar lines
+  g.fillStyle=p.skin; g.fillRect(0,0,512,7); }   // the neck and the top of the shoulders read these rows: plain skin, no collar lines
   if(!ref){
     g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=K.trim; g.strokeStyle=K.dark; g.lineWidth=6;
     g.font='700 21px Oswald, Arial Narrow, sans-serif'; g.fillText(K.word,128,82);
@@ -3202,8 +3204,8 @@ function bodyRough(){   // same layout as bodyTex: cloth (jersey, shorts, socks)
   const c=document.createElement('canvas'); c.width=256; c.height=128; const g=c.getContext('2d'), R=BODY.reg, G=v=>`rgb(0,${Math.round(v*255)},0)`;
   g.fillStyle=G(0.46); g.fillRect(0,0,256,128); g.fillStyle=G(0.86); g.fillRect(0,0,136,96);
   // bare skin inside the jersey block (arm holes, collar) shines like the rest of the skin, or the shoulder shows a seam against the arm
-  g.fillStyle=G(0.46); g.fillRect(0,0,136,2.5); for(const x of [0,64,128]){ g.beginPath(); g.ellipse(x,0,12.5,26,0,0,Math.PI*2); g.fill(); }
-  g.beginPath(); g.moveTo(18.5,0); g.quadraticCurveTo(32,23,45.5,0); g.closePath(); g.fill(); g.beginPath(); g.ellipse(96,0,14,7.5,0,0,Math.PI*2); g.fill();
+  g.fillStyle=G(0.86); g.fillRect(220,5,10,10); if(!R.cloth){ g.fillStyle=G(0.46); g.fillRect(0,0,136,2.5); for(const x of [0,64,128]){ g.beginPath(); g.ellipse(x,0,12.5,26,0,0,Math.PI*2); g.fill(); }
+  g.beginPath(); g.moveTo(18.5,0); g.quadraticCurveTo(32,23,45.5,0); g.closePath(); g.fill(); g.beginPath(); g.ellipse(96,0,14,7.5,0,0,Math.PI*2); g.fill(); }
   const ly=yh=>128-yh/R.legTop*128; g.fillStyle=G(0.8); g.fillRect(140,ly(0.135),10,ly(0.058)-ly(0.135)); g.fillStyle=G(0.38); g.fillRect(140,ly(0.058),10,128-ly(0.058));
   const t=new THREE.CanvasTexture(c); return BODY.rough=t;
 }
