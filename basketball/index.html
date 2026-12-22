@@ -251,6 +251,7 @@ table.box th{color:var(--muted);font-weight:600}
 <script src="human.js?v=9"></script>
 <script src="motion.js?v=9"></script>
 <script src="crowd.js?v=9"></script>
+<script src="gfx.js?v=9"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -2352,17 +2353,12 @@ function init3D(){
   const glc=document.getElementById('glc');
   renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.1;
+  renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1.0;   // curve: gfx.js
   scene=new THREE.Scene(); scene.background=new THREE.Color(0x07080c); scene.fog=new THREE.Fog(0x07080c,34,80);
   camera3=new THREE.PerspectiveCamera(40,1,0.1,200);
-  scene.add(new THREE.HemisphereLight(0xdfe8ff,0x4a2c14,0.22));
-  dirLight=new THREE.DirectionalLight(0xfff1dc,1.28); dirLight.position.set(6,22,10); dirLight.target.position.set(0,0,6); scene.add(dirLight.target);
-  dirLight.castShadow=true; const sc=dirLight.shadow.camera; sc.left=-12; sc.right=12; sc.top=14; sc.bottom=-14; sc.near=2; sc.far=50;
-  dirLight.shadow.mapSize.set(2048,2048); dirLight.shadow.bias=-0.0005; dirLight.shadow.radius=2.2; scene.add(dirLight);
-  const fill=new THREE.DirectionalLight(0xbfd4ff,0.3); fill.position.set(-10,12,20); scene.add(fill);
-  const back=new THREE.DirectionalLight(0xd6e4ff,0.42); back.position.set(-9,9,-12); back.target.position.set(0,1,8); scene.add(back.target); scene.add(back);   // edge light from behind the basket: picks out shoulders and arms
+  dirLight=gfxLights(scene); gfxInit(renderer,scene);
   simRoot=new THREE.Group(); scene.add(simRoot);
-  buildCourt(); buildArena();
+  floorBuild(scene); buildArena();
   const hA=new THREE.Group(); scene.add(hA); HOOPM.push(buildHoop(hA));
   const hB=new THREE.Group(); hB.rotation.y=Math.PI; hB.position.z=28; scene.add(hB); HOOPM.push(buildHoop(hB));
   ({rimMesh,boardGroup,netPosAttr}=HOOPM[0]);
@@ -2372,67 +2368,13 @@ function init3D(){
   zoneFan=new THREE.Mesh(new THREE.RingGeometry(0.5,ZONE_R,36,1,-ZONE_HALF,ZONE_HALF*2),zm()); zoneFan.renderOrder=2;
   zoneEdge=new THREE.Mesh(new THREE.RingGeometry(ZONE_R-0.06,ZONE_R,48,1,-ZONE_HALF,ZONE_HALF*2),zm()); zoneEdge.material.opacity=0.85;
   zoneBack=new THREE.Mesh(new THREE.RingGeometry(0.5,ZONE_BACK,36,1,ZONE_HALF,Math.PI*2-ZONE_HALF*2),zm()); zoneBack.material.opacity=0.14;
-  for(const m of [zoneFan,zoneEdge,zoneBack]){ m.position.y=0.011; m.visible=false; simRoot.add(m); }
-  for(let i=0;i<3;i++){ const m=new THREE.Mesh(new THREE.RingGeometry(0.42,0.52,40),new THREE.MeshBasicMaterial({color:0xffd34d,transparent:true,opacity:0.9,depthWrite:false})); m.rotation.x=-Math.PI/2; m.position.y=0.012; m.visible=false; simRoot.add(m); rings.push(m); }
+  for(const m of [zoneFan,zoneEdge,zoneBack]){ m.position.y=0.011; m.visible=false; m.layers.set(L_MAIN); simRoot.add(m); }
+  for(let i=0;i<3;i++){ const m=new THREE.Mesh(new THREE.RingGeometry(0.42,0.52,40),new THREE.MeshBasicMaterial({color:0xffd34d,transparent:true,opacity:0.9,depthWrite:false})); m.rotation.x=-Math.PI/2; m.position.y=0.012; m.visible=false; m.layers.set(L_MAIN); simRoot.add(m); rings.push(m); }
   TEAMS.forEach(T=>T.players.forEach(q=>{ if(q.toon){ toonTex(q.toon,TOON[q.toon],q); if(TOON[q.toon].model) loadModelHead(TOON[q.toon].model); } }));   // paint the cartoon faces while the menu is up
 }
 function setCrowd(on){ game.crowdOn=on; crowdShow(on); }
-function setQuality(q){
-  game.quality=q; if(!renderer) return;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q?2:1));
-  const ms=q?2048:1024; dirLight.shadow.mapSize.set(ms,ms);
-  if(dirLight.shadow.map){ dirLight.shadow.map.dispose(); dirLight.shadow.map=null; }
-  if(renderer.shadowMap.enabled!==!!q){ renderer.shadowMap.enabled=!!q; scene.traverse(o=>{ if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true); } }); }
-  resize();
-}
-function buildCourt(){
-  const Wm=22, Hm=36, c=document.createElement('canvas'); c.width=1536; c.height=2514;
-  const g=c.getContext('2d'), sx=c.width/Wm, sz=c.height/Hm;
-  const P=(x,z)=>[(x+11)*sx,(z+5)*sz];
-  g.fillStyle='#2a1a10'; g.fillRect(0,0,c.width,c.height);
-  const wz0=P(0,-2.2)[1], wz1=P(0,30.2)[1], wx0=P(-9,0)[0], wx1=P(9,0)[0];
-  for(let x=-9;x<9;x+=0.2){
-    let z=-2.2; const px=P(x,0)[0], pw=0.2*sx;
-    while(z<30.2){ const len=rand(1.2,3.6), l=Math.min(len,30.2-z), pz=P(0,z)[1];
-      g.fillStyle=`hsl(${rand(26,33)},${rand(46,58)}%,${rand(47,57)}%)`; g.fillRect(px,pz,pw+0.5,l*sz+0.5);
-      for(let k=0;k<3;k++){ g.fillStyle=`rgba(${Math.random()<0.5?'90,48,16':'255,226,170'},${rand(0.05,0.13)})`; g.fillRect(px+rand(0,pw-1.5),pz,rand(0.8,2),l*sz); }   // grain running along each board
-      g.fillStyle='rgba(70,35,10,.35)'; g.fillRect(px,pz,pw,1); z+=len; }
-    g.fillStyle='rgba(70,35,10,.25)'; g.fillRect(px,wz0,1,wz1-wz0);
-  }
-  g.fillStyle='#5c1520';
-  g.fillRect(wx0,wz0,P(-7.5,0)[0]-wx0,wz1-wz0); g.fillRect(P(7.5,0)[0],wz0,wx1-P(7.5,0)[0],wz1-wz0);
-  g.fillRect(wx0,wz0,wx1-wx0,P(0,0)[1]-wz0);
-  g.fillStyle='rgba(255,255,255,.88)'; g.font=`700 ${0.9*sz}px Oswald, Arial Narrow, sans-serif`; g.textAlign='center'; g.textBaseline='middle';
-  g.fillText('COURTSIDE',P(0,-1.1)[0],P(0,-1.1)[1]);
-  for(const s of [-1,1]){ g.save(); const q=P(s*8.25,14); g.translate(q[0],q[1]); g.rotate(s*Math.PI/2); g.font=`700 ${0.75*sz}px Oswald, Arial Narrow, sans-serif`; g.fillText('赤焰 · COURTSIDE 3V3',0,0); g.restore(); }
-  const paint=(zb,dir)=>{ g.fillStyle='#8e1c2b'; const a=P(-2.44,zb), b=P(2.44,zb+dir*5.79); g.fillRect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1])); };
-  paint(0,1); paint(28,-1);
-  const cc=P(0,14); const lg=g.createRadialGradient(cc[0],cc[1],0,cc[0],cc[1],1.83*sx); lg.addColorStop(0,'#c22033'); lg.addColorStop(1,'#7d1220');
-  g.fillStyle=lg; g.beginPath(); g.ellipse(cc[0],cc[1],1.83*sx,1.83*sz,0,0,Math.PI*2); g.fill();
-  g.fillStyle='#fff'; g.font=`700 ${1.3*sz}px Oswald, Arial Narrow, sans-serif`; g.fillText('C3',cc[0],cc[1]);
-  g.strokeStyle='#f6f6f6'; g.lineWidth=0.055*sx;
-  const line=(pts)=>{ g.beginPath(); pts.forEach((q,i)=>{const a=P(q[0],q[1]); i?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1]);}); g.stroke(); };
-  const arc=(cx,cz,r,a0,a1)=>{ const a=P(cx,cz); g.beginPath(); g.ellipse(a[0],a[1],r*sx,r*sz,0,a0,a1); g.stroke(); };
-  line([[-7.5,0],[7.5,0],[7.5,28],[-7.5,28],[-7.5,0]]); line([[-7.5,14],[7.5,14]]);
-  arc(0,14,1.83,0,Math.PI*2); arc(0,14,0.61,0,Math.PI*2);
-  for(const [zb,dir] of [[0,1],[28,-1]]){
-    const rz=zb+dir*1.6;
-    line([[-2.44,zb],[-2.44,zb+dir*5.79],[2.44,zb+dir*5.79],[2.44,zb]]);
-    arc(0,zb+dir*5.79,1.83,dir>0?0:Math.PI,dir>0?Math.PI:Math.PI*2);
-    g.setLineDash([0.3*sx,0.3*sx]); arc(0,zb+dir*5.79,1.83,dir>0?Math.PI:0,dir>0?Math.PI*2:Math.PI); g.setLineDash([]);
-    arc(0,rz,1.22,dir>0?0:Math.PI,dir>0?Math.PI:Math.PI*2);
-    const czz=zb+dir*CORNER_Z, a0=Math.atan2(CORNER_Z-1.6,CORNER_X);
-    line([[CORNER_X,zb],[CORNER_X,czz]]); line([[-CORNER_X,zb],[-CORNER_X,czz]]);
-    if(dir>0) arc(0,rz,THREE_R,a0,Math.PI-a0); else arc(0,rz,THREE_R,Math.PI+a0,Math.PI*2-a0);
-    for(const s of [-1,1]) for(const z of [2.1,3.0,3.9,4.8]) line([[s*2.44,zb+dir*z],[s*2.68,zb+dir*z]]);
-  }
-  // the arena lights are aimed at the playing surface: the floor falls off into shade toward the stands
-  for(const [cz,rr] of [[7,1],[21,1]]){ const q=P(0,cz), sh=g.createRadialGradient(q[0],q[1],6*sx,q[0],q[1],17*sx); sh.addColorStop(0,'rgba(0,0,0,0)'); sh.addColorStop(1,'rgba(8,4,2,0.34)');
-    g.fillStyle=sh; g.fillRect(0,cz<14?0:P(0,14)[1],c.width,c.height/2+2); }
-  const tex=canvasTex(c);
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(Wm,Hm),new THREE.MeshPhysicalMaterial({map:tex,roughness:0.34,metalness:0,clearcoat:0.85,clearcoatRoughness:0.11,envMapIntensity:1.25}));
-  floor.rotation.x=-Math.PI/2; floor.position.set(0,0,13); floor.receiveShadow=true; scene.add(floor);
-  const outer=new THREE.Mesh(new THREE.PlaneGeometry(80,90),std('#120d0a',0.95)); outer.rotation.x=-Math.PI/2; outer.position.set(0,-0.005,13); scene.add(outer);
+function setQuality(q){   // 1: as good as this device can (measured while playing), 0: the user asked for the light version
+  game.quality=q; if(!renderer) return; GFX.auto=!!q; GFX.fell=0; gfxTier(renderer,q?0:4);
 }
 function ledCanvas(w,h,text,col){
   const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d');
@@ -2445,12 +2387,16 @@ function buildArena(){
   crowdInit(scene);   // steps, seats and spectators (crowd.js)
   const wall=std('#0d0f15',0.95), box=(w,h,d,x,y,z,m)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); o.position.set(x,y,z); scene.add(o); return o; };
   box(64,11,1,0,11.5,-14.6,wall); box(64,11,1,0,11.5,42.6,wall); for(const s of [-1,1]) box(1,11,60,s*21.6,11.5,14,wall);
-  const lm=new THREE.MeshBasicMaterial({color:0xfff6e0});
-  for(let i=-2;i<=2;i++) for(let j=0;j<3;j++) box(1.6,0.12,0.5,i*5,15,j*8-2,lm);
+  // lamps: rows over the court and long trusses over the stands; a light band runs around the wall. They draw the bright streaks on the hardwood
+  const lm=new THREE.MeshBasicMaterial({color:0xfff6e0}), lamp=(w,d,x,y,z)=>box(w,0.12,d,x,y,z,lm).layers.set(L_BOTH);
+  for(let i=-1;i<=1;i++) for(let j=0;j<5;j++) lamp(1.5,0.5,i*5.5,15,j*7);
+  for(const s of [-1,1]) for(let j=0;j<9;j++){ lamp(0.55,1.1,s*17.5,12.6,j*4.6-4.4); lamp(0.4,0.8,s*20.4,14.4,j*4.6-2.1); }
+  for(const z of [-10.6,38.6]) for(let i=-3;i<=3;i++) lamp(1.1,0.55,i*4.4,12.6,z);
   const t1=canvasTex(ledCanvas(2048,64,'COURTSIDE 3V3   ·   FIRST TO 21','#ff7a1a')); t1.wrapS=THREE.RepeatWrapping; ledTex.push(t1);
   const m1=new THREE.MeshBasicMaterial({map:t1}); box(18,0.9,0.15,0,0.45,-2.75,m1); box(18,0.9,0.15,0,0.45,30.75,m1).rotation.y=Math.PI;
   const t2=canvasTex(ledCanvas(2048,64,'赤焰 VS 苍狼   ·   COURTSIDE','#36d27a')); t2.wrapS=THREE.RepeatWrapping; ledTex.push(t2); const m2=new THREE.MeshBasicMaterial({map:t2});
   box(0.15,0.9,26,9.6,0.45,14,m2); box(0.06,0.42,30,-BOWL.X-BOWL.d+0.43+0.03,0.72,14,m2);   // near side board; ribbon on the front of the far stands
+  const m3=new THREE.MeshBasicMaterial({map:t2,color:0xcfd6e6}); for(const s of [-1,1]){ box(0.08,0.9,58,s*20.95,7.6,14,m3); box(42,0.9,0.08,0,7.6,14+s*28,m3); }
   const table=box(0.7,0.76,7,-8.95,0.38,14,std('#14161d',0.6)); table.castShadow=true; box(0.05,0.62,7,-8.58,0.40,14,new THREE.MeshBasicMaterial({map:t1}));
 }
 function buildEnvScene(){
@@ -3156,7 +3102,7 @@ function addBlob(R,h){   // soft dark patch on the floor under the body: grounds
   if(!_blobTex){ const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d'), gr=g.createRadialGradient(32,32,2,32,32,31);
     gr.addColorStop(0,'rgba(0,0,0,0.78)'); gr.addColorStop(0.4,'rgba(0,0,0,0.42)'); gr.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); _blobTex=new THREE.CanvasTexture(c); }
   const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:_blobTex,transparent:true,depthWrite:false,color:0x000000}));
-  m.rotation.x=-Math.PI/2; m.scale.set(0.42*h,0.36*h,1); m.renderOrder=1; R.g.add(m); R.blob=m; R.blobH=h;
+  m.rotation.x=-Math.PI/2; m.scale.set(0.42*h,0.36*h,1); m.renderOrder=1; m.layers.set(L_MAIN); R.g.add(m); R.blob=m; R.blobH=h;
 }
 function bodyRough(){   // same layout as bodyTex: cloth (jersey, shorts, socks) scatters light, skin and shoes catch a highlight
   if(BODY.rough) return BODY.rough;
@@ -4239,7 +4185,7 @@ if(!has3D) $('glErr').hidden=false;
 resize();
 if(has3D) setQuality(1);
 
-let last=performance.now(), acc=0, menuT=0;
+let last=performance.now(), lastDraw=last, acc=0, menuT=0;
 function frame(now){
   const dt=clamp((now-last)/1000,0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
   const playing=(game.mode==='game'||game.mode==='practice')&&!game.paused&&H<=W;
@@ -4252,7 +4198,7 @@ function frame(now){
   if(has3D){
     if(game.ball&&game.mode!=='menu'){ updateCamera(dt); syncScene(playing?dt:0); }
     else { menuT+=dt; camera3.position.set(2+14*Math.cos(menuT*0.12),6.5,7+9*Math.sin(menuT*0.12)); camera3.lookAt(0,1.6,4); camera3.aspect=W/H; camera3.fov=40; camera3.updateProjectionMatrix(); updateNet(); }
-    renderer.render(scene,camera3);
+    { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f; gfxRender(renderer,scene,camera3,f?f.fx*.6:0,f?f.fz:5); } if(playing) gfxTick(renderer,(now-lastDraw)/1000); lastDraw=now;
   }
   drawHUD();
   requestAnimationFrame(frame);

@@ -37,16 +37,16 @@ function bowlBuild(root){
         quad([p[0],low,p[1]],[p[0],y1,p[1]],[q[0],y1,q[1]],[q[0],low,q[1]],f); quad([p[0],y1,p[1]],[P[0],y1,P[1]],[Q[0],y1,Q[1]],[q[0],y1,q[1]],[0,1,0]); } });
   }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx);
-  const m=new THREE.Mesh(g,standMaterial('#4a4d57')); root.add(m);
+  const m=new THREE.Mesh(g,standMaterial('#4a4d57')); root.add(m); m.layers.set(L_STANDS);
   // stairs: every row is climbed in two steps; a light strip on the edge
   const at=[]; for(const [len,,kind,side] of bowlSegs(0)){ const c=kind==='side'?[0,len/2-5.4,len/2+5.4,len]:kind==='end'?[0,len/2-4.4,len/2+4.4,len]:[]; at.push(c); }
   const spots=[]; for(let r=1;r<BOWL.rows;r++) bowlSegs(r*BOWL.d-.43-.21).forEach(([len,f,kind,side],s)=>{ if(kind==='side'&&side<0&&r===1) return; at[s].forEach(t=>{ const p=f(t); spots.push([p[0],bowlHeight(r)-.25,p[1],p[2]]); }); });
   const st=new THREE.InstancedMesh(new THREE.BoxGeometry(AISLE*2,.25,.43),m.material,spots.length), ed=new THREE.InstancedMesh(new THREE.BoxGeometry(AISLE*1.8,.012,.03),new THREE.MeshBasicMaterial({color:new THREE.Color(.42,.36,.24)}),spots.length), d=new THREE.Object3D();
-  spots.forEach((p,i)=>{ d.position.set(p[0],p[1]-.125+.001,p[2]); d.rotation.set(0,p[3],0); d.updateMatrix(); st.setMatrixAt(i,d.matrix); d.position.set(p[0]+Math.sin(p[3])*.2,p[1]+.004,p[2]+Math.cos(p[3])*.2); d.updateMatrix(); ed.setMatrixAt(i,d.matrix); }); root.add(st); root.add(ed);
+  spots.forEach((p,i)=>{ d.position.set(p[0],p[1]-.125+.001,p[2]); d.rotation.set(0,p[3],0); d.updateMatrix(); st.setMatrixAt(i,d.matrix); d.position.set(p[0]+Math.sin(p[3])*.2,p[1]+.004,p[2]+Math.cos(p[3])*.2); d.updateMatrix(); ed.setMatrixAt(i,d.matrix); }); root.add(st); root.add(ed); st.layers.set(L_STANDS); ed.layers.set(L_STANDS);
   const rails=[]; bowlSegs(0).forEach(([,,kind,side],s)=>at[s].forEach(t0=>{ for(const [r0,r1] of [[2,5],[6,9]]){ const sg=r=>{ const [l,f]=bowlSegs(r*BOWL.d)[s], [l0]=bowlSegs(0)[s]; const p=f(t0*l/l0); return [p[0],bowlHeight(r)+.92,p[1]]; }; rails.push([sg(r0),sg(r1)]); } }));
   const rm=new THREE.InstancedMesh(new THREE.CylinderGeometry(.02,.02,1,6),standMaterial('#a4a9b4'),rails.length*4), up=new THREE.Vector3(0,1,0), v=new THREE.Vector3(); let k=0;
   const seg=(a,b)=>{ v.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]); const l=v.length(); d.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2); d.quaternion.setFromUnitVectors(up,v.divideScalar(l)); d.scale.set(1,l,1); d.updateMatrix(); rm.setMatrixAt(k++,d.matrix); d.scale.set(1,1,1); };
-  for(const [a,b] of rails){ seg(a,b); for(const t of [0,.5,1]){ const p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]; seg([p[0],p[1]-.92,p[2]],p); } } root.add(rm);
+  for(const [a,b] of rails){ seg(a,b); for(const t of [0,.5,1]){ const p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]; seg([p[0],p[1]-.92,p[2]],p); } } root.add(rm); rm.layers.set(L_STANDS);
 }
 
 // ---------- the look ----------
@@ -145,10 +145,10 @@ function crowdClips(F){   // captured frames -> matrices relative to the pose th
   const T=new THREE.DataTexture(D,66,N,THREE.RGBAFormat,THREE.FloatType); T.needsUpdate=true; return T;
 }
 const CROWD_IN=['iPos','iClip','iCheer','iVar','iTint','iMisc','iLow'];
-function crowdSet(F,who,lod){
+function crowdSet(F,who,lod,floor){
   const n=who+'_'+lod+'_', g=new THREE.InstancedBufferGeometry(), M=F.meta;
   g.setAttribute('position',new THREE.BufferAttribute(F.num(n+'p'),3)); g.setAttribute('aN',new THREE.BufferAttribute(F.raw(n+'n'),4,true)); g.setAttribute('aW',new THREE.BufferAttribute(F.raw(n+'w'),4,false)); if(F.has(n+'uv')) g.setAttribute('uv',new THREE.BufferAttribute(F.raw(n+'uv'),2,true)); if(F.has(n+'c')) g.setAttribute('aC',new THREE.BufferAttribute(F.raw(n+'c'),4,true));
-  g.setIndex(new THREE.BufferAttribute(F.raw(n+'i'),1)); const cap=64, S={g,cap,n:0,who,lod}; crowdRoom(S,cap); S.mesh=new THREE.Mesh(g,lod===2?CROWD.matFar:lod?CROWD.mat:CROWD.mat); S.mesh.frustumCulled=false; S.mesh.visible=false; CROWD.root.add(S.mesh); return S;
+  g.setIndex(new THREE.BufferAttribute(F.raw(n+'i'),1)); const cap=64, S={g,cap,n:0,who,lod,floor}; crowdRoom(S,cap); S.mesh=new THREE.Mesh(g,lod===2?CROWD.matFar:lod?CROWD.mat:CROWD.mat); S.mesh.frustumCulled=false; S.mesh.visible=false; if(lod<3&&!S.floor) S.mesh.layers.set(L_STANDS); CROWD.root.add(S.mesh); return S;
 }
 function crowdRoom(S,cap){
   const old=S.b; S.cap=cap; S.b=new THREE.InstancedInterleavedBuffer(new Float32Array(cap*28),28,1); S.b.setUsage(THREE.DynamicDrawUsage); if(old) S.b.array.set(old.array); CROWD_IN.forEach((a,i)=>S.g.setAttribute(a,new THREE.InterleavedBufferAttribute(S.b,4,i*4))); S.g._maxInstanceCount=undefined;
@@ -157,7 +157,7 @@ async function crowdLoad(){
   try{
     const F=await humGet('crowd.bin'), map=humTex('crowd.jpg',{flip:false,linear:true,aniso:4}); await map.ready; const M=F.meta; CROWD.F=F;
     CROWD.U.map.value=map; CROWD.U.tBones.value=crowdClips(F); CROWD.U.uHead.value.fromArray(F.raw('bp'),15);
-    for(const p of M.people) for(let l=0;l<3;l++) CROWD.sets.push(crowdSet(F,p[0],l)); CROWD.C={}; for(const c of M.clips) CROWD.C[c[0]]=c; CROWD.kinds=[0,1,2,3].map(k=>M.clips.filter(c=>c[1]===k));
+    for(const fl of [false,true]) for(const p of M.people) for(let l=0;l<3;l++) CROWD.sets.push(crowdSet(F,p[0],l,fl)); CROWD.C={}; for(const c of M.clips) CROWD.C[c[0]]=c; CROWD.kinds=[0,1,2,3].map(k=>M.clips.filter(c=>c[1]===k));
     crowdFill(); CROWD.ready=true;
   }catch(e){ CROWD.failed=true; console.warn('no spectators',e); }
 }
@@ -173,7 +173,7 @@ function crowdPerson(o){
 function crowdFill(){
   const seat=[], A=CROWD.all; A.length=0;
   bowlSeats((x,y,z,ry,r)=>{ const empty=Math.random()<.05+r*.006; seat.push([x,y,z,ry]); if(!empty) A.push(crowdPerson({x,y,z,ry:ry+(Math.random()-.5)*.22,dim:1-r*.035})); });
-  crowdStaff(); crowdChairs(seat,'#3c1a20');
+  crowdStaff(); crowdChairs(seat,'#3c1a20',1,L_STANDS);
 }
 // substitutes and coaches on the far sideline, the scorer's table between them, photographers under the baskets
 function crowdStaff(){
@@ -192,7 +192,7 @@ function crowdCameras(P){   // a camera body and a long lens that go with the he
   const m=new THREE.Mesh(g,crowdMaterial({VCOL:1})); m.frustumCulled=false; m.userData.person=true; CROWD.root.add(m);
   const st=new THREE.InstancedMesh(new THREE.BoxGeometry(.40,.36,.36),standMaterial('#24262e'),P.length), d=new THREE.Object3D(); P.forEach((p,i)=>{ d.position.set(p.x,.18,p.z); d.rotation.y=p.v[3]; d.updateMatrix(); st.setMatrixAt(i,d.matrix); }); st.userData.person=true; CROWD.root.add(st);
 }
-function crowdChairs(seats,color,k=1){
+function crowdChairs(seats,color,k=1,layer=L_BOTH){
   // seat shell: a side profile drawn out over the width, on a dark foot
   const P=[[-.30,.88],[-.285,.62],[-.245,.44],[-.15,.385],[.05,.39],[.22,.405],[.24,.38],[.05,.355],[-.17,.35],[-.28,.42],[-.32,.62],[-.33,.88]], pos=[], nor=[], idx=[], W=.235, n=P.length;
   for(let i=0;i<n;i++){ const a=P[i], b=P[(i+1)%n], nz=-(b[1]-a[1]), ny=b[0]-a[0], l=Math.hypot(nz,ny), o=pos.length/3; pos.push(-W,a[1],a[0],W,a[1],a[0],W,b[1],b[0],-W,b[1],b[0]); for(let k=0;k<4;k++) nor.push(0,ny/l,nz/l); idx.push(o,o+1,o+2,o,o+2,o+3); }
@@ -200,7 +200,7 @@ function crowdChairs(seats,color,k=1){
   const box=(w,h,d,x,y,z)=>{ const g=new THREE.BoxGeometry(w,h,d), o=pos.length/3; g.translate(x,y,z); pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); for(const i of g.index.array) idx.push(o+i); }; box(.05,.36,.2,0,.18,-.05); for(const s of [-1,1]) box(.035,.03,.30,s*.262,.60,-.10);
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setIndex(idx);
   const m=new THREE.InstancedMesh(g,standMaterial(color,{SEAT:1}),seats.length), d=new THREE.Object3D();
-  seats.forEach((s,i)=>{ d.position.set(s[0],s[1],s[2]); d.rotation.set(0,s[3],0); d.scale.setScalar(k); d.updateMatrix(); m.setMatrixAt(i,d.matrix); }); CROWD.root.add(m);
+  seats.forEach((s,i)=>{ d.position.set(s[0],s[1],s[2]); d.rotation.set(0,s[3],0); d.scale.setScalar(k); d.updateMatrix(); m.setMatrixAt(i,d.matrix); }); m.layers.set(layer); CROWD.root.add(m);
 }
 
 // ---------- every frame ----------
@@ -212,7 +212,7 @@ function crowdUpdate(dt,cam,ball,cheer,px){   // px: height of the picture in pi
   for(const p of CROWD.all){
     let out=false; for(let i=0;i<6;i++){ const q=pl[i]; if(q.normal.x*p.x+q.normal.y*p.y+q.normal.z*p.z+q.constant<-1.0){ out=true; break; } } if(out) continue;
     const d=Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z); if(d<1.6) continue; const h=k/d*p.near, a=p.lod===0?92:108, b=p.lod>=0&&p.lod<2?40:47; p.lod=h>a?0:h>b?1:2;
-    const s=S[p.who*3+p.lod]; if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(p.v,s.n*28); s.n++;
+    const s=S[p.who*3+p.lod+(p.near>1?36:0)]; if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(p.v,s.n*28); s.n++;
   }
   for(const s of S){ s.mesh.visible=s.n>0; s.g.instanceCount=s.n; if(s.n){ s.b.updateRange.offset=0; s.b.updateRange.count=s.n*28; s.b.needsUpdate=true; } }
 }
