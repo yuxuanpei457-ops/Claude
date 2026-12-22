@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from people import *
+from scipy.spatial import cKDTree
 import roster, skin, hair, stars, gear, kit, cloth, settle
 from garments import *
 from pack import Pack, weights8
@@ -58,7 +59,7 @@ def character(root, key, masks):
         if own: out['own'] = np.any([gear.under(P, q) for q in own], 0)
     # ---- head ----
     hc = out['haircol'] = p['hair'][2] if len(p['hair']) > 2 else '#120d0a'; hk = p['hair'][0]; band = roster.WEAR.get(key, {}).get('band')
-    if 'head' in p: s, tone, cut = stars.head(P, p['head'], HEADS); out['star'] = s; u = p.get('photo', .5); out['tone'] = tone*u+skin.lin(skin.hexc(p['skin'][3]))*(1-u); hid_head = cut['cut'](P.bv); out['starcut'] = hid_head
+    if 'head' in p: s, tone, cut = stars.head(P, p['head'], HEADS, (skin.neutral(root, p['skin'][0], 1024), skin.neutral(root, p['skin'][1], 1024), p['skin'][2])); out['star'] = s; u = p.get('photo', .5); out['tone'] = tone*u+skin.lin(skin.hexc(p['skin'][3]))*(1-u); hid_head = cut['cut'](P.bv); out['starcut'] = hid_head
     else:
         out['eyes'] = e = P.wear('eyes/high-poly'); e = out['eyes'] = e.sub(~(np.hypot(*(e.uv[e.t]-[.9355, .0664]).transpose(2, 0, 1)) < .075).all(1))       # without the clear front of the eye, which has no picture of its own
         b = P.wear('eyebrows/'+p['brow'], .0004); l = P.wear('eyelashes/eyelashes01'); cell(b, BROWS.index(p['brow'])); cell(l, len(BROWS)); out['face'] = Part('face', *[np.concatenate([getattr(b, a), getattr(l, a)]) for a in ('v', 'n', 'uv', 'w')], np.concatenate([b.t, l.t+len(b.v)])); parts = []
@@ -78,7 +79,10 @@ def character(root, key, masks):
     out['ao'] = {}
     for n in ('kit', 'gear', 'suit', 'star', 'eyes', 'hair'):
         if n in out: out['ao'][n] = occlusion(out[n].v, out[n].n, solid, rays=48 if n != 'hair' else 16)
-    out['ao']['body'] = occlusion(B.v, B.n, solid, rays=64); out['hid'] = hid; out['body'] = B; return out
+    if 'star' in out: solid = [(P.bv, vis)]+solid[1:-1]          # the neck is lit as if the body had its own head: no dark line where the photo head begins
+    out['ao']['body'] = occlusion(B.v, B.n, solid, rays=64); out['hid'] = hid;
+    if 'star' in out: q = out['star'].tag; bt, bb = q['base']; out['ao']['star'] = out['ao']['star']*(1-q['soft'])+(out['ao']['body'][bt]*bb).sum(1)*q['soft']
+    out['body'] = B; return out
 
 def save_all(root, dst, keys, masks):
     os.makedirs(dst, exist_ok=True); load(root); chars = {}; t0 = time.time(); import multiprocessing as mp
@@ -87,15 +91,22 @@ def save_all(root, dst, keys, masks):
         chars[key] = c; print(key, {n: (len(c[n].v), len(c[n].t)) for n in ('kit', 'gear', 'suit', 'hair', 'star', 'eyes', 'body') if n in c}, c.get('rep'), round(time.time()-t0, 1), flush=True)
     pickle.dump(chars, open(CACHE+'/chars.pkl', 'wb')); export(root, dst, chars); return chars
 
+def beneath(c, h):
+    """how far the body's own neck goes in under the photo head (it stays where the head is still see-through), and which of its corners can go"""
+    B, q = c['body'], c['star']; near = np.where((h > -.05) & (h < .7))[0]; n = B.n[near]; f = q.tag['fade'][q.t].mean(1); loc, ir, it = stars.caster(q.v, q.t).intersects_location(B.v[near]+n*.03, -n, multiple_hits=True); d = np.linalg.norm(loc-B.v[near][ir]-n[ir]*.03, axis=1)-.03
+    ok = (f[it] > .22) & (d < .045); deep = np.full(len(near), np.inf); fd = np.zeros(len(near)); o = np.argsort(-d[ok]); deep[ir[ok][o]] = d[ok][o]; fd[ir[ok][o]] = f[it[ok][o]]; hit = np.isfinite(deep)          # the first surface below the skin counts
+    push = np.zeros(len(B.v)); push[near] = np.where(hit, np.maximum(deep, 0)+.0045, .010)*np.where(hit, cloth.sm(.22, .42, fd), cloth.sm(.10, .17, h[near])); gone = np.zeros(len(B.v), bool); gone[near] = hit & (fd > .62); gone |= h > .45; return push, gone
+
 def export(root, dst, chars):
     m = load(root); B = next(iter(chars.values()))['body']; src = B.tag['src']; inv = -np.ones(len(m.base.v), int); inv[m.bodyv] = np.arange(len(m.bodyv)); pl = [c for k, c in chars.items() if 'kit' in c]; rf = [c for k, c in chars.items() if 'suit' in c]
     idx = {}; full = B.t; bi = inv[src]
     if pl: h = np.all([c['hid'] for c in pl], 0)[bi]; idx['player'] = full[~h[full].all(1)]
     if rf: h = np.all([c['hid'] for c in rf], 0)[bi]; idx['ref'] = full[~h[full].all(1)]
+    under = {}
     for k, c in chars.items():
         if 'starcut' not in c and 'own' not in c: continue
         t = idx['player']
-        if 'starcut' in c: h = c['starcut'][bi] > .22; t = t[~h[t].any(1)]
+        if 'starcut' in c: under[k], gone = beneath(c, c['starcut'][bi]); t = t[~(gone[t].all(1) | (c['starcut'][bi][t] > .6).any(1))]; t = t[(c['starcut'][bi][t] < -.4).any(1) | stars.outside(B, t)]          # nothing of the body's own mouth is left behind the photo
         if 'own' in c: h = c['own'][bi]; t = t[~h[t].all(1)]
         idx[k] = t
     used = np.unique(np.concatenate([t.ravel() for t in idx.values()])); mp = -np.ones(len(src), int); mp[used] = np.arange(len(used)); wi, wx = weights8(B.w[used])
@@ -110,7 +121,8 @@ def export(root, dst, chars):
         K.add('bind', P.bind/H, 'f4', 3); K.add('rest', P.rest/H, 'f4', 3); K.add('tq', np.array([quat(R) for R in P.tR]), 'f4', 4); K.add('faxis', r.faxis, 'f4', 3); K.add('tip', np.stack([P.N(r.tip['.L'])/H, P.N(r.tip['.R'])/H]), 'f4', 3)
         def geo(n, v, nr, ao): K.add(n+'_p', v/H, 'i2', 3, 1.1); K.add(n+'_n', np.concatenate([nr, ao[:, None]], 1), 'i1', 4, 1.0)
         bv = c['body'].v[used].copy()
-        if 'starcut' in c: h = c['starcut'][bi][used]; bv -= c['body'].n[used]*(.007*cloth.sm(-.02, .12, h))[:, None]
+        if 'starcut' in c:                                      # under the photo head the body's own neck goes on for a little, always deeper than the head is there (small holes in the head show skin)
+            bv -= c['body'].n[used]*under[key][used][:, None]
         if 'push' in c: bv -= c['body'].n[used]*c['push'][bi[used]][:, None]
         geo('body', bv, c['body'].n[used], c['ao']['body'][used])
         if 'step' in c: K.add('body_c', c['step'][bi[used]]/.03, 'u1', 1, 1.0)
@@ -121,7 +133,7 @@ def export(root, dst, chars):
             elif n == 'gear': K.add(n+'_uv', q.uv, 'i2', 2, 2.0); K.add(n+'_c', q.tag['col'], 'u1', 4)
             else: K.add(n+'_uv', q.uv, 'u2', 2, 1.0)
             if n == 'kit': K.add(n+'_k', np.concatenate([np.clip(q.tag['k']/[.25, .25, 1], 0, 1), np.zeros((len(q.v), 1))], 1), 'u2', 4, 1.0)
-            if n == 'star': K.add(n+'_f', np.repeat(q.tag['fade'][:, None], 4, 1), 'u1', 4, 1.0)
+            if n == 'star': K.add(n+'_f', np.clip(np.concatenate([q.tag['own']/2, q.tag['fade'][:, None]], 1), 0, 1), 'u1', 4, 1.0)
         tot.append((key, *K.save(f'{dst}/{key}.bin')))
     print('files', [(n, a//1024, b//1024) for n, a, b in tot], 'total KB', sum(b for _, _, b in tot)//1024); return tot
 
