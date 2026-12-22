@@ -1,6 +1,7 @@
 """Skin textures: the CC0 photo skins of MakeHuman, cleaned for the game, and the masks for beards and hair lines."""
 import os
 import numpy as np
+from scipy.spatial import cKDTree
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 SK = dict(dark='young_darkskinned_male_diffuse', light1='young_lightskinned_male_diffuse', light2='young_lightskinned_male_diffuse2', light3='young_lightskinned_male_diffuse3', mid1='middleage_lightskinned_male_diffuse', mid3='middleage_lightskinned_male_diffuse2', middark='middleage_darkskinned_male_diffuse',
@@ -86,11 +87,14 @@ def make_masks(root, P, size=2048):
     sc = 1-sm(.42, .80, gaussian_filter(lum, 3)/ref); sc = sc[y0:y0+H, x0:x0+W]
     ear = np.hypot((pm[..., 1]-L['eye'][1]+.004)/.040, (pm[..., 2]-.052)/.026) < 1
     y = pm[..., 1]; face = (np.abs(pm[..., 0]) < .058) & (pm[..., 2] > .085) & (y < L['eye'][1]+.045); sc = sc*(1-face*1.0)*sm(L['mouth'][1]-.01, L['mouth'][1]+.012, y)*hit*(1-(ear & (np.abs(pm[..., 0]) > .066))*1.0)
+    # the picture ends in a seam down the back of the head and fades there: carry the hair on from beside it
+    k = L['k']; back = hit & (pm[..., 2] < L['eye'][2]-.075*k) & (y > L['mouth'][1]-.03*k); ax = np.abs(pm[..., 0]); a, b = back & (ax < .030*k), back & (ax >= .030*k) & (ax < .048*k)
+    sc = np.where(hit, sc, 0); w = gaussian_filter(hit.astype(float), 6); s6 = gaussian_filter(sc, 6)/np.maximum(w, 1e-3); tr = cKDTree(pm[b][:, 1:]); sc[a] = np.maximum(sc[a], s6[b][tr.query(pm[a][:, 1:])[1]])
     rep = lambda tile: np.tile(tile, (H//tile.shape[0]+1, W//tile.shape[1]+1))[:H, :W]
     sb = rep(strokes(512, 15000, 15, 1.6, .75, 3)); ss = rep(strokes(512, 26000, 7, .8, 1.2, 5))
     q = lambda a: gaussian_filter(np.where(hit, a, 0), 1.2)
     F, G = q(full), q(goat); fr = np.clip(F*1.25, 0, 1)*np.clip(sb*1.5+F*.35, 0, 1); gr = np.clip(G*1.25, 0, 1)*np.clip(sb*1.5+G*.35, 0, 1); br = sc*np.clip(ss*1.35+sc*.45, 0, 1)
-    return np.stack([fr, gr, br], 2), dict(full=F, goat=G, scalp=gaussian_filter(sc, 4), hit=hit, size=size, pos=pm)
+    return np.stack([fr, gr, br], 2), dict(full=F, goat=G, scalp=np.where(gaussian_filter(hit.astype(float), 4) > .02, gaussian_filter(sc, 4)/np.maximum(gaussian_filter(hit.astype(float), 4), .02), 0), hit=hit, size=size, pos=pm)
 def sample_mask(a, uv, size=2048):
     from scipy.ndimage import map_coordinates
     return map_coordinates(a, [(1-uv[:, 1]-HEAD_BOX[1])*size-.5, (uv[:, 0]-HEAD_BOX[0])*size-.5], order=1, mode='constant')

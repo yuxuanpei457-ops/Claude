@@ -12,8 +12,8 @@ def shell(P, f, off, rgb, name, uvfun, rim=.004, kind=255):
     """copy of the skin where f(points) >= 0, lifted by `off`, cut exactly on f = 0, edges tucked down to the skin"""
     fv = f(P.bv); n = cloth.vnormals(P.bv, P.bt); t = P.bt[(fv[P.bt] > -.03).any(1)]; u, inv = np.unique(t, return_inverse=True)
     v, t, a = clip_all(P.bv[u], inv.reshape(t.shape), fv[u], dict(n=n[u], w=P.bw[u], f=fv[u])); n = a['n']/np.linalg.norm(a['n'], axis=1)[:, None]
-    lift = off*(.15+.85*np.sqrt(np.clip(a['f']/rim, 0, 1))); v = v+n*lift[:, None]; w = a['w']/a['w'].sum(1)[:, None]
-    return Part(name, v, n, uvfun(v), w, t, col=np.tile(np.r_[rgb, kind], (len(v), 1)))
+    lift = off*(.45+.55*np.sqrt(np.clip(a['f']/rim, 0, 1))); v = v+n*lift[:, None]; w = a['w']/a['w'].sum(1)[:, None]
+    return Part(name, v, n, uvfun(v), w, t, col=np.tile(np.r_[rgb, kind], (len(v), 1)), depth=fv)
 def rgb(h): return np.array([int(h[i:i+2], 16) for i in (1, 3, 5)])
 
 def along(P, a, b):
@@ -48,7 +48,7 @@ def arm_band(P, S, a, b, colour, off=.0045, kind=255):
     def uv(p): l, an = f2(p); return np.stack([an*.04, l], 1)
     return shell(P, f, off, rgb(colour), 'band'+S, uv, kind=kind)
 
-def headband(P, pts, colour, press=(), share=92, width=.052, tilt=-.20):
+def headband(P, pts, colour, press=(), share=92, width=.047, tilt=-.20):
     """ring round the forehead that lies on `pts` (the skull); hair and head models in `press` are pressed flat underneath it"""
     L = skin.landmarks(P); k = L['k']; c = np.array([0, L['eye'][1]+.064*k, L['eye'][2]-.062*k]); ct, st = np.cos(tilt), np.sin(tilt)
     ax = np.array([0, ct, st]); fw = np.array([0, -st, ct]); q = pts-c; h = q@ax; m = np.abs(h) < width*.62; q = q[m]; h = h[m]; an = np.arctan2(q[:, 0], q@fw); r = np.hypot(q[:, 0], q@fw); N = 72; rows = np.linspace(-.5, .5, 7); V, nn, uv = [], [], []
@@ -65,11 +65,11 @@ def headband(P, pts, colour, press=(), share=92, width=.052, tilt=-.20):
     prof = np.stack([uniform_filter1d(median_filter(R, 13, mode='wrap'), 9, mode='wrap') for R in prof]); mid = np.median(prof[1:-1], 0); mid = uniform_filter1d(mid, 7, mode='wrap'); k0 = np.abs(rows)[:, None]*2; prof = np.clip(prof, mid-.012*k0-.001, mid+.0035*k0+.001)
     for _ in range(3): prof[1:-1] = prof[1:-1]*.5+(prof[:-2]+prof[2:])*.25
     for j, s in enumerate(rows):
-        bulge = .0010+.0034*np.sqrt(np.clip(1-(2*s)**2, 0, 1)); R = prof[j]+bulge; d = np.sin(A)[:, None]*np.array([1, 0, 0])+np.cos(A)[:, None]*fw
-        V.append(c+d*R[:, None]+ax*(s*width)); nn.append(d*np.sqrt(np.clip(1-(1.7*s)**2, .1, 1))+ax*1.7*s); uv.append(np.stack([A*.1, np.full(N, s*width)], 1))
+        bulge = .0010+.0034*np.sqrt(np.clip(1-(2*s)**2, 0, 1)); R = prof[j]+bulge; A1 = np.r_[A, 2*np.pi]+np.pi; R = np.roll(R, -N//2); R = np.r_[R, R[0]]; d = np.sin(A1)[:, None]*np.array([1, 0, 0])+np.cos(A1)[:, None]*fw       # the seam is at the back
+        V.append(c+d*R[:, None]+ax*(s*width)); nn.append(d*np.sqrt(np.clip(1-(1.7*s)**2, .1, 1))+ax*1.7*s); uv.append(np.stack([A1*.1, np.full(N+1, s*width)], 1))
     t = [];
     for j in range(len(rows)-1):
-        for i in range(N): a, b = j*N+i, j*N+(i+1) % N; t += [(a, b, a+N), (b, b+N, a+N)]
+        for i in range(N): a, b = j*(N+1)+i, j*(N+1)+i+1; t += [(a, b, a+N+1), (b, b+N+1, a+N+1)]
     for p in press:
         q = p.v-c; h = q@ax; x, z = q[:, 0], q@fw; r = np.hypot(x, z); a = np.arctan2(x, z) % (2*np.pi)*N/(2*np.pi); i0 = a.astype(int) % N; f = a-np.floor(a); g = np.clip(h/width+.5, 0, 1)*6; j0 = np.minimum(g.astype(int), 5); e = g-j0
         R = (prof[j0, i0]*(1-f)+prof[j0, (i0+1) % N]*f)*(1-e)+(prof[j0+1, i0]*(1-f)+prof[j0+1, (i0+1) % N]*f)*e-.0012; on = 1-sm(width*.5-.001, width*.5+.011, np.abs(h)); nr = np.minimum(r, R*on+r*(1-on)); m = nr < r-1e-6
@@ -84,7 +84,7 @@ def under(P, q, edge=.012):
 
 def shoes(P, rel, upper, accent, scale=1.05):
     """fitted shoes, a little larger and with a thicker sole than the running shoe they come from"""
-    q = P.wear(rel); v = q.v.copy()
+    q = P.wear(rel); u = q.uv[q.t]; q = q.sub(~((u[:, :, 0] > .76) & (u[:, :, 1] < .16)).all(1)); v = q.v.copy()                       # without the sock that comes with the shoe
     for S, sd in (('.L', 1), ('.R', -1)):
         m = v[:, 0]*sd > 0; c = np.array([P.J['foot'+S][0], 0, P.J['foot'+S][2]+.045*P.H/2]); d = v[m]-c; low = 1-sm(.05, .11, v[m][:, 1])
         d[:, 0] *= 1+(scale+.03-1)*low; d[:, 2] *= 1+(scale-1)*low; v[m] = c+d

@@ -47,11 +47,13 @@ def character(root, key, masks):
     else:
         jx, jt, sx, st = drape(key, P, L); out['kit'], rep = kit.make(P, P.J, L, jx, jt, sx, st); out['rep'] = rep; hid |= kit.covered(P, P.J, L, jx, jt, sx, st); out['push'], out['step'], rep = settle.settle(P, out['kit'], L, hid); out['rep'] = rep; solid += [(jx, jt), (sx, st)]
         top = P.J['foot.L'][1]+.165*k; cl = roster.WEAR.get(key, {}); g = [gear.shoes(P, P.shoes, cl.get('shoe', '#ffffff'), None)]
-        for S in ('.L', '.R'): g.append(gear.sock(P, S, top, cl.get('sock', '#f2f2f2'), C['color'] if cl.get('cuff') else None))
+        for S in ('.L', '.R'): g.append(gear.sock(P, S, top, cl.get('legcol', '#15161a') if S in cl.get('legsleeve', []) else cl.get('sock', '#f2f2f2'), None))
         hid |= (P.bv[:, 1] < top-.03) & (np.abs(P.bv[:, 0]) < .35)
         for S in cl.get('legsleeve', []): g.append(gear.leg_sleeve(P, S, cl.get('legcol', '#15161a')))
         for S in cl.get('wrist', []): g.append(gear.arm_band(P, S, 1.70, 1.93, cl.get('wristcol', '#f4f4f4')))
         for S in cl.get('sleeve', []): g.append(gear.arm_band(P, S, .52, 1.94, cl.get('sleevecol', '#15161a'), off=.0032, kind=250))
+        for q in g:
+            if 'depth' in q.tag: out['step'] = np.maximum(out['step'], .012*cloth.sm(-.004, .008, q.tag['depth']))      # skin under socks, sleeves and bands steps back as well
         out['gear'] = g; own = [q for q in g if q.name.startswith('legsleeve') or q.name.startswith('band') and q.tag['col'][0, 3] == 250]
         if own: out['own'] = np.any([gear.under(P, q) for q in own], 0)
     # ---- head ----

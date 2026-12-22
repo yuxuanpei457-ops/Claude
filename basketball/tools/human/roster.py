@@ -16,7 +16,7 @@ def add(key, name, h, m, race, skin, hair, face=None, sym=None, body=None, age=.
 LONG = {'measure/measure-lowerarm-length-incr': .35, 'measure/measure-upperarm-length-incr': .2, 'measure/measure-lowerleg-height-incr': .25}
 # ---- 赤焰 ----
 add('curry', '库里', 1.88, (.74, .42, .55, .85), (.35, .6, .05), ('dark', 'light1', .62, '#b67c5f'), ('photo',), head='curry', body={'torso/torso-vshape-incr': .35})
-add('sga', '亚历山大', 2.01, (.76, .40, .70, .85), (.1, .9, 0), ('dark', 'light1', .22, '#7e5440'), ('photo',), head='sga', photo=.1, body={'torso/torso-vshape-incr': .4, **LONG})
+add('sga', '亚历山大', 2.01, (.76, .40, .70, .85), (.1, .9, 0), ('dark', 'light1', .22, '#845433'), ('photo',), head='sga', photo=.1, body={'torso/torso-vshape-incr': .4, **LONG})
 add('wemby', '文班亚马', 2.11, (.66, .34, .85, .8), (.3, .7, 0), ('dark', 'light1', .6, '#b88868'), ('photo',), head='wemby', body={'torso/torso-vshape-incr': .25, **{k: v*2 for k, v in LONG.items()}, 'measure/measure-upperleg-height-incr': .3})
 add('gaoxiang', '高翔', 1.98, (.88, .47, .65, .9), (.25, .05, .7), ('light3', 'dark', .12, '#d29f83'), ('card', 'short01', '#17110d'), brow='eyebrow001', beard=(0, 0, .15),
     face={'head/head-rectangular': .35, 'chin/chin-width-incr': .25, 'nose/nose-hump-incr': .25, 'nose/nose-scale-vert-incr': .2, 'eyebrows/eyebrows-trans-down': .3}, sym={'eyes/eye-height2-incr': .3, 'cheek/cheek-bones-incr': .35}, body={'torso/torso-vshape-incr': .5})
@@ -52,9 +52,9 @@ KIT = [dict(color='#d62839'), dict(color='#1f6feb')]
 # what each player wears besides the uniform
 WEAR = dict(
     curry=dict(shoe='#f4f5f7', wrist=['.L']), sga=dict(shoe='#e9eaee', band='#f4f4f4', sleeve=['.R'], sleevecol='#f2f2f4'), wemby=dict(shoe='#1b1c20', legsleeve=['.L', '.R'], legcol='#17181c'),
-    gaoxiang=dict(shoe='#f4f5f7', cuff=True), maxiao=dict(shoe='#22232a', band='#15161a', wrist=['.L', '.R'], wristcol='#15161a', sock='#17181c'), songyu=dict(shoe='#eef0f3', wrist=['.R']), heqing=dict(shoe='#1b1c20', legsleeve=['.R'], legcol='#f0f1f3'),
+    gaoxiang=dict(shoe='#f4f5f7'), maxiao=dict(shoe='#22232a', band='#15161a', wrist=['.L', '.R'], wristcol='#15161a', sock='#17181c'), songyu=dict(shoe='#eef0f3', wrist=['.R']), heqing=dict(shoe='#1b1c20', legsleeve=['.R'], legcol='#f0f1f3'),
     hanxiao=dict(shoe='#f4f5f7', band='#f4f4f4', wrist=['.R']), luyuan=dict(shoe='#1d1e24', sleeve=['.R'], sleevecol='#15161a'), baotie=dict(shoe='#f0f1f4', sleeve=['.L'], sleevecol='#f2f2f4', legsleeve=['.L', '.R'], legcol='#f0f1f3'),
-    chengfeng=dict(shoe='#eef0f3', cuff=True), ouyang=dict(shoe='#1b1c20', wrist=['.L'], legsleeve=['.L'], legcol='#17181c', sock='#17181c'), jiangbei=dict(shoe='#f4f5f7', band='#15161a'), leiming=dict(shoe='#f0f1f4', wrist=['.L', '.R']))
+    chengfeng=dict(shoe='#eef0f3'), ouyang=dict(shoe='#1b1c20', wrist=['.L'], legsleeve=['.L'], legcol='#17181c', sock='#17181c'), jiangbei=dict(shoe='#f4f5f7', band='#15161a'), leiming=dict(shoe='#f0f1f4', wrist=['.L', '.R']))
 def targets(mh, k):
     p = P[k]; mu, we, he, pr = p['m']; t = mh.macro(age=p['age'], muscle=mu, weight=we, height=he, proportions=pr, race=p['race'])
     for d in (p['face'], p['sym'], p['body']):

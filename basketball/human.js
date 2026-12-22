@@ -65,7 +65,7 @@ function humColor(hex){ return new THREE.Color(hex).convertSRGBToLinear(); }
 
 function skinMaterial(M){   // M: meta of the character
   const box=HUM.S.meta.headbox, u={tA:hU(humTex(`skin_${M.skin[0]}.jpg`)),tB:hU(humTex(`skin_${M.skin[1]}.jpg`)),uMix:hU(M.skin[2]),uTint:hU(new THREE.Vector3(...M.tint)),tMask:hU(humTex('masks.jpg',{linear:true})),uBeard:hU(new THREE.Vector3(...M.beard)),uScalp:hU(M.scalp),uHair:hU(humColor(M.haircol)),uBox:hU(new THREE.Vector4(box[0],box[1],box[2],box[3])),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uSss:hU(new THREE.Vector3(.34,.16,.10)),uSweat:HUM.sweat||(HUM.sweat=hU(0.25))};
-  const m=new THREE.MeshStandardMaterial({roughness:.5,metalness:0,skinning:true,envMapIntensity:.9});
+  const m=new THREE.MeshStandardMaterial({roughness:.5,metalness:0,skinning:true,envMapIntensity:.72});
   return humPatch(m,'skin',u,'attribute float aCut; varying vec2 hUv;','hUv=uv;',`varying vec2 hUv; uniform sampler2D tA,tB,tMask,tFur; uniform float uMix,uScalp,uSweat; uniform vec3 uTint,uBeard,uHair,uSss; uniform vec4 uBox;`+HUM_BUMP,`
     vec3 sa=pow(texture2D(tA,hUv).rgb,vec3(2.2)), sb=pow(texture2D(tB,hUv).rgb,vec3(2.2)); vec3 sk=mix(sa,sb,uMix)*uTint;
     vec2 hb=(vec2(hUv.x,1.-hUv.y)-uBox.xy)/(uBox.zw-uBox.xy); float inH=step(0.,hb.x)*step(hb.x,1.)*step(0.,hb.y)*step(hb.y,1.); vec3 mk=texture2D(tMask,vec2(hb.x,1.-hb.y)).rgb*inH; vec3 mk2=texture2D(tMask,vec2(hb.x,1.-hb.y),2.2).rgb*inH;
@@ -87,7 +87,7 @@ function kitMaterial(p,T){
       vec2 q=vec2(c.x/.44+.5,(c.y-.115)/.44); if(q.x>.004&&q.x<.996&&q.y>.004&&q.y<.996){ vec2 g=vec2((q.x+(back?1.:0.))*.5,q.y); vec4 n=textureGrad(tNum,g,dFdx(c)*vec2(1.136,2.273),dFdy(c)*vec2(1.136,2.273)); float na=clamp((n.a-.5)/max(fwidth(n.a),.04)+.5,0.,1.); na=mix(n.a,na,.7); col=mix(col,n.rgb,na); raise+=.0005*na; }
       // cloth gathers over the waistband and pulls between chest and armpit
       float w0=exp(-c.y*c.y*90.), f0=texture2D(tFold,vec2(c.x*1.75+c.y*.22,c.y*.8+.1)).r, f1=texture2D(tFold,vec2((abs(c.x)*.80+c.y*.62)*1.35+(back?.37:0.),(abs(c.x)*.62-c.y*.80)*.55)).r; fold=(f0-.35)*w0*.0052+(f1-.35)*.0030*smoothstep(.02,.16,abs(c.x))*(1.-w0)*smoothstep(.52,.36,c.y); }
-    else { float sp=1.-smoothstep(.0485,.0515,seam); col=mix(col,uC,sp); col=mix(col,uT,band(seam,.050,.058)); col=mix(col,uT,band(trim,.012,.022)); float wb=smoothstep(.4335,.4355,c.y); col=mix(col,uD*.70,wb); raise=wb*.0010*(.5+.5*sin(c.x*900.))+.0006*band(trim,-1.,.010);
+    else { float sp=1.-smoothstep(.0485,.0515,seam); col=mix(col,uC,sp); col=mix(col,uT,band(seam,.050,.058)); col=mix(col,uT,band(trim,.012,.022)); float wb=smoothstep(.4335,.4355,c.y); col=mix(col,uD*.70,wb); raise=wb*.0006*(.5+.5*sin(c.x*620.))*(1.-smoothstep(.5,1.5,fwidth(c.x*620.)))+.0006*band(trim,-1.,.010);
       float f0=texture2D(tFold,vec2(c.x*1.5+.2,c.y*.45)).r, w1=exp(-(c.y-.43)*(c.y-.43)*70.), f1=texture2D(tFold,vec2(c.x*1.05+(c.y-.30)*sign(c.x)*.9+(back?.5:0.),c.y*.5)).r; fold=((f0-.35)*.0050*w1+(f1-.35)*.0042*(1.-w1))*(1.-wb); }
     float se=band(seam,-1.,.0016); col*=1.-.35*se; raise+=fold-.0008*se; col*=1.+clamp(fold*26.,-.10,.05);
     vec3 wv=texture2D(tWeave,mUv*46.).rgb; float vd=length(vViewPosition), nearF=smoothstep(9.,1.5,vd); col*=mix(1.,.80+.34*wv.r,nearF*(jersey?.85:.55)); diffuseColor.rgb=gl_FrontFacing?col:col*.55;`,
@@ -100,29 +100,29 @@ function gearMaterial(){
   return HUM.gearM=humPatch(m,'gear',u,'attribute vec4 aCol; varying vec4 vCol; varying vec2 hUv;','hUv=uv; vCol=aCol;','varying vec4 vCol; varying vec2 hUv; uniform sampler2D tShoe,tWeave; uniform vec3 uSss;'+HUM_BUMP,`
     vec3 gc=pow(vCol.rgb,vec3(2.2)); float knit=step(.5,vCol.a), smoothK=step(vCol.a,.99)*knit, rib=0.;
     if(knit<.5){ vec3 s=texture2D(tShoe,hUv).rgb; float l=pow(s.r,1.9); diffuseColor.rgb=mix(vec3(l)*vec3(.80,.80,.82),l*gc*1.55,s.g); }
-    else { rib=smoothK>.5?texture2D(tWeave,hUv*34.).r*.5:.5+.5*sin(hUv.x*2100.); float nr=smoothstep(8.,1.5,length(vViewPosition)); diffuseColor.rgb=gc*mix(.90,.72+.36*rib,nr); }`,
+    else { float fr=smoothK>.5?1.:1.-smoothstep(.5,1.6,fwidth(hUv.x*2100.)); rib=smoothK>.5?texture2D(tWeave,hUv*34.).r*.5:mix(.5,.5+.5*sin(hUv.x*2100.),fr); float nr=smoothstep(8.,1.5,length(vViewPosition)); diffuseColor.rgb=gc*mix(.88,.76+.24*rib,nr); }`,
     {grey:true,light:HUM_SKIN_LIGHT,normal:'if(knit>.5) normal=humBump(normal,-vViewPosition,rib*.0005*smoothstep(7.,1.5,length(vViewPosition)));',rough:'roughnessFactor=mix(.48,.86,knit);'});
 }
 function hairMaterial(M){
   const col=humColor(M.haircol);
-  if(M.card){ const m=new THREE.MeshStandardMaterial({roughness:.55,metalness:0,skinning:true,side:THREE.DoubleSide,alphaTest:.12,envMapIntensity:.7}); m.alphaToCoverage=true;
+  if(M.card){ const m=new THREE.MeshStandardMaterial({roughness:.55,metalness:0,skinning:true,side:THREE.DoubleSide,alphaTest:.12,envMapIntensity:.32}); m.alphaToCoverage=true;
     return humPatch(m,'card',{tHair:hU(humTex(`hair_${M.card}.webp`)),uHair:hU(col)},'varying vec2 hUv;','hUv=uv;','varying vec2 hUv; uniform sampler2D tHair; uniform vec3 uHair;'+HUM_BUMP,`
-      vec4 hx=texture2D(tHair,hUv); diffuseColor.a=clamp((hx.a-.5)/max(fwidth(hx.a),1e-4)+.5,0.,1.); if(hx.a<.18) discard; float hl=pow(hx.r,2.2)*4.6; diffuseColor.rgb=(uHair+.006)*(.35+hl*.95);`,{grey:true,rough:'roughnessFactor=.62-.18*hx.r;',normal:'normal=humBump(normal,-vViewPosition,hx.r*.0016);'}); }
+      vec4 hx=texture2D(tHair,hUv); diffuseColor.a=clamp((hx.a-.5)/max(fwidth(hx.a),1e-4)+.5,0.,1.); if(hx.a<.18) discard; float hl=pow(hx.r,2.2)*4.6; diffuseColor.rgb=(uHair+.004)*(.30+hl*.80);`,{grey:true,rough:'roughnessFactor=.74-.16*hx.r;',normal:'normal=humBump(normal,-vViewPosition,hx.r*.0016);'}); }
   const m=new THREE.MeshStandardMaterial({roughness:.9,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.35}); m.alphaToCoverage=true;
   return humPatch(m,'fur',{tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uHair:hU(col)},'attribute vec4 aFur; varying vec4 vFur; varying vec2 hUv;','hUv=uv; vFur=aFur;','varying vec4 vFur; varying vec2 hUv; uniform sampler2D tFur; uniform vec3 uHair;'+HUM_BUMP,`
       vec3 ft=texture2D(tFur,hUv).rgb; float hh=mix(ft.r,ft.g,step(.5,vFur.z)); float th=vFur.x*.90+(1.-vFur.y)*.85; float ed=hh-th; diffuseColor.a=vFur.w>.5?1.:clamp(ed/max(fwidth(hh),.02)+.5,0.,1.); if(diffuseColor.a<.08) discard;
       diffuseColor.rgb=(uHair+.004)*(.45+1.5*vFur.x*vFur.x)*(.72+.56*ft.b);`,{grey:true,normal:'normal=humBump(normal,-vViewPosition,hh*.0008);'});
 }
 function eyeMaterial(){ if(HUM.eyeM) return HUM.eyeM; const m=new THREE.MeshStandardMaterial({roughness:.16,metalness:0,skinning:true,envMapIntensity:.42});
-  return HUM.eyeM=humPatch(m,'eye',{tEye:hU(humTex('eye.jpg'))},'varying vec2 hUv;','hUv=uv;','varying vec2 hUv; uniform sampler2D tEye;','vec3 ey=pow(texture2D(tEye,hUv).rgb,vec3(2.2)); float re=clamp((ey.r-ey.b)*4.,0.,1.); diffuseColor.rgb=mix(ey*vec3(.62,.63,.66),ey*vec3(.42,.52,.62),re)*mix(.35,1.,hAO);',{grey:true}); }
+  return HUM.eyeM=humPatch(m,'eye',{tEye:hU(humTex('eye.jpg'))},'varying vec2 hUv;','hUv=uv;','varying vec2 hUv; uniform sampler2D tEye;','vec3 ey=pow(texture2D(tEye,hUv).rgb,vec3(2.2)); float re=clamp((ey.r-ey.b)*4.,0.,1.); diffuseColor.rgb=mix(ey*vec3(.74,.74,.76),dot(ey,vec3(.55,.30,.15))*vec3(1.25,.72,.42)+vec3(.0012),re)*mix(.42,1.,hAO);',{grey:true}); }
 function faceMaterial(M){ const m=new THREE.MeshStandardMaterial({roughness:.8,metalness:0,skinning:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.3}); m.polygonOffset=true; m.polygonOffsetFactor=-1; m.polygonOffsetUnits=-2;
   return humPatch(m,'face',{tFace:hU(humTex('face.png')),uHair:hU(humColor(M.haircol))},'varying vec2 hUv;','hUv=uv;','varying vec2 hUv; uniform sampler2D tFace; uniform vec3 uHair;','diffuseColor.rgb=uHair*.8+.002; diffuseColor.a=texture2D(tFace,hUv).a*.92;',{grey:true}); }
 function starMaterial(M){ const u={tHead:hU(null),uTint:hU(new THREE.Vector3(...M.tint.map((t,i)=>t*HUM.S.meta.ref[i]))),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uSss:hU(new THREE.Vector3(.34,.16,.10))};
   u.tHead.value=humTex(`${M.star}_head.jpg`,{base:'assets/heads/'});
   const m=new THREE.MeshStandardMaterial({roughness:.5,metalness:0,skinning:true,envMapIntensity:.85});
   return humPatch(m,'star',u,'attribute float aFade; varying float vFade; varying vec2 hUv;','hUv=uv; vFade=aFade;','varying vec2 hUv; varying float vFade; uniform sampler2D tHead,tFur; uniform vec3 uTint,uSss;'+HUM_BUMP,`
-    vec3 hd=pow(texture2D(tHead,hUv).rgb,vec3(2.2)); diffuseColor.rgb=mix(uTint,hd,smoothstep(0.,1.,vFade)); float hr=1.-smoothstep(.02,.10,dot(hd,vec3(.3,.6,.1))); float pore=texture2D(tFur,hUv*60.).b*.6+texture2D(tFur,hUv*190.).r*.4;`,
-    {light:HUM_SKIN_LIGHT,rough:'roughnessFactor=mix(.47,.82,hr*vFade)+(pore-.5)*.14;',normal:'normal=humBump(normal,-vViewPosition,pore*.00035*smoothstep(2.2,.5,length(vViewPosition)*.25));'}); }
+    vec3 hd=pow(texture2D(tHead,hUv).rgb,vec3(2.2)); diffuseColor.rgb=mix(uTint,hd,smoothstep(0.,1.,vFade)); float hr=1.-smoothstep(.02,.10,dot(hd,vec3(.3,.6,.1))); float pore=texture2D(tFur,hUv*60.).b*.6+texture2D(tFur,hUv*190.).r*.4; vec3 fh=texture2D(tFur,hUv*22.).rgb; diffuseColor.rgb*=mix(1.,.45+.95*fh.r*fh.r+.25*fh.b,hr*vFade);`,
+    {light:HUM_SKIN_LIGHT,rough:'roughnessFactor=mix(.50,.96,hr*vFade)+(pore-.5)*.14;',normal:'normal=humBump(normal,-vViewPosition,(pore*.00035+fh.r*hr*vFade*.0012)*smoothstep(2.2,.5,length(vViewPosition)*.25));'}); }
 function suitMaterial(){ if(HUM.suitM) return HUM.suitM; const m=new THREE.MeshStandardMaterial({roughness:.85,metalness:0,skinning:true,side:THREE.DoubleSide,map:humTex('ref_suit.jpg'),normalMap:humTex('ref_suit_n.jpg',{linear:true})});
   return HUM.suitM=humPatch(m,'suit',{uSss:hU(new THREE.Vector3(.06,.05,.05))},'','','uniform vec3 uSss;','#include <map_fragment>',{grey:true,light:HUM_SKIN_LIGHT}); }
 
@@ -145,8 +145,8 @@ function kitNumbers(p,T){   // left half: chest (word mark, number); right half:
   const c=document.createElement('canvas'); c.width=1024; c.height=512; const g=c.getContext('2d'); g.textAlign='center'; g.textBaseline='middle'; g.lineJoin='round';
   const F=(w,s)=>`${w} ${s}px Oswald, "Arial Narrow", Impact, sans-serif`, put=(t,x,y,f,lw,mw)=>{ g.font=f; const m=g.measureText(t).width, k=mw&&m>mw?mw/m:1; g.save(); g.translate(x,y); g.scale(k,1); if(lw){ g.lineWidth=lw; g.strokeStyle=T.dark; g.strokeText(t,0,0); } g.fillStyle=T.trim; g.fillText(t,0,0); g.restore(); };
   g.clearRect(0,0,1024,512);
-  { const w=T.word||'', cx=256; g.font=F(700,86); const W0=g.measureText(w).width+w.length*4, k=Math.min(1,330/W0); let x=cx-W0*k/2; for(const ch of w){ const cw=(g.measureText(ch).width+4)*k, u=(x+cw/2-cx)/165; g.save(); g.translate(x+cw/2,150+u*u*16); g.rotate(u*.10); g.scale(k,1); g.lineWidth=12; g.strokeStyle=T.dark; g.strokeText(ch,0,0); g.fillStyle=T.trim; g.fillText(ch,0,0); g.restore(); x+=cw; } }
-  put(String(p.num),256,276,F(700,176),16,230); put(p.name,768,96,'800 62px "PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif',0,300); put(String(p.num),768,270,F(700,268),20,330);
+  { const w=T.word||'', cx=256; g.font=F(700,86); const W0=g.measureText(w).width+w.length*4, k=Math.min(1,330/W0); let x=cx-W0*k/2; for(const ch of w){ const cw=(g.measureText(ch).width+4)*k, u=(x+cw/2-cx)/165; g.save(); g.translate(x+cw/2,174+u*u*16); g.rotate(u*.10); g.scale(k,1); g.lineWidth=12; g.strokeStyle=T.dark; g.strokeText(ch,0,0); g.fillStyle=T.trim; g.fillText(ch,0,0); g.restore(); x+=cw; } }
+  put(String(p.num),256,294,F(700,166),16,222); put(p.name,768,128,'800 56px "PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif',0,300); put(String(p.num),768,292,F(700,244),20,310);
   const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.anisotropy=8; t.premultiplyAlpha=false; return _num[key]=t;
 }
 
