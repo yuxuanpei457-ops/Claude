@@ -38,6 +38,7 @@ TAKES = [
     ('124_05', 56, 126, 'shot', dict(yaw=8, start=82, take=95, rel=101, land=112)), ('06_15', 46, 108, 'pull', dict(yaw=-183, start=62, take=82, rel=87, land=94)), ('124_03', 86, 154, 'set', dict(yaw=3, start=102, rel=126)),
     ('124_04', 84, 158, 'free', dict(yaw=-19, start=96, rel=135)), ('@running_layup', 0, None, 'layup'), ('124_06', 50, 128, 'power', dict(yaw=2, start=66, take=92, rel=101, land=113)),
     ('16_03', 22, 82, 'high', dict(yaw=-8, start=30, take=44, land=64)), ('13_39', 24, 80, 'leap', dict(yaw=0, start=27, take=41, land=57)),
+    ('90_18', 14, 36, 'fall'), ('140_09', 40, 160, 'rise'),   # losing his feet; back up from the floor
     ('15_12', 496, 540, 'chest', dict(yaw=0, start=506, rel=518)), ('15_12', 630, 676, 'over', dict(yaw=-1, start=640, rel=653)), ('15_12', 802, 850, 'base', dict(yaw=0, start=810, rel=823)),
 ]
 

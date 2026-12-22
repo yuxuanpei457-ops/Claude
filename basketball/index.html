@@ -1024,7 +1024,7 @@ function fireMove(p){
       else { bx=-m.lx*2.8; bz=-m.lz*2.8; }
       d.biteT=0.45+pr*0.45; d.biteV={x:bx,z:bz}; d.contestT=-1;
       const ankle=pr>0.5&&(p.a.handle-d.a.def)>-6&&Math.random()<0.12+Math.min(3,p.combo-1)*0.09;
-      if(ankle){ d.fall=1.7; d.biteT=0; d.vx=bx*0.5; d.vz=bz*0.5; floatText('晃倒!!',d.x,2.5,d.z,'#ffd34d',24); game.cheer=Math.max(game.cheer,2.4); sCrowd(0.5,1.8); banner(p.name+' 晃倒了 '+d.name,1.5); }
+      if(ankle){ d.fall=2.1; d.biteT=0; d.vx=bx*0.5; d.vz=bz*0.5; floatText('晃倒!!',d.x,2.5,d.z,'#ffd34d',24); game.cheer=Math.max(game.cheer,2.4); sCrowd(0.5,1.8); banner(p.name+' 晃倒了 '+d.name,1.5); }
       else floatText(p.combo>1?'连招晃开':'晃开',d.x,2.3,d.z,'#7dffb0',16);
     } else if(dist<0.95&&M.steal>0&&Math.random()<M.steal*(1+(d.a.def-p.a.handle)*0.03)){ pokeSteal(d,p); return; }
   }
@@ -1368,7 +1368,7 @@ function startFT(F){
 function startFreeThrow(p,user){
   const y0=ballLocal(p).y;
   Object.assign(p,{state:'shoot',t:0,jumped:false,released:false,userShot:user,ftShot:true,fade:false});
-  p.gather=0.32; p.jumpV=0.4; p.idealT=p.gather+0.8*p.jumpV/G; p.shotY0=y0;
+  p.gather=0.78; p.jumpV=0.32; p.idealT=p.gather+0.8*p.jumpV/G; p.shotY0=y0;   // a free throw takes its time
   p.aiRelease=p.idealT+gauss()*(0.07-ftRating(p)*0.0005)*DIFF[game.diff].noise;
   p.shotX=p.x; p.shotZ=p.z; p.meter=user?{fill:0,res:null,t:0,win:0.05}:null; p.sbWindow=0;
 }
