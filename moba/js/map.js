@@ -9,8 +9,10 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const lerp = (a, b, t) => a + (b - a) * t;
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  // 两点距离：比 Math.hypot 快得多，逻辑里每秒要算几万次
+  const hyp = (M.hyp = (x, z) => Math.sqrt(x * x + z * z));
   M.clamp = clamp; M.lerp = lerp; M.smooth = smooth;
-  M.dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  M.dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
   M.rng = function (seed) { let s = seed >>> 0 || 1; return () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
   // 值噪声，给墙边和地面颜色用
@@ -71,7 +73,7 @@
   function segD(px, pz, a, b) {
     const dx = b[0] - a[0], dz = b[1] - a[1]; const l2 = dx * dx + dz * dz;
     const t = l2 ? clamp(((px - a[0]) * dx + (pz - a[1]) * dz) / l2, 0, 1) : 0;
-    return Math.hypot(px - a[0] - dx * t, pz - a[1] - dz * t);
+    return hyp(px - a[0] - dx * t, pz - a[1] - dz * t);
   }
   function polyD(px, pz, pts) { let m = 1e9; for (let i = 0; i < pts.length - 1; i++) { const d = segD(px, pz, pts[i], pts[i + 1]); if (d < m) m = d; } return m; }
 
@@ -82,9 +84,9 @@
     const lanes = Math.min(polyD(x, z, TOP), polyD(x, z, MID), polyD(x, z, BOT));
     d = Math.max(d, LANE_R - lanes, 4.5 - polyD(x, z, RIVER));
     for (const p of half.paths) { d = Math.max(d, 2.7 - polyD(x, z, p), 2.7 - polyD(-x, -z, p)); }
-    for (const c of half.clear) { d = Math.max(d, c[2] - Math.hypot(x - c[0], z - c[1]), c[2] - Math.hypot(-x - c[0], -z - c[1])); }
+    for (const c of half.clear) { d = Math.max(d, c[2] - hyp(x - c[0], z - c[1]), c[2] - hyp(-x - c[0], -z - c[1])); }
     if (Math.abs(x) < 52 && lanes > 3.6) d += (noise(nx * 0.35 + 50, nz * 0.35 + 50) - 0.5) * 1.5;
-    for (const c of half.pillars) { d = Math.min(d, Math.hypot(x - c[0], z - c[1]) - c[2], Math.hypot(-x - c[0], -z - c[1]) - c[2]); }
+    for (const c of half.pillars) { d = Math.min(d, hyp(x - c[0], z - c[1]) - c[2], hyp(-x - c[0], -z - c[1]) - c[2]); }
     return clamp(d, -9, 9);
   }
 
@@ -102,14 +104,14 @@
     for (let n = 0; n < 5; n++) {
       const d = at(p.x, p.z); if (d >= r) return p;
       const e = 0.35; let gx = at(p.x + e, p.z) - at(p.x - e, p.z), gz = at(p.x, p.z + e) - at(p.x, p.z - e);
-      const l = Math.hypot(gx, gz); if (l < 1e-4) { gx = -p.x; gz = -p.z; const q = Math.hypot(gx, gz) || 1; p.x += gx / q * 0.5; p.z += gz / q * 0.5; continue; }
+      const l = hyp(gx, gz); if (l < 1e-4) { gx = -p.x; gz = -p.z; const q = hyp(gx, gz) || 1; p.x += gx / q * 0.5; p.z += gz / q * 0.5; continue; }
       const push = Math.min(r - d + 0.01, 1.5); p.x += gx / l * push; p.z += gz / l * push;
     }
     return p;
   }
   function los(x0, z0, x1, z1, lim) {
     lim = lim === undefined ? -0.5 : lim;
-    const l = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(l / 0.6);
+    const l = hyp(x1 - x0, z1 - z0), n = Math.ceil(l / 0.6);
     for (let i = 1; i < n; i++) { const t = i / n; if (at(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) < lim) return false; }
     return true;
   }
@@ -143,7 +145,7 @@
         if (!a && !b) continue; const u = i + a, v = j + b; if (u < 0 || v < 0 || u >= GX || v >= GZ) continue; const q = v * GX + u; if (!walk[q] || done[q] === run) continue;
         if (a && b && (!walk[j * GX + u] || !walk[v * GX + i])) continue;
         const c = gs[k] + (a && b ? 1.414 : 1) * (walk[q] === 2 ? 1.6 : 1);
-        if (stamp[q] !== run || c < gs[q]) { stamp[q] = run; gs[q] = c; from[q] = k; hpush(q, c + Math.hypot(u - gi, v - gj)); }
+        if (stamp[q] !== run || c < gs[q]) { stamp[q] = run; gs[q] = c; from[q] = k; hpush(q, c + hyp(u - gi, v - gj)); }
       }
     }
     if (!ok) return [{ x: x1, z: z1 }];

@@ -2,23 +2,23 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>百艺争锋</title>
-<meta name="claude:search" content="百艺争锋：原创 3D MOBA 对战游戏，单人带四名电脑队友对战五名电脑对手。三路推塔、补刀、野区、装备、草丛视野，十位匠人英雄。手机横屏用左侧摇杆和右侧技能键拖动瞄准，电脑用键盘鼠标。An original 5v5 lane-pushing arena game with touch controls.">
+<title>英雄荣耀</title>
+<meta name="claude:search" content="英雄荣耀：原创 3D MOBA 对战游戏，单人带四名电脑队友对战五名电脑对手。三路推塔、补刀、野区、装备、草丛视野，十位匠人英雄。手机横屏用左侧摇杆和右侧技能键拖动瞄准，电脑用键盘鼠标。An original 5v5 lane-pushing arena game with touch controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#10243a">
+<meta name="theme-color" content="#071222">
+<link rel="preload" as="image" href="img/logo.webp">
+<link rel="stylesheet" href="css/font.css">
 <link rel="stylesheet" href="css/game.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" media="print" onload="this.media='all'">
 </head>
 <body>
 <div id="probe"></div>
 <div id="app">
   <canvas id="gl"></canvas>
-  <canvas id="hud"></canvas>
   <div id="touch"></div>
   <div id="ui"></div>
-  <div id="boot"><h1>百艺争锋</h1><div class="bar"><i id="bootbar"></i></div><p id="boottip">正在烧制浮岛…</p></div>
+  <div id="boot"><img src="img/logo.webp" alt="英雄荣耀" width="1100" height="520"><div class="bar"><i id="bootbar"></i></div><p id="boottip">正在铺设大地与河流…</p></div>
 </div>
 <script src="lib/three.min.js"></script>
 <script src="js/map.js"></script>
@@ -26,11 +26,14 @@
 <script src="js/heroes.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/ai.js"></script>
+<script src="js/gfx.js"></script>
 <script src="js/models.js"></script>
 <script src="js/world.js"></script>
 <script src="js/fx.js"></script>
+<script src="js/hud.js"></script>
 <script src="js/view.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/icons-map.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/input.js"></script>

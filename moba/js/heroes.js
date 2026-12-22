@@ -2,6 +2,7 @@
 // aim: 'dir' 方向 | 'point' 落点 | 'self' 立即。ai 字段告诉电脑怎么用这个技能。
 (function (G) {
   const M = (G.M = G.M || {});
+  const hyp = M.hyp;
   const { map } = M;
   const up = (a, b) => (l) => Math.round(a + b * (l - 1));
   const PI = Math.PI;
@@ -27,7 +28,7 @@
           fire(S, u, A, l) { const d = this.v(l) + u.S.hp * 0.04; S.buff(u, { k: 'spin', t: 0.45, vis: 'spin' }); S.dash(u, { dx: A.dx, dz: A.dz, dist: 6, speed: 17, w: 1, onHit: (q, me, t) => { q.hurt(me, t, d, 'p', { skill: true }); if (t.kind === 'hero') { q.knock(t, me, A.dx, A.dz, 1.6, 0.75); me.dash && (me.dash.left = Math.min(me.dash.left, 0.8)); q.fx('impact', { x: t.x, z: t.z, r: 1.6 }); q.ev('shake', { x: me.x, z: me.z, a: 0.25 }); return; } q.knock(t, me, -A.dz * (q.rand() < 0.5 ? 1 : -1), A.dx, 1, 0.4); } }); } },
         { name: '开窑', icon: 'kiln', aim: 'self', radius: 4.6, cast: 0.4, firm: true, cd: [48, 36], mp: [110, 140], max: 3, v: up(450, 200), ai: { use: 'aoe', r: 4.2, n: 2, cc: 1, ult: 1 },
           desc: (l, u) => `在身边筑起一座窑，把敌人拉向中心；1 秒后开窑，造成 ${M.val(450, 200, l, u, 0, 0, 0.06)} 法术伤害并击飞 1 秒。期间自身减伤 30%。`,
-          fire(S, u, A, l) { const x = u.x, z = u.z, d = this.v(l) + u.S.hp * 0.06; S.buff(u, { k: 'kilnarm', t: 2, s: { dr: 0.3 } }); S.zone(u, { x, z, r: 4.6, t: 1, every: 0.1, vis: 'kilnult', tick: (q, zn) => { for (const t of q.foes(u.team, x, z, 4.6)) { q.buff(t, slowOf(u, 0.3, 0.5)); if (t.epic || t.kind !== 'hero' && t.kind !== 'minion') continue; const dx = x - t.x, dz = z - t.z, L = Math.hypot(dx, dz); if (L > 1) { t.x += dx / L * 0.2; t.z += dz / L * 0.2; map.resolve(t, t.r * 0.8); } } }, onEnd: (q) => { q.fx('eruption', { x, z, r: 4.6 }); q.ev('shake', { x, z, a: 0.5 }); hitAll(q, u, q.foes(u.team, x, z, 4.6), d, 'm', (t) => q.knock(t, u, 0, 0, 0, 1)); } }); } },
+          fire(S, u, A, l) { const x = u.x, z = u.z, d = this.v(l) + u.S.hp * 0.06; S.buff(u, { k: 'kilnarm', t: 2, s: { dr: 0.3 } }); S.zone(u, { x, z, r: 4.6, t: 1, every: 0.1, vis: 'kilnult', tick: (q, zn) => { for (const t of q.foes(u.team, x, z, 4.6)) { q.buff(t, slowOf(u, 0.3, 0.5)); if (t.epic || t.kind !== 'hero' && t.kind !== 'minion') continue; const dx = x - t.x, dz = z - t.z, L = hyp(dx, dz); if (L > 1) { t.x += dx / L * 0.2; t.z += dz / L * 0.2; map.resolve(t, t.r * 0.8); } } }, onEnd: (q) => { q.fx('eruption', { x, z, r: 4.6 }); q.ev('shake', { x, z, a: 0.5 }); hitAll(q, u, q.foes(u.team, x, z, 4.6), d, 'm', (t) => q.knock(t, u, 0, 0, 0, 1)); } }); } },
       ],
     },
     // ———————— 辅助 ————————
@@ -48,7 +49,7 @@
           fire(S, u, A, l) { const s = this.v(l) + u.S.ap * 0.6; const L = S.allies(u.team, u.x, u.z, 7, true).filter((q) => q !== u).sort((p, q) => p.hp / p.S.hp - q.hp / q.S.hp).slice(0, 1).concat([u]); for (const t of L) { S.buff(t, { k: 'bell', t: 3, shield: s, vis: 'bell', haste: 0.25, onEnd: (q, w) => { if (!w.alive) return; q.fx('ring', { x: w.x, z: w.z, r: 2.8, team: u.team }); hitAll(q, u, q.foes(u.team, w.x, w.z, 2.8), s * 0.5, 'm'); } }); } M.HEROES.lingshuang.echo(S, u); } },
         { name: '定音', icon: 'gong', aim: 'point', range: 8, radius: 3.6, cast: 0.3, cd: [60, 46], mp: [130, 160], max: 3, v: up(500, 200), ai: { use: 'aoe', r: 3.4, n: 2, cc: 1, ult: 1 },
           desc: (l, u) => `一口巨钟从天而降，0.7 秒后落地，造成 ${M.val(500, 200, l, u, 0, 0.7)} 法术伤害，中心眩晕 1.4 秒，边缘沉默并减速 1.4 秒。`,
-          fire(S, u, A, l) { const d = this.v(l) + u.S.ap * 0.7; S.fx('warn', { x: A.x, z: A.z, r: 3.6, t: 0.7, team: u.team }); S.fx('bigbell', { x: A.x, z: A.z, t: 0.7 }); S.after(0.7, () => { S.fx('impact', { x: A.x, z: A.z, r: 3.6 }); S.ev('shake', { x: A.x, z: A.z, a: 0.5 }); hitAll(S, u, S.foes(u.team, A.x, A.z, 3.6), d, 'm', (t) => { const c = Math.hypot(t.x - A.x, t.z - A.z) < 2.2 + t.r; S.buff(t, { cc: c ? 'stun' : 'silence', t: 1.4, src: u }); if (!c) S.buff(t, slowOf(u, 1.4, 0.4)); }); }); } },
+          fire(S, u, A, l) { const d = this.v(l) + u.S.ap * 0.7; S.fx('warn', { x: A.x, z: A.z, r: 3.6, t: 0.7, team: u.team }); S.fx('bigbell', { x: A.x, z: A.z, t: 0.7 }); S.after(0.7, () => { S.fx('impact', { x: A.x, z: A.z, r: 3.6 }); S.ev('shake', { x: A.x, z: A.z, a: 0.5 }); hitAll(S, u, S.foes(u.team, A.x, A.z, 3.6), d, 'm', (t) => { const c = hyp(t.x - A.x, t.z - A.z) < 2.2 + t.r; S.buff(t, { cc: c ? 'stun' : 'silence', t: 1.4, src: u }); if (!c) S.buff(t, slowOf(u, 1.4, 0.4)); }); }); } },
       ],
     },
     // ———————— 战士 ————————
@@ -101,7 +102,7 @@
       base: { hp: 3000, mp: 420, ad: 174, arm: 92, mr: 55, as: 0.88, ms: 3.95, hpr: 50 }, grow: { hp: 195, mp: 58, ad: 15, arm: 14, mr: 7, as: 0.022 },
       build: ['bellseed', 'huntblade', 'b_arm', 'hairpin', 'awlking', 'thunder', 'kintsugi'],
       passive: { name: '背影', icon: 'fold', desc: '从背后攻击目标时，普攻和技能额外造成 14% 伤害。击杀或助攻英雄后，「裁纸」立即冷却完毕。' },
-      back(u, t) { const x = u.x - t.x, z = u.z - t.z, l = Math.hypot(x, z) || 1; return (x * Math.sin(t.face) + z * Math.cos(t.face)) / l < -0.2 ? 1.14 : 1; },
+      back(u, t) { const x = u.x - t.x, z = u.z - t.z, l = hyp(x, z) || 1; return (x * Math.sin(t.face) + z * Math.cos(t.face)) / l < -0.2 ? 1.14 : 1; },
       basic(S, u, t, a) { return a * this.back(u, t); },
       onKill(S, u, t) { if (t.kind === 'hero') u.cd[0] = 0; },
       skills: [
@@ -130,7 +131,7 @@
           fire(S, u, A, l) { const d = this.v(l) + u.S.bad * 0.4, a = Math.atan2(A.dx, A.dz), H = M.HEROES.xiuli; for (let i = -1; i <= 1; i++) S.shoot(u, { dx: Math.sin(a + i * 0.13), dz: Math.cos(a + i * 0.13), speed: 22, range: 6.5, w: 0.4, vis: 'needle', onHit: (q, t) => { q.hurt(u, t, d * creepMul(t), 'p', { skill: true }); H.pin(q, u, t, 1); } }); } },
         { name: '穿线', icon: 'thread', aim: 'dir', range: 7, width: 0.6, cast: 0.15, cd: [12, 8.5], mp: [50, 60], max: 6, v: up(200, 50), ai: { use: 'engage', dash: 1, line: 1 },
           desc: (l, u) => `掷出系着丝线的长针，命中第一个敌人造成 ${M.val(200, 50, l, u, 0.7)} 物理伤害并留 2 针，随即把自己拉到目标身后；命中野怪或英雄时返还一半冷却。`,
-          fire(S, u, A, l) { const d = this.v(l) + u.S.bad * 0.7, H = M.HEROES.xiuli; S.shoot(u, { dx: A.dx, dz: A.dz, speed: 24, range: 7, w: 0.55, vis: 'thread', onHit: (q, t) => { q.hurt(u, t, d, 'p', { skill: true }); H.pin(q, u, t, 2); if (t.kind !== 'minion') u.cd[1] *= 0.5; if (!u.alive || q.stunned(u) || q.cc(u, 'root')) return; const dx = t.x - u.x, dz = t.z - u.z, D = Math.hypot(dx, dz) + 0.9; q.fx('dashcut', { u, c: '#c98cff' }); q.dash(u, { dx, dz, dist: D, speed: 26, wall: true, onEnd: (w, me) => { me.face = Math.atan2(-dx, -dz); if (me.alive && t.alive) me.target = t; } }); } }); } },
+          fire(S, u, A, l) { const d = this.v(l) + u.S.bad * 0.7, H = M.HEROES.xiuli; S.shoot(u, { dx: A.dx, dz: A.dz, speed: 24, range: 7, w: 0.55, vis: 'thread', onHit: (q, t) => { q.hurt(u, t, d, 'p', { skill: true }); H.pin(q, u, t, 2); if (t.kind !== 'minion') u.cd[1] *= 0.5; if (!u.alive || q.stunned(u) || q.cc(u, 'root')) return; const dx = t.x - u.x, dz = t.z - u.z, D = hyp(dx, dz) + 0.9; q.fx('dashcut', { u, c: '#c98cff' }); q.dash(u, { dx, dz, dist: D, speed: 26, wall: true, onEnd: (w, me) => { me.face = Math.atan2(-dx, -dz); if (me.alive && t.alive) me.target = t; } }); } }); } },
         { name: '锦绣', icon: 'web', aim: 'self', radius: 5, cast: 0.3, cd: [50, 38], mp: [80, 100], max: 3, v: up(380, 160), ai: { use: 'aoe', r: 4.4, n: 1, cc: 1, ult: 1, kill: 1 },
           desc: (l, u) => `把周围 5 米的敌人全部缝住：造成 ${M.val(380, 160, l, u, 1)} 物理伤害、留 3 针并定身 1.2 秒，自身攻速提高 50%，持续 4 秒。`,
           fire(S, u, A, l) { const H = M.HEROES.xiuli, L = S.foes(u.team, u.x, u.z, 5, { vis: true }); S.fx('embroider', { x: u.x, z: u.z, r: 5, pts: L.map((t) => ({ x: t.x, z: t.z })) }); hitAll(S, u, L, this.v(l) + u.S.bad, 'p', (t) => { H.pin(S, u, t, 3); S.buff(t, { cc: 'root', t: 1.2, src: u, vis: 'root' }); }); S.buff(u, { k: 'jinxiu', t: 4, s: { as: 0.5 } }); } },

@@ -2,6 +2,7 @@
 // 固定步长 30Hz；所有画面和音效需要的信息通过 sim.events 发出去。
 (function (G) {
   const M = (G.M = G.M || {});
+  const hyp = M.hyp;
   const { map, CFG, clamp } = M;
   const TAU = Math.PI * 2;
   let UID = 1;
@@ -114,9 +115,9 @@
       }
       return out;
     }
-    allies(team, x, z, r, hero) { return this.units.filter((u) => u.alive && u.team === team && (!hero || u.kind === 'hero') && u.kind !== 'tower' && u.kind !== 'core' && Math.hypot(u.x - x, u.z - z) <= r + u.r); }
-    cone(u, dx, dz, r, half, o) { const c = Math.cos(half); return this.foes(u.team, u.x, u.z, r, o).filter((t) => { const x = t.x - u.x, z = t.z - u.z, l = Math.hypot(x, z) || 1; return l < 0.9 || (x * dx + z * dz) / l >= c - t.r / l * 0.5; }); }
-    lineFoes(team, x0, z0, x1, z1, w, o) { const l = Math.hypot(x1 - x0, z1 - z0) || 1, dx = (x1 - x0) / l, dz = (z1 - z0) / l; return this.foes(team, (x0 + x1) / 2, (z0 + z1) / 2, l / 2 + w, o).filter((t) => { const a = (t.x - x0) * dx + (t.z - z0) * dz; return a > -t.r && a < l + t.r && Math.abs((t.x - x0) * dz - (t.z - z0) * dx) < w + t.r; }); }
+    allies(team, x, z, r, hero) { return this.units.filter((u) => u.alive && u.team === team && (!hero || u.kind === 'hero') && u.kind !== 'tower' && u.kind !== 'core' && hyp(u.x - x, u.z - z) <= r + u.r); }
+    cone(u, dx, dz, r, half, o) { const c = Math.cos(half); return this.foes(u.team, u.x, u.z, r, o).filter((t) => { const x = t.x - u.x, z = t.z - u.z, l = hyp(x, z) || 1; return l < 0.9 || (x * dx + z * dz) / l >= c - t.r / l * 0.5; }); }
+    lineFoes(team, x0, z0, x1, z1, w, o) { const l = hyp(x1 - x0, z1 - z0) || 1, dx = (x1 - x0) / l, dz = (z1 - z0) / l; return this.foes(team, (x0 + x1) / 2, (z0 + z1) / 2, l / 2 + w, o).filter((t) => { const a = (t.x - x0) * dx + (t.z - z0) * dz; return a > -t.r && a < l + t.r && Math.abs((t.x - x0) * dz - (t.z - z0) * dx) < w + t.r; }); }
 
     // ———————————————— 伤害 ————————————————
     assist(t, src) { if (t.kind === 'hero' && src && src.kind === 'hero' && src.team !== t.team) t.log[src.idx] = this.time; }
@@ -224,10 +225,10 @@
     }
 
     // ———————————————— 弹道与区域 ————————————————
-    shoot(u, o) { const l = Math.hypot(o.dx, o.dz) || 1; const p = Object.assign({ id: UID++, src: u, team: u.team, x: u.x, z: u.z, speed: 14, range: 8, w: 0.5, dist: 0, hit: new Set(), vis: 'orb', y: 1 }, o); p.dx /= l; p.dz /= l; p.sx = p.x; p.sz = p.z; p.px = p.x; p.pz = p.z; this.projs.push(p); this.ev('proj', { p }); return p; }
-    home(u, t, o) { const p = Object.assign({ id: UID++, src: u, team: u.team, x: u.x, z: u.z, tgt: t, speed: 14, vis: 'bolt', homing: true, y: 1 }, o); const l = Math.hypot(t.x - p.x, t.z - p.z) || 1; p.dx = (t.x - p.x) / l; p.dz = (t.z - p.z) / l; p.px = p.x; p.pz = p.z; this.projs.push(p); this.ev('proj', { p }); return p; }
+    shoot(u, o) { const l = hyp(o.dx, o.dz) || 1; const p = Object.assign({ id: UID++, src: u, team: u.team, x: u.x, z: u.z, speed: 14, range: 8, w: 0.5, dist: 0, hit: new Set(), vis: 'orb', y: 1 }, o); p.dx /= l; p.dz /= l; p.sx = p.x; p.sz = p.z; p.px = p.x; p.pz = p.z; this.projs.push(p); this.ev('proj', { p }); return p; }
+    home(u, t, o) { const p = Object.assign({ id: UID++, src: u, team: u.team, x: u.x, z: u.z, tgt: t, speed: 14, vis: 'bolt', homing: true, y: 1 }, o); const l = hyp(t.x - p.x, t.z - p.z) || 1; p.dx = (t.x - p.x) / l; p.dz = (t.z - p.z) / l; p.px = p.x; p.pz = p.z; this.projs.push(p); this.ev('proj', { p }); return p; }
     zone(u, o) { const z = Object.assign({ id: UID++, src: u, team: u.team, x: u.x, z: u.z, r: 3, t: 3, every: 0.5, el: 0, age: 0 }, o); z.dur = z.t; if (z.first) z.el = z.every; this.zones.push(z); this.ev('zone', { z }); return z; }
-    dash(u, o) { const l = Math.hypot(o.dx, o.dz) || 1; u.dash = Object.assign({ speed: 18, dist: 4, hit: new Set(), w: 0.9 }, o, { dx: o.dx / l, dz: o.dz / l }); u.dash.left = u.dash.dist; u.path = null; u.wind = null; if (!o.forced && !o.keepFace) u.face = Math.atan2(u.dash.dx, u.dash.dz); if (o.wall) { // 穿墙位移：落点在墙里时缩短或延长到可站立处
+    dash(u, o) { const l = hyp(o.dx, o.dz) || 1; u.dash = Object.assign({ speed: 18, dist: 4, hit: new Set(), w: 0.9 }, o, { dx: o.dx / l, dz: o.dz / l }); u.dash.left = u.dash.dist; u.path = null; u.wind = null; if (!o.forced && !o.keepFace) u.face = Math.atan2(u.dash.dx, u.dash.dz); if (o.wall) { // 穿墙位移：落点在墙里时缩短或延长到可站立处
         const d = u.dash; let L = d.dist; const ok = (q) => map.at(u.x + d.dx * q, u.z + d.dz * q) > u.r * 0.8; if (!ok(L)) { let f = 0; for (let e = 0.3; e < 3.5; e += 0.3) { if (e < 1.4 && ok(L + e)) { f = L + e; break; } if (L - e > 0 && ok(L - e)) { f = L - e; break; } } L = f || 0.2; } d.left = L; } return u.dash; }
     knock(t, src, dx, dz, dist, time, cc) { if (t.epic || t.kind === 'tower' || t.kind === 'core') return; if (!this.buff(t, { cc: cc || 'air', t: time, src })) return; if (dist > 0.05) this.dash(t, { dx, dz, dist, speed: dist / time, forced: true }); }
     blink(u, x, z) { const p = map.resolve({ x, z }, u.r); this.fx('blink', { x: u.x, z: u.z, x2: p.x, z2: p.z, team: u.team }); u.x = u.px = p.x; u.z = u.pz = p.z; u.path = null; u.wind = null; u.jump = (u.jump || 0) + 1; }
@@ -242,7 +243,7 @@
     canLevel(u, i) { if (u.pts <= 0) return false; if (i === 2) return u.sk[2] < 3 && u.lv >= [4, 8, 12][u.sk[2]]; return u.sk[i] < 6 && u.sk[i] < Math.ceil(u.lv / 2) + (u.lv > 11 ? 1 : 0); }
     cast(u, i, aim) {
       if (!this.ready(u, i) || this.over) return false; if (u.casting) { u.buf = { i, aim, t: this.time + 0.45 }; return false; } if (u.dash && u.dash.forced) return false; const sk = this.skillOf(u, i); if (u.dash && !sk.inDash) { u.buf = { i, aim, t: this.time + 0.45 }; return false; }
-      aim = aim || { x: u.x + Math.sin(u.face), z: u.z + Math.cos(u.face) }; let dx = aim.x - u.x, dz = aim.z - u.z, l = Math.hypot(dx, dz); if (l < 0.01) { dx = Math.sin(u.face); dz = Math.cos(u.face); l = 0.01; } else { dx /= l; dz /= l; } const R = sk.range || 0; if (sk.aim === 'point' && l > R) { aim = { x: u.x + dx * R, z: u.z + dz * R, u: aim.u }; l = R; }
+      aim = aim || { x: u.x + Math.sin(u.face), z: u.z + Math.cos(u.face) }; let dx = aim.x - u.x, dz = aim.z - u.z, l = hyp(dx, dz); if (l < 0.01) { dx = Math.sin(u.face); dz = Math.cos(u.face); l = 0.01; } else { dx /= l; dz /= l; } const R = sk.range || 0; if (sk.aim === 'point' && l > R) { aim = { x: u.x + dx * R, z: u.z + dz * R, u: aim.u }; l = R; }
       const A = { x: aim.x, z: aim.z, dx, dz, d: l, u: aim.u }; const alt = u.st.alt && u.st.alt[i]; u.mp -= this.mpOf(u, i); if (!alt) { u.cd[i] = u.cdm[i] = this.cdOf(u, i); } if (alt) u.st.alt[i] = null;
       if (u.recall) this.interrupt(u); u.wind = null; if (sk.aim !== 'self') u.face = Math.atan2(dx, dz); if (!sk.mobile) u.path = null; if (u.pas.spellblade) u.st.sb = this.time + 5; if (!sk.quiet && this.stealth(u)) this.unbuff(u, 'stealth');
       u.casting = { sk, i, A, t: sk.cast || 0, lv: u.sk[i] }; u.act = sk.act || 's' + i; u.actT = 0; u.actD = (sk.cast || 0) + (sk.rec || 0.25); u.combatT = this.time - 3; this.ev('cast', { u, i, sk, A }); if (sk.pre) sk.pre(this, u, A, u.sk[i]); if (!sk.cast) this.fire(u); return true;
@@ -250,7 +251,7 @@
     fire(u) { const c = u.casting; u.casting = null; c.sk.fire(this, u, c.A, c.lv); this.ev('fired', { u, i: c.i, A: c.A }); }
     castSpell(u, which, aim) {
       const slot = which === 'blink' ? 4 : 3, id = slot === 4 ? 'blink' : u.spell; if (u.cd[slot] > 0 || !u.alive || this.over) return false; const s = M.SPELL[id]; if (id !== 'purge' && (this.stunned(u) || this.has(u, 'reviving'))) return false; if (id === 'blink' && (this.cc(u, 'root') || u.dash)) return false;
-      if (id === 'blink') { let dx = aim ? aim.x - u.x : Math.sin(u.face), dz = aim ? aim.z - u.z : Math.cos(u.face), l = Math.hypot(dx, dz) || 1, d = aim ? Math.min(s.range, l) : s.range; dx /= l; dz /= l; let e = d; while (e > 0.5 && map.at(u.x + dx * e, u.z + dz * e) < u.r * 0.7) e -= 0.3; if (e < d - 1.6) { for (let q = d; q < d + 1.6; q += 0.3) if (map.at(u.x + dx * q, u.z + dz * q) > u.r * 0.7) { e = q; break; } } this.blink(u, u.x + dx * e, u.z + dz * e); u.face = Math.atan2(dx, dz); }
+      if (id === 'blink') { let dx = aim ? aim.x - u.x : Math.sin(u.face), dz = aim ? aim.z - u.z : Math.cos(u.face), l = hyp(dx, dz) || 1, d = aim ? Math.min(s.range, l) : s.range; dx /= l; dz /= l; let e = d; while (e > 0.5 && map.at(u.x + dx * e, u.z + dz * e) < u.r * 0.7) e -= 0.3; if (e < d - 1.6) { for (let q = d; q < d + 1.6; q += 0.3) if (map.at(u.x + dx * q, u.z + dz * q) > u.r * 0.7) { e = q; break; } } this.blink(u, u.x + dx * e, u.z + dz * e); u.face = Math.atan2(dx, dz); }
       else if (id === 'mend') { for (const q of this.allies(u.team, u.x, u.z, 7, true)) { this.heal(q, q.S.hp * 0.15, u); this.buff(q, { k: 'mendms', t: 2, haste: 0.15 }); this.fx('mend', { u: q }); } }
       else if (id === 'smite') { const L = this.foes(u.team, u.x, u.z, s.range, { creep: true, vis: true }).sort((a, b) => (b.epic || 0) - (a.epic || 0) || b.S.hp - a.S.hp); if (!L.length) return false; this.fx('smite', { x: L[0].x, z: L[0].z }); this.hurt(u, L[0], 700 + u.lv * 90, 't', {}); }
       else if (id === 'reap') { const L = this.foes(u.team, u.x, u.z, s.range, { hero: true, vis: true }).sort((a, b) => a.hp - b.hp); if (!L.length) return false; this.fx('reap', { x: L[0].x, z: L[0].z, u: L[0] }); this.hurt(u, L[0], (L[0].S.hp - L[0].hp) * 0.16 + 60, 't', {}); }
@@ -312,8 +313,8 @@
     heroStep(u, dt) {
       this.income(u, dt); if (u.regenCd > 0) u.regenCd -= dt; for (let i = 0; i < 5; i++) if (u.cd[i] > 0) u.cd[i] -= dt;
       const S = u.S; u.hp = Math.min(S.hp, u.hp + S.hpr / 5 * dt); u.mp = Math.min(S.mp, u.mp + S.mpr / 5 * dt);
-      const f = map.fountain[u.team], e = map.fountain[1 - u.team]; u.home = Math.hypot(u.x - f.x, u.z - f.z) < 7.5;
-      if (u.home) { u.hp = Math.min(S.hp, u.hp + S.hp * 0.14 * dt); u.mp = Math.min(S.mp, u.mp + S.mp * 0.16 * dt); } if (Math.hypot(u.x - e.x, u.z - e.z) < 7) this.hurt(null, u, S.hp * 0.5 * dt, 't', { dot: true }); if (!u.alive) return;
+      const f = map.fountain[u.team], e = map.fountain[1 - u.team]; u.home = hyp(u.x - f.x, u.z - f.z) < 7.5;
+      if (u.home) { u.hp = Math.min(S.hp, u.hp + S.hp * 0.14 * dt); u.mp = Math.min(S.mp, u.mp + S.mp * 0.16 * dt); } if (hyp(u.x - e.x, u.z - e.z) < 7) this.hurt(null, u, S.hp * 0.5 * dt, 't', { dot: true }); if (!u.alive) return;
       if (u.pas.regen && this.time - (u.combatT || -9) > 5 && u.cmbT > 5) u.hp = Math.min(S.hp, u.hp + S.hp * 0.03 * dt);
       if (u.pas.lowshield && u.hp < S.hp * 0.3 && this.time > (u.st.ls || 0)) { u.st.ls = this.time + 90; this.buff(u, { k: 'lowshield', t: 5, shield: 500 + u.lv * 40 }); }
       if (this.frame % 30 === u.idx) { if (u.pas.aura) for (const t of this.foes(u.team, u.x, u.z, 3.2)) this.hurt(u, t, (40 + S.hp * 0.012) * (t.kind === 'hero' ? 1 : 1.8), 'm', { dot: true }); if (u.pas.drum) for (const q of this.allies(u.team, u.x, u.z, 9, true)) q.auraMs = this.time + 1.4; }
@@ -339,8 +340,8 @@
     }
     atkRange(u) { let r = u.range; for (const b of u.buffs) if (b.rangeUp) r += b.rangeUp; return r; }
     walk(u, dt, k) { if (this.cc(u, 'root')) return; if (u.joy && (u.joy.x || u.joy.z)) { if (u.recall) this.interrupt(u); u.path = null; this.moveDir(u, u.joy.x, u.joy.z, dt, k); } else if (u.path) this.follow(u, dt, k); }
-    follow(u, dt, k) { const p = u.path && u.path[0]; if (!p) { u.path = null; return; } if (Math.hypot(p.x - u.x, p.z - u.z) < 0.25) { u.path.shift(); if (!u.path.length) { u.path = null; return; } } const q = u.path[0]; this.moveDir(u, q.x - u.x, q.z - u.z, dt, k, Math.hypot(q.x - u.x, q.z - u.z)); }
-    moveDir(u, dx, dz, dt, k, cap) { const l = Math.hypot(dx, dz); if (l < 1e-4) return; const v = Math.min(this.speed(u) * (k || 1) * dt, cap || 1e9); dx /= l; dz /= l; u.x += dx * v; u.z += dz * v; map.resolve(u, u.r * 0.85); u.face = angLerp(u.face, Math.atan2(dx, dz), u.kind === 'hero' ? 0.42 : 0.25); u.moving = this.frame; }
+    follow(u, dt, k) { const p = u.path && u.path[0]; if (!p) { u.path = null; return; } if (hyp(p.x - u.x, p.z - u.z) < 0.25) { u.path.shift(); if (!u.path.length) { u.path = null; return; } } const q = u.path[0]; this.moveDir(u, q.x - u.x, q.z - u.z, dt, k, hyp(q.x - u.x, q.z - u.z)); }
+    moveDir(u, dx, dz, dt, k, cap) { const l = hyp(dx, dz); if (l < 1e-4) return; const v = Math.min(this.speed(u) * (k || 1) * dt, cap || 1e9); dx /= l; dz /= l; u.x += dx * v; u.z += dz * v; map.resolve(u, u.r * 0.85); u.face = angLerp(u.face, Math.atan2(dx, dz), u.kind === 'hero' ? 0.42 : 0.25); u.moving = this.frame; }
     doDash(u, dt) {
       const d = u.dash; if (!d) return false; const v = Math.min(d.left, d.speed * dt); const ox = u.x, oz = u.z; u.x += d.dx * v; u.z += d.dz * v; d.left -= v;
       if (!d.wall) { const before = map.at(u.x, u.z); if (before < u.r * 0.7) { map.resolve(u, u.r * 0.85); const prog = (u.x - ox) * d.dx + (u.z - oz) * d.dz; if (prog < v * 0.35) { d.left = 0; if (d.onWall) d.onWall(this, u); } } }
@@ -369,15 +370,15 @@
       if (this.doDash(u, dt)) return; if (this.stunned(u)) { u.wind = null; return; } u.acq -= dt; if (u.acq <= 0) { u.acq = 0.3; const keep = u.target && u.target.alive && u.tauntT > this.time && M.dist(u, u.target) < 7; if (!keep && !u.wind) u.target = this.pickTarget(u, 6.6); }
       if (u.target && u.target.alive) { const t = u.target, d = M.dist(u, t), R = u.range + t.r + u.r * 0.5; u.atkCd -= dt; if (u.wind) { u.wind.t -= dt; if (u.wind.t <= 0) { u.wind = null; if (d < R + 1.5) this.strike(u, t); } return; }
         if (d <= R) { u.face = angLerp(u.face, Math.atan2(t.x - u.x, t.z - u.z), 0.3); if (u.atkCd <= 0) { u.atkCd = 1 / u.S.as; u.wind = { t: 0.3 }; u.act = 'atk'; u.actT = 0; u.actD = 0.7; } return; } this.steer(u, t.x, t.z, dt); return; } u.wind = null;
-      const pts = map.lanes[u.lane], n = pts.length; let g = null; while (u.wp < n) { const p = pts[u.team ? n - 1 - u.wp : u.wp]; if (Math.hypot(p[0] - u.x, p[1] - u.z) < 3.2) u.wp++; else { g = p; break; } } if (!g) { const c = map.core[1 - u.team]; g = [c.x, c.z]; } this.steer(u, g[0], g[1], dt);
+      const pts = map.lanes[u.lane], n = pts.length; let g = null; while (u.wp < n) { const p = pts[u.team ? n - 1 - u.wp : u.wp]; if (hyp(p[0] - u.x, p[1] - u.z) < 3.2) u.wp++; else { g = p; break; } } if (!g) { const c = map.core[1 - u.team]; g = [c.x, c.z]; } this.steer(u, g[0], g[1], dt);
     }
     steer(u, x, z, dt) { // 绕开塔
-      let dx = x - u.x, dz = z - u.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; for (const w of this.towers) { if (!w.alive || w === u.target) continue; const ox = w.x - u.x, oz = w.z - u.z, d = Math.hypot(ox, oz); if (d < w.r + 1.8 && ox * dx + oz * dz > 0) { const s = ox * dz - oz * dx > 0 ? 1 : -1; dx += s * (-oz / d) * 0.9; dz += s * (ox / d) * 0.9; } } if (!this.cc(u, 'root')) this.moveDir(u, dx, dz, dt);
+      let dx = x - u.x, dz = z - u.z; const l = hyp(dx, dz) || 1; dx /= l; dz /= l; for (const w of this.towers) { if (!w.alive || w === u.target) continue; const ox = w.x - u.x, oz = w.z - u.z, d = hyp(ox, oz); if (d < w.r + 1.8 && ox * dx + oz * dz > 0) { const s = ox * dz - oz * dx > 0 ? 1 : -1; dx += s * (-oz / d) * 0.9; dz += s * (ox / d) * 0.9; } } if (!this.cc(u, 'root')) this.moveDir(u, dx, dz, dt);
     }
     monsterStep(u, dt) {
-      if (this.doDash(u, dt)) return; if (this.stunned(u)) { u.wind = null; return; } const hd = Math.hypot(u.x - u.hx, u.z - u.hz); u.atkCd -= dt;
-      if (u.type === 'drift') { if (u.target) { if (u.cmbT > 3) u.target = null; else { const t = u.target; if (!u.flee || this.time > u.fleeT) { u.fleeT = this.time + 1; u.flee = 1; } this.moveDir(u, u.x - t.x, u.z - t.z + 0.3, dt, 1.3); if (Math.abs(u.x) > 5 || Math.abs(u.z) > 36) this.moveDir(u, u.hx - u.x, u.hz - u.z, dt, 2); } } else { const a = this.time * 0.25 + u.uid; const gx = u.hx + Math.cos(a) * 0.8, gz = u.hz * (0.72 + 0.26 * Math.sin(a * 0.7)); if (Math.hypot(gx - u.x, gz - u.z) > 0.4) this.moveDir(u, gx - u.x, gz - u.z, dt, 0.5); } return; }
-      const L = u.epic ? 9 : 7.5, t = u.target; if (t && (!t.alive || Math.hypot(t.x - u.hx, t.z - u.hz) > L + (u.epic ? 0 : 1) || hd > L || this.untar(t) || u.cmbT > 6)) { const alt = this.heroes.find((h) => h.alive && h.team !== 2 && Math.hypot(h.x - u.hx, h.z - u.hz) < L - 1 && u.cmbT < 3 && h !== t); u.target = alt || null; u.wind = null; }
+      if (this.doDash(u, dt)) return; if (this.stunned(u)) { u.wind = null; return; } const hd = hyp(u.x - u.hx, u.z - u.hz); u.atkCd -= dt;
+      if (u.type === 'drift') { if (u.target) { if (u.cmbT > 3) u.target = null; else { const t = u.target; if (!u.flee || this.time > u.fleeT) { u.fleeT = this.time + 1; u.flee = 1; } this.moveDir(u, u.x - t.x, u.z - t.z + 0.3, dt, 1.3); if (Math.abs(u.x) > 5 || Math.abs(u.z) > 36) this.moveDir(u, u.hx - u.x, u.hz - u.z, dt, 2); } } else { const a = this.time * 0.25 + u.uid; const gx = u.hx + Math.cos(a) * 0.8, gz = u.hz * (0.72 + 0.26 * Math.sin(a * 0.7)); if (hyp(gx - u.x, gz - u.z) > 0.4) this.moveDir(u, gx - u.x, gz - u.z, dt, 0.5); } return; }
+      const L = u.epic ? 9 : 7.5, t = u.target; if (t && (!t.alive || hyp(t.x - u.hx, t.z - u.hz) > L + (u.epic ? 0 : 1) || hd > L || this.untar(t) || u.cmbT > 6)) { const alt = this.heroes.find((h) => h.alive && h.team !== 2 && hyp(h.x - u.hx, h.z - u.hz) < L - 1 && u.cmbT < 3 && h !== t); u.target = alt || null; u.wind = null; }
       if (!u.target) { if (hd > 0.4 && u.S.ms) this.moveDir(u, u.hx - u.x, u.hz - u.z, dt, 1.4); if (u.hp < u.S.hp && u.cmbT > 2) u.hp = Math.min(u.S.hp, u.hp + u.S.hp * 0.12 * dt); return; }
       const d = M.dist(u, u.target), R = u.range + u.target.r + (u.epic ? 2.5 : 0); if (u.wind) { u.wind.t -= dt; if (u.wind.t <= 0) { u.wind = null; if (d < R + 1.5) this.strike(u, u.target); } return; }
       u.face = angLerp(u.face, Math.atan2(u.target.x - u.x, u.target.z - u.z), 0.2);
@@ -389,14 +390,14 @@
       if (t && u.atkCd <= 0 && this.time - (u.lockT || 0) > 0.35) { u.atkCd = 1 / u.S.as; this.strike(u, t); u.act = 'atk'; u.actT = 0; u.actD = 0.4; } if (u.kind === 'core' && u.cmbT > 8) u.hp = Math.min(u.S.hp, u.hp + 60 * dt);
     }
     separate() { // 单位之间软碰撞；塔是硬碰撞
-      const L = this.units, n = L.length; for (let i = 0; i < n; i++) { const a = L[i]; if (!a.alive || a.kind === 'tower' || a.kind === 'core') continue; for (const w of this.towers) if (w.alive) { const dx = a.x - w.x, dz = a.z - w.z, d = Math.hypot(dx, dz), R = w.r + a.r; if (d < R && !(a.dash && a.dash.wall)) { a.x = w.x + (dx / (d || 1)) * R; a.z = w.z + (dz / (d || 1)) * R; } }
-        if (a.dash || a.kind === 'hero') continue; for (let j = i + 1; j < n; j++) { const b = L[j]; if (!b.alive || b.kind === 'tower' || b.kind === 'core' || b.kind === 'hero') continue; const dx = b.x - a.x; if (dx > 1.6 || dx < -1.6) continue; const dz = b.z - a.z; if (dz > 1.6 || dz < -1.6) continue; const d = Math.hypot(dx, dz) || 0.01, R = (a.r + b.r) * 0.95; if (d < R) { const p = (R - d) * 0.25, ex = dx / d + (dx === 0 ? 0.1 : 0), ez = dz / d; if (a.team !== 2) { a.x -= ex * p; a.z -= ez * p; map.resolve(a, a.r * 0.6); } if (b.team !== 2) { b.x += ex * p; b.z += ez * p; map.resolve(b, b.r * 0.6); } } } }
-      const H = this.heroes; for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { const a = H[i], b = H[j]; if (!a.alive || !b.alive || a.dash || b.dash) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.01; if (d < 0.7) { const p = (0.7 - d) * 0.2; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p + 0.001; map.resolve(a, a.r * 0.8); map.resolve(b, b.r * 0.8); } }
+      const L = this.units, n = L.length; for (let i = 0; i < n; i++) { const a = L[i]; if (!a.alive || a.kind === 'tower' || a.kind === 'core') continue; for (const w of this.towers) if (w.alive) { const dx = a.x - w.x, dz = a.z - w.z, d = hyp(dx, dz), R = w.r + a.r; if (d < R && !(a.dash && a.dash.wall)) { a.x = w.x + (dx / (d || 1)) * R; a.z = w.z + (dz / (d || 1)) * R; } }
+        if (a.dash || a.kind === 'hero') continue; for (let j = i + 1; j < n; j++) { const b = L[j]; if (!b.alive || b.kind === 'tower' || b.kind === 'core' || b.kind === 'hero') continue; const dx = b.x - a.x; if (dx > 1.6 || dx < -1.6) continue; const dz = b.z - a.z; if (dz > 1.6 || dz < -1.6) continue; const d = hyp(dx, dz) || 0.01, R = (a.r + b.r) * 0.95; if (d < R) { const p = (R - d) * 0.25, ex = dx / d + (dx === 0 ? 0.1 : 0), ez = dz / d; if (a.team !== 2) { a.x -= ex * p; a.z -= ez * p; map.resolve(a, a.r * 0.6); } if (b.team !== 2) { b.x += ex * p; b.z += ez * p; map.resolve(b, b.r * 0.6); } } } }
+      const H = this.heroes; for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { const a = H[i], b = H[j]; if (!a.alive || !b.alive || a.dash || b.dash) continue; const dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz) || 0.01; if (d < 0.7) { const p = (0.7 - d) * 0.2; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p + 0.001; map.resolve(a, a.r * 0.8); map.resolve(b, b.r * 0.8); } }
     }
     moveProjs(dt) {
       for (const p of this.projs) { p.px = p.x; p.pz = p.z;
-        if (p.homing) { const t = p.tgt; if (!t.alive || (t.jump || 0) !== (p.tj === undefined ? (p.tj = t.jump || 0) : p.tj)) { p.dead = true; continue; } const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz), v = p.speed * dt; p.dx = dx / (d || 1); p.dz = dz / (d || 1); if (d <= v + t.r * 0.5) { p.x = t.x; p.z = t.z; p.dead = true; if (!this.untar(t)) p.onHit(this, t, p); this.ev('projHit', { p, x: t.x, z: t.z }); } else { p.x += p.dx * v; p.z += p.dz * v; } continue; }
-        if (p.back && p.dist >= p.range) { const t = p.src, dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz); if (!p.turned) { p.turned = true; p.hit.clear(); if (p.hold) { p.holdT = p.hold; } } if (p.holdT > 0) { p.holdT -= dt; } else { const v = p.speed * dt; if (d < v + 0.4 || !t.alive) { p.dead = true; if (p.onReturn && t.alive) p.onReturn(this); continue; } p.dx = dx / d; p.dz = dz / d; p.x += p.dx * v; p.z += p.dz * v; } }
+        if (p.homing) { const t = p.tgt; if (!t.alive || (t.jump || 0) !== (p.tj === undefined ? (p.tj = t.jump || 0) : p.tj)) { p.dead = true; continue; } const dx = t.x - p.x, dz = t.z - p.z, d = hyp(dx, dz), v = p.speed * dt; p.dx = dx / (d || 1); p.dz = dz / (d || 1); if (d <= v + t.r * 0.5) { p.x = t.x; p.z = t.z; p.dead = true; if (!this.untar(t)) p.onHit(this, t, p); this.ev('projHit', { p, x: t.x, z: t.z }); } else { p.x += p.dx * v; p.z += p.dz * v; } continue; }
+        if (p.back && p.dist >= p.range) { const t = p.src, dx = t.x - p.x, dz = t.z - p.z, d = hyp(dx, dz); if (!p.turned) { p.turned = true; p.hit.clear(); if (p.hold) { p.holdT = p.hold; } } if (p.holdT > 0) { p.holdT -= dt; } else { const v = p.speed * dt; if (d < v + 0.4 || !t.alive) { p.dead = true; if (p.onReturn && t.alive) p.onReturn(this); continue; } p.dx = dx / d; p.dz = dz / d; p.x += p.dx * v; p.z += p.dz * v; } }
         else { const v = Math.min(p.speed * dt, p.range - p.dist); p.x += p.dx * v; p.z += p.dz * v; p.dist += v; }
         for (const t of this.lineFoes(p.team, p.px, p.pz, p.x, p.z, p.w, p.heroOnly ? { hero: true } : undefined)) { if (p.hit.has(t.uid)) continue; p.hit.add(t.uid); p.onHit && p.onHit(this, t, p); if (!p.pierce) { p.dead = true; this.ev('projHit', { p, x: p.x, z: p.z }); break; } }
         if (p.onMove) p.onMove(this, p, dt); if (!p.dead && !p.back && p.dist >= p.range - 1e-3) { p.dead = true; if (p.onEnd) p.onEnd(this, p); this.ev('projEnd', { p, x: p.x, z: p.z }); } }
@@ -413,7 +414,7 @@
     }
     sees(team, u, src) {
       if (this.stealth(u)) return false; for (const s of src) { const R = CFG.sight[s.kind] || 11, dx = s.x - u.x, dz = s.z - u.z, d2 = dx * dx + dz * dz; if (d2 > R * R) continue; if (u.bush && s.bush !== u.bush && u.reveal <= 0) continue; if (s.kind === 'hero' || s.kind === 'minion') { if (d2 > 9 && !map.los(s.x, s.z, u.x, u.z, -0.4)) continue; } return true; }
-      for (const r of this.reveals) if (r.team === team && r.t > this.time && Math.hypot(r.x - u.x, r.z - u.z) < r.r) return true; return false;
+      for (const r of this.reveals) if (r.team === team && r.t > this.time && hyp(r.x - u.x, r.z - u.z) < r.r) return true; return false;
     }
   }
   M.Sim = Sim;

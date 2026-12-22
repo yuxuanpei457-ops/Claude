@@ -13,7 +13,7 @@
     campFirst: 28, campEvery: 70, buffEvery: 90,
   };
   M.TEAM = [{ name: '青瓷', color: '#3fb8ff', hex: 0x3fb8ff }, { name: '朱砂', color: '#ff5a48', hex: 0xff5a48 }];
-  M.LANE = { top: '对抗路', jg: '打野', mid: '中路', adc: '发育路', sup: '游走' };
+  M.LANE = { top: '上路', jg: '打野', mid: '中路', adc: '下路', sup: '辅助' };
   M.ROLE = { tank: '坦克', fighter: '战士', assassin: '刺客', mage: '法师', marksman: '射手', support: '辅助' };
 
   // grow = 每分钟增长比例

@@ -1,6 +1,7 @@
 // 电脑英雄。队伍大脑每 0.67 秒选一次团队目标，每个英雄按难度间隔做一次个人决策。
 (function (G) {
   const M = (G.M = G.M || {});
+  const hyp = M.hyp;
   const { map, dist } = M;
   const AI = (M.AI = {});
   const hpr = (u) => u.hp / u.S.hp;
@@ -13,8 +14,8 @@
 
   // 一条路的推进情况：某队小兵最靠前的位置
   function laneFront(S, team, lane) { let best = null, bv = -1e9; for (const m of S.units) if (m.alive && m.kind === 'minion' && m.team === team && m.lane === lane) { const p = laneT(lane, m.x, m.z) * (team ? -1 : 1); if (p > bv) { bv = p; best = m; } } return best; }
-  const laneLen = map.lanes.map((p) => { const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return L; });
-  function laneT(lane, x, z) { const p = map.lanes[lane], L = laneLen[lane]; let bd = 1e9, bt = 0; for (let i = 0; i < p.length - 1; i++) { const ax = p[i][0], az = p[i][1], dx = p[i + 1][0] - ax, dz = p[i + 1][1] - az, l2 = dx * dx + dz * dz; const t = M.clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < bd) { bd = d; bt = L[i] + t * Math.sqrt(l2); } } return bt; }
+  const laneLen = map.lanes.map((p) => { const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + hyp(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return L; });
+  function laneT(lane, x, z) { const p = map.lanes[lane], L = laneLen[lane]; let bd = 1e9, bt = 0; for (let i = 0; i < p.length - 1; i++) { const ax = p[i][0], az = p[i][1], dx = p[i + 1][0] - ax, dz = p[i + 1][1] - az, l2 = dx * dx + dz * dz; const t = M.clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1), d = hyp(x - ax - dx * t, z - az - dz * t); if (d < bd) { bd = d; bt = L[i] + t * Math.sqrt(l2); } } return bt; }
   function laneP(lane, t) { const p = map.lanes[lane], L = laneLen[lane]; t = M.clamp(t, 0, L[L.length - 1]); for (let i = 0; i < p.length - 1; i++) if (t <= L[i + 1]) { const k = (t - L[i]) / (L[i + 1] - L[i]); return { x: p[i][0] + (p[i + 1][0] - p[i][0]) * k, z: p[i][1] + (p[i + 1][1] - p[i][1]) * k }; } const q = p[p.length - 1]; return { x: q[0], z: q[1] }; }
   AI.laneT = laneT; AI.laneP = laneP;
   function frontTower(S, team, lane) { return S.towers.filter((t) => t.alive && t.team === team && (t.lane === lane || t.kind === 'core')).sort((a, b) => (a.kind === 'core' ? 9 : a.tier) - (b.kind === 'core' ? 9 : b.tier))[0]; }
@@ -37,10 +38,10 @@
   function lead(S, u, t, time) { const k = u.diff === 0 ? 0 : u.diff === 1 ? 0.6 : 0.95; const vx = (t.x - t.px) / S.dt, vz = (t.z - t.pz) / S.dt, e = u.diff === 0 ? 1.5 : u.diff === 1 ? 0.7 : 0.25; const still = S.stunned(t) || S.cc(t, 'root'); const q = still ? 0 : 1; return { x: t.x + vx * time * k * q + (S.rand() - 0.5) * e * q, z: t.z + vz * time * k * q + (S.rand() - 0.5) * e * q, u: t }; }
   function clearLine(S, u, a, w, t) { const L = S.lineFoes(u.team, u.x, u.z, a.x, a.z, w).filter((q) => q !== t && dist(q, u) < dist(t, u)); return !L.length; }
 
-  function towerThreat(S, u, x, z, m) { for (const w of S.towers) if (w.alive && w.team !== u.team && Math.hypot(w.x - x, w.z - z) < w.range + (m === undefined ? 0.8 : m)) return w; return null; }
+  function towerThreat(S, u, x, z, m) { for (const w of S.towers) if (w.alive && w.team !== u.team && hyp(w.x - x, w.z - z) < w.range + (m === undefined ? 0.8 : m)) return w; return null; }
   function tanked(S, u, w) { let n = 0; for (const m of S.units) if (m.alive && m.team === u.team && m !== u && (m.kind === 'minion' || m.kind === 'hero') && dist(m, w) < w.range + 0.3) n++; return n >= 2 && w.target !== u; }
 
-  function go(S, u, x, z, stopR) { const A = u.ai; if (stopR && Math.hypot(u.x - x, u.z - z) < stopR) { if (u.path) { u.path = null; } return true; } if (u.recall) return false; if (!u.path || Math.hypot((A.gx || 0) - x, (A.gz || 0) - z) > 1.2 || u.target) { A.gx = x; A.gz = z; S.moveTo(u, x, z); } return false; }
+  function go(S, u, x, z, stopR) { const A = u.ai; if (stopR && hyp(u.x - x, u.z - z) < stopR) { if (u.path) { u.path = null; } return true; } if (u.recall) return false; if (!u.path || hyp((A.gx || 0) - x, (A.gz || 0) - z) > 1.2 || u.target) { A.gx = x; A.gz = z; S.moveTo(u, x, z); } return false; }
 
   // 对目标尝试释放一个技能，返回是否放了
   function trySkills(S, u, t, o) {
@@ -76,7 +77,7 @@
     if (u.spell === 'reap' && u.cd[3] <= 0) { const t = near.find((h) => dist(h, u) < 6 && h.hp < (h.S.hp - h.hp) * 0.16 + 60 + h.S.hp * 0.03); if (t) S.castSpell(u, 3); }
     // 躲技能
     if (u.diff > 0 && S.rand() < (u.diff === 2 ? 0.75 : 0.3)) for (const p of S.projs) { if (p.team === team || p.homing) continue; const rx = u.x - p.x, rz = u.z - p.z, al = rx * p.dx + rz * p.dz; if (al < 0 || al > p.speed * 0.55) continue; const off = rx * p.dz - rz * p.dx; if (Math.abs(off) < p.w + u.r + 0.2) { const s = off >= 0 ? 1 : -1; S.moveTo(u, u.x + p.dz * s * 1.8, u.z - p.dx * s * 1.8); A.t = 0.22; A.gx = 1e9; return; } }
-    if (u.diff > 0) for (const q of S.warns) if (q.team !== team && q.t > S.time && Math.hypot(q.x - u.x, q.z - u.z) < q.r + u.r) { const dx = u.x - q.x || 0.1, dz = u.z - q.z, l = Math.hypot(dx, dz) || 1; S.moveTo(u, q.x + dx / l * (q.r + 1), q.z + dz / l * (q.r + 1)); A.t = 0.2; A.gx = 1e9; return; }
+    if (u.diff > 0) for (const q of S.warns) if (q.team !== team && q.t > S.time && hyp(q.x - u.x, q.z - u.z) < q.r + u.r) { const dx = u.x - q.x || 0.1, dz = u.z - q.z, l = hyp(dx, dz) || 1; S.moveTo(u, q.x + dx / l * (q.r + 1), q.z + dz / l * (q.r + 1)); A.t = 0.2; A.gx = 1e9; return; }
 
     if (u.recall) { if (near.length && hp > 0.15) S.interrupt(u); else return; }
     // 回家补状态
