@@ -101,10 +101,22 @@ function motAction(p,m){
   if(st==='jump'||st==='oop'&&p.y>0){ const T=B.high[0], o=T.o, up=p.vy>0, tl=p.y>0?(p.vy+Math.sqrt(Math.max(0,p.vy*p.vy+19.62*p.y)))/9.81:.5; const f=clamp(o.land-tl*F*1.18,o.take-3,o.land); return {T,f,mir:p.idx&1,k:'jump'}; }
   return null;
 }
+// dribble moves are captured ones: take, first and last frame, hand before and after (1 left, -1 right), the way he turns
+const MOT_MOVE={ cross:[['06_13',704,721,1,-1],['06_13',627,646,1,-1]], fast:[['102_14',12,31,-1,1]], btl:[['06_13',97,118,-1,1],['06_12',30,50,-1,1]], btb:[['06_13',776,796,-1,1]], spin:[['102_12',0,30,-1,1,-1],['102_11',0,28,-1,1,-1]],
+  hesi:[['102_30',3,21,-1,-1]], inout:[['102_19',10,28,1,1]], jab:[['102_18',8,21,-1,-1]], stepback:[['06_13',1086,1106,1,-1]] };
+function motMove(p){   // the captured piece for the move that starts now, mirrored to the hand that has the ball
+  if(!HUM.ready||!MOT.takes) return null; const mv=p.mv, side=(p.ballSide||-1)>0?1:-1; let k=mv.type; if((k==='cross'||k==='btl'||k==='btb')&&mv.s1===side) k='inout'; if(k==='cross'&&Math.hypot(p.vx,p.vz)>3.4) k='fast';
+  const L=MOT_MOVE[k]; if(!L) return null; const E=L[(p.num||0)%L.length], T=MOT.takes.find(t=>t.name===E[0]&&t.tag==='D'); if(!T||E[2]>=T.n) return null; const mir=E[3]!==side?1:0; let ball=k!=='btb'; for(let f=E[1];f<=E[2]&&ball;f++) if(MOT.bs[T.at+f]===4) ball=false;
+  if(k==='stepback') mv.s1=-side; const C={T,f0:E[1],f1:E[2],mir,ball,dir:(E[5]||-1)*(mir?-1:1)};
+  if(k==='spin'){ C.g=[0]; let a=0; for(let f=E[1];f<E[2];f++){ a+=Math.abs(MOT.rv[(T.at+f)*3+2])/30; C.g.push(a+.6*smooth((f+1-E[1])/5)); } const e=C.g[C.g.length-1]; C.g=C.g.map(x=>x/e); }
+  return C;
+}
+function motTurn(C,u){ const g=C.g; if(!g) return smooth(u); const x=clamp(u,0,1)*(g.length-1), i=Math.min(g.length-2,Math.floor(x)); return lerp(g[i],g[i+1],x-i); }
 function motUpdate(p,m,dt){
   const h=p.h, B=p.rig.B, HLm=B.rest[14].y*h, F=30, A=motAction(p,m);
   m.next-=dt;
   if(A){ if(m.act!==A.k||m.T!==A.T||m.mir!==A.mir){ motJump(m,A.T,A.f,A.mir,A.k==='jump'?.07:.09,dt); m.act=A.k; } else m.f=Math.max(m.f-.5,A.f); m.g=''; m.rate=1; m.next=0; motPose(m,dt); return; }
+  if(p.state==='move'&&p.mv&&p.mv.cap){ const C=p.mv.cap, f=C.f0+(C.f1-C.f0)*clamp(p.mv.t/p.mv.dur,0,1); if(m.mv!==p.mv){ m.mv=p.mv; motJump(m,C.T,f,C.mir,.08,dt); } else m.f=Math.max(m.f,f); m.g='D'; m.act=null; m.rate=(C.f1-C.f0)/(p.mv.dur*F); m.next=.08; motPose(m,dt); return; }
   const w=motWant(p), v=Math.hypot(p.vx,p.vz), ws=Math.hypot(w.x,w.z);
   // after a shot or a landing the take runs on until he is asked to go somewhere
   if(m.act&&p.state==='idle'&&!(p.fall>0)&&(p.y||0)<=.02&&ws<.6&&m.f<m.T.n-3&&game.ball.holder!==p){ m.f+=dt*F; motPose(m,dt); return; }
@@ -116,7 +128,7 @@ function motUpdate(p,m,dt){
   if(end||m.next<=0||turn&&m.next<.06){
     m.dx=w.x; m.dz=w.z; m.next=.1+.02*((p.idx||0)%3);
     if(!m.T||m.g===''||m.g!==g) motQueryPose(p,m,Q,HLm,g); else motFeat(m.T.at+Math.min(m.T.n-1,Math.round(m.f)),m.mir,Q,0,g==='D');
-    if(g==='D') Q[30]=((p.state==='move'&&p.mv&&p.mv.side1)||p.ballSideCur||p.ballSide||-1)>0?MOT_W.side:-MOT_W.side;
+    if(g==='D') Q[30]=((p.state==='move'&&p.mv&&p.mv.s1)||p.ballSideCur||p.ballSide||-1)>0?MOT_W.side:-MOT_W.side;
     motAhead(p,Q,HLm);
     const G=MOT.grp[g], cur=m.T?m.T.at+Math.round(m.f):-1; let cc=1e9; if(!end){ const o=_cf; motFeat(cur,m.mir,o,0,g==='D'); cc=0; for(let j=0;j<nd;j++){ const e=o[j]-Q[j]; cc+=e*e; } }
     const [bi,bc]=motSearch(g,Q,nd,end&&m.T?[m.T.at+m.f-3,m.T.at+m.T.n]:null);
@@ -234,7 +246,7 @@ function motToss(p,h,c,s,px,py,pz){   // the referee puts the ball up for the ju
 }
 function motArmsWanted(p,m,tp,P,has,h){   // which arms must reach for something the capture knows nothing about
   const st=p.state; if(p.fall>0) return [1,1]; if(p.hang>0) return [0,0]; if(st==='shoot'||st==='layup'||m.act==='shoot'||m.act==='layup') return [0,0]; if(p.passW||p.passAnim>0) return [0,0];
-  if(st==='dunk') return [0,0]; if(st==='steal') return p.stealSide>0?[1,.2]:[.2,1]; if(p.catchT>0&&has) return [1,1]; if(st==='move'&&has) return tp.ball&&tp.ball.x>=0?[1,0]:[0,1];
+  if(st==='dunk') return [0,0]; if(st==='steal') return p.stealSide>0?[1,.2]:[.2,1]; if(p.catchT>0&&has) return [1,1]; if(st==='move'&&has) return p.mv.cap&&p.mv.cap.ball?[0,0]:tp.ball&&tp.ball.x>=0?[1,0]:[0,1];
   if(tp.hm==='catch') return [.9,.9]; if(tp.hm==='up') return [.9,.9]; if(p.screenSet) return [1,1]; if(tp.hm==='def') return [P.hL.y>1.08*h?1:0,P.hR.y>1.08*h?1:0]; return [0,0];
 }
 function motBusy(X,sd,cl,A,w,h,B,pos,Q){   // reach for a target: hand on the ball, up in a shooter's face, on the rim. X: where the palm goes, elbow direction, the ball it holds or the way the palm looks
@@ -258,7 +270,7 @@ function motBall(p,m,dt,h,HL,B,pos,Q,c,s,px,py,pz,has){
   const o=m.ball, fg=[null,null], hm=motHands(p,m); fg[0]=hm; fg[1]=hm; if(!has){ m.had=false; p.vb=null; const w=MOT.bw; if(w){ const dx=w.x-px, dz=w.z-pz; o.x=dx*c-dz*s; o.y=w.y-py; o.z=dx*s+dz*c; } return fg; }
   const st=p.state, L=_arm[0], Rr=_arm[1], t=_bt; let mode=5;
   if(!m.had){ m.had=true; m.moved=true; }
-  if(st==='shoot'||p.passW||st==='dunk'&&(!p.jumped||m.dk&&m.dk.two)) mode=3; else if(st==='dunk') mode=m.dk&&m.dk.w[1]>.55?2:3; else if(st==='layup') mode=m.T&&m.T.tag==='layup'&&m.f>m.T.o.take+4?(m.mir?1:2):3; else if(m.g==='D'&&!(p.catchT>0)&&st==='idle'){ const bs=motBallState(m); mode=bs===4?5:bs; }
+  if(st==='shoot'||p.passW||st==='dunk'&&(!p.jumped||m.dk&&m.dk.two)) mode=3; else if(st==='dunk') mode=m.dk&&m.dk.w[1]>.55?2:3; else if(st==='layup') mode=m.T&&m.T.tag==='layup'&&m.f>m.T.o.take+4?(m.mir?1:2):3; else if(m.g==='D'&&!(p.catchT>0)&&(st==='idle'||st==='move'&&p.mv.cap&&p.mv.cap.ball)){ const bs=motBallState(m); mode=bs===4?5:bs; }
   // what the hands (or the captured bounce) say about where the ball is
   const mid=()=>t.copy(L.palm).add(Rr.palm).multiplyScalar(.5), inH=i=>{ const A=_arm[i]; t.copy(A.palm).addScaledVector(A.nor,BALL_R*.985); };
   if(mode===3) mid(); else if(mode===1||mode===2) inH(mode-1);

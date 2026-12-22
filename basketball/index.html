@@ -444,13 +444,13 @@ const SCHEME_DESC={man:'每人盯防自己的人，遇到掩护跟着挤过去�
 
 const MOVES={
   jab:{name:'试探步',dur:0.42,fakeT:0.15,lat:0,fwd:0,base:0.40,steal:0.0},
-  inout:{name:'内外运球',dur:0.38,fakeT:0.16,lat:3.6,fwd:1.5,base:0.42,steal:0.07},
-  cross:{name:'体前变向',dur:0.40,fakeT:0.14,lat:4.6,fwd:1.4,base:0.44,steal:0.14},
-  btl:{name:'胯下运球',dur:0.42,fakeT:0.16,lat:3.1,fwd:0.8,base:0.32,steal:0.0},
-  btb:{name:'背后运球',dur:0.46,fakeT:0.18,lat:4.0,fwd:1.1,base:0.38,steal:0.0},
-  hesi:{name:'迟疑步',dur:0.56,fakeT:0.24,lat:0,fwd:6.8,base:0.48,steal:0.05},
-  spin:{name:'转身过人',dur:0.58,fakeT:0.2,lat:2.7,fwd:2.5,base:0.52,steal:0.03},
-  stepback:{name:'后撤步',dur:0.46,fakeT:0.15,lat:0,fwd:-3.3,base:0.42,steal:0.0},
+  inout:{name:'内外运球',dur:0.50,fakeT:0.20,lat:2.7,fwd:1.3,base:0.42,steal:0.07},
+  cross:{name:'体前变向',dur:0.46,fakeT:0.15,lat:3.9,fwd:1.3,base:0.44,steal:0.14},
+  btl:{name:'胯下运球',dur:0.54,fakeT:0.20,lat:2.4,fwd:0.9,base:0.32,steal:0.0},
+  btb:{name:'背后运球',dur:0.56,fakeT:0.20,lat:3.1,fwd:1.0,base:0.38,steal:0.0},
+  hesi:{name:'迟疑步',dur:0.62,fakeT:0.27,lat:0,fwd:6.2,base:0.48,steal:0.05},
+  spin:{name:'转身过人',dur:0.80,fakeT:0.24,lat:1.9,fwd:2.1,base:0.52,steal:0.03},
+  stepback:{name:'后撤步',dur:0.54,fakeT:0.16,lat:0,fwd:-2.8,base:0.42,steal:0.0},
 };
 
 // ===== state =====
@@ -943,7 +943,7 @@ function startMove(p,type,side){
   p.state='move';
   p.mv={type,t:0,dur:M.dur,fx,fz,lx:lx*s,lz:lz*s,s,fired:false,s0:p.ballSideCur,
     s1:(type==='cross'||type==='btl'||type==='btb')?localSide:(type==='spin'?-p.ballSide:p.ballSide),yaw0:yawF,vx:0,vz:0};
-  p.yaw=yawF;
+  p.mv.cap=motMove(p); p.yaw=yawF;
   p.combo=p.comboT>0?Math.min(4,p.combo+1):1;
   drain(p,({cross:5,btl:4,btb:4.5,hesi:4.5,spin:7,stepback:6,jab:2.5,inout:4.5})[type]||4);
   sSqueak(0.7,{x:p.x,y:0,z:p.z});
@@ -971,7 +971,7 @@ function updateMove(p,dt){
   }
   m.vx=vx; m.vz=vz;
   if(m.type==='cross'||m.type==='btl'||m.type==='btb') p.ballSideCur=lerp(m.s0,m.s1,smooth((m.t-M.fakeT*0.5)/(m.dur*0.6)));
-  if(m.type==='spin'){ p.yaw=m.yaw0+Math.PI*2*m.s*smooth((m.t-M.fakeT*0.6)/(m.dur-M.fakeT*0.6)); if(m.t>m.dur*0.55) p.ballSideCur=m.s1; }
+  if(m.type==='spin'){ p.yaw=m.yaw0+Math.PI*2*(m.cap?m.cap.dir*motTurn(m.cap,m.t/m.dur):m.s*smooth((m.t-M.fakeT*0.6)/(m.dur-M.fakeT*0.6))); if(m.t>m.dur*0.55) p.ballSideCur=m.s1; }
   if(m.t>=m.dur) endMove(p);
 }
 function endMove(p){
