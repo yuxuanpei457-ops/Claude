@@ -115,8 +115,8 @@ const R={shX:rest[7].x*0.93, neckCut:rest[5].y+NECK_UP, waist:rest[0].y+0.03, to
 console.log('regions',R);
 const ang=p=>{ let a=Math.atan2(p.x,p.z); let u=(a+Math.PI/2)/(2*Math.PI); if(u<0) u+=1; return u; };   // 0 = player's right side, .25 = front, .5 = left side, .75 = back
 function regionOf(c,bw){ const arm=(bw[7]||0)+(bw[8]||0)+(bw[9]||0)+(bw[11]||0)+(bw[12]||0)+(bw[13]||0);
-  if(Math.abs(c.x)>R.shX&&arm>0.35||arm>0.8) return c.x>0?'armL':'armR';
-  if(c.y>R.torsoTop) return 'skin';
+  if(Math.abs(c.x)>R.shX*1.22&&(arm>0.35||arm>0.8)) return c.x>0?'armL':'armR';   // the arm strip starts out on the deltoid: the edge of the jersey round the shoulder is then drawn by the texture's arm hole, not by a ragged row of triangles
+  if(c.y>R.torsoTop) return 'jersey';   // above the jersey the same mapping runs on (v > 1 reads the top texel row, which is skin), so the straps end in a clean texel line
   if(c.y>R.waist) return 'jersey';
   if(c.y>R.shortsBot-0.03) return 'shorts';   // the triangles just under the hem use the shorts mapping too (their texels are skin), so the hem is a clean line
   return 'leg'; }
@@ -134,22 +134,23 @@ function uvOf(reg,p,shift){
   return [840/AW, 1-40/AH]; }
 // loose clothes: the jersey stands a little off the body, the shorts hang as a tube round each thigh
 { const hx=rest[14].x;
-  for(const v of V.values()){ const p=v.p; if(armW(v)>0.5) continue;
-    if(p.y>R.shortsBot-0.004&&p.y<=R.waist+0.02){
+  for(const v of V.values()){ const p=v.p, aw=armW(v); if(aw>0.9) continue;
+    if(aw<=0.5&&p.y>R.shortsBot-0.004&&p.y<=R.waist+0.02){
       const e=sm(R.shortsBot-0.004,R.shortsBot+0.004,p.y), leg=1-sm(rest[14].y-0.03,rest[14].y+0.035,p.y), sg=Math.sign(p.x)||1, c0=sg*hx*leg, dx=p.x-c0, dz=p.z, r=Math.hypot(dx,dz)||1e-6;
       const t=1-(p.y-R.shortsBot)/(R.waist-R.shortsBot), rmin=(0.058+0.014*t)*leg*e, r2=Math.max(r+0.005*e,rmin);
       p.x=c0+dx/r*r2; p.z=dz/r*r2; if(leg>0.5&&sg*p.x<0.004) p.x=sg*0.004; }
-    else if(p.y>R.waist+0.02&&p.y<R.torsoTop){ const k=0.007*(1-sm(R.torsoTop-0.06,R.torsoTop,p.y)), l=Math.hypot(p.x,p.z)||1; p.x+=p.x/l*k; p.z+=p.z/l*k; } } }
+    else if(p.y>R.waist+0.02&&p.y<R.torsoTop){ const k=0.007*(1-sm(R.torsoTop-0.06,R.torsoTop,p.y))*(1-sm(0.2,0.9,aw)), l=   /* fades out toward the arm instead of stopping at one row of vertices */Math.hypot(p.x,p.z)||1; p.x+=p.x/l*k; p.z+=p.z/l*k; } } }
 // ---- triangles, smooth normals ----
 const tris=[]; for(const q of quads){ tris.push([q[0],q[1],q[2]]); if(q.length>3) tris.push([q[0],q[2],q[3]]); }
 for(const v of V.values()) v.n=new THREE.Vector3();
 { const e1=new THREE.Vector3(), e2=new THREE.Vector3(), fn=new THREE.Vector3(); let flip=0;
   for(const t of tris){ const a=V.get(t[0]).p, b=V.get(t[1]).p, c=V.get(t[2]).p; e1.subVectors(b,a); e2.subVectors(c,a); fn.crossVectors(e1,e2); for(const i of t) V.get(i).n.add(fn); }
   for(const v of V.values()) v.n.normalize(); }
-const out={pos:[],nor:[],uv:[],si:[],sw:[],idx:[]}, map=new Map(); let cutH=0, cutF=0;
+const out={pos:[],nor:[],uv:[],si:[],sw:[],idx:[]}, map=new Map(), neckEdges=[]; let cutH=0, cutF=0;
 for(const t of tris){
   const vs=t.map(i=>V.get(i)), c=v3(0,0,0), bw={}; for(const v of vs){ c.addScaledVector(v.p,1/3); for(const b in v.bw) bw[b]=(bw[b]||0)+v.bw[b]/3; }
   if(Math.min(vs[0].p.y,vs[1].p.y,vs[2].p.y)>=R.neckCut){ cutH++; continue; }   // the neck ends in a level ring inside the game's head: triangles crossing the cut are kept and flattened onto it
+  { const up=t.map((i,k)=>vs[k].p.y>=R.neckCut); if(up[0]+up[1]+up[2]===2){ const k=up.indexOf(false); neckEdges.push([t[(k+1)%3],t[(k+2)%3]]); } }   // rim of the cut, in triangle order
   if(c.y<R.ankleCut&&((bw[16]||0)+(bw[17]||0)+(bw[20]||0)+(bw[21]||0))>0.3){ cutF++; continue; }
   const reg=regionOf(c,bw), us=vs.map(v=>ang(v.p)), wrap=reg==='jersey'&&Math.max(...us)-Math.min(...us)>0.5;
   const su=reg==='shorts'?shortsU(vs,c.x>=0?1:-1):null;
@@ -159,6 +160,24 @@ for(const t of tris){
       out.si.push(...e.map(x=>+x[0])); out.sw.push(...e.map(x=>x[1]/s)); }
     out.idx.push(id); });
 }
+// ---- neck: the rim of the cut is drawn up as one tube of the same mesh (shared vertices), easing from the shape of the rim into
+//      an ellipse and from the neck bone's weights to the head's, so nothing is pieced together under the jaw ----
+{ const next=new Map(neckEdges.map(e=>[e[0],e[1]])), loop=[]; let cur=neckEdges[0][0];
+  for(let n=0;n<neckEdges.length+2;n++){ loop.push(cur); cur=next.get(cur); if(cur===undefined||cur===loop[0]) break; }
+  if(cur!==loop[0]||loop.length!==neckEdges.length) throw new Error('neck rim is not one closed loop: '+loop.length+' of '+neckEdges.length);
+  const rim=loop.map(i=>{ let id; for(const [k,v] of map) if(k.startsWith(i+'|')){ id=v; break; } if(id===undefined) throw new Error('rim vertex not found'); return {id,u:out.uv[id*2],x:out.pos[id*3],z:out.pos[id*3+2],w:V.get(i).bw}; });
+  const cx=rim.reduce((a,r)=>a+r.x,0)/rim.length, cz=rim.reduce((a,r)=>a+r.z,0)/rim.length, Y0=R.neckCut, Y1=rest[5].y+0.032, RINGS=6, tz=rest[5].z+0.004;
+  let prev=rim.map(r=>r.id);
+  for(let k=1;k<=RINGS;k++){ const t=k/RINGS, y=Y0+(Y1-Y0)*t, e=sm(0,0.45,t), s5=sm(0.15,0.85,t), ring=[];
+    for(const r of rim){ const a=Math.atan2(r.z-cz,r.x-cx), ex=Math.cos(a)*(0.0335-0.004*t), ez=tz*t+cz*(1-t)-cz+Math.sin(a)*(Math.sin(a)>0?0.027:0.03);
+      const x=cx+(r.x-cx)*(1-e)+ex*e, z=cz+(r.z-cz)*(1-e)+ez*e, id=out.pos.length/3; out.pos.push(x,y,z);
+      const nl=Math.hypot(Math.cos(a)/0.0335,Math.sin(a)/0.028)||1; out.nor.push(Math.cos(a)/0.0335/nl,0,Math.sin(a)/0.028/nl); out.uv.push(r.u,1-3/AH);   // same column as the rim vertex, in the skin rows at the top of the jersey block
+      const w={}; for(const b in r.w) w[b]=(w[b]||0)+r.w[b]*(1-e); w[4]=(w[4]||0)+e*(1-s5); w[5]=(w[5]||0)+e*s5;
+      const en=Object.entries(w).sort((p,q)=>q[1]-p[1]).slice(0,3), sum=en.reduce((p,q)=>p+q[1],0); while(en.length<3) en.push([0,0]);
+      out.si.push(...en.map(q=>+q[0])); out.sw.push(...en.map(q=>q[1]/sum)); ring.push(id); }
+    for(let j=0;j<rim.length;j++){ const j2=(j+1)%rim.length, a=prev[j], b=prev[j2], a2=ring[j], b2=ring[j2]; out.idx.push(b,a,a2, b,a2,b2); }
+    prev=ring; }
+  console.log('neck tube: rim',rim.length,'centre',cx.toFixed(4),cz.toFixed(4),'top',Y1.toFixed(3)); R.neckTube=1; }
 console.log('out verts',out.pos.length/3,'tris',out.idx.length/3,'head tris cut',cutH,'foot tris cut',cutF);
 // ---- clips: same rotations; hip travel rescaled to the new leg length so the feet still meet the floor ----
 const hk=rest[0].y/OLD.rest[1], clips={};
