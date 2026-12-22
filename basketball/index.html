@@ -463,7 +463,7 @@ const SHOT_STYLES={
   set:{name:'标准跳投',gather:0.13,rel:0.92,dipY:0.48,setY:1.02,setZ:0.1,hold:0.12,cmul:1.0},
   fade:{name:'后仰跳投',gather:0.14,rel:0.95,dipY:0.48,setY:1.05,setZ:0.04,hold:0.12,cmul:0.92},
 };
-TEAMS[0].word='BLAZE'; TEAMS[1].word='WOLVES';
+TEAMS[0].word='BLAZE'; TEAMS[1].word='WOLVES'; TEAMS[0].cloth={color:'#a3122a',dark:'#33070f',trim:'#efe9df'}; TEAMS[1].cloth={color:'#16489c',dark:'#071538',trim:'#e4e9f2'};   // the cloth itself is deeper than the colours on the screen
 TEAMS[2]={name:'裁判',color:'#ececec',dark:'#121214',trim:'#121214',word:'',players:[]};
 TEAMS.forEach((T,t)=>T.players.forEach((q,i)=>Object.assign(q,LOOKS[t][i])));
 TEAMS[0].bench=[
@@ -2241,8 +2241,8 @@ function updateBall(dt){
     const order=game.players.slice().sort(()=>Math.random()-0.5);
     for(const p of order){
       if(p.state==='dunk'||p.state==='shoot'||p.state==='layup'||p.hang>0||p.fall>0) continue;
-      const hd=Math.hypot(b.x-p.x,b.z-p.z), reach=p.h*1.33+p.y+0.1;
-      if(hd<0.72&&b.y<reach&&b.y>0){
+      const hd=Math.hypot(b.x-p.x,b.z-p.z), air=p.state==='jump'||p.y>0.12, reach=air?p.h*1.33+p.y+0.1:p.h*1.06;
+      if(hd<(air?0.6:0.72)&&b.y<reach&&b.y>(air?p.y+0.66*p.h:0)){   // in the air he takes it with the hands he holds up, on the floor when it has come down to them
         let ch=b.y<1.4?0.55:0.22+p.a.reb/300;
         if(p.stumbleT>0) ch*=0.3;
         if(Math.random()<1-Math.pow(1-ch,dt*60)){ gain(p,'reb'); return; }

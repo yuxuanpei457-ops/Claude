@@ -47,7 +47,7 @@ def jersey_pattern(bv, bt, J, L, size=0.011):
     v, t2 = clip(v, bt, f); v, t2 = largest(v, t2); v, t2 = remesh(v, t2, size)
     return largest(v, t2)
 
-def drape_jersey(bv, bt, J, L, sdf, size=0.011, loose=1.07, blouse=1.045, g=1.6, steps=360, iters=40):
+def drape_jersey(bv, bt, J, L, sdf, size=0.011, loose=1.12, blouse=1.085, g=1.9, steps=360, iters=40):
     v, t = jersey_pattern(bv, bt, J, L, size); k = L['k']; w = L['waist']
     lo = np.zeros(len(v), bool)
     for l in boundary_loops(t):
@@ -90,7 +90,7 @@ def shorts_pattern(bv, J, L, size=0.012, room=1.0):
     v, t = clip(v, t, np.minimum(w-v[:, 1], v[:, 1]-hem)); v, t = largest(v, t); v, t = remesh(v, t, size)
     return largest(v, t)
 
-def drape_shorts(bv, J, L, sdf, size=0.012, room=1.0, gather=1.05):
+def drape_shorts(bv, J, L, sdf, size=0.012, room=1.05, gather=1.09):
     v, t = shorts_pattern(bv, J, L, size, room); k = L['k']; w, cr = L['waist'], L['crotch']
     band = v[:, 1] > w-0.036*k; p = v.copy(); d = sdf(p[band]); p[band] += sdf.grad(p[band])*(BAND-d)[:, None]; pin = band
     d = sdf(p); m = d < 0.006; p[m] += sdf.grad(p[m])*(0.006-d[m])[:, None]

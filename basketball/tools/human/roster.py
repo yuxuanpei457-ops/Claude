@@ -55,9 +55,19 @@ WEAR = dict(
     gaoxiang=dict(shoe='#f4f5f7'), maxiao=dict(shoe='#22232a', band='#15161a', wrist=['.L', '.R'], wristcol='#15161a', sock='#17181c'), songyu=dict(shoe='#eef0f3', wrist=['.R']), heqing=dict(shoe='#1b1c20', legsleeve=['.R'], legcol='#f0f1f3'),
     hanxiao=dict(shoe='#f4f5f7', band='#f4f4f4', wrist=['.R']), luyuan=dict(shoe='#1d1e24', sleeve=['.R'], sleevecol='#15161a'), baotie=dict(shoe='#f0f1f4', sleeve=['.L'], sleevecol='#f2f2f4', legsleeve=['.L', '.R'], legcol='#f0f1f3'),
     chengfeng=dict(shoe='#eef0f3'), ouyang=dict(shoe='#1b1c20', wrist=['.L'], legsleeve=['.L'], legcol='#17181c', sock='#17181c'), jiangbei=dict(shoe='#f4f5f7', band='#15161a'), leiming=dict(shoe='#f0f1f4', wrist=['.L', '.R']))
+# how strongly each player is built on top of the general sliders: upper arms, forearms and wrists, legs, trunk. Set so that the girths are those of professionals
+# (guard: upper arm 37 cm, forearm 30.5, wrist 17; centre: 43, 34, 19), see girths() in mh.py
+FIT = dict(curry=(.62, .90, .55, .45), songyu=(.60, .85, .55, .5), hanxiao=(.62, .85, .55, .5), jiangbei=(.66, .9, .6, .5), chengfeng=(.70, .95, .6, .55), gaoxiang=(.80, 1.05, .7, .65), sga=(.70, 1.1, .7, .5), luyuan=(.85, 1.15, .75, .7), maxiao=(.80, 1.05, .8, .7),
+    ouyang=(.80, 1.05, .8, .7), heqing=(.70, .95, .8, .75), leiming=(.75, 1.0, .8, .7), baotie=(.65, .95, .7, .7), wemby=(.45, .85, .45, .4))
+def strong(k):
+    if k not in FIT: return {}
+    a, f, l, t = FIT[k]
+    return {**both({'armslegs/upperarm-muscle-incr': .75*a, 'armslegs/upperarm-shoulder-muscle-incr': .9*a, 'armslegs/lowerarm-muscle-incr': .95*f, 'armslegs/upperleg-muscle-incr': .9*l, 'armslegs/lowerleg-muscle-incr': .34*l}),
+        'measure/measure-wrist-circ-incr': .38*f, 'measure/measure-ankle-circ-incr': .10*l, 'measure/measure-shoulder-dist-incr': .55*t, 'torso/torso-muscle-dorsi-incr': .55*t, 'torso/torso-muscle-pectoral-incr': .6*t, 'measure/measure-neck-circ-incr': .30*t}
+def relief(k): return 1.25 if k in FIT and k != 'wemby' else .9 if k in FIT else .3
 def targets(mh, k):
     p = P[k]; mu, we, he, pr = p['m']; t = mh.macro(age=p['age'], muscle=mu, weight=we, height=he, proportions=pr, race=p['race'])
-    for d in (p['face'], p['sym'], p['body']):
+    for d in (p['face'], p['sym'], p['body'], strong(k)):
         for n, w in d.items():
             assert mh.has(n), n
             t[n] = t.get(n, 0)+w

@@ -29,7 +29,7 @@ def occlusion(pts, nrm, meshes, rays=64, far=.32, lift=.0016, seed=1):
     return 1-acc/rays
 
 def drape(key, P, L):
-    f = f'{CACHE}/{key}_kit.npz'; sig = json.dumps([roster.P[key]['m'], roster.P[key]['body'], P.H, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'garments.py')).read()], default=str)
+    f = f'{CACHE}/{key}_kit.npz'; sig = json.dumps([roster.P[key]['m'], roster.P[key]['body'], roster.strong(key), roster.relief(key), P.H, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'garments.py')).read()], default=str)
     if os.path.exists(f):
         z = np.load(f, allow_pickle=True)
         if str(z['sig']) == sig: return z['jx'], z['jt'], z['sx'], z['st']
@@ -40,7 +40,7 @@ def cell(q, i):
     q.uv = np.stack([(np.clip(q.uv[:, 0], .004, .996)+i % 4)/4, (np.clip(q.uv[:, 1], .004, .996)+1-i//4)/2], 1)
 
 def character(root, key, masks):
-    p = roster.P[key]; ref = key.startswith('ref'); T = roster.targets(load(root), key); P = Person(root, T, p['h'], 'clothes/shoes01' if ref else roster.SHOES); k = P.H/1.98; out = dict(key=key, P=P); L = kit_levels(P.J, P.H); solid = []
+    p = roster.P[key]; ref = key.startswith('ref'); T = roster.targets(load(root), key); P = Person(root, T, p['h'], 'clothes/shoes01' if ref else roster.SHOES, roster.relief(key)); k = P.H/1.98; out = dict(key=key, P=P); L = kit_levels(P.J, P.H); solid = []
     hid = np.zeros(len(P.bv), bool); team = roster.TEAM.get(key); C = roster.KIT[team] if team is not None else None
     if ref:
         c = P.wear('clothes/male_casualsuit06', .001); d = np.zeros(len(P.v), bool); d[c.tag['delete']] = True; hid |= d[P.m.bodyv]; sh = P.wear(P.shoes); d = np.zeros(len(P.v), bool); d[sh.tag['delete']] = True; hid |= d[P.m.bodyv]; hid |= P.bv[:, 1] < .05

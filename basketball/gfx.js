@@ -21,9 +21,9 @@ THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_f
 // ---------- lights ----------
 function gfxLights(scene){
   const col=(r,g,b)=>new THREE.Color(r,g,b), dir=(c,i,p,t)=>{ const l=new THREE.DirectionalLight(c,i); l.position.set(...p); l.target.position.set(...t); scene.add(l.target); scene.add(l); l.layers.enableAll(); return l; };
-  const hemi=new THREE.HemisphereLight(col(.80,.88,1),col(.62,.42,.27),.42); hemi.layers.enableAll(); scene.add(hemi);
-  const key=dir(col(1,.955,.89),1.02,[7,20,10],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=2.4;
-  dir(col(.80,.88,1),.34,[10,9,22],[0,1,7]); dir(col(.92,.95,1),.62,[-13,13,-4],[0,1,9]);   // from the camera side; from behind, for the edges
+  const hemi=new THREE.HemisphereLight(col(.80,.88,1),col(.50,.36,.25),.30); hemi.layers.enableAll(); scene.add(hemi);
+  const key=dir(col(1,.955,.89),1.28,[7,20,10],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=2.4;
+  dir(col(.80,.88,1),.20,[10,9,22],[0,1,7]); dir(col(.92,.95,1),.78,[-13,13,-4],[0,1,9]);   // from the camera side; from behind, for the edges
   GFX.key=key; GFX.hemi=hemi; return key;
 }
 const _gl={r:null,u:null,f:null,m:null};
@@ -60,7 +60,7 @@ function markTex(){   // left half: the emblem in the centre circle; right half:
   const t=new THREE.CanvasTexture(c); t.anisotropy=8; return t;
 }
 function floorBuild(scene){
-  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},tRefl:{value:null},tReflB:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.515,.535,.575)},tStand:{value:null},uVP:{value:new THREE.Matrix4()},uStand:{value:0},uLamp:{value:13},cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#4d121c').convertSRGBToLinear()}};
+  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},tRefl:{value:null},tReflB:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.440,.458,.500)},tStand:{value:null},uVP:{value:new THREE.Matrix4()},uStand:{value:0},uLamp:{value:13},cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#4d121c').convertSRGBToLinear()}};
   const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0,envMapIntensity:.35}); m.extensions={derivatives:true};
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U);
     s.vertexShader='varying vec3 vWP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -78,7 +78,7 @@ function floorBuild(scene){
       float boxd(vec2 p,vec2 c,vec2 h){ vec2 d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
       `+s.fragmentShader.replace('#include <map_fragment>',`
       vec2 p=vWP.xz; vec2 q=vec2(p.x,14.-abs(p.y-14.)); float ax=abs(q.x); const float LW=.0254;
-      vec4 wd=texture2D(tWood,p/vec2(2.304,4.608)); vec3 wood=pow(wd.rgb,vec3(2.2)); float grain=dot(wood,vec3(.333))/.42; float big=texture2D(tWood,p/vec2(17.,41.)+.31,4.).g;
+      vec4 wd=texture2D(tWood,p/vec2(2.304,4.608)); vec3 wood=pow(wd.rgb,vec3(2.2)); wood=mix(vec3(dot(wood,vec3(.3,.6,.1))),wood,.90); float grain=dot(wood,vec3(.333))/.42; float big=texture2D(tWood,p/vec2(17.,41.)+.31,4.).g;
       wood*=.80+.42*big; float tilt=wd.a-.5;
       // areas
       float rim=length(q-vec2(0.,1.6)), three=(q.y<${CORNER_Z.toFixed(4)})?ax-${CORNER_X.toFixed(3)}:rim-${THREE_R.toFixed(3)}; float inArc=inside(three);
@@ -139,7 +139,7 @@ function gfxRender(rn,scene,cam,fx,fz){
   rn.setRenderTarget(null); rn.render(scene,cam); scene.background=bg; GFX.back.visible=false;
 }
 function gfxInit(rn,scene){
-  const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,vUv).rgb,1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=1.5; GFX.ready=true;
+  const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,vUv).rgb,1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=1.9; GFX.ready=true;
 }
 
 // ---------- quality level ----------
