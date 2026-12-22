@@ -950,7 +950,7 @@ function startDunk(p){
   const v1=clamp((dh-1.5)/p.dkT,0.8,5.6); p.lv={x:ux*v1,z:uz*v1};
 }
 function slam(p){
-  const b=game.ball; p.released=true; if(b.holder!==p) return;
+  const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return;
   const cf=contestAt(p,p.x,p.z);
   const fail=Math.random()<clamp(0.03+(cf-1)*0.17-(p.a.dunk-80)*0.004,0.01,0.7);
   const D=distHoop(p)||1, ux=(p.x-RIM.x)/D, uz=Math.abs((p.z-RIM.z)/D);
@@ -1451,7 +1451,7 @@ function sideInbound(team,spot,opts={}){
 function startJumpBall(){
   const b=game.ball; game.off=0; ensureFrame(0); game.needClear=false; game.dead=0; endPlay(); game.shotClock=24; game.runDead=false; game.transT=-99; game.inb=null; game.ft=null; game.shotFoul=null;
   const A=game.teams[0], B=game.teams[1], cA=A[Math.min(2,A.length-1)], cB=B[Math.min(2,B.length-1)];
-  resetP(cA,0,14.5); resetP(cB,0,13.5);
+  resetP(cA,0,14.74); resetP(cB,0,13.26);   // room for two men who bend towards each other
   const pa=[[-2.6,16.3],[2.6,16.3],[-4.4,19.6],[4.4,19.6]], pb=pa.map(q=>[-q[0],28-q[1]]);   // each team on its own side of the centre line: two on the circle, two back
   A.filter(q=>q!==cA).forEach((q,i)=>resetP(q,pa[i][0],pa[i][1])); B.filter(q=>q!==cB).forEach((q,i)=>resetP(q,pb[i][0],pb[i][1]));
   for(const q of game.players){ q.yaw=Math.atan2(-q.x,14-q.z); q.syaw=q.yaw; }
@@ -1470,7 +1470,7 @@ function updateJumpBall(dt){
   for(const q of J.jumpers){
     if(q.y<0.05) continue;
     const top=q.h*1.33+q.y+0.12, hd=Math.hypot(b.x-q.x,b.z-q.z);
-    if(hd<0.75&&b.vy<0.3&&b.y<=top&&b.y>top-0.45){   // a legal tap once the ball has peaked
+    if(hd<0.85&&b.vy<0.3&&b.y<=top&&b.y>top-0.45){   // a legal tap once the ball has peaked
       J.tipped=true; game.jbWinner=q.team;
       const mates=game.teams[q.team].filter(m=>m!==q), t=mates[(Math.random()*mates.length)|0];
       const dx=t.x-b.x,dz=t.z-b.z,l=Math.hypot(dx,dz)||1; b.vx=dx/l*4.2; b.vz=dz/l*4.2; b.vy=0.8;
@@ -1591,7 +1591,7 @@ function think(p,dt){
   if(game.mode==='game'){
     if(game.jb&&!game.jb.tipped){
       p.desire.mag=0;
-      if(game.jb.jumpers.includes(p)&&game.jb.tossed&&p.state==='idle'&&p.y===0){ if(isUser(p)){ if(input.aDown) doJump(p,'reb'); } else if(b.vy<p.jbReact) doJump(p,'reb'); }
+      if(game.jb.jumpers.includes(p)&&game.jb.tossed&&p.state==='idle'&&p.y===0){ const go=isUser(p)?input.aDown:b.vy<p.jbReact; if(go) doJump(p,'reb',0,p.z>14?-.5:.5); }   // up and a little towards the ball
       return;
     }
     if(game.ft&&!game.ft.live){
@@ -1952,7 +1952,7 @@ function updatePlayer(p,dt){
   if(p.state==='shoot'){
     p.t+=dt;
     if(p.meter&&!p.meter.res){ p.meter.fill=p.t/p.idealT; if(!p.ftShot){ const ci=contestInfo(p,p.x,p.z); p.meter.level=ci.level; p.meter.win=greenWin(ci.level); } }
-    if(b.holder!==p&&!p.released){ p.released=true; p.meter=null; }
+    if(b.holder!==p&&!p.released){ p.released=true; p.relAtT=p.t; p.meter=null; }
     if(!p.jumped&&p.t>=p.gather){ p.jumped=true; p.vy=p.jumpV; const dh=distHoop(p)||1;
       if(p.fade){ p.vx=-(RIM.x-p.x)/dh*1.3; p.vz=-(RIM.z-p.z)/dh*1.3; } else { p.vx*=0.25; p.vz*=0.25; } }
     if(!p.released){
@@ -4208,6 +4208,10 @@ function loadTick(){   // how far the download is, and the start that was waitin
 const LOAD={pc:-1,done:false};
 let last=performance.now(), lastDraw=last, acc=0;
 function frame(now){
+  requestAnimationFrame(frame);   // asked for first: one bad frame must never stop the game
+  try{ frameRun(now); }catch(e){ if(!frame.bad||now-frame.bad>5000){ frame.bad=now; console.error(e); } }
+}
+function frameRun(now){
   const dt=clamp((now-last)/1000,0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
   const playing=(game.mode==='game'||game.mode==='practice')&&!game.paused&&H<=W;
   if(playing){
@@ -4222,7 +4226,6 @@ function frame(now){
     { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f&&!MENU.on; gfxRender(renderer,scene,camera3,f?f.fx*.6:0,f?f.fz:MENU.on?13.5:5); } if(playing) gfxTick(renderer,(now-lastDraw)/1000); lastDraw=now;
   }
   drawHUD(); if(has3D){ loadTick(); guardOpen(playing&&!document.hidden); }
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 

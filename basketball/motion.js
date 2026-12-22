@@ -108,8 +108,8 @@ const MOT_MOVE={ cross:[['06_13',704,721,1,-1],['06_13',627,646,1,-1]], fast:[['
   hesi:[['102_30',3,21,-1,-1]], inout:[['102_19',10,28,1,1]], jab:[['102_18',8,21,-1,-1]], stepback:[['06_13',1086,1106,1,-1]] };
 function motMove(p){   // the captured piece for the move that starts now, mirrored to the hand that has the ball
   if(!HUM.ready||!MOT.takes) return null; const mv=p.mv, side=(p.ballSide||-1)>0?1:-1; let k=mv.type; if((k==='cross'||k==='btl'||k==='btb')&&mv.s1===side) k='inout'; if(k==='cross'&&Math.hypot(p.vx,p.vz)>3.4) k='fast';
-  const L=MOT_MOVE[k]; if(!L) return null; const E=L[(p.num||0)%L.length], T=MOT.takes.find(t=>t.name===E[0]&&t.tag==='D'); if(!T||E[2]>=T.n) return null; const mir=E[3]!==side?1:0; let ball=k!=='btb'; for(let f=E[1];f<=E[2]&&ball;f++) if(MOT.bs[T.at+f]===4) ball=false;
-  if(k==='stepback') mv.s1=-side; const C={T,f0:E[1],f1:E[2],mir,ball,dir:(E[5]||-1)*(mir?-1:1)};
+  const L=MOT_MOVE[k]; if(!L) return null; const E=L[(p.num||0)%L.length], T=MOT.takes.find(t=>t.name===E[0]&&t.tag==='D'); if(!T||E[2]>=T.n) return null; const mir=E[3]!==side?1:0; let ball=k!=='btb'; for(let f=E[1]+(k==='spin'?8:0);f<=E[2]&&ball;f++) if(MOT.bs[T.at+f]===4) ball=false;   // a spin starts with the ball in the hand it was in
+  if(k==='stepback') mv.s1=-side; const C={T,f0:E[1],f1:E[2],mir,ball,hand:side>0?1:2,dir:(E[5]||-1)*(mir?-1:1)};
   if(k==='spin'){ C.g=[0]; let a=0; for(let f=E[1];f<E[2];f++){ a+=Math.abs(MOT.rv[(T.at+f)*3+2])/30; C.g.push(a+.6*smooth((f+1-E[1])/5)); } const e=C.g[C.g.length-1]; C.g=C.g.map(x=>x/e); }
   return C;
 }
@@ -343,7 +343,7 @@ function motBall(p,m,dt,h,HL,B,pos,Q,c,s,px,py,pz,has){
   if(!has){ m.had=false; p.vb=null; const w=MOT.bw; if(w){ const dx=w.x-px, dz=w.z-pz; o.x=dx*c-dz*s; o.y=w.y-py; o.z=dx*s+dz*c; } o.mode=-1; }
   else {
     if(!m.had){ m.had=true; m.moved=true; } mode=5;
-    if(st==='shoot'||p.passW||st==='dunk'&&(!p.jumped||m.dk&&m.dk.two)) mode=3; else if(st==='dunk') mode=m.dk&&m.dk.w[1]>.55?2:3; else if(st==='layup') mode=m.T&&m.T.tag==='layup'&&m.f>m.T.o.take+4?(m.mir?1:2):3; else if(m.g==='D'&&!(p.catchT>0)&&(st==='idle'||st==='move'&&p.mv.cap&&p.mv.cap.ball)){ const bs=motBallState(m); mode=bs===4?5:bs; }
+    if(st==='shoot'||p.passW||st==='dunk'&&(!p.jumped||m.dk&&m.dk.two)) mode=3; else if(st==='dunk') mode=m.dk&&m.dk.w[1]>.55?2:3; else if(st==='layup') mode=m.T&&m.T.tag==='layup'&&m.f>m.T.o.take+4?(m.mir?1:2):3; else if(m.g==='D'&&!(p.catchT>0)&&(st==='idle'||st==='move'&&p.mv.cap&&p.mv.cap.ball)){ const bs=motBallState(m); mode=bs===4?(st==='move'?p.mv.cap.hand:5):bs; }
     // what the hands (or the captured bounce) say about where the ball is, and how fast that place moves
     const at=(i,o1)=>o1.copy(_arm[i].palm).addScaledVector(_arm[i].nor,BALL_R*.985);
     if(mode===3){ t.copy(L.palm).add(Rr.palm).multiplyScalar(.5); tv.addVectors(N[0].hp,N[1].hp).multiplyScalar(-.5).add(t).multiplyScalar(inv); }
