@@ -60,7 +60,7 @@ function markTex(){   // left half: the emblem in the centre circle; right half:
   const t=new THREE.CanvasTexture(c); t.anisotropy=8; return t;
 }
 function floorBuild(scene){
-  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},tRefl:{value:null},tReflB:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.60,.585,.60)},tStand:{value:null},uVP:{value:new THREE.Matrix4()},uStand:{value:0},uLamp:{value:13},cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#4d121c').convertSRGBToLinear()}};
+  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},tRefl:{value:null},tReflB:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.515,.535,.575)},tStand:{value:null},uVP:{value:new THREE.Matrix4()},uStand:{value:0},uLamp:{value:13},cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#4d121c').convertSRGBToLinear()}};
   const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0,envMapIntensity:.35}); m.extensions={derivatives:true};
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U);
     s.vertexShader='varying vec3 vWP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;');

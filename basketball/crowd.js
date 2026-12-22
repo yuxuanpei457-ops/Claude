@@ -179,7 +179,7 @@ function crowdFill(){
 function crowdStaff(){
   const A=CROWD.all, r=Math.random, X=-BOWL.X+.35, near=1.6, add=o=>A.push(crowdPerson(Object.assign({near},o)));
   [[0,2.6],[1,18.4]].forEach(([t,z0])=>{ const T=TEAMS[t], S=[]; for(let i=0;i<8;i++){ const z=z0+.45+i*.86, staff=i===(t?0:7)||i===(t?1:6); S.push([X,0,z,Math.PI/2]);
-      add(staff?{x:X,y:0,z,ry:Math.PI/2,who:i%2?3:9,tint:'#2a2c34'}:{x:X,y:0,z,ry:Math.PI/2+(r()-.5)*.2,who:[5,1,2,4,5,2][(i+t*2)%6],tint:i%3===1?'#c9cbd0':T.color,low:'#1d1f27',scale:1.1,head:.9}); }
+      add(staff?{x:X,y:0,z,ry:Math.PI/2,who:i%2?3:9,tint:'#2a2c34'}:{x:X,y:0,z,ry:Math.PI/2+(r()-.5)*.2,who:[5,1,2,4,5,2][(i+t*2)%6],tint:i%3===1?'#b9bcc4':['#8e1f2b','#234f9e'][t],low:'#1d1f27',scale:1.1,head:.9}); }
     crowdChairs(S,T.dark,1.12); add({x:X+1.05,y:0,z:z0+(t?.6:6.6),ry:Math.PI/2+(t?-.2:.2),who:3,clip:'coach',stay:1,mirror:t?1:-1,head:1}); });
   const S=[]; for(let i=0;i<6;i++){ const z=11.2+i*1.12; S.push([X+.12,0,z,Math.PI/2]); add({x:X+.12,y:0,z,ry:Math.PI/2,who:[3,9,10,2,6,3][i],clip:['sit5','sit0','sit5','sit3','sit5','sit8'][i],stay:1,tint:['#2a2c34','#3a3d45','#24406e','#2a2c34','#1c1d21','#2a2c34'][i],mirror:i%2?1:-1}); } crowdChairs(S,'#17181d');
   const P=[]; for(const [x,end] of [[-6.3,0],[-4.6,0],[4.7,0],[6.3,0],[-5.2,1],[-6.6,1],[5.6,1]]){ const o=crowdPerson({x,y:-.02,z:end?29.5:-1.5,ry:Math.atan2(-x*.35,5)*(end?-1:1)+(end?Math.PI:0),who:[4,1,5,0,2,4,10][P.length],clip:'photo',stay:1,tint:['#1c1d21','#33363f','#24262d'][P.length%3],mirror:1,head:0,near}); A.push(o); P.push(o); } crowdCameras(P);
@@ -219,6 +219,6 @@ function crowdUpdate(dt,cam,ball,cheer,px){   // px: height of the picture in pi
 function crowdShow(on){ CROWD.on=on; if(CROWD.root) CROWD.root.traverse(o=>{ if(o.userData.person) o.visible=on; }); for(const s of CROWD.sets) if(!on) s.mesh.visible=false; }
 function crowdInit(scene){
   const V3=(x,y,z)=>new THREE.Vector3(x,y,z); CROWD.root=new THREE.Group(); scene.add(CROWD.root);
-  CROWD.U={map:{value:null},tBones:{value:null},uTime:{value:0},uCheer:{value:0},uBall:{value:V3(0,1,14)},uHead:{value:V3(0,1.2,0)},uSky:{value:V3(.20,.22,.28)},uGround:{value:V3(.10,.075,.055)},uKey:{value:V3(.62,.56,.48)},uGlow:{value:V3(.26,.17,.10)},fogColor:{value:scene.fog.color},fogNear:{value:scene.fog.near},fogFar:{value:scene.fog.far}};
+  CROWD.U={map:{value:null},tBones:{value:null},uTime:{value:0},uCheer:{value:0},uBall:{value:V3(0,1,14)},uHead:{value:V3(0,1.2,0)},uSky:{value:V3(.23,.25,.31)},uGround:{value:V3(.10,.075,.055)},uKey:{value:V3(.74,.67,.57)},uGlow:{value:V3(.30,.21,.13)},fogColor:{value:scene.fog.color},fogNear:{value:scene.fog.near},fogFar:{value:scene.fog.far}};
   bowlBuild(CROWD.root); CROWD.mat=crowdMaterial({}); CROWD.matFar=crowdMaterial({VCOL:1,COARSE:1}); crowdLoad();
 }

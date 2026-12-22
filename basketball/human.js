@@ -77,8 +77,8 @@ function skinMaterial(M){   // M: meta of the character
   return humPatch(m,'skin',u,'attribute float aCut; varying vec2 hUv;','hUv=uv;',`varying vec2 hUv; uniform sampler2D tA,tB,tMask,tFur; uniform float uMix,uScalp,uSweat; uniform vec3 uTint,uBeard,uHair,uSss; uniform vec4 uBox;`+HUM_BUMP,`
     vec3 sa=pow(texture2D(tA,hUv).rgb,vec3(2.2)), sb=pow(texture2D(tB,hUv).rgb,vec3(2.2)); vec3 sk=mix(sa,sb,uMix)*uTint;
     vec2 hb=(vec2(hUv.x,1.-hUv.y)-uBox.xy)/(uBox.zw-uBox.xy); float inH=step(0.,hb.x)*step(hb.x,1.)*step(0.,hb.y)*step(hb.y,1.); vec3 mk=texture2D(tMask,vec2(hb.x,1.-hb.y)).rgb*inH; vec3 mk2=texture2D(tMask,vec2(hb.x,1.-hb.y),2.2).rgb*inH;
-    float hr=clamp(max(mk.r*uBeard.x+mk.g*uBeard.y+mk2.r*uBeard.z*.55,mix(mk2.b,mk.b,.6)*uScalp),0.,1.)*.93;
-    float pore=texture2D(tFur,hUv*vec2(46.)).b*.6+texture2D(tFur,hUv*vec2(150.)).r*.4; float lum=dot(sk,vec3(.3,.6,.1));
+    vec2 bd=mix(mk.rg,mk2.rg,.55); float hr=clamp(max((bd.x*uBeard.x+bd.y*uBeard.y)*.92+mk2.r*uBeard.z*.55,mix(mk2.b,mk.b,.6)*uScalp),0.,1.)*.92;
+    float pore=texture2D(tFur,hUv*vec2(46.)).b*.6+texture2D(tFur,hUv*vec2(150.)).r*.4; float lum=dot(sk,vec3(.3,.6,.1)); sk*=mix(vec3(1.),vec3(.88,.80,.73),smoothstep(.26,.60,lum));   // fair skin under arena light is still skin, not paper
     diffuseColor.rgb=mix(sk*(.90+.20*pore),uHair,hr);`,
     {place:'mvPosition.xyz*=1.+aCut*.03/max(.4,-mvPosition.z); gl_Position=projectionMatrix*mvPosition;',light:HUM_SKIN_LIGHT,rough:`float oil=inH*smoothstep(.30,.0,length((hb-vec2(.50,.5))*vec2(1.,1.6))); roughnessFactor=mix(mix(.56,.40,oil)-.10*uSweat,.78,hr)+(pore-.5)*.16;`,
      normal:`{ float fd=smoothstep(2.2,.5,length(vViewPosition)*.25); normal=humBump(normal,-vViewPosition,(pore*.00035+hr*texture2D(tFur,hUv*vec2(60.)).g*.0010)*fd); }`});
@@ -131,8 +131,9 @@ function starMaterial(M){ const u={tHead:hU(null),uTint:hU(new THREE.Vector3(...
   return humPatch(m,'star',u,'attribute float aFade; varying float vFade; varying vec2 hUv;','hUv=uv; vFade=aFade;','varying vec2 hUv; varying float vFade; uniform sampler2D tHead,tFur; uniform vec3 uTint,uSss;'+HUM_BUMP,`
     vec3 hd=pow(texture2D(tHead,hUv).rgb,vec3(2.2)); diffuseColor.rgb=mix(uTint,hd,smoothstep(0.,1.,vFade)); float hr=1.-smoothstep(.02,.10,dot(hd,vec3(.3,.6,.1))); float pore=texture2D(tFur,hUv*60.).b*.6+texture2D(tFur,hUv*190.).r*.4; vec3 fh=texture2D(tFur,hUv*22.).rgb; diffuseColor.rgb*=mix(1.,.45+.95*fh.r*fh.r+.25*fh.b,hr*vFade);`,
     {light:HUM_SKIN_LIGHT,rough:'roughnessFactor=mix(.50,.96,hr*vFade)+(pore-.5)*.14;',normal:'normal=humBump(normal,-vViewPosition,(pore*.00035+fh.r*hr*vFade*.0012)*smoothstep(2.2,.5,length(vViewPosition)*.25));'}); }
-function suitMaterial(){ if(HUM.suitM) return HUM.suitM; const m=new THREE.MeshStandardMaterial({roughness:.85,metalness:0,skinning:true,side:THREE.DoubleSide,map:humTex('ref_suit.jpg'),normalMap:humTex('ref_suit_n.jpg',{linear:true})});
-  return HUM.suitM=humPatch(m,'suit',{uSss:hU(new THREE.Vector3(.06,.05,.05))},'','','uniform vec3 uSss;','#include <map_fragment>',{grey:true,light:HUM_SKIN_LIGHT}); }
+const _suitM={};
+function suitMaterial(M){ const n=M.key==='ref1'?1:0; if(_suitM[n]) return _suitM[n]; const m=new THREE.MeshStandardMaterial({roughness:.85,metalness:0,skinning:true,side:THREE.DoubleSide,map:humTex(n?'ref_suit1.jpg':'ref_suit.jpg'),normalMap:humTex('ref_suit_n.jpg',{linear:true})});
+  return _suitM[n]=humPatch(m,'suit',{uSss:hU(new THREE.Vector3(.06,.05,.05))},'','','uniform vec3 uSss;','#include <map_fragment>',{grey:true,light:HUM_SKIN_LIGHT}); }
 
 let _weave=null;
 function weaveTex(){   // breathable mesh: rows of small holes between knitted ribs. R: height
@@ -193,7 +194,7 @@ function humLoadChar(key){
 async function humLoad(){   // everything at once; fails as a whole
   if(typeof DecompressionStream==='undefined') throw new Error('no gzip support');
   const keys=Object.values(HUM.KEY).concat(['ref0','ref1']), mot=humGet('motion.bin'); mot.catch(()=>{}); HUM.S=await humGet('shared.bin'); await Promise.all(keys.map(humLoadChar));
-  for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.card||!M.star) hairMaterial(M); if(M.star) starMaterial(M); } eyeMaterial(); gearMaterial(); suitMaterial(); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
+  for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.card||!M.star) hairMaterial(M); if(M.star) starMaterial(M); } eyeMaterial(); gearMaterial(); suitMaterial(HUM.ch.ref0.M); suitMaterial(HUM.ch.ref1.M); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
   await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); motInit(await mot); HUM.ready=true;
 }
 function humKey(p){ return p.ref?(p.idx?'ref1':'ref0'):HUM.KEY[p.name]; }
@@ -201,7 +202,7 @@ function makeHumanRig(p){
   const key=humKey(p), C=HUM.ch[key]; if(!C||!C.ready) return null;
   const T=TEAMS[p.team], h=p.h, g=new THREE.Group(); (simRoot||scene).add(g);
   const R={g,skin:true,human:true,B:C.B,C,sk:new HumSkeleton(),meshes:{},fing:[new Float32Array(15),new Float32Array(15)],q66:Array.from({length:66},()=>new THREE.Quaternion()),p66:Array.from({length:66},()=>new THREE.Vector3()),sway:new THREE.Vector3(),swayV:new THREE.Vector3()};
-  const mats={body:()=>skinMaterial(C.M),kit:()=>kitMaterial(p,T),gear:gearMaterial,suit:suitMaterial,hair:()=>hairMaterial(C.M),star:()=>starMaterial(C.M),eyes:eyeMaterial,face:()=>faceMaterial(C.M)};
+  const mats={body:()=>skinMaterial(C.M),kit:()=>kitMaterial(p,T),gear:gearMaterial,suit:()=>suitMaterial(C.M),hair:()=>hairMaterial(C.M),star:()=>starMaterial(C.M),eyes:eyeMaterial,face:()=>faceMaterial(C.M)};
   const I=new THREE.Matrix4();
   for(const n in C.geo){ const m=new THREE.SkinnedMesh(C.geo[n],C.mat&&C.mat[n]||mats[n]()); (C.mat||(C.mat={}))[n]=m.material; m.bindMode='detached'; m.bind(R.sk,I); m.castShadow=n!=='eyes'&&n!=='face'; m.receiveShadow=true; m.renderOrder=n==='face'?2:0; if(n==='eyes'||n==='face') m.receiveShadow=true; R.meshes[n]=m; g.add(m); }
   R.head=new THREE.Group(); g.add(R.head); R.headPivot=new THREE.Group(); R.head.add(R.headPivot); addBlob(R,h); return R;

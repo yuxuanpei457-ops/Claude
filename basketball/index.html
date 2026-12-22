@@ -985,7 +985,7 @@ function startMove(p,type,side){
   p.state='move';
   p.mv={type,t:0,dur:M.dur,fx,fz,lx:lx*s,lz:lz*s,s,fired:false,s0:p.ballSideCur,
     s1:(type==='cross'||type==='btl'||type==='btb')?localSide:(type==='spin'?-p.ballSide:p.ballSide),yaw0:yawF,vx:0,vz:0};
-  p.mv.cap=motMove(p); p.yaw=yawF;
+  p.mv.cap=motMove(p); p.yawJ=(p.yawJ||0)+angDiff(yawF,p.yaw); p.yaw=yawF;
   p.combo=p.comboT>0?Math.min(4,p.combo+1):1;
   drain(p,({cross:5,btl:4,btb:4.5,hesi:4.5,spin:7,stepback:6,jab:2.5,inout:4.5})[type]||4);
   sSqueak(0.7,{x:p.x,y:0,z:p.z});
@@ -1184,7 +1184,7 @@ function doPass(p,t,type){
   if(type==='auto') type=smartType(p,t);
   type=type||'chest';
   if(type==='oop'||(game.inb&&game.inb.p===p)||(p.state!=='idle'&&p.state!=='move')){ doPassNow(p,t,type); return; }
-  passAim(p,t,type); p.passW={t,type,T:PASS_WIND,T0:game.time}; p.passAnim=PASS_WIND+0.01;
+  passAim(p,t,type); { const a=ballLocal(p), q=passRelLocal(p), T=clamp(0.05+0.1*Math.hypot(a.x-q.x,a.y-q.y,a.z-q.z),PASS_WIND,0.15); p.passW={t,type,T,D:T,T0:game.time,low:a.y<0.62*p.h}; p.passAnim=T+0.01; }   // from the hands it goes at once; a low dribble has to come up first
 }
 function passRelLocal(p){ const d=p.passDir, fz=Math.max(d.z,-0.2); return V(d.x*0.2*p.h,d.ry,0.12+fz*0.2*p.h); }
 function doPassNow(p,t,type){
@@ -1940,7 +1940,7 @@ function updatePlayer(p,dt){
     if(p.followT>0) p.followT-=dt; if(p.landT>0) p.landT-=dt;
     if(game.ball&&game.ball.holder===p){ const pr=clamp(1.9-nearestOpp(p).d,0,1); p.pressure=(p.pressure||0)+(pr-(p.pressure||0))*(1-Math.exp(-dt*5)); } else p.pressure=0; }
   p.passCool-=dt; p.stealCool-=dt; p.firstStep-=dt; p.moveCool-=dt; p.sbWindow-=dt; p.passAnim-=dt;
-  if(p.passW){ const w=p.passW; w.T-=dt; if(game.ball.holder!==p||(p.state!=='idle'&&p.state!=='move')||!w.t.onCourt) p.passW=null; else if(w.T<=0){ p.passW=null; p.passWdone=game.time; passAim(p,w.t,w.type); doPassNow(p,w.t,w.type); } }
+  if(p.passW){ const w=p.passW; w.T-=dt; if(game.ball.holder!==p||(p.state!=='idle'&&p.state!=='move')||!w.t.onCourt) p.passW=null; else { passAim(p,w.t,w.type); if(w.T<=0){ p.passW=null; p.passWdone=game.time; doPassNow(p,w.t,w.type); } } }
   if(p.comboT>0){ p.comboT-=dt; if(p.comboT<=0) p.combo=0; }
   if(p.stumbleT>0) p.stumbleT-=dt;
   if(p.biteT>0) p.biteT-=dt;
@@ -2102,7 +2102,7 @@ function crouchBase(p){
 function ballLocal(p){
   if(p.vb&&Math.abs(game.time-p.vbT)<0.06) return V(p.vb.x,p.vb.y,p.vb.z);
   const r=ballLocal0(p), g=p.grab;
-  if(p.passW){ const w=p.passW, k=smooth(1-w.T/PASS_WIND), q=passRelLocal(p); return V(lerp(r.x,q.x,k),lerp(r.y,q.y,k),lerp(r.z,q.z,k)); }
+  if(p.passW){ const w=p.passW, k=smooth(1-w.T/w.D), q=passRelLocal(p); return V(lerp(r.x,q.x,k),lerp(r.y,q.y,k),lerp(r.z,q.z,k)); }
   if(g&&p.state==='idle'){ const k=smooth((game.time-g.t)/0.2); if(k<1) return V(lerp(g.x,r.x,k),lerp(g.y,r.y,k),lerp(g.z,r.z,k)); }
   return r;
 }
@@ -2145,7 +2145,7 @@ function ballLocal0(p){
     for(const o of game.players){ if(o===p||o.team===p.team) continue; const dx=wx-o.x, dz=wz-o.z, d=Math.hypot(dx,dz), r=0.11*o.h+BALL_R+0.03;
       if(d<r&&d>1e-4&&by<o.y+o.h){ wx+=dx/d*(r-d); wz+=dz/d*(r-d); moved=true; } }
     if(moved){ const dx=wx-p.x, dz=wz-p.z; x=dx*c-dz*sn; z=dx*sn+dz*c; } }
-  if(p.catchT>0&&st==='idle'){ const k=smooth(p.catchT/0.15); return V(lerp(x,0,k),lerp(by,0.7*h,k),lerp(z,0.27,k)); }   // held in two hands for a beat, then put on the floor
+  if(p.catchT>0&&st==='idle'){ const k=smooth(p.catchT/0.24); return V(lerp(x,0,k),lerp(by,0.7*h,k),lerp(z,0.27,k)); }   // held in two hands for a beat, then put on the floor
   return V(x,by,z);
 }
 function placeHeldBall(p,dt){
@@ -3797,7 +3797,7 @@ function poseRig(p,dt){
   }
 }
 
-const CAMCFG={broadcast:{dist:15,h:7.2,hfov:60,w:0.55,zmin:3.0,zmax:9.2,zoff:0.3},close:{dist:10.5,h:5.0,hfov:54,w:0.6,zmin:3.0,zmax:10,zoff:0.3},behind:{h:6,back:14,ty:2,hw:0.25,zmin:2.5,zmax:11,hfov:66}};
+const CAMCFG={broadcast:{dist:15,h:7.0,hfov:54,w:0.55,zmin:3.0,zmax:9.2,zoff:0.3},close:{dist:10.5,h:5.0,hfov:54,w:0.6,zmin:3.0,zmax:10,zoff:0.3},behind:{h:6,back:14,ty:2,hw:0.25,zmin:2.5,zmax:11,hfov:66}};
 function updateCamera(dt){
   if(!camera3||!game.ball) return;
   if(window.__camOverride){ const o=window.__camOverride; camera3.position.set(o.p[0],o.p[1],o.p[2]); camera3.lookAt(o.t[0],o.t[1],o.t[2]); camera3.fov=o.fov||30; camera3.aspect=W/H; camera3.updateProjectionMatrix(); return; }
@@ -3916,7 +3916,7 @@ function drawHUD(){
     }
     if(game.full){
       const qt=(game.quarter>4?'OT'+(game.quarter-4):'Q'+game.quarter)+'  '+fmtClock(game.gameClock);
-      ctx.font='700 13px Oswald, monospace'; const qw=ctx.measureText(qt).width+18;
+      ctx.font='700 13px Oswald, monospace'; ctx.textAlign='center'; const qw=ctx.measureText(qt).width+18;
       ctx.fillStyle='rgba(12,14,20,.88)'; rr(W/2-qw/2,y+h+4,qw,20,7); ctx.fill();
       ctx.fillStyle=game.gameClock<10?'#ff5a3a':'#e8eaf0'; ctx.fillText(qt,W/2,y+h+14);
       if(game.off===0&&game.backT>5&&game.backT<8){ ctx.fillStyle='#ffb02e'; ctx.font=`700 12px ${FONT}`; ctx.fillText('快过半场! '+(8-game.backT).toFixed(1),W/2,y+h+36); }
@@ -4227,8 +4227,10 @@ function frame(now){
 requestAnimationFrame(frame);
 
 // render-time interpolation between fixed 120 Hz physics steps
-function snapPrev(){ for(const p of game.players){ p.sx=p.x; p.sy=p.y; p.sz=p.z; p.syaw=p.yaw; } const b=game.ball; if(b){ b.sx=b.x; b.sy=b.y; b.sz=b.z; } }
-function interp(a){ for(const p of game.players){ if(p.sx===undefined){p.rx=p.x;p.ry=p.y;p.rz=p.z;p.ryaw=p.yaw;continue;} p.rx=lerp(p.sx,p.x,a); p.ry=lerp(p.sy,p.y,a); p.rz=lerp(p.sz,p.z,a); p.ryaw=p.syaw+angDiff(p.syaw,p.yaw)*a; } const b=game.ball; if(b&&b.sx!==undefined){ b.rx=lerp(b.sx,b.x,a); b.ry=lerp(b.sy,b.y,a); b.rz=lerp(b.sz,b.z,a); } }
+// the rules turn a man at once when a dribble move starts; what is drawn turns into it (yawJ: how far it still has to go)
+function yawEase(p){ const y=16, e=Math.exp(-y/120), j=(p.yawU||0)+p.yawJ*y; p.yawJ=e*(p.yawJ+j/120); p.yawU=e*((p.yawU||0)-j*y/120); if(Math.abs(p.yawJ)<1e-3&&Math.abs(p.yawU)<1e-2) p.yawJ=p.yawU=0; }
+function snapPrev(){ for(const p of game.players){ p.sx=p.x; p.sy=p.y; p.sz=p.z; p.syaw=p.yaw; if(p.yawJ) yawEase(p); } const b=game.ball; if(b){ b.sx=b.x; b.sy=b.y; b.sz=b.z; } }
+function interp(a){ for(const p of game.players){ if(p.sx===undefined){p.rx=p.x;p.ry=p.y;p.rz=p.z;p.ryaw=p.yaw;continue;} p.rx=lerp(p.sx,p.x,a); p.ry=lerp(p.sy,p.y,a); p.rz=lerp(p.sz,p.z,a); p.ryaw=p.syaw+angDiff(p.syaw,p.yaw)*a+(p.yawJ||0); } const b=game.ball; if(b&&b.sx!==undefined){ b.rx=lerp(b.sx,b.x,a); b.ry=lerp(b.sy,b.y,a); b.rz=lerp(b.sz,b.z,a); } }
 function show(id,on){ $(id).classList.toggle('show',on); }
 function goFull(){
   try{
