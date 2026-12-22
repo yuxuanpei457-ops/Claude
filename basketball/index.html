@@ -4259,18 +4259,19 @@ $('start1v1').onclick=()=>start('game1');
 $('startFull').onclick=()=>start('full');
 chipGroup('#subChips .chip','v',v=>{game.autoSub=v==='1';});
 chipGroup('#qChips .chip','m',v=>{game.qLen=+v*60;try{localStorage.setItem('cs3_qlen',v)}catch(_){}});
-chipGroup('.crowdChips .chip','v',v=>{setCrowd(v==='1');try{localStorage.setItem('cs3_crowd',v)}catch(_){}});
+chipGroup('.crowdChips .chip','v',v=>{setCrowd(v==='1');try{localStorage.setItem('cs3_crowd9',v)}catch(_){}});
 $('startPractice').onclick=()=>start('practice');
 function chipGroup(sel,attr,fn){ document.querySelectorAll(sel).forEach(c=>c.onclick=()=>{ document.querySelectorAll(sel).forEach(x=>x.classList.toggle('sel',x.dataset[attr]===c.dataset[attr])); fn(c.dataset[attr]); }); }
 chipGroup('#diffChips .chip','d',v=>{game.diff=+v;try{localStorage.setItem('cs3_diff',v)}catch(_){}});
 chipGroup('.camChips .chip','c',v=>{game.camMode=v;try{localStorage.setItem('cs3_cam',v)}catch(_){} if(game.ball) snapCamera();});
-chipGroup('.qualChips .chip','q',v=>{setQuality(+v);try{localStorage.setItem('cs3_q',v)}catch(_){}});
+chipGroup('.qualChips .chip','q',v=>{setQuality(+v);try{localStorage.setItem('cs3_q9',v)}catch(_){}});
 try{
   const d=localStorage.getItem('cs3_diff'); if(d!==null){game.diff=+d; document.querySelectorAll('#diffChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.d===d));}
   const c=localStorage.getItem('cs3_cam'); if(c){game.camMode=c; document.querySelectorAll('.camChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.c===c));}
   const ql=localStorage.getItem('cs3_qlen'); if(ql){ game.qLen=+ql*60; document.querySelectorAll('#qChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.m===ql)); }
-  const cr=localStorage.getItem('cs3_crowd'); if(cr!==null){ setCrowd(cr==='1'); document.querySelectorAll('.crowdChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.v===cr)); }
-  const q=localStorage.getItem('cs3_q'); if(q!==null){ setQuality(+q); document.querySelectorAll('.qualChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.q===q)); }
+  // picture quality and crowd have keys of their own since the real people came: a light setting chosen for the old version must not hold the new one down
+  const cr=localStorage.getItem('cs3_crowd9'); if(cr!==null){ setCrowd(cr==='1'); document.querySelectorAll('.crowdChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.v===cr)); }
+  const q=localStorage.getItem('cs3_q9'); if(q!==null){ setQuality(+q); document.querySelectorAll('.qualChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.q===q)); }
 }catch(_){}
 $('pauseBtn').onclick=()=>{game.paused=true;show('pauseMenu',true); $('toBtn').hidden=game.mode!=='game'; if(game.mode==='game') $('toBtn').textContent='叫暂停（剩'+game.timeouts[0]+'次）';};
 $('toBtn').onclick=()=>{ if(callTimeout(0)){ game.paused=false; show('pauseMenu',false); last=performance.now(); } else { $('toBtn').textContent=game.timeouts[0]>0?'持球或死球时才能叫暂停':'暂停已用完'; } };
