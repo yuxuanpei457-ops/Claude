@@ -147,17 +147,28 @@ function motQueryPose(p,m,Q,HLm,g){   // feet as they are on the screen now (aft
 }
 
 // ---------- from the captured movement to this body, on this floor ----------
-const _f=[0,1].map(()=>({hip:new THREE.Vector3(),kn:new THREE.Vector3(),an:new THREE.Vector3(),to:new THREE.Vector3(),pole:new THREE.Vector3(),hn:new THREE.Vector3(),q:new THREE.Quaternion(),qt:new THREE.Quaternion()})), _arm=[0,1].map(()=>({W:new THREE.Vector3(),pole:new THREE.Vector3(),hn:new THREE.Vector3(),q:new THREE.Quaternion(),palm:new THREE.Vector3(),nor:new THREE.Vector3()}));
+const _f=[0,1].map(()=>({hip:new THREE.Vector3(),kn:new THREE.Vector3(),an:new THREE.Vector3(),to:new THREE.Vector3(),pole:new THREE.Vector3(),hn:new THREE.Vector3(),q:new THREE.Quaternion(),qt:new THREE.Quaternion()})), _arm=[0,1].map(()=>({W:new THREE.Vector3(),pole:new THREE.Vector3(),hn:new THREE.Vector3(),rel:new THREE.Quaternion(),palm:new THREE.Vector3(),nor:new THREE.Vector3()}));
 const _ov=Array.from({length:22},()=>new THREE.Quaternion()), _ovh=new THREE.Vector3(), _qL=new THREE.Quaternion(), _qa1=new THREE.Quaternion(), _qa2=new THREE.Quaternion(), _qa3=new THREE.Quaternion(), _qa4=new THREE.Quaternion(), _c1=new THREE.Vector3(), _c2=new THREE.Vector3(), _c3=new THREE.Vector3(), _hipV=new THREE.Vector3(), _bt=new THREE.Vector3();
 const PASS_TAKE={chest:'chest',precise:'chest',bounce:'chest',lob:'over',oop:'over'};
 function motTrunkClear(q,P0,P3,h,add){   // keep a point of the arm outside the trunk: an elliptical tube from the hips to the shoulders. true = it was inside
   const t=(q.y-P0.y)/Math.max(.05*h,P3.y-P0.y); if(t<-.35||t>.95) return false; const u=clamp(t,0,1), cx=P0.x+(P3.x-P0.x)*u, cz=P0.z+(P3.z-P0.z)*u, a=(.092+.018*u)*h+add, b=(.070+.006*u)*h+add, dx=q.x-cx, dz=q.z-cz, e=Math.sqrt((dx/a)**2+(dz/b)**2);
   if(e>=1) return false; const ed=1-smooth((Math.abs(t-.3)-.42)/.23), g=e<.05?1:1+(1/e-1)*ed; q.x=cx+(e<.05?a*ed*Math.sign(q.x||1):dx*g); q.z=cz+dz*g; return true;
 }
+// the hand is kept as a rotation away from the forearm, so that mixing a captured arm with one that reaches never breaks a wrist
+const WR_SW=1.06, WR_TW=1.75;
+function motSoft(a,l){ const b=l*.25; if(a<l-b) return a; const r=l-b+b*(1-Math.exp(-(a-l+b)/b)); return a>2.1?r*(1-.55*smooth((a-2.1)/1)):r; }
+function motWrist(q){   // what a wrist and a forearm can do: 60 degrees of bend, 100 of turn
+  let x=q.x,y=q.y,z=q.z,w=q.w; if(w<0){ x=-x;y=-y;z=-z;w=-w; } const l=Math.hypot(x,w), tx=l<1e-4?0:x/l, tw=l<1e-4?1:w/l, s=_r2.set(x,y,z,w).multiply(_r3.set(-tx,0,0,tw)), a=2*Math.acos(Math.min(1,Math.abs(s.w))), t=2*Math.atan2(tx,tw), a2=motSoft(a,WR_SW), t2=Math.sign(t)*motSoft(Math.abs(t),WR_TW);
+  if(Math.abs(a2-a)<1e-5&&Math.abs(t2-t)<1e-5) return q; const n=Math.hypot(s.x,s.y,s.z)||1, k=Math.sin(a2/2)/n*(s.w<0?-1:1); return q.set(s.x*k,s.y*k,s.z*k,Math.cos(a2/2)).multiply(_r3.set(Math.sin(t2/2),0,0,Math.cos(t2/2)));
+}
+const _mf1=new THREE.Vector3(), _mf2=new THREE.Vector3(), _mf3=new THREE.Vector3(), _mfq=new THREE.Quaternion();
+function motFore(cl,S,E,W,hn0,LL){   // the forearm's own frame: along the bone, turned like the hinge of the elbow
+  _mf1.set(E.x-S.x,E.y-S.y,E.z-S.z); _mf2.set(W.x-E.x,W.y-E.y,W.z-E.z); _mf3.crossVectors(_mf1,_mf2); const l=_mf3.length(), w=smooth(l/LL/.4); if(l>1e-5) _mf3.multiplyScalar(1/l); _mf3.multiplyScalar(w).addScaledVector(hn0,1-w); if(_mf3.lengthSq()<1e-6) _mf3.copy(hn0); aimQ(_mfq,cl+2,_mf2,_mf3); return _mfq;
+}
 function motArm(cl,sd,A,Aq,h,B,pos,Q){   // shoulder is placed: put the wrist where it should be, elbow towards the pole
   const L1=B.len[cl+2]*h, L2=B.len[cl+3]*h, k=ik(pos[cl+1],A.W,L1,L2,A.pole); pos[cl+2].set(k.B.x,k.B.y,k.B.z); pos[cl+3].set(k.C.x,k.C.y,k.C.z);
   const ua=_c1.subVectors(pos[cl+2],pos[cl+1]), fo=_c2.subVectors(pos[cl+3],pos[cl+2]), hn=_c3.crossVectors(ua,fo), s=hn.length()/(L1*L2), w=smooth(s/.4); if(s>1e-5) hn.multiplyScalar(1/hn.length()); hn.multiplyScalar(w).addScaledVector(A.hn,1-w); if(hn.lengthSq()<1e-6) hn.copy(A.hn);
-  aimQ(Q[cl+1],cl+1,ua,hn); aimQ(Q[cl+2],cl+2,fo,hn); Q[cl+3].copy(A.q);
+  aimQ(Q[cl+1],cl+1,ua,hn); aimQ(Q[cl+2],cl+2,fo,hn); Q[cl+3].copy(Q[cl+2]).multiply(motWrist(A.rel));
 }
 function motPalm(A,cl,sd,h,B,pos,Q){ A.nor.set(0,-1,0).applyQuaternion(Q[cl+3]); return A.palm.set(sd*B.hand*.50*h,0,0).applyQuaternion(Q[cl+3]).add(pos[cl+3]).addScaledVector(A.nor,.012*h); }
 function motHigh(p){ const y=p.ry??p.y??0; return p.state==='jump'&&y>0?y*smooth((motAir(p)[0]-.06)/.16):y; }   // how high he is drawn: he leaves the floor when the legs are straight
@@ -217,7 +228,8 @@ function poseHuman(p,dt,tp,P){
   // ---- arms
   const dk=st==='dunk'?motDunk(p,m,h,c,s,px,py,pz,has):game.jb?p.ref?motToss(p,h,c,s,px,py,pz):st==='jump'?motTip(p,m,h,c,s,px,py,pz):null:null; m.dk=dk; const T=motArmsWanted(p,m,tp,P,has,h); m.bL+=(T[0]-m.bL)*ex(T[0]>m.bL?16:9); m.bR+=(T[1]-m.bR)*ex(T[1]>m.bR?16:9);
   for(let i=0;i<2;i++){ const sd=i?-1:1, cl=i?10:6, A=_arm[i], w=Math.max(i?m.bR:m.bL,wp); 
-    fk(cl); fk(cl+1); const E=_c1.copy(off[cl+2]).multiplyScalar(h).applyQuaternion(Q[cl+1]).add(pos[cl+1]); A.W.copy(off[cl+3]).multiplyScalar(h).applyQuaternion(Q[cl+2]).add(E); A.hn.set(0,-sd,0).applyQuaternion(Q[cl+1]); A.q.copy(Q[cl+3]);
+    fk(cl); fk(cl+1); const E=_c1.copy(off[cl+2]).multiplyScalar(h).applyQuaternion(Q[cl+1]).add(pos[cl+1]); A.W.copy(off[cl+3]).multiplyScalar(h).applyQuaternion(Q[cl+2]).add(E); A.hn.set(0,-sd,0).applyQuaternion(Q[cl+1]); A.rel.copy(motFore(cl,pos[cl+1],E,A.W,A.hn,B.len[cl+2]*B.len[cl+3]*h*h)).invert().multiply(Q[cl+3]);
+    { const S0=pos[cl+1], fw=_c2.set(0,0,1).applyQuaternion(Q[3]), u=_c3.subVectors(E,S0), l=u.length(), b=Math.asin(clamp(-u.dot(fw)/l,-1,1)), b2=b>0?motSoft(b,1.12):b; if(b-b2>.004){ _mf3.crossVectors(u,fw); if(_mf3.lengthSq()>1e-8){ _qa1.setFromAxisAngle(_mf3.normalize(),b-b2); E.sub(S0).applyQuaternion(_qa1).add(S0); A.W.sub(S0).applyQuaternion(_qa1).add(S0); A.hn.applyQuaternion(_qa1); } } }   // an upper arm goes no further back than a shoulder lets it
     motTrunkClear(E,pos[0],pos[3],h,.026*h); motTrunkClear(A.W,pos[0],pos[3],h,.020*h); A.pole.copy(pos[cl+1]).add(A.W).multiplyScalar(-.5).add(E); { const l=A.pole.length(); if(l<.02*h) A.pole.set(sd*.4,-.4,-.8); else A.pole.multiplyScalar(1/l); }
     if(dk&&dk.w[i]>.01) motBusy(dk[i],sd,cl,A,dk.w[i],h,B,pos,Q); else if(w>.01){ const X=_X[i]; X.palm=i?P.hR:P.hL; X.pole=i?p.poles.R:p.poles.L; X.ball=tp.ball; X.n=i?p.hand.nR:p.hand.nL; motBusy(X,sd,cl,A,w,h,B,pos,Q); }
     motArm(cl,sd,A,null,h,B,pos,Q); motPalm(A,cl,sd,h,B,pos,Q); }
@@ -228,7 +240,7 @@ function poseHuman(p,dt,tp,P){
     { const d=_c1.subVectors(L.an,pos[th]), l=d.length(), da=.95*(L1+L2), ds=.045*(L1+L2); if(l>da) L.an.copy(pos[th]).addScaledVector(d,(da+ds*(1-Math.exp(-(l-da)/ds)))/l); }   // a knee straightens softly, it never snaps
     const k=ik(pos[th],L.an,L1,L2,L.pole); pos[th+1].set(k.B.x,k.B.y,k.B.z); pos[th+2].set(k.C.x,k.C.y,k.C.z);
     const ua=_c1.subVectors(pos[th+1],pos[th]), fo=_c2.subVectors(pos[th+2],pos[th+1]), hn=_c3.crossVectors(ua,fo), sn=hn.length()/(L1*L2), w=smooth(sn/.3); if(sn>1e-5) hn.multiplyScalar(1/hn.length()); hn.multiplyScalar(w).addScaledVector(L.hn,1-w); if(hn.lengthSq()<1e-6) hn.set(1,0,0);
-    aimQ(Q[th],th,ua,hn); aimQ(Q[th+1],th+1,fo,hn); Q[th+2].copy(L.q); Q[th+3].copy(L.qt); fk(th+3); }
+    aimQ(Q[th],th,ua,hn); aimQ(Q[th+1],th+1,fo,hn); Q[th+2].copy(L.q); Q[th+3].copy(L.qt); { const a=Q[th+1].angleTo(L.q), m2=motSoft(a,1.08); if(a>m2+1e-4){ Q[th+2].copy(Q[th+1]).slerp(L.q,m2/a); Q[th+3].copy(L.q).invert().multiply(L.qt).premultiply(Q[th+2]); } } fk(th+3); }
   const kf=dt>0?ex(14):1; for(let i=0;i<2;i++) humFingers(R,i,fg[i],kf); humSolve(p,R,pos,Q);
 }
 const _ex=new THREE.Vector3(), _en=new THREE.Vector3(), _pp=[new THREE.Vector3(),new THREE.Vector3()], _X=[{},{}], _dk=[0,1].map(()=>({palm:{x:0,y:0,z:0},pole:{x:0,y:0,z:0},n:{x:0,y:0,z:0}})); _dk.w=[0,0];
@@ -254,7 +266,7 @@ function motTip(p,m,h,c,s,px,py,pz){   // the jumpers at the jump ball: one hand
 function motArmsWanted(p,m,tp,P,has,h){   // which arms must reach for something the capture knows nothing about
   const st=p.state; if(p.fall>0||p.hang>0) return [0,0]; if(st==='shoot'||st==='layup'||m.act==='shoot'||m.act==='layup') return [0,0]; if(p.passW||p.passAnim>0) return [0,0];
   if(st==='dunk'||m.act==='load'||st==='jump'&&game.jb&&game.jb.jumpers.includes(p)) return [0,0]; if(st==='steal') return p.stealSide>0?[1,.2]:[.2,1]; if(p.catchT>0&&has) return [1,1]; if(st==='move'&&has) return p.mv.cap&&p.mv.cap.ball?[0,0]:tp.ball&&tp.ball.x>=0?[1,0]:[0,1];
-  if(tp.hm==='catch') return [.9,.9]; if(tp.hm==='up') return p.jumpKind==='block'&&st==='jump'?(tp.hL.y>tp.hR.y?[1,.25]:[.25,1]):[1,1]; if(p.screenSet) return [1,1]; if(tp.hm==='def') return [P.hL.y>1.08*h?1:0,P.hR.y>1.08*h?1:0]; return [0,0];
+  if(tp.hm==='catch') return [.9,.9]; if(tp.hm==='up'&&st==='jump'&&motAir(p)[0]<.1) return [0,0]; if(tp.hm==='up') return p.jumpKind==='block'&&st==='jump'?(tp.hL.y>tp.hR.y?[1,.25]:[.25,1]):[1,1]; if(p.screenSet) return [1,1]; if(tp.hm==='def') return [P.hL.y>1.08*h?1:0,P.hR.y>1.08*h?1:0]; return [0,0];
 }
 function motBusy(X,sd,cl,A,w,h,B,pos,Q){   // reach for a target: hand on the ball, up in a shooter's face, on the rim. X: where the palm goes, elbow direction, the ball it holds or the way the palm looks
   const palm=X.palm, pole=X.pole, L1=B.len[cl+2]*h, L2=B.len[cl+3]*h, SA=pos[cl+1], v=SK.v;
@@ -269,7 +281,8 @@ function motBusy(X,sd,cl,A,w,h,B,pos,Q){   // reach for a target: hand on the ba
       if(cm<PRON_C){ const t=v[11].copy(np).addScaledVector(med,-cm); if(t.lengthSq()<1e-8) t.crossVectors(f,med); t.normalize(); np.copy(med).multiplyScalar(PRON_C).addScaledVector(t,PRON_S); } n.copy(np).multiplyScalar(nl).addScaledVector(f,clamp(nf,-.9,.9)); } }
   aimQ(_qa3,cl+3,d,n); const nn=v[6].copy(n).addScaledVector(d,-n.dot(d)).normalize(), wr=v[7].set(palm.x,palm.y,palm.z).addScaledVector(d,-B.hand*.50*h).addScaledVector(nn,-.012*h), pv=v[8].set(pole.x,pole.y,pole.z).normalize();
   let k=ik(SA,wr,L1,L2,pv); { const Fw=v[12].set(0,0,1).applyQuaternion(Q[3]); let back=((k.B.x-SA.x)*Fw.x+(k.B.y-SA.y)*Fw.y+(k.B.z-SA.z)*Fw.z)/L1; for(let it=0;it<5&&back<-SH_BACK;it++){ pv.normalize().addScaledVector(Fw,(-SH_BACK-back)*2.5+.3); k=ik(SA,wr,L1,L2,pv); back=((k.B.x-SA.x)*Fw.x+(k.B.y-SA.y)*Fw.y+(k.B.z-SA.z)*Fw.z)/L1; } }
-  A.W.lerp(wr,w); A.pole.lerp(pv,w).normalize(); A.q.slerp(_qa3,w); const hn=v[13].set(k.B.x-SA.x,k.B.y-SA.y,k.B.z-SA.z).cross(v[14].set(k.C.x-k.B.x,k.C.y-k.B.y,k.C.z-k.B.z)); if(hn.lengthSq()>1e-8) A.hn.lerp(hn.normalize(),w).normalize();
+  { const a=v[13].subVectors(A.W,SA), b=v[14].subVectors(wr,SA), cs=a.dot(b)/(a.length()*b.length()+1e-6), g=smooth((.2-cs)/.9)*Math.sin(Math.PI*w); A.W.lerp(wr,w); if(g>.01) A.W.addScaledVector(v[12].set(0,0,1).applyQuaternion(Q[3]),.26*h*g); }   // from hanging to overhead a hand travels through the front
+  A.pole.lerp(pv,w).normalize(); const hn=v[13].set(k.B.x-SA.x,k.B.y-SA.y,k.B.z-SA.z).cross(v[14].set(k.C.x-k.B.x,k.C.y-k.B.y,k.C.z-k.B.z)), h1=hn.lengthSq()>1e-8?hn.normalize():hn.copy(A.hn); motWrist(A.rel).slerp(_qa1.copy(motFore(cl,SA,k.B,k.C,h1,L1*L2)).invert().multiply(_qa3),w); A.hn.lerp(h1,w).normalize();
 }
 // ---------- the ball in the hands ----------
 // Dribbling: the ball leaves on the captured push, bounces and comes back to the hand; shooting and passing: held between both palms.
@@ -288,7 +301,7 @@ function motBall(p,m,dt,h,HL,B,pos,Q,c,s,px,py,pz,has){
   // the hands go to the ball, not the ball to the hands: they meet it where it is and take it along
   if(mode>=1&&mode<=3){ o.g=Math.min(1,(o.g||0)+dt*(mode===3?11:16)); const g=smooth(o.g);
     for(let i=0;i<2;i++){ if(mode!==3&&mode!==i+1) continue; const A=_arm[i], cl=i?10:6, sd=i?-1:1; _ex.set(o.x,o.y,o.z); if(mode===3){ const n=_en.copy(Rr.palm0||Rr.palm).sub(L.palm0||L.palm); if(n.lengthSq()>1e-6) n.normalize(); else n.set(-1,0,0); _ex.addScaledVector(n,(i?1:-1)*BALL_R*.985); } else _ex.addScaledVector(A.nor,-BALL_R*.985);
-      _ex.sub(A.palm).multiplyScalar(mode===3?Math.max(g,.0):g); const l=_ex.length(), mx=.45*h; if(l>mx) _ex.multiplyScalar(mx/l); if(l>.002){ A.palm0=_pp[i].copy(A.palm); A.W.copy(pos[cl+3]).add(_ex); motArm(cl,sd,A,null,h,B,pos,Q); motPalm(A,cl,sd,h,B,pos,Q); } fg[i]='ball'; }
+      _ex.sub(A.palm).multiplyScalar(mode===3?Math.max(g,.0):g); const l=_ex.length(), mx=.45*h; if(l>mx) _ex.multiplyScalar(mx/l); if(l>.002){ A.palm0=_pp[i].copy(A.palm); A.W.copy(pos[cl+3]).add(_ex); motArm(cl,sd,A,null,h,B,pos,Q); motPalm(A,cl,sd,h,B,pos,Q); _ex.add(A.palm0).sub(A.palm); if(_ex.lengthSq()<.02*h*h){ A.W.copy(pos[cl+3]).add(_ex); motArm(cl,sd,A,null,h,B,pos,Q); motPalm(A,cl,sd,h,B,pos,Q); } } fg[i]='ball'; }
     L.palm0=Rr.palm0=null; }
   if(mode===0||mode===5){ const dn=o.y<y0-1e-4; if(m.fell&&!dn&&o.y<BALL_R+.12*h&&py<.05&&dt>0) sBounce(.18); m.fell=dn; } else m.fell=false;
   p.vb=p.vb||{}; p.vb.x=o.x; p.vb.y=o.y; p.vb.z=o.z; p.vbT=game.time; return fg;
