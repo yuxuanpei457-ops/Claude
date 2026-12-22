@@ -1185,13 +1185,13 @@ function oopFinish(r){
   else { r.state='layup'; r.jumped=true; r.released=false; r.floater=false; r.euro=null; r.lay=null; r.t=0.5; releaseLayup(r); floatText('空中接力!',r.x,r.h+1.0,r.z,'#ffd34d',20); }
 }
 // ----- steal: lunge, reach for the ball with the near hand, resolve at contact -----
-const STEAL_T=0.15, STEAL_DUR=0.44;
+const STEAL_T=0.15, STEAL_DUR=0.5;
 function attemptSteal(d,h){
   if(d.stealCool>0||d.state!=='idle'||d.y>0.05||d.fall>0||h.inbounder) return; d.stealCool=1.0;
   const dist=Math.hypot(d.x-h.x,d.z-h.z);
   if(dist>1.95){ if(isUser(d)) floatText('太远了',d.x,d.h+0.4,d.z,'#ffffff',13); return; }
   const l=dist||1; d.state='steal'; d.t=0; d.stealOn=h; d.stealDone=false; d.stealRes=null;
-  d.stealV={x:(h.x-d.x)/l*2.8,z:(h.z-d.z)/l*2.8}; drain(d,3); sSwipe();
+  { const v=clamp((dist-0.95)/STEAL_T,0,2.8); d.stealV={x:(h.x-d.x)/l*v,z:(h.z-d.z)/l*v}; } drain(d,3); sSwipe();
 }
 function resolveSteal(d){
   const h=d.stealOn, b=game.ball; d.stealDone=true; d.stealRes='miss';
@@ -2037,7 +2037,7 @@ function localToWorld(p,lx,ly,lz){ const c=Math.cos(p.yaw), s=Math.sin(p.yaw); r
 function isDefStance(p){ const b=game.ball; return game.mode==='game'&&p.team<2&&p.team!==game.off&&p.state==='idle'&&p.biteT<=0&&p.fall<=0&&(b.state==='held'||b.state==='pass')&&Math.hypot(p.vx,p.vz)<4.6; }
 function crouchOf(p){ return crouchBase(p)+(p.landT>0?0.09*p.h*(p.landT/0.22):0); }
 function crouchBase(p){
-  if(p.state==='steal') return 0.13*p.h*Math.sin(Math.min(1,p.t/STEAL_T)*Math.PI*0.5)*(p.t>0.32?1-(p.t-0.32)/0.12:1);
+  if(p.state==='steal') return 0.12*p.h*smooth(p.t/STEAL_T)*(1-smooth((p.t-0.32)/0.18));
   const b=game.ball, has=b.holder===p, sp=Math.hypot(p.vx,p.vz);
   if(p.state==='move') return p.mv.type==='hesi'&&p.mv.t<MOVES.hesi.fakeT?0.0:0.1*p.h;
   if(p.state==='shoot'&&!p.jumped){ const u=clamp(p.t/(p.gather||GATHER),0,1); return 0.11*p.h*Math.sin(Math.min(1,u*1.4)*Math.PI*0.5)*(1-Math.max(0,u-0.7)/0.3*0.6); }
@@ -3531,16 +3531,21 @@ function targetPose(p){
     fL=V(0.16*S,0,lerp(0,0.42*h,k)); fR=V(-0.16*S,0.02,lerp(0,0.38*h,k));
     hL=V(0.32*S,0.04+(1-k)*0.4*h,-0.22*h); hR=V(-0.32*S,0.04+(1-k)*0.4*h,-0.22*h); twist=0; hipTw=0;
   } else if(st==='steal'&&p.stealOn){
-    const bw=game.ball, tgt=bw.holder===p.stealOn||!p.stealPt?bw:p.stealPt, bl=toL(tgt.x-p.x,tgt.z-p.z), side=bl.x>=0?1:-1;
-    const k=smooth(p.t/STEAL_T), back=p.stealRes==='hit'?0:smooth((p.t-0.27)/0.17);
-    const by=clamp((tgt.y??0.8)-p.y,0.25,1.1*h);
-    let rx=lerp(side*0.3*S,bl.x,k), ry=lerp(0.75*h,by+0.04,k), rz=lerp(0.2,bl.z,k);
-    if(p.stealRes==='hit'&&p.t>STEAL_T){ const sw2=smooth((p.t-STEAL_T)/0.2); rx-=side*0.35*sw2; ry-=0.1*sw2; }   // swipe through the ball
-    rx=lerp(rx,side*0.3*S,back); ry=lerp(ry,0.62*h,back); rz=lerp(rz,0.3,back);
-    const reach=V(rx,ry,Math.min(rz,0.62*h)), bal=V(-side*0.36*S,0.72*h-crouch,-0.12);
-    if(side>0){ hL=reach; hR=bal; poleL=V(0.8,-0.4,-0.2); } else { hR=reach; hL=bal; poleR=V(-0.8,-0.4,-0.2); } hm='reach';
-    chest.z+=0.11*h*k*(1-back); chest.x+=side*0.04*h*k; twist=-side*0.38*k*(1-back);
-    const lead=V(side*0.17*S,0,0.4*k*(1-back*0.6)), trail=V(-side*0.22*S,0,-0.14);
+    // a real poke: short jab step with the ball-side foot, hips drop, the near hand whips down through the ball and across,
+    // the other arm swings back for balance; then he gathers himself (a miss leaves him leaning for a moment)
+    const bw=game.ball, tgt=bw.holder===p.stealOn||!p.stealPt?bw:p.stealPt, bl=toL(tgt.x-p.x,tgt.z-p.z);
+    if(p.stealSide===undefined||p.t<0.03) p.stealSide=bl.x>=0?1:-1;
+    const side=p.stealSide, hit=p.stealRes==='hit', t=p.t;
+    const a=clamp(t/STEAL_T,0,1), snap=a*a*(3-2*a)*a, thru=smooth((t-STEAL_T)/0.13), rec=smooth((t-(hit?0.3:0.34))/0.16), step=smooth(t/0.12);
+    const by=clamp((tgt.y??0.8)-p.y,0.25,0.95*h), bz=clamp(bl.z,0.25,0.66*h), bx=clamp(bl.x,-0.5,0.5);
+    const cock=V(side*0.36*S,0.7*h-crouch,0.12), at=V(bx,by+0.05,bz), past=V(bx-side*(hit?0.34:0.26),by-(hit?0.06:0.16),bz-(hit?0.1:0.02)), home=V(side*0.3*S,0.64*h-crouch,0.3);
+    let r=V3L(cock,at,snap); r=V3L(r,past,thru); r=V3L(r,home,rec);
+    const sw=Math.sin(Math.min(1,t/0.3)*Math.PI), bal=V3L(V(-side*0.42*S,(0.66-0.06*sw)*h-crouch,-0.1-0.16*sw),V(-side*0.3*S,0.64*h-crouch,0.28),rec);
+    if(side>0){ hL=r; hR=bal; poleL=V(0.8,-0.4,-0.2); } else { hR=r; hL=bal; poleR=V(-0.8,-0.4,-0.2); } hm='reach';
+    const lean=(snap*(1-0.4*thru)+(hit?0:0.25*thru))*(1-rec);
+    chest.z+=0.12*h*lean; chest.y-=0.035*h*lean; chest.x+=side*0.05*h*lean; pel.z+=0.035*h*lean; pel.y-=0.02*h*lean;
+    twist=-side*(0.42*snap-0.75*thru*(hit?1:0.7))*(1-rec); hipTw=-side*0.12*snap*(1-rec);
+    const lead=V(side*0.2*S,0.05*h*Math.sin(Math.PI*step)*(step<1?1:0),0.3*h*step*(1-0.75*rec)), trail=V(-side*0.24*S,0,-0.1*h*step*(1-rec));
     if(side>0){ fL=lead; fR=trail; } else { fR=lead; fL=trail; }
   } else if(p.flinchT>0&&!ball&&st==='idle'){   // just got stripped
     hL=V(0.16*S,0.86*h,0.3); hR=V(-0.16*S,0.86*h,0.3); chest.z-=0.04*h;
@@ -3746,7 +3751,7 @@ function poseRig(p,dt){
   // a change of action always starts at the soft base stiffness and only then tightens up, so arms never snap to a new pose
   if(p.lastHm!==tp.hm){ p.lastHm=tp.hm; p.hmT=0; } else p.hmT=(p.hmT||0)+Math.max(0,dt);
   const tight=smooth((p.hmT-0.08)/0.35);
-  if(dt>0) for(const k of POSE_KEYS){ let w=POSE_W[k]; if((k==='hL'||k==='hR')&&(tp.hm==='pass'||tp.grip)) w=p.state==='layup'?130:p.passW||tp.grip?90:55; else if((k==='hL'||k==='hR')&&tp.ballHand) w=lerp(w,70,tight); else if(tp.lockFeet&&(k==='fL'||k==='fR')) w=120; else if(tp.fast&&k!=='fL'&&k!=='fR') w=lerp(w,Math.max(w*2.3,42),tight);   /* running: follow the captured bounce and arm swing closely instead of smoothing it away */ sdamp(p.pose[k],p.poseV[k],tp[k],w,dt); }
+  if(dt>0) for(const k of POSE_KEYS){ let w=POSE_W[k]; if((k==='hL'||k==='hR')&&tp.hm==='reach') w=60; else if((k==='hL'||k==='hR')&&(tp.hm==='pass'||tp.grip)) w=p.state==='layup'?130:p.passW||tp.grip?90:55; else if((k==='hL'||k==='hR')&&tp.ballHand) w=lerp(w,70,tight); else if(tp.lockFeet&&(k==='fL'||k==='fR')) w=120; else if(tp.fast&&k!=='fL'&&k!=='fR') w=lerp(w,Math.max(w*2.3,42),tight);   /* running: follow the captured bounce and arm swing closely instead of smoothing it away */ sdamp(p.pose[k],p.poseV[k],tp[k],w,dt); }
   const P=p.pose, h=p.h, S=h/2;
   if(!_q2) _q2=new THREE.Quaternion();
   const proc=p.state==='idle'&&!(p.fall>0)&&(p.y||0)<0.02&&!(p.hang>0);
