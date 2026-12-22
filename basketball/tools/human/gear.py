@@ -52,21 +52,23 @@ def headband(P, pts, colour, press=(), share=92, width=.047, tilt=-.20, flare=.0
     """ring round the forehead that lies on `pts` (the skull); hair and head models in `press` are pressed flat underneath it.
     flare: how much wider than its middle an edge may be (the back of a bare skull bulges below the band)"""
     L = skin.landmarks(P); k = L['k']; c = np.array([0, L['eye'][1]+.064*k, L['eye'][2]-.062*k]); ct, st = np.cos(tilt), np.sin(tilt)
-    ax = np.array([0, ct, st]); fw = np.array([0, -st, ct]); q = pts-c; h = q@ax; m = np.abs(h) < width*.62; q = q[m]; h = h[m]; an = np.arctan2(q[:, 0], q@fw); r = np.hypot(q[:, 0], q@fw); N = 72; rows = np.linspace(-.5, .5, 7); V, nn, uv = [], [], []
+    ax = np.array([0, ct, st]); fw = np.array([0, -st, ct]); bare = flare > .01
+    if bare: x = (pts[P.bt]-c)@ax; b = np.array([(i, j, 6-i-j) for i in range(7) for j in range(7-i)])/6; pts = np.einsum('kj,tjc->tkc', b, pts[P.bt[(np.abs(x) < width).any(1) & (pts[P.bt][:, :, 1] > c[1]-.09).all(1)]]).reshape(-1, 3)          # the skull itself, a point every two millimetres
+    q = pts-c; h = q@ax; m = np.abs(h) < width*.62; q = q[m]; h = h[m]; an = np.arctan2(q[:, 0], q@fw); r = np.hypot(q[:, 0], q@fw); N = 72; rows = np.linspace(-.5, .5, 7); V, nn, uv = [], [], []
     A = np.arange(N)/N*2*np.pi; prof = []
     for j, s in enumerate(rows):
         R = np.zeros(N)
         for i in range(N):
-            d = np.abs((an-A[i]+np.pi) % (2*np.pi)-np.pi); mm = (d < .13) & (np.abs(h-s*width) < .010); R[i] = np.percentile(r[mm], share) if mm.sum() > 2 else np.nan
+            d = np.abs((an-A[i]+np.pi) % (2*np.pi)-np.pi); mm = (d < (.07 if bare else .13)) & (np.abs(h-s*width) < (.0025 if bare else .010)); R[i] = np.percentile(r[mm], 40 if bare and abs(abs((A[i]+np.pi) % (2*np.pi)-np.pi)-np.pi/2) < .55 else share) if mm.sum() > 2 else np.nan
         prof.append(R)
     from scipy.ndimage import median_filter, uniform_filter1d
     prof = np.array(prof)
     for R in prof: bad = np.isnan(R); R[bad] = np.interp(A[bad], A[~bad], R[~bad], period=2*np.pi) if (~bad).any() else .09
     # single strands of hair must not pull the band out: median, even curve, and the two edges stay close to the middle
-    prof = np.stack([uniform_filter1d(median_filter(R, 13, mode='wrap'), 9, mode='wrap') for R in prof]); mid = np.median(prof[1:-1], 0); mid = uniform_filter1d(mid, 7, mode='wrap'); k0 = np.abs(rows)[:, None]*2; prof = np.clip(prof, mid-.012*k0-.001, mid+flare*k0+.001)
+    prof = np.stack([uniform_filter1d(median_filter(R, 13, mode='wrap'), 9, mode='wrap') for R in prof]); mid = np.median(prof[1:-1], 0); mid = uniform_filter1d(mid, 7, mode='wrap'); k0 = np.abs(rows)[:, None]*2; prof = np.clip(prof, mid-(.034 if bare else .012)*k0-.001, mid+flare*k0+.001)
     for _ in range(3): prof[1:-1] = prof[1:-1]*.5+(prof[:-2]+prof[2:])*.25
-    if flare > .01:     # bare skull: nothing of it may stand out of the band
-        top = np.array([[max([0, *r[(np.abs((an-x+np.pi) % (2*np.pi)-np.pi) < .10) & (np.abs(h-y*width) < .007)]]) for x in A] for y in rows]); ear = np.abs(np.abs((A+np.pi) % (2*np.pi)-np.pi)-np.pi/2) < .55; top[:, ear] = 0; prof = np.maximum(prof, top+.0008); prof = np.maximum(prof, uniform_filter1d(prof, 5, axis=1, mode='wrap'))
+    if bare:            # bare skull: nothing of it may stand out of the band
+        top = np.array([[max([0, *r[(np.abs((an-x+np.pi) % (2*np.pi)-np.pi) < .06) & (np.abs(h-y*width) < .0025)]]) for x in A] for y in rows]); ear = np.abs(np.abs((A+np.pi) % (2*np.pi)-np.pi)-np.pi/2) < .55; top[:, ear] = 0; prof = np.maximum(prof, top+.0008); prof = np.maximum(prof, uniform_filter1d(prof, 5, axis=1, mode='wrap'))
     for j, s in enumerate(rows):
         bulge = .0010+.0034*np.sqrt(np.clip(1-(2*s)**2, 0, 1)); R = prof[j]+bulge; A1 = np.r_[A, 2*np.pi]+np.pi; R = np.roll(R, -N//2); R = np.r_[R, R[0]]; d = np.sin(A1)[:, None]*np.array([1, 0, 0])+np.cos(A1)[:, None]*fw       # the seam is at the back
         V.append(c+d*R[:, None]+ax*(s*width)); nn.append(d*np.sqrt(np.clip(1-(1.7*s)**2, .1, 1))+ax*1.7*s); uv.append(np.stack([A1*.1, np.full(N+1, s*width)], 1))
@@ -75,7 +77,7 @@ def headband(P, pts, colour, press=(), share=92, width=.047, tilt=-.20, flare=.0
         for i in range(N): a, b = j*(N+1)+i, j*(N+1)+i+1; t += [(a, b, a+N+1), (b, b+N+1, a+N+1)]
     for p in press:
         q = p.v-c; h = q@ax; x, z = q[:, 0], q@fw; r = np.hypot(x, z); a = np.arctan2(x, z) % (2*np.pi)*N/(2*np.pi); i0 = a.astype(int) % N; f = a-np.floor(a); g = np.clip(h/width+.5, 0, 1)*6; j0 = np.minimum(g.astype(int), 5); e = g-j0
-        R = (prof[j0, i0]*(1-f)+prof[j0, (i0+1) % N]*f)*(1-e)+(prof[j0+1, i0]*(1-f)+prof[j0+1, (i0+1) % N]*f)*e-.0012; on = 1-sm(width*.5-.004, width*.5+(.011 if flare < .01 else .003), np.abs(h)); nr = np.minimum(r, R*on+r*(1-on)); m = nr < r-1e-6
+        R = (prof[j0, i0]*(1-f)+prof[j0, (i0+1) % N]*f)*(1-e)+(prof[j0+1, i0]*(1-f)+prof[j0+1, (i0+1) % N]*f)*e-.0012; on = 1-sm(width*.5+(.002 if bare else -.004), width*.5+.011, np.abs(h)); nr = np.minimum(r, R*on+r*(1-on)); m = nr < r-1e-6
         p.v = p.v.copy(); p.v[m] += (np.array([1, 0, 0])*x[m, None]+fw*z[m, None])*(nr[m]/r[m]-1)[:, None]
     V, nn = np.concatenate(V), np.concatenate(nn); nn /= np.linalg.norm(nn, axis=1)[:, None]; w = np.zeros((len(V), P.bw.shape[1])); w[:, DI['head']] = 1
     return Part('headband', V, nn, np.concatenate(uv), w, np.array(t), col=np.tile(np.r_[rgb(colour), 255], (len(V), 1)))
