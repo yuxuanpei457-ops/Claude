@@ -2,7 +2,7 @@
 // Every character: skin, uniform, shoes and bands, hair, eyes, brows. 66 bones bend the mesh; the game animates 22 joints and
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
-const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',v:'?v=9',loaded:0,total:16.2e6,   // v: raise it with every new build of the files
+const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',v:'?v=9',loaded:0,total:16.8e6,   // v: raise it with every new build of the files
   skins:{},
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
 
