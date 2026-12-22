@@ -250,6 +250,7 @@ table.box th{color:var(--muted);font-weight:600}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="human.js?v=9"></script>
 <script src="motion.js?v=9"></script>
+<script src="crowd.js?v=9"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -2340,9 +2341,8 @@ function updateLabels(){
 
 // ===================== 3D RENDERING =====================
 let renderer=null, scene=null, camera3=null, ballMesh=null, netPosAttr=null, rimMesh=null, boardGroup=null, dirLight=null;
-let clockCanvas=null, clockTex=null, lastClockVal=-1, crowdBodies=null;
-const crowdData=[], ledTex=[], rings=[];
-let crowdMeshes=[];
+let clockCanvas=null, clockTex=null, lastClockVal=-1;
+const ledTex=[], rings=[];
 let _up,_v,_p,_bq,_ax;
 const std=(c,r=0.7,m=0)=>new THREE.MeshStandardMaterial({color:new THREE.Color(c).convertSRGBToLinear(),roughness:r,metalness:m});
 function canvasTex(c){ const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.anisotropy=renderer.capabilities.getMaxAnisotropy(); return t; }
@@ -2376,7 +2376,7 @@ function init3D(){
   for(let i=0;i<3;i++){ const m=new THREE.Mesh(new THREE.RingGeometry(0.42,0.52,40),new THREE.MeshBasicMaterial({color:0xffd34d,transparent:true,opacity:0.9,depthWrite:false})); m.rotation.x=-Math.PI/2; m.position.y=0.012; m.visible=false; simRoot.add(m); rings.push(m); }
   TEAMS.forEach(T=>T.players.forEach(q=>{ if(q.toon){ toonTex(q.toon,TOON[q.toon],q); if(TOON[q.toon].model) loadModelHead(TOON[q.toon].model); } }));   // paint the cartoon faces while the menu is up
 }
-function setCrowd(on){ game.crowdOn=on; crowdMeshes.forEach(m=>m.visible=on); }
+function setCrowd(on){ game.crowdOn=on; crowdShow(on); }
 function setQuality(q){
   game.quality=q; if(!renderer) return;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q?2:1));
@@ -2442,48 +2442,16 @@ function ledCanvas(w,h,text,col){
   return c;
 }
 function buildArena(){
-  const standMat=std('#1b1e27',0.95), stepMat=std('#232733',0.9);
-  const rows=11, people=[];
-  for(const end of [0,1]) for(let r=0;r<rows;r++){
-    const hgt=0.5*(r+1), z=end?31.6+r*0.85:-3.6-r*0.85;
-    const m=new THREE.Mesh(new THREE.BoxGeometry(32,hgt,0.85),r%2?standMat:stepMat); m.position.set(0,hgt/2,z); scene.add(m);
-    for(let x=-15;x<=15;x+=0.6) if(Math.random()>0.08) people.push([x+rand(-0.08,0.08),hgt,z]);
-  }
-  for(const s of [-1,1]) for(let r=0;r<rows;r++){
-    const hgt=0.5*(r+1), x=s*(10.6+r*0.85);
-    const m=new THREE.Mesh(new THREE.BoxGeometry(0.85,hgt,44),r%2?standMat:stepMat); m.position.set(x,hgt/2,14); scene.add(m);
-    for(let z=-7.5;z<=35.5;z+=0.62) if(Math.random()>0.08) people.push([x,hgt,z+rand(-0.08,0.08)]);
-  }
-  const wall=std('#0d0f15',0.95);
-  const w1=new THREE.Mesh(new THREE.BoxGeometry(60,12,1),wall); w1.position.set(0,11,-13.5); scene.add(w1);
-  for(const s of [-1,1]){ const w2=new THREE.Mesh(new THREE.BoxGeometry(1,12,60),wall); w2.position.set(s*20.5,11,12); scene.add(w2); }
+  crowdInit(scene);   // steps, seats and spectators (crowd.js)
+  const wall=std('#0d0f15',0.95), box=(w,h,d,x,y,z,m)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); o.position.set(x,y,z); scene.add(o); return o; };
+  box(64,11,1,0,11.5,-14.6,wall); box(64,11,1,0,11.5,42.6,wall); for(const s of [-1,1]) box(1,11,60,s*21.6,11.5,14,wall);
   const lm=new THREE.MeshBasicMaterial({color:0xfff6e0});
-  for(let i=-2;i<=2;i++) for(let j=0;j<3;j++){ const l=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.12,0.5),lm); l.position.set(i*5,15,j*8-2); scene.add(l); }
-  const cols=['#d9d9d9','#c0392b','#2c3e50','#e67e22','#7f8c8d','#16a085','#d62839','#f1c40f','#34495e','#bdc3c7','#8e44ad','#1f6feb','#ffffff','#d62839'];
-  // a seated spectator: tapered torso and thighs toward the court
-  const part=(geo,sx2,sy2,sz2,x,y,z,rx)=>{ geo.scale(sx2,sy2,sz2); if(rx) geo.rotateX(rx); geo.translate(x,y,z); return geo; };
-  const personGeo=mergeGeos([part(new THREE.CylinderGeometry(0.2,0.175,0.5,7),1,1,0.62,0,0.04,0),part(new THREE.BoxGeometry(0.34,0.13,0.36),1,1,1,0,-0.235,0.16)]);   // kept as light as the old box crowd
-  crowdBodies=new THREE.InstancedMesh(personGeo,std('#ffffff',0.92),people.length);
-  const heads=new THREE.InstancedMesh(new THREE.SphereGeometry(0.105,8,5),std('#ffffff',0.75),people.length);
-  const dummy=new THREE.Object3D(), col=new THREE.Color();
-  people.forEach((q,i)=>{
-    const ry=Math.atan2(-q[0],6-q[2]);
-    dummy.position.set(q[0],q[1]+0.3,q[2]); dummy.rotation.set(0,ry,0); dummy.updateMatrix(); crowdBodies.setMatrixAt(i,dummy.matrix);
-    col.set(cols[(Math.random()*cols.length)|0]); { const hs={h:0,s:0,l:0}; col.getHSL(hs); const dim=0.5+0.16*Math.random()-q[1]*0.018; col.setHSL(hs.h,hs.s*0.62,hs.l*dim); }   // the stands sit in half-light, further rows darker
-    col.convertSRGBToLinear(); crowdBodies.setColorAt(i,col);
-    dummy.position.y=q[1]+0.73; dummy.updateMatrix(); heads.setMatrixAt(i,dummy.matrix);
-    col.setHSL(rand(0.05,0.08),rand(0.3,0.45),rand(0.12,0.42)).convertSRGBToLinear(); heads.setColorAt(i,col);
-    crowdData.push({x:q[0],y:q[1],z:q[2],ph:Math.random()*6.28,ry});
-  });
-  crowdBodies.userData.heads=heads; scene.add(crowdBodies); scene.add(heads);
-  const arms=new THREE.InstancedMesh(new THREE.BoxGeometry(0.5,0.32,0.07),std('#7d5f49',0.8),people.length); const z0=new THREE.Object3D(); z0.scale.set(0.001,0.001,0.001); z0.updateMatrix(); for(let i=0;i<people.length;i++) arms.setMatrixAt(i,z0.matrix); crowdBodies.userData.arms=arms; scene.add(arms); crowdMeshes=[crowdBodies,heads,arms];
+  for(let i=-2;i<=2;i++) for(let j=0;j<3;j++) box(1.6,0.12,0.5,i*5,15,j*8-2,lm);
   const t1=canvasTex(ledCanvas(2048,64,'COURTSIDE 3V3   ·   FIRST TO 21','#ff7a1a')); t1.wrapS=THREE.RepeatWrapping; ledTex.push(t1);
-  const led1=new THREE.Mesh(new THREE.BoxGeometry(18,0.9,0.15),new THREE.MeshBasicMaterial({map:t1})); led1.position.set(0,0.45,-2.75); scene.add(led1);
-  const led1b=led1.clone(); led1b.position.z=30.75; led1b.rotation.y=Math.PI; scene.add(led1b);
-  const w1b=new THREE.Mesh(new THREE.BoxGeometry(60,12,1),std('#0d0f15',0.95)); w1b.position.set(0,11,41.5); scene.add(w1b);
-  const t2=canvasTex(ledCanvas(2048,64,'赤焰 VS 苍狼   ·   COURTSIDE','#36d27a')); t2.wrapS=THREE.RepeatWrapping; ledTex.push(t2);
-  for(const s of [-1,1]){ const led2=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.9,26),new THREE.MeshBasicMaterial({map:t2})); led2.position.set(s*9.6,0.45,12); scene.add(led2); }
-  const table=new THREE.Mesh(new THREE.BoxGeometry(0.8,0.8,6),std('#14161d',0.6)); table.position.set(-8.8,0.4,14); table.castShadow=true; scene.add(table);
+  const m1=new THREE.MeshBasicMaterial({map:t1}); box(18,0.9,0.15,0,0.45,-2.75,m1); box(18,0.9,0.15,0,0.45,30.75,m1).rotation.y=Math.PI;
+  const t2=canvasTex(ledCanvas(2048,64,'赤焰 VS 苍狼   ·   COURTSIDE','#36d27a')); t2.wrapS=THREE.RepeatWrapping; ledTex.push(t2); const m2=new THREE.MeshBasicMaterial({map:t2});
+  box(0.15,0.9,26,9.6,0.45,14,m2); box(0.06,0.42,30,-BOWL.X-BOWL.d+0.43+0.03,0.72,14,m2);   // near side board; ribbon on the front of the far stands
+  const table=box(0.7,0.76,7,-8.95,0.38,14,std('#14161d',0.6)); table.castShadow=true; box(0.05,0.62,7,-8.58,0.40,14,new THREE.MeshBasicMaterial({map:t1}));
 }
 function buildEnvScene(){
   // a small stand-in arena rendered once into a reflection map: bright light rigs overhead, dim warm stands, wood bounce light
@@ -2512,25 +2480,6 @@ function buildExtras(){
   boardLedMat=new THREE.MeshBasicMaterial({color:0xeef3ff});
   const bw=BOARD.x1-BOARD.x0, by=(BOARD.y0+BOARD.y1)/2, bh=BOARD.y1-BOARD.y0;
   for(const H of HOOPM) for(const [w,h2,x,y] of [[bw+0.02,0.022,0,BOARD.y1+0.005],[0.022,bh,BOARD.x0-0.005,by],[0.022,bh,BOARD.x1+0.005,by]]){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h2,0.04),boardLedMat); m.position.set(x,y,BOARD.z-0.015); H.boardGroup.add(m); }
-  // photographers kneeling on the baseline
-  const dark=std('#1b1d24',0.8), camM=std('#0c0c0e',0.4,0.3);
-  for(const [x,end] of [[-6.2,0],[-4.4,0],[4.6,0],[6.4,0],[-5.2,1],[5.6,1]]){
-    const g=new THREE.Group(); g.position.set(x,0,end?29.35:-1.35); g.rotation.y=Math.atan2(-x*0.3,4)+(end?Math.PI:0); scene.add(g);
-    const body=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.62,0.34),dark); body.position.y=0.62; body.rotation.x=0.25; g.add(body);
-    const legs=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.3,0.5),dark); legs.position.set(0,0.15,0.08); g.add(legs);
-    const head=new THREE.Mesh(new THREE.SphereGeometry(0.11,12,10),std(x>0?'#c58f68':'#e0b18a',0.6)); head.position.set(0,1.05,0.1); g.add(head);
-    const cam=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.12,0.14),camM); cam.position.set(0,1.02,0.26); g.add(cam);
-    const lens=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.05,0.28,12),camM); lens.rotation.x=Math.PI/2; lens.position.set(0,1.02,0.46); g.add(lens);
-    g.traverse(o=>{o.castShadow=true;});
-  }
-  // team benches with substitutes in warm-ups on the far sideline
-  for(const [t,z0] of [[0,4.5],[1,18.5]]){
-    const bench=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.45,6),std('#24262e',0.7)); bench.position.set(-10.15,0.22,z0+2.5); scene.add(bench);
-    const wm=std(TEAMS[t].dark,0.8);
-    for(let i=0;i<6;i++){ const z=z0+0.4+i*0.95;
-      const b=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.58,0.32),wm); b.position.set(-10.15,0.75,z); b.castShadow=true; scene.add(b);
-      const hd=new THREE.Mesh(new THREE.SphereGeometry(0.115,12,10),std(['#7a4a2f','#d9a77c','#b9825a','#f0c9a2'][i%4],0.6)); hd.position.set(-10.15,1.16,z); scene.add(hd); }
-  }
 }
 function updateExtras(){
   if(!jumboCanvas) return;
@@ -3943,23 +3892,7 @@ function netCore(bIn,swIn,shake){
   netPosAttr.needsUpdate=true;
   rimMesh.position.y=y; boardGroup.position.y=shake*0.008*Math.sin(game.time*60);
 }
-let crowdTick=0;
-function updateCrowd(dt){
-  const ch=game.cheer; crowdTick+=dt;
-  if(!game.crowdOn) return;
-  if(ch<=0.02&&!crowdBodies.userData.dirty) return;
-  if(crowdTick<1/30) return; crowdTick=0;
-  const heads=crowdBodies.userData.heads, dm=new THREE.Object3D(), t=performance.now()/1000;
-  crowdData.forEach((c,i)=>{
-    const bob=ch>0.02?Math.max(0,Math.sin(t*10+c.ph))*0.18*Math.min(1,ch):0;
-    dm.position.set(c.x,c.y+0.3+bob,c.z); dm.rotation.set(0,c.ry,0); dm.updateMatrix(); crowdBodies.setMatrixAt(i,dm.matrix);
-    dm.position.y=c.y+0.73+bob; dm.updateMatrix(); heads.setMatrixAt(i,dm.matrix);
-    const up=ch>0.6&&Math.sin(c.ph*13)>0.1; dm.position.y=c.y+1.02+bob; dm.scale.setScalar(up?1:0.001); dm.updateMatrix(); crowdBodies.userData.arms.setMatrixAt(i,dm.matrix); dm.scale.setScalar(1);
-  });
-  crowdBodies.userData.arms.instanceMatrix.needsUpdate=true;
-  crowdBodies.instanceMatrix.needsUpdate=true; heads.instanceMatrix.needsUpdate=true;
-  crowdBodies.userData.dirty=ch>0.02;
-}
+function updateCrowd(dt){ crowdUpdate(dt,camera3,ballMesh.position,game.cheer||0,renderer.domElement.height); }
 function updateZone(){
   const u=game.user, b=game.ball;
   for(const m of [zoneFan,zoneEdge,zoneBack]) m.visible=false;
