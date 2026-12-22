@@ -643,14 +643,9 @@ const passPress={t0:0,y0:0,yMin:0,openedNow:false};
   const canPick=canPickPass;
   const hit=(x,y)=>{ let best=-1,bd=36; for(const c of (game.ringPts||[])){ const d=Math.hypot(x-c.x,y-c.y); if(d<bd){bd=d;best=c.i;} } return best; };
   const hl=i=>document.querySelectorAll('#ipRow .ipb').forEach(d=>d.classList.toggle('hl',+d.dataset.i===i));
-  el.addEventListener('pointerdown',e=>{ P.t0=performance.now(); P.y0=e.clientY; P.yMin=e.clientY; P.openedNow=false; wasOpen=game.ipOpen>0; P.armed=!wasOpen; cur=-1; game.passHold=true; });   // the hold itself is timed in the game loop
-  el.addEventListener('pointermove',e=>{ P.yMin=Math.min(P.yMin,e.clientY); if(P.t0&&game.ipOpen>0){ const i=hit(e.clientX,e.clientY); if(i!==cur){ cur=i; hl(cur); } } });
-  const rel=e=>{ game.passHold=false; if(!P.t0) return; const dt=performance.now()-P.t0, up=P.y0-P.yMin, openedNow=P.openedNow; P.t0=0; P.armed=false; hl(-1);
-    if(game.ipOpen>0&&e&&e.type==='pointerup'){ const i=hit(e.clientX,e.clientY); if(i>=0){ input.ipTarget=i; return; } }   // let go on a number
-    if(!openedNow&&dt<260&&up>28){ game.ipOpen=0; input.passRel='lob'; return; }                                           // flick up
-    if(openedNow) return;                                                    // held and let go off the ring: numbers stay up to be tapped
-    if(wasOpen){ game.ipOpen=0; input.passRel='auto'; return; }             // second tap on 传球 = normal pass
-    if(canPick()) game.ipOpen=3; else input.passRel='auto'; };              // first tap: show the numbers
+  // the pass leaves the moment the button is touched (no waiting for the finger to lift, no second tap); the numbers ring is on its own button (点名)
+  el.addEventListener('pointerdown',e=>{ P.t0=0; P.armed=false; game.passHold=false; game.ipOpen=0; input.passRel='auto'; });
+  const rel=e=>{ game.passHold=false; };
   el.addEventListener('pointerup',rel); el.addEventListener('pointercancel',rel);
 })();
 const KEYMAP={KeyJ:'a',Space:'a',KeyK:'b',KeyL:'c',KeyU:'d'};
@@ -1131,10 +1126,10 @@ function doPass(p,t,type){
     b.passTX=undefined; t.state='oop'; t.oop={t0:game.time,T,ax,az,jumped:false}; t.vx*=0.7; t.vz*=0.7;
     if(isUser(p)||t.team===0) floatText('空中接力!',t.x,t.h+0.8,t.z,'#ffd34d',18);
   } else {
-    const sp={chest:12.5+p.a.pass*0.06,precise:14+p.a.pass*0.06,bounce:9.8+p.a.pass*0.045,lob:7.6+p.a.pass*0.025}[type];   // a crisp chest pass travels about 17 m/s
+    const sp={chest:15.5+p.a.pass*0.07,precise:17+p.a.pass*0.07,bounce:12+p.a.pass*0.05,lob:8.8+p.a.pass*0.03}[type];   // a hard chest pass travels about 21 m/s
     const lead=type==='precise'?1.0:0.85, ty=type==='lob'?2.3:1.25;   // a lob comes down to him above a defender's hands
     if(type==='precise'){ err*=0.35; drain(p,1); } else if(type==='lob') err*=1.1; else if(type==='bounce') err*=0.8;
-    const extra=type==='lob'?0.24:0.05;
+    const extra=type==='lob'?0.2:0.03;
     let tt=Math.hypot(t.x-sx,t.z-sz)/sp+extra, tx=t.x+t.vx*tt*lead, tz=t.z+t.vz*tt*lead;
     tt=Math.hypot(tx-sx,tz-sz)/sp+extra; tx=t.x+t.vx*tt*lead; tz=t.z+t.vz*tt*lead;
     if(type==='precise'){ const v=Math.hypot(t.vx,t.vz); if(v>1){ tx+=t.vx/v*0.35; tz+=t.vz/v*0.35; } }   // into his stride
@@ -1148,7 +1143,8 @@ function doPass(p,t,type){
     } else { b.vx=(tx-sx)/tt; b.vz=(tz-sz)/tt; b.vy=(ty-sy+0.5*G*tt*tt)/tt; }
     b.vx+=gauss()*err; b.vz+=gauss()*err;
   }
-  p.passCool=0.9; p.passAnim=0.3; drain(p,0.6); b.assistFrom=p; sPass();
+  { const c=Math.cos(p.yaw), sn=Math.sin(p.yaw), dx=t.x-p.x, dz=t.z-p.z, l=Math.hypot(dx,dz)||1; p.passDir={x:(dx*c-dz*sn)/l,z:(dx*sn+dz*c)/l,y:type==='bounce'?-0.45:type==='lob'||type==='oop'?0.55:0}; }
+  p.passCool=0.6; p.passAnim=0.34; drain(p,0.6); b.assistFrom=p; sPass();
   if(isUser(p)&&type!=='oop') floatText({chest:'胸前传球',precise:'精准传球',bounce:'击地传球',lob:'高吊传球'}[type],p.x,p.h+0.75,p.z,'#c8d2e6',12);
 }
 function oopFinish(r){
@@ -1188,6 +1184,8 @@ function switchUser(){
 }
 function gain(p,how){
   const b=game.ball; const fromShot=b.fromShot;
+  { const c=Math.cos(p.yaw), s=Math.sin(p.yaw), dx=b.x-p.x, dz=b.z-p.z;   // where the ball met his hands, in his own frame
+    p.grab={x:clamp(dx*c-dz*s,-0.6,0.6),y:clamp(b.y-p.y,0.2,1.3*p.h),z:clamp(dx*s+dz*c,-0.2,0.75),t:game.time}; p.catchT=Math.max(p.catchT||0,how==='catch'?0.2:0.3); }
   b.holder=p; b.state='held'; b.passTo=null; b.lastTeam=p.team; p.holdT=0; p.decT=0.35; b.fromShot=false;
   if(game.mode==='practice') return;
   if(how==='catch'){ if(p.team===0) game.user=p; return; }
@@ -1565,7 +1563,7 @@ function userControl(p,dt){
   if(b.holder===p){
     if(mv) doGestureMove(p,mv);
     else if(input.aDown) tryShoot(p,true);
-    else if(input.passRel&&game.size>1){ const t=pickPassTarget(p); if(t) doPass(p,t,input.passRel==='lob'&&oopOK(p,t)?'oop':input.passRel); }
+    else if(input.passRel&&game.size>1){ const t=pickPassTarget(p); if(t) doPass(p,t,(input.passRel==='lob'||(input.passRel==='auto'&&t.a.dunk>=70))&&oopOK(p,t)?'oop':input.passRel); }
     else if(input.ipTarget!=null&&game.size>1){ iconPass(p,input.ipTarget); }
     else if(input.dDown&&game.size>1){ game.ipOpen=game.ipOpen>0?0:5; }   // icon pass: numbers over every teammate, pick one
     else if(input.cDown){ if(game.size>1&&game.mode==='game') callPlay(0,'pnr'); else startMove(p,'stepback',null); }
@@ -2013,6 +2011,11 @@ function crouchBase(p){
   return 0;
 }
 function ballLocal(p){
+  const r=ballLocal0(p), g=p.grab;
+  if(g&&p.state==='idle'){ const k=smooth((game.time-g.t)/0.17); if(k<1) return V(lerp(g.x,r.x,k),lerp(g.y,r.y,k),lerp(g.z,r.z,k)); }
+  return r;
+}
+function ballLocal0(p){
   const h=p.h,S=h/2,b=game.ball,st=p.state;
   if(st==='shoot'&&!p.ftShot){ const M=mcShotPose(p).ball; if(p.t<0.14&&p.shotY0!==undefined){ const k=smooth(p.t/0.14); M.y=lerp(p.shotY0,M.y,k); } return M; }
   if(st==='shoot'){
@@ -2031,7 +2034,6 @@ function ballLocal(p){
     return V(lerp(0,tgt.x,k),lerp(1.18*h+0.06,tgt.y,k),lerp(0.3,tgt.z,k)); }
   if(st==='move'&&p.mv.type==='spin') return V(p.ballSideCur*0.3*S,0.55*h,0.12);
   const crouch=crouchOf(p), sp=Math.hypot(p.vx,p.vz);
-  if(p.catchT>0&&st==='idle') return V(0,0.84*h,0.42);
   const handY=(0.46-0.08*(p.pressure||0))*h-crouch*0.8;
   let x=p.ballSideCur*0.34*S; let z=0.24+Math.min(0.22,sp*0.04);
   let ab=Math.abs(Math.cos(b.dribble));
@@ -2051,6 +2053,7 @@ function ballLocal(p){
     for(const o of game.players){ if(o===p||o.team===p.team) continue; const dx=wx-o.x, dz=wz-o.z, d=Math.hypot(dx,dz), r=0.11*o.h+BALL_R+0.03;
       if(d<r&&d>1e-4&&by<o.y+o.h){ wx+=dx/d*(r-d); wz+=dz/d*(r-d); moved=true; } }
     if(moved){ const dx=wx-p.x, dz=wz-p.z; x=dx*c-dz*sn; z=dx*sn+dz*c; } }
+  if(p.catchT>0&&st==='idle'){ const k=smooth(p.catchT/0.16); return V(lerp(x,0,k),lerp(by,0.74*h,k),lerp(z,0.3,k)); }   // held in two hands for a beat, then put on the floor
   return V(x,by,z);
 }
 function placeHeldBall(p,dt){
@@ -2279,7 +2282,7 @@ function updateLabels(){
   }
   if(key==='o'&&game.ipOpen>0) key='op';
   lastLabelsKey=key;
-  const L={o:['投篮','传球','叫掩护',''],op:['投篮','传球','叫掩护',''],s:['投篮','—','后撤步',''],d:['盖帽','切换','抢断','自动防守'],r:['起跳','切换','抢断','自动防守'],j:['跳球','—','—',''],i:['发球','传球','—',''],k:['要球','传球','—',''],f:['罚球','—','—','']}[key];
+  const L={o:['投篮','传球','叫掩护','点名'],op:['投篮','传球','叫掩护','点名'],s:['投篮','—','后撤步',''],d:['盖帽','切换','抢断','自动防守'],r:['起跳','切换','抢断','自动防守'],j:['跳球','—','—',''],i:['发球','传球','—',''],k:['要球','传球','—',''],f:['罚球','—','—','']}[key];
   ['bA','bB','bC','bD'].forEach((id,i)=>{ const el=document.getElementById(id); if(el.textContent!==L[i]) el.textContent=L[i]; });
   const dEl=document.getElementById('bD'), dv=L[3]?'':'none'; if(dEl.style.display!==dv){ dEl.style.display=dv; if(!L[3]){ input.dHeld=false; dEl.classList.remove('on'); } }
 }
@@ -3411,6 +3414,11 @@ function layupPose(p,pel,chest){
   const R=s<0;   // right-handed finish
   return {pel:P,chest:C,fL:R?fi:fo,fR:R?fo:fi,hL:R?ho:hs,hR:R?hs:ho,poleL:R?poleO:poleS,poleR:R?poleS:poleO,toe,goose,twist:s*0.22*(air?1-fall:ext*0.6),ball:has&&!p.released};
 }
+function passArms(p){   // both hands snap out along the line of the pass, wrists turn over, then the arms relax back
+  const h=p.h, S=h/2, d=p.passDir||{x:0,y:0,z:1}, u=1-clamp(p.passAnim/0.34,0,1), out=u<0.3?smooth(u/0.3):1-0.75*smooth((u-0.3)/0.7), r=(0.14+0.2*out)*h;
+  const fz=Math.max(d.z,-0.2), px=-fz*0.11*S, pz=d.x*0.11*S, cy=(0.74+0.1*d.y*out)*h;   // hands side by side across the throwing line
+  return {hL:V(d.x*r-px,cy,0.1+fz*r-pz),hR:V(d.x*r+px,cy,0.1+fz*r+pz),lx:d.x*0.045*h*out,lz:fz*0.05*h*out};
+}
 function targetPose(p){
   const h=p.h,S=h/2,b=game.ball,has=b.holder===p,st=p.state,T=game.time;
   const c=Math.cos(p.yaw), s=Math.sin(p.yaw);
@@ -3431,7 +3439,7 @@ function targetPose(p){
   const lift=k=>Math.max(0,k)*(0.1+0.09*sprint)*h*run;
   let fL=V(spread+dirx*amp*sw,lift(cw),dirz*amp*sw), fR=V(-spread-dirx*amp*sw,lift(-cw),-dirz*amp*sw);
   const idle=1-run;
-  const breathe=Math.sin(T*2.1+p.idx*1.7)*0.005*h*idle;
+  const breathe=Math.sin(T*2.1+p.idx*1.7)*0.007*h*idle;
   const shift=def?0:Math.sin(T*0.8+p.idx*2.3)*0.014*h*idle;
   const runK=clamp((sp-2.6)/1.6,0,1);
   // running tall: hips ride higher so the stance leg is nearly straight at push-off (no seated, bent-knee shuffle)
@@ -3442,6 +3450,11 @@ function targetPose(p){
   const leanX=0.035*h*run*dirx+clamp(al.x*(0.005+0.004*run)*h,-0.075*h,0.075*h);   // bank into turns like a runner leaning on the curve
   let chest=V(pel.x+leanX,pel.y+0.3*h+breathe,leanF+(has&&st==='idle'?0.03*h*(1-run):0));
   let twist=-0.28*sw*run*(def?0.3:1), hipTw=0.2*sw*run*(def?0.3:1);   // shoulders counter-rotate against the hips
+  let dribK=0, dribS=0;
+  if(has&&(st==='idle'||st==='move')&&!(p.catchT>0)){   // the push of each dribble runs through the whole body: hips sink, the ball-side shoulder drops and turns in
+    const d=Math.cos(2*b.dribble); dribK=(1-d)*0.5; dribS=p.ballSideCur>=0?1:-1; const still=1-0.6*run;
+    pel.y-=0.014*h*dribK*still; chest.y-=0.008*h*dribK*still; chest.x+=dribS*0.016*h*dribK*still; chest.z+=0.012*h*dribK*still; twist+=dribS*0.09*(dribK-0.4)*still; hipTw-=dribS*0.03*(dribK-0.4)*still; }
+  if(def&&!air){ const bn=Math.sin(T*5.2+p.idx*2.1); pel.y+=0.007*h*bn*(1-0.5*run); chest.y+=0.004*h*Math.sin(T*5.2+p.idx*2.1-0.6); chest.z+=0.02*h; }   // bouncing on the balls of the feet
   if(p.biteT>0){ const bl=toL(p.biteV.x,p.biteV.z); chest.x+=bl.x*0.05*h; chest.z+=bl.z*0.05*h; pel.x+=bl.x*0.02*h; }
   if(air&&st!=='move'){ const k=clamp(p.vy*0.3+0.5,0,1); fL=V(0.11*S,(0.08+0.08*(1-k))*h,-0.05*h); fR=V(-0.11*S,(0.12+0.1*(1-k))*h,0.06*h); }
   const LY=st==='layup'&&!(p.fall>0)?layupPose(p,pel,chest):null;
@@ -3498,14 +3511,16 @@ function targetPose(p){
     hL=V(fx*fr-fz*0.13,gy,fz*fr+fx*0.13); hR=V(fx*fr+fz*0.13,gy,fz*fr-fx*0.13); hm='up'; poleL=V(0.6,-0.2,-0.4); poleR=V(-0.6,-0.2,-0.4);
     fL=V(0.12*S,0.05*h,-0.06*h); fR=V(-0.12*S,0.03*h,0.02*h); toePt=0.6; }
   else if(st==='dunk'||st==='layup'||p.hang>0){ hR=V(-0.1*S,1.22*h,0.3); hL=V(0.1*S,1.2*h,0.3); hm='up'; }
-  else if(st==='jump'||st==='oop'){ hL=V(0.15*S,1.22*h,0.12); hR=V(-0.15*S,1.22*h,0.12); hm='up'; }
+  else if(st==='jump'||st==='oop'){ const k=st==='jump'?smooth((p.t||0)/0.2):1, dn=st==='jump'&&p.vy<0?smooth(1-(p.y||0)/0.3)*0.5:0, kk=k*(1-dn), bs=(b.x-p.x)*c-(b.z-p.z)*s>=0?1:-1;
+    const lo=sd=>V(sd*0.3*S,0.52*h,-0.04), hi=(sd,top)=>V(sd*0.15*S,top*h,0.14);   // the hand nearer the ball goes highest
+    hL=V3L(lo(1),hi(1,bs>0?1.25:1.13),kk); hR=V3L(lo(-1),hi(-1,bs>0?1.13:1.25),kk); chest.z+=0.02*h*(1-k); hm='up'; }
   else if(ball){
     const hb=(0.44-0.07*(p.pressure||0))*h-crouch, hand=V(ball.x,Math.max(ball.y+BALL_R*0.9,hb-0.05*h*(1-Math.abs(Math.cos(b.dribble)))),ball.z);
     const side=ball.x>=0?1:-1;
-    const other=V(-side*(0.34+0.06*(p.pressure||0))*S,(0.6+0.1*(p.pressure||0))*h-crouch,0.16+0.08*run+0.2*(p.pressure||0));
+    const other=V(-side*(0.34+0.06*(p.pressure||0))*S,(0.6+0.1*(p.pressure||0)-0.025*dribK)*h-crouch,0.16+0.08*run+0.2*(p.pressure||0)+0.03*h*dribK);
     if(side>0){ hL=hand; hR=other; } else { hR=hand; hL=other; } hm='ball';
     if(p.catchT>0){ hL=V(ball.x+BALL_R*1.05,ball.y,ball.z); hR=V(ball.x-BALL_R*1.05,ball.y,ball.z); }   // secure the picked-off pass with two hands
-    if(p.passAnim>0){ hL=V(0.1*S,0.75*h,0.45); hR=V(-0.1*S,0.75*h,0.45); }
+    if(p.passAnim>0){ const PA=passArms(p); hL=PA.hL; hR=PA.hR; }
   } else if(p.screenSet){ hL=V(-0.04*S,0.58*h,0.16); hR=V(0.04*S,0.62*h,0.17); }
   else if(def||p.handUpT>0){
     const wv=Math.sin(T*4+p.idx)*0.03*h, man=manOf(p), hb=b.holder;
@@ -3529,8 +3544,9 @@ function targetPose(p){
       put(bs,reachTo(bl,0.5*h,0.74*h-crouch+wv),reachTo(ml,0.42*h,0.68*h-crouch-wv));
     }
     hm='def';
-  } else if(p.passAnim>0){ hL=V(0.1*S,0.75*h,0.45); hR=V(-0.1*S,0.75*h,0.45); }
-  else if(b.state==='pass'&&b.passTo===p){ hL=V(0.12*S,0.72*h,0.4); hR=V(-0.12*S,0.72*h,0.4); hm='catch'; }
+  } else if(p.passAnim>0){ const PA=passArms(p); hL=PA.hL; hR=PA.hR; chest.x+=PA.lx; chest.z+=PA.lz; pel.x+=PA.lx*0.3; pel.z+=PA.lz*0.3; hm='pass'; }
+  else if(b.state==='pass'&&b.passTo===p){ const bl=toL(b.x-p.x,b.z-p.z), bd=Math.hypot(bl.x,bl.z), k=smooth((2.6-bd)/1.6), rz=clamp(bl.z,0.15,0.55), rx=clamp(bl.x,-0.45,0.45), ry=clamp(b.y-p.y,0.45*h,1.2*h);
+    const tx=lerp(0,rx,k), ty=lerp(0.72*h,ry,k), tz=lerp(0.36,rz,k); hL=V(tx+0.12*S,ty,tz); hR=V(tx-0.12*S,ty,tz); hm='catch'; }
   else {
     // arm swing opposite the legs: elbows flex to ~90deg when running, the hand comes forward-up toward the midline
     // and goes back past the hip on the backswing, the elbow pointing back and out
@@ -3573,7 +3589,7 @@ function targetPose(p){
   if(hm==='run'){ cL=cR=0.95; nL=V(-1,0,0.1); nR=V(1,0,0.1); }
   else if(hm==='ball'||hm==='shoot'){ if(nearB(hL)){ nL=toB(hL); cL=0.22; } else { nL=V(-0.7,-0.6,0.3); cL=0.45; } if(nearB(hR)){ nR=toB(hR); cR=0.22; } else { nR=V(0.7,-0.6,0.3); cR=0.45; } }
   else if(hm==='follow'){ nR=V(0,-0.3,-1); cR=0.5; nL=V(-1,0,0); cL=0.2; }
-  else if(hm==='def'||hm==='catch'){ nL=V(-0.3,0,1); nR=V(0.3,0,1); cL=cR=0.12; }
+  else if(hm==='def'||hm==='catch'||hm==='pass'){ nL=V(-0.3,0,1); nR=V(0.3,0,1); cL=cR=0.12; }
   else if(hm==='up'){ nL=V(0,0.2,1); nR=V(0,0.2,1); cL=cR=0.18; }
   else if(hm==='reach'){ nL=V(0,-0.4,1); nR=V(0,-0.4,1); cL=cR=0.3; }
   if(hm==='shoot'){ cock=p.jumped?1:clamp(clamp(p.t/(p.gather||GATHER),0,1)*1.6-0.4,0,1); }
