@@ -110,19 +110,25 @@ console.log('verts',V.size,'quads',quads.length,'scale',SC.toFixed(4));
 BONES.forEach((b,i)=>console.log(String(i).padStart(2),b.padEnd(14),rest[i].toArray().map(x=>x.toFixed(3)).join(' '),'   old',OLD.rest.slice(i*3,i*3+3).map(x=>x.toFixed(3)).join(' ')));
 console.log('fingertip x',tip.x.toFixed(3),'old',OLD.tipX,'headTop',headTop.y.toFixed(3));
 // ---- regions and atlas uv (same layout as before: see bodyTex() in the game) ----
-const AW=1024, AH=512;
-const R={shX:rest[7].x*0.93, neckCut:rest[5].y+0.035, waist:rest[0].y+0.03, torsoTop:rest[4].y+0.002, shortsBot:rest[15].y+0.04, legTop:0.56, tipX:tip.x+0.005, armX0:rest[7].x*0.93, ankleCut:0.062};
+const AW=1024, AH=512, NECK_UP=+(process.env.NECK_UP||-0.046);   // level cut at the base of the neck, below the chin: the game adds its own neck column up into the head
+const R={shX:rest[7].x*0.93, neckCut:rest[5].y+NECK_UP, waist:rest[0].y+0.03, torsoTop:rest[4].y+0.002, shortsBot:rest[15].y+0.04, legTop:0.56, tipX:tip.x+0.005, armX0:rest[7].x*0.93, ankleCut:0.062};
 console.log('regions',R);
 const ang=p=>{ let a=Math.atan2(p.x,p.z); let u=(a+Math.PI/2)/(2*Math.PI); if(u<0) u+=1; return u; };   // 0 = player's right side, .25 = front, .5 = left side, .75 = back
 function regionOf(c,bw){ const arm=(bw[7]||0)+(bw[8]||0)+(bw[9]||0)+(bw[11]||0)+(bw[12]||0)+(bw[13]||0);
   if(Math.abs(c.x)>R.shX&&arm>0.35||arm>0.8) return c.x>0?'armL':'armR';
   if(c.y>R.torsoTop) return 'skin';
   if(c.y>R.waist) return 'jersey';
-  if(c.y>R.shortsBot) return 'shorts';
+  if(c.y>R.shortsBot-0.03) return 'shorts';   // the triangles just under the hem use the shorts mapping too (their texels are skin), so the hem is a clean line
   return 'leg'; }
+// shorts: each leg is wrapped on its own (turn 0 = outside of the leg, where the side stripe is; the inside of the thigh is plain
+// cloth), blending into half the body round the hips. Returned as a turn in (-0.5, 0.5]: front positive, back negative.
+function shortsTurn(p,sg){ const leg=1-sm(rest[14].y-0.03,rest[14].y+0.035,p.y), dx=p.x-sg*Math.abs(rest[14].x)*leg, phi=Math.atan2(Math.abs(p.z),sg*dx);
+  return (p.z>=0?1:-1)*0.5*((1-leg)*0.5*Math.min(1,phi/(Math.PI/2))+leg*phi/Math.PI); }
+function shortsU(vs,sg){ const th=vs.map(v=>shortsTurn(v.p,sg)); for(let k=1;k<3;k++){ if(th[k]-th[0]>0.5) th[k]-=1; else if(th[k]-th[0]<-0.5) th[k]+=1; }
+  const add=Math.min(...th)<0?1:0; return th.map(t=>{ const u=0.5*(t+add); return sg<0?u:1-u; }); }   // right leg on atlas columns 0..256(+), left leg mirrored on 512..256
 function uvOf(reg,p,shift){
   if(reg==='jersey'){ const u=ang(p)+shift, v=(p.y-R.waist)/(R.torsoTop-R.waist); return [u*512/AW, 1-(256-v*256)/AH]; }
-  if(reg==='shorts'){ const u=ang(p)+shift, v=(p.y-R.shortsBot)/(R.waist-R.shortsBot); return [u*512/AW, 1-(384-v*128)/AH]; }
+  if(reg==='shorts'){ const v=(p.y-R.shortsBot)/(R.waist-R.shortsBot); return [shift*512/AW, 1-(384-v*128)/AH]; }   // shift = u from shortsU()
   if(reg==='leg'){ const v=p.y/R.legTop; return [580/AW, v]; }
   if(reg==='armL'||reg==='armR'){ const t=Math.min(1,Math.max(0,(Math.abs(p.x)-R.armX0)/(R.tipX-R.armX0))); return [(reg==='armL'?660:740)/AW, 1-(4+t*504)/AH]; }
   return [840/AW, 1-40/AH]; }
@@ -143,11 +149,12 @@ for(const v of V.values()) v.n=new THREE.Vector3();
 const out={pos:[],nor:[],uv:[],si:[],sw:[],idx:[]}, map=new Map(); let cutH=0, cutF=0;
 for(const t of tris){
   const vs=t.map(i=>V.get(i)), c=v3(0,0,0), bw={}; for(const v of vs){ c.addScaledVector(v.p,1/3); for(const b in v.bw) bw[b]=(bw[b]||0)+v.bw[b]/3; }
-  if(c.y>R.neckCut||((bw[5]||0)>0.5&&c.z>rest[5].z+0.03)||(c.y>rest[5].y-0.004&&Math.hypot(c.x,c.z-rest[5].z+0.008)>0.034)){ cutH++; continue; }   // the neck runs up into the game's head; the jaw and chin go
+  if(Math.min(vs[0].p.y,vs[1].p.y,vs[2].p.y)>=R.neckCut){ cutH++; continue; }   // the neck ends in a level ring inside the game's head: triangles crossing the cut are kept and flattened onto it
   if(c.y<R.ankleCut&&((bw[16]||0)+(bw[17]||0)+(bw[20]||0)+(bw[21]||0))>0.3){ cutF++; continue; }
-  const reg=regionOf(c,bw), us=vs.map(v=>ang(v.p)), wrap=(reg==='jersey'||reg==='shorts')&&Math.max(...us)-Math.min(...us)>0.5;
-  t.forEach((i,k)=>{ const sh=wrap&&us[k]<0.5?1:0, key=i+'|'+reg+'|'+sh; let id=map.get(key);
-    if(id===undefined){ id=out.pos.length/3; map.set(key,id); const v=vs[k]; out.pos.push(v.p.x,v.p.y,v.p.z); out.nor.push(v.n.x,v.n.y,v.n.z); out.uv.push(...uvOf(reg,v.p,sh));
+  const reg=regionOf(c,bw), us=vs.map(v=>ang(v.p)), wrap=reg==='jersey'&&Math.max(...us)-Math.min(...us)>0.5;
+  const su=reg==='shorts'?shortsU(vs,c.x>=0?1:-1):null;
+  t.forEach((i,k)=>{ const sh=su?su[k]:wrap&&us[k]<0.5?1:0, key=i+'|'+reg+'|'+(su?Math.round(sh*4096):sh); let id=map.get(key);
+    if(id===undefined){ id=out.pos.length/3; map.set(key,id); const v=vs[k]; out.pos.push(v.p.x,Math.min(v.p.y,R.neckCut),v.p.z); out.nor.push(v.n.x,v.n.y,v.n.z); out.uv.push(...uvOf(reg,v.p,sh));
       const e=Object.entries(v.bw).sort((a,b)=>b[1]-a[1]).slice(0,3); const s=e.reduce((a,x)=>a+x[1],0); while(e.length<3) e.push([0,0]);
       out.si.push(...e.map(x=>+x[0])); out.sw.push(...e.map(x=>x[1]/s)); }
     out.idx.push(id); });
