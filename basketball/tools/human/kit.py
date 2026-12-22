@@ -26,7 +26,8 @@ def make(P, J, L, jx, jt, sx, st):
     k = L['k']; w, hem = L['waist'], L['hem']; parts = []; rep = []
     lw = lambda y: np.interp(y, [0, 1], [0, 1])
     # ---- jersey ----
-    n = cloth.vnormals(jx, jt); wt = smooth_weights(P.skin_transfer(jx), jt, 8); tr = trim_distance(jx, jt, keep=lambda l: l[:, 1].mean() > w+.05*k)
+    n = cloth.vnormals(jx, jt); raw = P.skin_transfer(jx); b = sm(J['upperarm01.L'][1]-.07*k, J['upperarm01.L'][1]+.01*k, jx[:, 1])[:, None]; wt = smooth_weights(raw, jt, 8)*(1-b)+smooth_weights(P.skin_under(jx), jt, 3)*b     # the straps move exactly like the skin under them
+    tr = trim_distance(jx, jt, keep=lambda l: l[:, 1].mean() > w+.05*k)
     sh = J['upperarm01.L']; yA = sh[1]-.236*k; zA = z_mid(jx, yA-.03*k)[0]; zW = z_mid(jx, w+.02*k)[0]; zS = sh[2]-.004; zs = np.interp(jx[:, 1], [w, yA-.03*k, yA+.10*k, sh[1]+.05*k], [zW, zA, zA*.5+zS*.5, zS])
     sway = .30*sm(w+.02*k, w+.13*k, jx[:, 1])*sm(sh[1]-.10*k, sh[1]-.30*k, jx[:, 1])
     for nm, sg in (('jf', 1), ('jb', -1)):
@@ -61,5 +62,5 @@ def covered(P, J, L, jx, jt, sx, st):
     """skin points that never show: under the jersey away from its openings, inside the shorts above mid-thigh"""
     k = L['k']; v = P.bv; hid = np.zeros(len(v), bool); jn = cloth.vnormals(jx, jt); tr = trim_distance(jx, jt, keep=lambda l: l[:, 1].mean() > L['waist']+.05*k)
     d, i = cKDTree(jx).query(v); inside = ((jx[i]-v)*jn[i]).sum(1) > 0; arm = P.bw[:, [DI[a+s] for s in ('.L', '.R') for a in ('upperarm02', 'lowerarm01', 'lowerarm02', 'wrist')]].sum(1)
-    hid |= (d < .09*k) & inside & (tr[i] > .034*k) & (arm < .1) & (v[:, 1] > L['waist']-.02*k)
+    edge = np.where(v[:, 1] > J['upperarm01.L'][1]-.10*k, .017*k, .034*k); hid |= (d < .09*k) & inside & (tr[i] > edge) & (arm < .1) & (v[:, 1] > L['waist']-.02*k)
     leg = (np.abs(v[:, 0]) < .30*k) & (arm < .1); hid |= leg & (v[:, 1] > L['hem']+.150*k) & (v[:, 1] < L['waist']+.05*k); return hid

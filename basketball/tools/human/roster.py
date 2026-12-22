@@ -16,28 +16,28 @@ def add(key, name, h, m, race, skin, hair, face=None, sym=None, body=None, age=.
 LONG = {'measure/measure-lowerarm-length-incr': .35, 'measure/measure-upperarm-length-incr': .2, 'measure/measure-lowerleg-height-incr': .25}
 # ---- 赤焰 ----
 add('curry', '库里', 1.88, (.74, .42, .55, .85), (.35, .6, .05), ('dark', 'light1', .62, '#b67c5f'), ('photo',), head='curry', body={'torso/torso-vshape-incr': .35})
-add('sga', '亚历山大', 2.01, (.76, .40, .70, .85), (.1, .9, 0), ('dark', 'light1', .22, '#7c503b'), ('photo',), head='sga', body={'torso/torso-vshape-incr': .4, **LONG})
+add('sga', '亚历山大', 2.01, (.76, .40, .70, .85), (.1, .9, 0), ('dark', 'light1', .22, '#7e5440'), ('photo',), head='sga', photo=.1, body={'torso/torso-vshape-incr': .4, **LONG})
 add('wemby', '文班亚马', 2.11, (.66, .34, .85, .8), (.3, .7, 0), ('dark', 'light1', .6, '#b88868'), ('photo',), head='wemby', body={'torso/torso-vshape-incr': .25, **{k: v*2 for k, v in LONG.items()}, 'measure/measure-upperleg-height-incr': .3})
-add('gaoxiang', '高翔', 1.98, (.88, .47, .65, .9), (.25, .05, .7), ('light3', 'dark', .12, '#d8a47a'), ('card', 'short01', '#17110d'), brow='eyebrow001', beard=(0, 0, .15),
+add('gaoxiang', '高翔', 1.98, (.88, .47, .65, .9), (.25, .05, .7), ('light3', 'dark', .12, '#d29f83'), ('card', 'short01', '#17110d'), brow='eyebrow001', beard=(0, 0, .15),
     face={'head/head-rectangular': .35, 'chin/chin-width-incr': .25, 'nose/nose-hump-incr': .25, 'nose/nose-scale-vert-incr': .2, 'eyebrows/eyebrows-trans-down': .3}, sym={'eyes/eye-height2-incr': .3, 'cheek/cheek-bones-incr': .35}, body={'torso/torso-vshape-incr': .5})
 add('maxiao', '马骁', 2.06, (.97, .55, .72, .9), (.08, .9, .02), ('dark', 'light1', .30, '#9a6644'), ('twists', .027), brow='eyebrow004', beard=(1, 0, 0),
     face={'head/head-square': .5, 'chin/chin-width-incr': .4, 'nose/nose-width2-incr': .3, 'mouth/mouth-lowerlip-volume-incr': .2, 'neck/neck-scale-horiz-incr': .3}, sym={'cheek/cheek-bones-incr': .3, 'eyes/eye-eyefold-down': .3}, body={'torso/torso-vshape-incr': .6, 'torso/torso-muscle-pectoral-incr': .3, **LONG})
-add('songyu', '宋屿', 1.90, (.80, .44, .55, .9), (.1, 0, .9), ('light3', 'light1', .3, '#e0b08a'), ('card', 'short02', '#17110d'), brow='eyebrow002', beard=(0, 0, 0),
+add('songyu', '宋屿', 1.90, (.80, .44, .55, .9), (.1, 0, .9), ('light3', 'light1', .3, '#dcae93'), ('card', 'short02', '#17110d'), brow='eyebrow002', beard=(0, 0, 0),
     face={'head/head-oval': .5, 'chin/chin-height-decr': .1, 'nose/nose-scale-horiz-decr': .2, 'mouth/mouth-angles-up': .25}, sym={'eyes/eye-scale-incr': .2, 'cheek/cheek-volume-decr': .3}, body={'torso/torso-vshape-incr': .4})
 add('heqing', '贺擎', 2.09, (1.0, .60, .75, .9), (0, 1, 0), ('dark', 'light1', .10, '#8a5536'), ('fur', .0045), brow='eyebrow008', beard=(.0, 1, .5),
     face={'head/head-square': .35, 'forehead/forehead-scale-vert-incr': .25, 'nose/nose-width3-incr': .3, 'chin/chin-jaw-drop-incr': .2, 'neck/neck-scale-horiz-incr': .45, 'neck/neck-scale-depth-incr': .3}, sym={'eyes/eye-bag-incr': .25}, body={'torso/torso-vshape-incr': .55, 'torso/torso-muscle-dorsi-incr': .3, **LONG})
 # ---- 苍狼 ----
-add('hanxiao', '韩啸', 1.91, (.82, .45, .55, .9), (.6, .05, .35), ('light1', 'dark', .12, '#d9a77c'), ('fur', .012, '#2a1c12'), brow='eyebrow001', beard=(0, .0, .55),
+add('hanxiao', '韩啸', 1.91, (.82, .45, .55, .9), (.6, .05, .35), ('light1', 'dark', .12, '#d3a286'), ('fur', .012, '#2a1c12'), brow='eyebrow001', beard=(0, .0, .55),
     face={'head/head-diamond': .4, 'chin/chin-prominent-incr': .25, 'nose/nose-greek-incr': .3, 'mouth/mouth-angles-up': .2}, sym={'cheek/cheek-bones-incr': .3}, body={'torso/torso-vshape-incr': .45})
 add('luyuan', '陆远', 2.03, (.93, .47, .68, .95), (.05, .95, 0), ('dark', 'light1', .22, '#8f5a38'), ('fur', .030), brow='eyebrow011', beard=(1, 0, 0),
     face={'head/head-oval': .5, 'nose/nose-scale-vert-incr': .3, 'nose/nose-width2-decr': .2, 'chin/chin-triangle': .3}, sym={'cheek/cheek-bones-incr': .5, 'cheek/cheek-inner-decr': .3}, body={'torso/torso-vshape-incr': .6, **LONG})
-add('baotie', '包铁', 2.13, (.92, .64, .85, .8), (1, 0, 0), ('light1', 'light3', .2, '#eec3a0'), ('fur', .006, '#4a3020'), brow='eyebrow004', beard=(0, .0, 1),
+add('baotie', '包铁', 2.13, (.92, .64, .85, .8), (1, 0, 0), ('light1', 'light3', .2, '#e6bca5'), ('fur', .006, '#4a3020'), brow='eyebrow004', beard=(0, .0, 1),
     face={'head/head-square': .6, 'chin/chin-width-incr': .5, 'chin/chin-prominent-incr': .3, 'nose/nose-hump-incr': .5, 'nose/nose-scale-depth-incr': .3, 'neck/neck-scale-horiz-incr': .5, 'neck/neck-scale-depth-incr': .3}, sym={'eyes/eye-push2-in': .3}, body={'torso/torso-vshape-incr': .3, **LONG})
-add('chengfeng', '程锋', 1.96, (.86, .46, .62, .9), (.15, .0, .85), ('light3', 'light1', .4, '#e2b68e'), ('card', 'short04', '#1b130e'), brow='eyebrow008', beard=(0, 0, .3),
+add('chengfeng', '程锋', 1.96, (.86, .46, .62, .9), (.15, .0, .85), ('light3', 'light1', .4, '#dbb097'), ('card', 'short04', '#1b130e'), brow='eyebrow008', beard=(0, 0, .3),
     face={'head/head-invertedtriangular': .4, 'nose/nose-point-up': .2, 'chin/chin-height-incr': .2, 'mouth/mouth-scale-horiz-incr': .2}, sym={'eyes/eye-corner2-up': .3, 'cheek/cheek-volume-decr': .3}, body={'torso/torso-vshape-incr': .5})
 add('ouyang', '欧阳岳', 2.08, (.96, .54, .74, .9), (.2, .75, .05), ('dark', 'light1', .42, '#a87250'), ('bald',), brow='eyebrow012', beard=(1, 0, 0),
     face={'head/head-rectangular': .5, 'nose/nose-hump-incr': .2, 'nose/nose-width3-incr': .2, 'neck/neck-scale-horiz-incr': .35, 'forehead/forehead-trans-forward': .2}, sym={'eyes/eye-eyefold-down': .4, 'cheek/cheek-volume-decr': .3}, body={'torso/torso-vshape-incr': .55, **LONG})
-add('jiangbei', '江北', 1.93, (.82, .46, .58, .9), (.3, .1, .6), ('light3', 'dark', .15, '#d4a07a'), ('fur', .010, '#17110c'), brow='eyebrow004', beard=(0, .6, .2),
+add('jiangbei', '江北', 1.93, (.82, .46, .58, .9), (.3, .1, .6), ('light3', 'dark', .15, '#cb9a7e'), ('fur', .010, '#17110c'), brow='eyebrow004', beard=(0, .6, .2),
     face={'head/head-round': .3, 'nose/nose-width2-incr': .2, 'chin/chin-width-incr': .2, 'mouth/mouth-lowerlip-volume-incr': .2}, sym={'eyes/eye-scale-incr': .15}, body={'torso/torso-vshape-incr': .45})
 add('leiming', '雷鸣', 2.10, (.95, .58, .76, .9), (.2, .75, .05), ('dark', 'light1', .46, '#b07a55'), ('fur', .046), brow='eyebrow011', beard=(0, 1, .6),
     face={'head/head-oval': .3, 'nose/nose-flaring-incr': .3, 'mouth/mouth-upperlip-volume-incr': .2, 'neck/neck-scale-horiz-incr': .4, 'chin/chin-height-incr': .2}, sym={'eyes/eye-trans-out': .2}, body={'torso/torso-vshape-incr': .5, **LONG})

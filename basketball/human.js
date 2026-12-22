@@ -50,7 +50,7 @@ const HUM_AO_FRAG=`
 function humPatch(m,key,uni,vPars,vMain,fPars,fMap,opt={}){
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,uni,{uAoGrey:{value:opt.grey?1:0}}); m.userData.shader=s;
-    s.vertexShader='attribute float aAO; varying float vAO;\n'+vPars+'\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vAO=aAO;\n'+vMain);
+    s.vertexShader='attribute float aAO; varying float vAO;\n'+vPars+'\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vAO=aAO;\n'+vMain).replace('#include <project_vertex>','#include <project_vertex>\n'+(opt.place||''));
     let f='varying float vAO; uniform float uAoGrey;\n'+fPars+'\n'+s.fragmentShader.replace('#include <map_fragment>',' float hAO=clamp(vAO,0.,1.);\n'+fMap);
     f=f.replace('#include <aomap_fragment>',HUM_AO_FRAG);
     if(opt.rough) f=f.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+opt.rough);
@@ -66,27 +66,30 @@ function humColor(hex){ return new THREE.Color(hex).convertSRGBToLinear(); }
 function skinMaterial(M){   // M: meta of the character
   const box=HUM.S.meta.headbox, u={tA:hU(humTex(`skin_${M.skin[0]}.jpg`)),tB:hU(humTex(`skin_${M.skin[1]}.jpg`)),uMix:hU(M.skin[2]),uTint:hU(new THREE.Vector3(...M.tint)),tMask:hU(humTex('masks.jpg',{linear:true})),uBeard:hU(new THREE.Vector3(...M.beard)),uScalp:hU(M.scalp),uHair:hU(humColor(M.haircol)),uBox:hU(new THREE.Vector4(box[0],box[1],box[2],box[3])),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uSss:hU(new THREE.Vector3(.34,.16,.10)),uSweat:HUM.sweat||(HUM.sweat=hU(0.25))};
   const m=new THREE.MeshStandardMaterial({roughness:.5,metalness:0,skinning:true,envMapIntensity:.9});
-  return humPatch(m,'skin',u,'varying vec2 hUv;','hUv=uv;',`varying vec2 hUv; uniform sampler2D tA,tB,tMask,tFur; uniform float uMix,uScalp,uSweat; uniform vec3 uTint,uBeard,uHair,uSss; uniform vec4 uBox;`+HUM_BUMP,`
+  return humPatch(m,'skin',u,'attribute float aCut; varying vec2 hUv;','hUv=uv;',`varying vec2 hUv; uniform sampler2D tA,tB,tMask,tFur; uniform float uMix,uScalp,uSweat; uniform vec3 uTint,uBeard,uHair,uSss; uniform vec4 uBox;`+HUM_BUMP,`
     vec3 sa=pow(texture2D(tA,hUv).rgb,vec3(2.2)), sb=pow(texture2D(tB,hUv).rgb,vec3(2.2)); vec3 sk=mix(sa,sb,uMix)*uTint;
     vec2 hb=(vec2(hUv.x,1.-hUv.y)-uBox.xy)/(uBox.zw-uBox.xy); float inH=step(0.,hb.x)*step(hb.x,1.)*step(0.,hb.y)*step(hb.y,1.); vec3 mk=texture2D(tMask,vec2(hb.x,1.-hb.y)).rgb*inH; vec3 mk2=texture2D(tMask,vec2(hb.x,1.-hb.y),2.2).rgb*inH;
     float hr=clamp(max(mk.r*uBeard.x+mk.g*uBeard.y+mk2.r*uBeard.z*.55,mix(mk2.b,mk.b,.6)*uScalp),0.,1.)*.93;
     float pore=texture2D(tFur,hUv*vec2(46.)).b*.6+texture2D(tFur,hUv*vec2(150.)).r*.4; float lum=dot(sk,vec3(.3,.6,.1));
     diffuseColor.rgb=mix(sk*(.90+.20*pore),uHair,hr);`,
-    {light:HUM_SKIN_LIGHT,rough:`float oil=inH*smoothstep(.30,.0,length((hb-vec2(.50,.5))*vec2(1.,1.6))); roughnessFactor=mix(mix(.56,.40,oil)-.10*uSweat,.78,hr)+(pore-.5)*.16;`,
+    {place:'mvPosition.xyz*=1.+aCut*.03/max(.4,-mvPosition.z); gl_Position=projectionMatrix*mvPosition;',light:HUM_SKIN_LIGHT,rough:`float oil=inH*smoothstep(.30,.0,length((hb-vec2(.50,.5))*vec2(1.,1.6))); roughnessFactor=mix(mix(.56,.40,oil)-.10*uSweat,.78,hr)+(pore-.5)*.16;`,
      normal:`{ float fd=smoothstep(2.2,.5,length(vViewPosition)*.25); normal=humBump(normal,-vViewPosition,(pore*.00035+hr*texture2D(tFur,hUv*vec2(60.)).g*.0010)*fd); }`});
 }
 // the uniform: every line on it is drawn from distances on the cloth, so it stays sharp at any zoom; only names and numbers are a picture
 function kitMaterial(p,T){
-  const S=HUM.S.meta, u={tNum:hU(kitNumbers(p,T)),uC:hU(humColor(T.color)),uD:hU(humColor(T.dark)),uT:hU(humColor(T.trim)),uAtlas:hU(new THREE.Vector2(...S.atlas)),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),tWeave:hU(weaveTex()),uSway:hU(new THREE.Vector4(0,0,0,0)),uSss:hU(new THREE.Vector3(.10,.08,.08)),
+  const S=HUM.S.meta, u={tNum:hU(kitNumbers(p,T)),uC:hU(humColor(T.color)),uD:hU(humColor(T.dark)),uT:hU(humColor(T.trim)),uAtlas:hU(new THREE.Vector2(...S.atlas)),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),tWeave:hU(weaveTex()),tFold:hU(foldTex()),uSway:hU(new THREE.Vector4(0,0,0,0)),uSss:hU(new THREE.Vector3(.10,.08,.08)),
     bJF:hU(new THREE.Vector2(...S.box.jf)),bJB:hU(new THREE.Vector2(...S.box.jb)),bSF:hU(new THREE.Vector2(...S.box.sf)),bSB:hU(new THREE.Vector2(...S.box.sb))};
   const m=new THREE.MeshStandardMaterial({roughness:.82,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.8}); m.userData.sway=u.uSway;
-  return humPatch(m,'kit',u,'attribute vec4 aKit; varying vec3 vKit; varying vec2 hUv; uniform vec4 uSway;','hUv=uv; vKit=aKit.xyz;',`varying vec2 hUv; varying vec3 vKit; uniform sampler2D tNum,tWeave,tFur; uniform vec3 uC,uD,uT,uSss; uniform vec2 uAtlas,bJF,bJB,bSF,bSB;
+  return humPatch(m,'kit',u,'attribute vec4 aKit; varying vec3 vKit; varying vec2 hUv; uniform vec4 uSway;','hUv=uv; vKit=aKit.xyz;',`varying vec2 hUv; varying vec3 vKit; uniform sampler2D tNum,tWeave,tFur,tFold; uniform vec3 uC,uD,uT,uSss; uniform vec2 uAtlas,bJF,bJB,bSF,bSB;
     float band(float x,float a,float b){ float w=fwidth(x)*.75+1e-5; return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }`+HUM_BUMP,`
-    vec2 mUv=hUv*uAtlas; bool jersey=mUv.y>bJF.y-.055; bool back=mUv.x>uAtlas.x*.5; float trim=vKit.x*.25, seam=vKit.y*.25; vec2 c=mUv-(jersey?(back?bJB:bJF):(back?bSB:bSF)); vec3 col=jersey?uC:uD; float raise=0.;
+    vec2 mUv=hUv*uAtlas; bool jersey=mUv.y>bJF.y-.055; bool back=mUv.x>uAtlas.x*.5; float trim=vKit.x*.25, seam=vKit.y*.25; vec2 c=mUv-(jersey?(back?bJB:bJF):(back?bSB:bSF)); vec3 col=jersey?uC:uD; float raise=0.,fold=0.;
     if(jersey){ float sp=1.-smoothstep(.040-.0015,.040+.0015,seam); col=mix(col,uD,sp); col=mix(col,uT,band(seam,.040,.047)); col=mix(col,uT,band(trim,-1.,.013)); col=mix(col,uD,band(trim,.0165,.0205)); raise=.0006*(1.-smoothstep(.0125,.0145,trim));
-      vec2 q=vec2(c.x/.44+.5,(c.y-.115)/.44); if(q.x>.004&&q.x<.996&&q.y>.004&&q.y<.996){ vec2 g=vec2((q.x+(back?1.:0.))*.5,q.y); vec4 n=textureGrad(tNum,g,dFdx(c)*vec2(1.136,2.273),dFdy(c)*vec2(1.136,2.273)); col=mix(col,n.rgb,n.a); raise+=.0005*n.a; } }
-    else { float sp=1.-smoothstep(.0485,.0515,seam); col=mix(col,uC,sp); col=mix(col,uT,band(seam,.050,.058)); col=mix(col,uT,band(trim,.012,.022)); float wb=step(.4345,c.y); col=mix(col,uT*.92,wb*band(c.y,.4345,.470)); raise=wb*.0009*(.5+.5*sin(c.x*900.))+.0006*band(trim,-1.,.010); }
-    float se=band(seam,-1.,.0016); col*=1.-.35*se; raise-=.0008*se;
+      vec2 q=vec2(c.x/.44+.5,(c.y-.115)/.44); if(q.x>.004&&q.x<.996&&q.y>.004&&q.y<.996){ vec2 g=vec2((q.x+(back?1.:0.))*.5,q.y); vec4 n=textureGrad(tNum,g,dFdx(c)*vec2(1.136,2.273),dFdy(c)*vec2(1.136,2.273)); float na=clamp((n.a-.5)/max(fwidth(n.a),.04)+.5,0.,1.); na=mix(n.a,na,.7); col=mix(col,n.rgb,na); raise+=.0005*na; }
+      // cloth gathers over the waistband and pulls between chest and armpit
+      float w0=exp(-c.y*c.y*90.), f0=texture2D(tFold,vec2(c.x*1.75+c.y*.22,c.y*.8+.1)).r, f1=texture2D(tFold,vec2((abs(c.x)*.80+c.y*.62)*1.35+(back?.37:0.),(abs(c.x)*.62-c.y*.80)*.55)).r; fold=(f0-.35)*w0*.0052+(f1-.35)*.0030*smoothstep(.02,.16,abs(c.x))*(1.-w0)*smoothstep(.52,.36,c.y); }
+    else { float sp=1.-smoothstep(.0485,.0515,seam); col=mix(col,uC,sp); col=mix(col,uT,band(seam,.050,.058)); col=mix(col,uT,band(trim,.012,.022)); float wb=smoothstep(.4335,.4355,c.y); col=mix(col,uD*.70,wb); raise=wb*.0010*(.5+.5*sin(c.x*900.))+.0006*band(trim,-1.,.010);
+      float f0=texture2D(tFold,vec2(c.x*1.5+.2,c.y*.45)).r, w1=exp(-(c.y-.43)*(c.y-.43)*70.), f1=texture2D(tFold,vec2(c.x*1.05+(c.y-.30)*sign(c.x)*.9+(back?.5:0.),c.y*.5)).r; fold=((f0-.35)*.0050*w1+(f1-.35)*.0042*(1.-w1))*(1.-wb); }
+    float se=band(seam,-1.,.0016); col*=1.-.35*se; raise+=fold-.0008*se; col*=1.+clamp(fold*26.,-.10,.05);
     vec3 wv=texture2D(tWeave,mUv*46.).rgb; float vd=length(vViewPosition), nearF=smoothstep(9.,1.5,vd); col*=mix(1.,.80+.34*wv.r,nearF*(jersey?.85:.55)); diffuseColor.rgb=gl_FrontFacing?col:col*.55;`,
     {grey:true,light:HUM_SKIN_LIGHT,normal:`normal=humBump(normal,-vViewPosition,raise+wv.r*.00045*nearF*(jersey?1.:.6)+(texture2D(tFur,mUv*3.1).b-.5)*.0010);`,rough:'roughnessFactor=jersey?.80:.72;',
      end:`{ float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.); gl_FragColor.rgb+=diffuseColor.rgb*fz*.10*hAO; }`});
@@ -110,7 +113,7 @@ function hairMaterial(M){
       vec3 ft=texture2D(tFur,hUv).rgb; float hh=mix(ft.r,ft.g,step(.5,vFur.z)); float th=vFur.x*.90+(1.-vFur.y)*.85; float ed=hh-th; diffuseColor.a=vFur.w>.5?1.:clamp(ed/max(fwidth(hh),.02)+.5,0.,1.); if(diffuseColor.a<.08) discard;
       diffuseColor.rgb=(uHair+.004)*(.45+1.5*vFur.x*vFur.x)*(.72+.56*ft.b);`,{grey:true,normal:'normal=humBump(normal,-vViewPosition,hh*.0008);'});
 }
-function eyeMaterial(){ if(HUM.eyeM) return HUM.eyeM; const m=new THREE.MeshStandardMaterial({roughness:.06,metalness:0,skinning:true,envMapIntensity:1.5});
+function eyeMaterial(){ if(HUM.eyeM) return HUM.eyeM; const m=new THREE.MeshStandardMaterial({roughness:.16,metalness:0,skinning:true,envMapIntensity:.42});
   return HUM.eyeM=humPatch(m,'eye',{tEye:hU(humTex('eye.jpg'))},'varying vec2 hUv;','hUv=uv;','varying vec2 hUv; uniform sampler2D tEye;','vec3 ey=pow(texture2D(tEye,hUv).rgb,vec3(2.2)); float re=clamp((ey.r-ey.b)*4.,0.,1.); diffuseColor.rgb=mix(ey*vec3(.62,.63,.66),ey*vec3(.42,.52,.62),re)*mix(.35,1.,hAO);',{grey:true}); }
 function faceMaterial(M){ const m=new THREE.MeshStandardMaterial({roughness:.8,metalness:0,skinning:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.3}); m.polygonOffset=true; m.polygonOffsetFactor=-1; m.polygonOffsetUnits=-2;
   return humPatch(m,'face',{tFace:hU(humTex('face.png')),uHair:hU(humColor(M.haircol))},'varying vec2 hUv;','hUv=uv;','varying vec2 hUv; uniform sampler2D tFace; uniform vec3 uHair;','diffuseColor.rgb=uHair*.8+.002; diffuseColor.a=texture2D(tFace,hUv).a*.92;',{grey:true}); }
@@ -128,6 +131,13 @@ function weaveTex(){   // breathable mesh: rows of small holes between knitted r
   if(_weave) return _weave; const n=64, c=document.createElement('canvas'); c.width=c.height=n; const g=c.getContext('2d'), im=g.createImageData(n,n);
   for(let y=0;y<n;y++) for(let x=0;x<n;x++){ let h=1; for(const [cx,cy] of [[0,0],[32,0],[64,0],[16,16],[48,16],[0,32],[32,32],[64,32],[16,48],[48,48],[0,64],[32,64],[64,64]]){ const d=Math.hypot((x-cx)/7.5,(y-cy)/6); h=Math.min(h,Math.max(0,Math.min(1,(d-.35)*1.5))); } h=h*.85+.15*(.5+.5*Math.sin(x*Math.PI/4)); const i=(y*n+x)*4; im.data[i]=im.data[i+1]=im.data[i+2]=h*255; im.data[i+3]=255; }
   g.putImageData(im,0,0); _weave=new THREE.CanvasTexture(c); _weave.wrapS=_weave.wrapT=THREE.RepeatWrapping; _weave.anisotropy=8; return _weave;
+}
+let _fold=null;
+function foldTex(){   // long soft creases, tileable. R: height
+  if(_fold) return _fold; const W=256,H=256,c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), im=g.createImageData(W,H); let seed=11; const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const lat=(nx,ny)=>{ const a=Array.from({length:nx*ny},R); return (u,v)=>{ u=((u%1)+1)%1*nx; v=((v%1)+1)%1*ny; const i=Math.floor(u),j=Math.floor(v),f=u-i,h=v-j,s=f*f*(3-2*f),t=h*h*(3-2*h),q=(x,y)=>a[(y%ny)*nx+x%nx]; return (q(i,j)*(1-s)+q(i+1,j)*s)*(1-t)+(q(i,j+1)*(1-s)+q(i+1,j+1)*s)*t; }; };
+  const a=lat(14,3), b=lat(29,5), w=lat(4,4); for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const u=x/W, v=y/H, k=(w(u,v)-.5)*.14, r=1-Math.abs(a(u+k,v)*2-1), q=1-Math.abs(b(u+k*1.4,v+.3)*2-1), h=Math.pow(r,1.6)*.72+Math.pow(q,1.5)*.28, i=(y*W+x)*4; im.data[i]=im.data[i+1]=im.data[i+2]=h*255; im.data[i+3]=255; }
+  g.putImageData(im,0,0); _fold=new THREE.CanvasTexture(c); _fold.wrapS=_fold.wrapT=THREE.RepeatWrapping; _fold.anisotropy=8; return _fold;
 }
 const _num={};
 function kitNumbers(p,T){   // left half: chest (word mark, number); right half: back (name, number)
@@ -147,7 +157,7 @@ function humGeo(F,n,shared,idx){
   g.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(nn,4),3,0,true)); g.setAttribute('aAO',new THREE.BufferAttribute(ao,1,true));
   g.setAttribute('uv',new THREE.BufferAttribute(S.n(pre+'uv')===2&&S.raw(pre+'uv') instanceof Uint16Array?S.raw(pre+'uv'):S.num(pre+'uv'),2,S.raw(pre+'uv') instanceof Uint16Array));
   g.setAttribute('skinIndex',new THREE.BufferAttribute(S.raw(pre+'si'),4)); g.setAttribute('skinWeight',new THREE.BufferAttribute(S.raw(pre+'sw'),4,true)); g.setIndex(new THREE.BufferAttribute(shared?shared.raw(idx):F.raw(n+'_i'),1));
-  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.55,0),.95); g.boundingBox=new THREE.Box3(new THREE.Vector3(-1,-.4,-1),new THREE.Vector3(1,1.5,1)); return g;
+  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.15,0),1.95); g.boundingBox=new THREE.Box3(new THREE.Vector3(-1.6,-.6,-1.6),new THREE.Vector3(1.6,3.1,1.6)); return g;
 }
 function humBody(F){   // rest skeleton of one character in the form the kinematics use (22 joints, unit height)
   const S=HUM.S.meta, rest66=F.num('rest'), V3=i=>new THREE.Vector3(rest66[i*3],rest66[i*3+1],rest66[i*3+2]), rest=S.crep.map(V3), par=S.cpar, off=[], len=[], NB=22;
@@ -166,7 +176,7 @@ class HumSkeleton{ constructor(){ this.bones=[]; this.boneInverses=[]; this.bone
 
 function humLoadChar(key){
   const C=HUM.ch[key]||(HUM.ch[key]={}); if(C.p) return C.p;
-  return C.p=humGet(key+'.bin').then(F=>{ C.M=F.meta; C.B=humBody(F); C.geo={body:humGeo(F,'body',HUM.S,F.meta.index)};
+  return C.p=humGet(key+'.bin').then(F=>{ C.M=F.meta; C.B=humBody(F); C.geo={body:humGeo(F,'body',HUM.S,F.meta.index)}; { const g=C.geo.body, n=g.attributes.position.count; g.setAttribute('aCut',new THREE.BufferAttribute(F.has('body_c')?F.raw('body_c'):new Uint8Array(n),1,true)); }   // under cloth the skin steps back a little from the eye
     for(const n of ['kit','gear','suit','hair','star','eyes','face']) if(F.has(n+'_p')){ const g=C.geo[n]=humGeo(F,n);
       if(n==='kit') g.setAttribute('aKit',new THREE.BufferAttribute(F.raw('kit_k'),4,true)); if(n==='gear') g.setAttribute('aCol',new THREE.BufferAttribute(F.raw('gear_c'),4,true));
       if(n==='hair'&&F.has('hair_f')) g.setAttribute('aFur',new THREE.BufferAttribute(F.raw('hair_f'),4,true)); if(n==='star'){ const f=F.raw('star_f'), o=new Uint8Array(f.length/4); for(let i=0;i<o.length;i++) o[i]=f[i*4]; g.setAttribute('aFade',new THREE.BufferAttribute(o,1,true)); } }

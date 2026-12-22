@@ -121,6 +121,19 @@ def skin_weights(mh, nv):
         if not l: continue
         a = np.array(l); i = a[:,0].astype(int); np.add.at(W[:, DI[def_of(mh, b)]], i, a[:,1])
     s = W.sum(1); W[s > 0] /= s[s > 0][:, None]
+    # A graphics card bends a point with four bones. Where five or six meet (collar bones, armpits, groin) the helper bones hand
+    # their share over to the bone they follow, gradually, so that no bone has to be cut off
+    def fold(a, to, f):
+        g = W[:, DI[a]]*f; W[:, DI[a]] -= g
+        for b, k in to.items(): W[:, DI[b]] += g*k
+    st = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1)); share = lambda *n: W[:, [DI[i] for i in n]].sum(1); spine = ('spine01', 'spine02', 'spine03', 'spine04', 'spine05')
+    for S in ('.L', '.R'):
+        fold('shoulder01'+S, {'clavicle'+S: .72, 'upperarm01'+S: .28}, 1.0)
+        fold('upperarm02'+S, {'upperarm01'+S: 1}, st(.02, .16, share('clavicle'+S, *spine)))
+        fold('upperleg02'+S, {'upperleg01'+S: 1}, st(.02, .16, share('root', *spine)))
+    body = share('clavicle.L', 'clavicle.R', *spine); fold('neck03', {'neck02': .5, 'head': .5}, st(.01, .10, body)); fold('neck02', {'neck01': 1}, st(.06, .28, body))
+    fold('spine02', {'spine01': 1}, st(.02, .10, share('neck01')))
+    legs = share('upperleg01.L', 'upperleg01.R'); fold('spine04', {'spine05': 1}, st(.02, .15, legs)); fold('spine03', {'spine04': 1}, st(.02, .10, share('spine05')))
     return W
 
 def pose_verts(rig, v, W, Q=None, P=None):

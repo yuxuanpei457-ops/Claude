@@ -36,7 +36,7 @@ def leg_sleeve(P, S, colour):
     fun, L = along(P, 'lowerleg01'+S, 'foot'+S); sd = 1 if S == '.L' else -1; lo, hi = P.J['foot'+S][1]+.06, P.J['lowerleg01'+S][1]+.115*P.H/2
     def f(p): return np.where(p[:, 0]*sd > 0, np.minimum(hi-p[:, 1], p[:, 1]-lo), -1)
     def uv(p): s, a = fun(p); return np.stack([a*.055, s], 1)
-    return shell(P, f, .0020, rgb(colour), 'legsleeve'+S, uv, kind=250)
+    return shell(P, f, .0034, rgb(colour), 'legsleeve'+S, uv, kind=250)
 def arm_band(P, S, a, b, colour, off=.0045, kind=255):
     """from a to b along the arm: 0 shoulder, 1 elbow, 2 wrist"""
     f1, L1 = along(P, 'upperarm01'+S, 'lowerarm01'+S); f2, L2 = along(P, 'lowerarm01'+S, 'wrist'+S); sd = 1 if S == '.L' else -1; E = P.J['lowerarm01'+S]
@@ -48,28 +48,39 @@ def arm_band(P, S, a, b, colour, off=.0045, kind=255):
     def uv(p): l, an = f2(p); return np.stack([an*.04, l], 1)
     return shell(P, f, off, rgb(colour), 'band'+S, uv, kind=kind)
 
-def headband(P, pts, colour, width=.052, tilt=-.20):
-    """ring round the forehead that lies on whatever is there (skin, hair, the star head models)"""
+def headband(P, pts, colour, press=(), share=92, width=.052, tilt=-.20):
+    """ring round the forehead that lies on `pts` (the skull); hair and head models in `press` are pressed flat underneath it"""
     L = skin.landmarks(P); k = L['k']; c = np.array([0, L['eye'][1]+.064*k, L['eye'][2]-.062*k]); ct, st = np.cos(tilt), np.sin(tilt)
     ax = np.array([0, ct, st]); fw = np.array([0, -st, ct]); q = pts-c; h = q@ax; m = np.abs(h) < width*.62; q = q[m]; h = h[m]; an = np.arctan2(q[:, 0], q@fw); r = np.hypot(q[:, 0], q@fw); N = 72; rows = np.linspace(-.5, .5, 7); V, nn, uv = [], [], []
     A = np.arange(N)/N*2*np.pi; prof = []
     for j, s in enumerate(rows):
         R = np.zeros(N)
         for i in range(N):
-            d = np.abs((an-A[i]+np.pi) % (2*np.pi)-np.pi); mm = (d < .13) & (np.abs(h-s*width) < .010); R[i] = np.percentile(r[mm], 92) if mm.sum() > 2 else np.nan
+            d = np.abs((an-A[i]+np.pi) % (2*np.pi)-np.pi); mm = (d < .13) & (np.abs(h-s*width) < .010); R[i] = np.percentile(r[mm], share) if mm.sum() > 2 else np.nan
         prof.append(R)
+    from scipy.ndimage import median_filter, uniform_filter1d
     prof = np.array(prof)
     for R in prof: bad = np.isnan(R); R[bad] = np.interp(A[bad], A[~bad], R[~bad], period=2*np.pi) if (~bad).any() else .09
-    for _ in range(6): prof = prof*.5+(np.roll(prof, 1, 1)+np.roll(prof, -1, 1))*.25
-    prof[1:-1] = prof[1:-1]*.5+(prof[:-2]+prof[2:])*.25
+    # single strands of hair must not pull the band out: median, even curve, and the two edges stay close to the middle
+    prof = np.stack([uniform_filter1d(median_filter(R, 13, mode='wrap'), 9, mode='wrap') for R in prof]); mid = np.median(prof[1:-1], 0); mid = uniform_filter1d(mid, 7, mode='wrap'); k0 = np.abs(rows)[:, None]*2; prof = np.clip(prof, mid-.012*k0-.001, mid+.0035*k0+.001)
+    for _ in range(3): prof[1:-1] = prof[1:-1]*.5+(prof[:-2]+prof[2:])*.25
     for j, s in enumerate(rows):
-        bulge = .0012+.0042*np.sqrt(np.clip(1-(2*s)**2, 0, 1)); R = prof[j]+bulge; d = np.sin(A)[:, None]*np.array([1, 0, 0])+np.cos(A)[:, None]*fw
+        bulge = .0010+.0034*np.sqrt(np.clip(1-(2*s)**2, 0, 1)); R = prof[j]+bulge; d = np.sin(A)[:, None]*np.array([1, 0, 0])+np.cos(A)[:, None]*fw
         V.append(c+d*R[:, None]+ax*(s*width)); nn.append(d*np.sqrt(np.clip(1-(1.7*s)**2, .1, 1))+ax*1.7*s); uv.append(np.stack([A*.1, np.full(N, s*width)], 1))
     t = [];
     for j in range(len(rows)-1):
         for i in range(N): a, b = j*N+i, j*N+(i+1) % N; t += [(a, b, a+N), (b, b+N, a+N)]
+    for p in press:
+        q = p.v-c; h = q@ax; x, z = q[:, 0], q@fw; r = np.hypot(x, z); a = np.arctan2(x, z) % (2*np.pi)*N/(2*np.pi); i0 = a.astype(int) % N; f = a-np.floor(a); g = np.clip(h/width+.5, 0, 1)*6; j0 = np.minimum(g.astype(int), 5); e = g-j0
+        R = (prof[j0, i0]*(1-f)+prof[j0, (i0+1) % N]*f)*(1-e)+(prof[j0+1, i0]*(1-f)+prof[j0+1, (i0+1) % N]*f)*e-.0012; on = 1-sm(width*.5-.001, width*.5+.011, np.abs(h)); nr = np.minimum(r, R*on+r*(1-on)); m = nr < r-1e-6
+        p.v = p.v.copy(); p.v[m] += (np.array([1, 0, 0])*x[m, None]+fw*z[m, None])*(nr[m]/r[m]-1)[:, None]
     V, nn = np.concatenate(V), np.concatenate(nn); nn /= np.linalg.norm(nn, axis=1)[:, None]; w = np.zeros((len(V), P.bw.shape[1])); w[:, DI['head']] = 1
     return Part('headband', V, nn, np.concatenate(uv), w, np.array(t), col=np.tile(np.r_[rgb(colour), 255], (len(V), 1)))
+
+def under(P, q, edge=.012):
+    """skin points that lie under a sleeve or sock, away from its ends"""
+    from garments import trim_distance
+    d, i = cKDTree(q.v).query(P.bv); return (d < .009) & (trim_distance(q.v, q.t)[i] > edge)
 
 def shoes(P, rel, upper, accent, scale=1.05):
     """fitted shoes, a little larger and with a thicker sole than the running shoe they come from"""

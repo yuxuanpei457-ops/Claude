@@ -3,6 +3,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from cloth import *
 
+BAND = 0.0105      # how far the waistband of the shorts stands off the body: the tucked jersey is underneath
 def kit_levels(J, H):
     """heights of the uniform on this body; J: joint name -> bind position"""
     k = H/1.98
@@ -29,7 +30,7 @@ def trim_distance(v, t, keep=lambda loop: True):
     return cKDTree(P).query(v)[0]
 
 def jersey_pattern(bv, bt, J, L, size=0.011):
-    k = L['k']; sh = J['upperarm01.L']; top = sh[1]+0.057*k; xo, xi = sh[0]*0.735, sh[0]*0.455
+    k = L['k']; sh = J['upperarm01.L']; top = sh[1]+0.057*k; xo, xi = sh[0]*0.735, sh[0]*0.435
     bv0 = smooth(bv, bt, 2)
     v = bv0+vnormals(bv0, bt)*0.008
     x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]; zc = sh[2]
@@ -38,10 +39,10 @@ def jersey_pattern(bv, bt, J, L, size=0.011):
     t = np.clip((top-y)/(0.25*k), 0, 1.4); yb = sh[1]-0.236*k
     xb = xo-(0.012+0.012*front)*k*np.sin(np.pi*np.clip(t*0.95, 0, 1)); a, b, kk = xb-x, yb-y, 0.105*k
     q = np.maximum(kk-np.abs(a-b), 0)/kk; f_arm = np.maximum(a, b)+q*q*kk/4
-    yF, yB, yS = J['clavicle.L'][1]-0.060*k, J['neck01'][1]-0.047*k, top+0.035*k
+    yF, yB, yS = J['clavicle.L'][1]-0.018*k, J['neck01'][1]-0.047*k, top+0.035*k
     r = np.clip(x/xi, 0, 3); yc = front*(yF+(yS-yF)*r**2.5)+(1-front)*(yB+(yS-yB)*r**3.2)
     f_col = np.where(x > xi*1.6, 1.0, yc-y)
-    f = np.minimum(np.minimum(f_arm, f_col), y-(L['waist']-0.004*k))
+    f = np.minimum(np.minimum(f_arm, f_col), y-(L['waist']-0.024*k))
     hand = x > sh[0]*1.5; f = np.where(hand & (y < top), -1.0, f); f = np.where(y > J['neck02'][1], -1.0, f)
     v, t2 = clip(v, bt, f); v, t2 = largest(v, t2); v, t2 = remesh(v, t2, size)
     return largest(v, t2)
@@ -60,7 +61,11 @@ def drape_jersey(bv, bt, J, L, sdf, size=0.011, loose=1.07, blouse=1.045, g=1.6,
         y = mid[:, 1]; hor = 1-dr[:, 1]**2; body = sm(J['upperarm01.L'][1]-0.02*k, J['upperarm01.L'][1]-0.16*k, y)
         return 1+(loose-1)*body*hor+(blouse-1)*sm(w+0.24*k, w+0.08*k, y)*(1-hor)
     x = drape(p, t, sdf, lo, scale, eps=0.0055, kc=0.55, kb=0.10, g=g, steps=steps, iters=iters)
-    x = smooth_rims(smooth(x, t, 2, 0.5, fixed=lo, keep=True), t, keep=lambda l: l[:, 1].mean() > w+0.05*k); d = sdf(x); m = d < 0.0045; x[m] += sdf.grad(x[m])*(0.0045-d[m])[:, None]
+    x = smooth_rims(smooth(x, t, 2, 0.5, fixed=lo, keep=True), t, keep=lambda l: l[:, 1].mean() > w+0.05*k); least = 0.0045+0.0025*sm(J['upperarm01.L'][1]-0.06*k, J['upperarm01.L'][1], x[:, 1]); d = sdf(x); m = d < least; x[m] += sdf.grad(x[m])*(least-d)[m][:, None]
+    # the end that is tucked in lies inside the waistband, the cloth that falls back over it lies outside
+    far = np.full(len(x), 1.0); far[lo] = 0; e, _, _ = edges_of(t); el = np.linalg.norm(p[e[:, 0]]-p[e[:, 1]], axis=1)
+    for _ in range(8): np.minimum.at(far, e[:, 0], far[e[:, 1]]+el); np.minimum.at(far, e[:, 1], far[e[:, 0]]+el)
+    d = sdf(x); g0 = sdf.grad(x); tucked = far < 0.027*k; a = tucked & (d > 0.006); x[a] += g0[a]*(0.006-d[a])[:, None]; b = ~tucked & (x[:, 1] < w+0.006*k); lim = BAND+0.0035; b &= d < lim; x[b] += g0[b]*(lim-d[b])[:, None]
     return p, x, t
 
 def shorts_pattern(bv, J, L, size=0.012, room=1.0):
@@ -87,7 +92,7 @@ def shorts_pattern(bv, J, L, size=0.012, room=1.0):
 
 def drape_shorts(bv, J, L, sdf, size=0.012, room=1.0, gather=1.05):
     v, t = shorts_pattern(bv, J, L, size, room); k = L['k']; w, cr = L['waist'], L['crotch']
-    band = v[:, 1] > w-0.036*k; p = v.copy(); d = sdf(p[band]); p[band] += sdf.grad(p[band])*(0.0075-d)[:, None]; pin = band
+    band = v[:, 1] > w-0.036*k; p = v.copy(); d = sdf(p[band]); p[band] += sdf.grad(p[band])*(BAND-d)[:, None]; pin = band
     d = sdf(p); m = d < 0.006; p[m] += sdf.grad(p[m])*(0.006-d[m])[:, None]
     side = np.where(v[:, 1] < cr-0.02*k, np.sign(v[:, 0]), 0)
     def scale(mid, dr):

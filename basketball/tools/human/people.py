@@ -41,7 +41,10 @@ class Person:
         mp = -np.ones(len(self.v), int); mp[m.bodyv] = np.arange(len(m.bodyv)); self.bv, self.bt = self.v[m.bodyv], mp[t]; self.bw = m.W[m.bodyv]
         self.J = {n: self.bind[i] for n, i in DI.items()}
         self._tree = None
-    def __getstate__(self): d = dict(self.__dict__); d.pop('m'); d['rig'] = None; d['tip'], d['faxis'] = self.rig.tip, self.rig.faxis; return d
+    def __getstate__(self):
+        d = dict(self.__dict__); d.pop('m'); d['rig'] = None
+        if self.rig: d['tip'], d['faxis'] = self.rig.tip, self.rig.faxis
+        return d
     def __setstate__(self, d): self.__dict__.update(d); self.m = load(self.root)
     def N(self, p): return (np.asarray(p)-[0, self.y0, 0])*self.s
 
@@ -63,12 +66,26 @@ class Person:
         ok = np.arange(len(self.bv)) if allow is None else np.nonzero(allow)[0]
         d, i = cKDTree(self.bv[ok]).query(p, k=k); g = 1/np.maximum(d, 1e-4)**2; w = (self.bw[ok[i]]*g[:, :, None]).sum(1); return w/w.sum(1)[:, None]
 
+    def skin_under(self, p, k=14):
+        """weights of the exact skin point under each cloth point (continuous from triangle to triangle)"""
+        tr = self.bt; c = self.bv[tr].mean(1); _, i = cKDTree(c).query(p, k=k); A, B, C = [self.bv[tr[i, j]] for j in range(3)]; q, b = closest(p[:, None], A, B, C)
+        d = ((q-p[:, None])**2).sum(2); j = d.argmin(1); e = np.arange(len(p)); return (self.bw[tr[i[e, j]]]*b[e, j][:, :, None]).sum(1)
+
+def closest(p, a, b, c):
+    """closest point of triangles abc to p, and its barycentric weights (all arrays broadcast)"""
+    ab, ac, ap = b-a, c-a, p-a; dot = lambda x, y: (x*y).sum(-1); d1, d2 = dot(ab, ap), dot(ac, ap); bp = p-b; d3, d4 = dot(ab, bp), dot(ac, bp); cp = p-c; d5, d6 = dot(ab, cp), dot(ac, cp)
+    va, vb, vc = d3*d6-d5*d4, d5*d2-d1*d6, d1*d4-d3*d2; den = np.where(np.abs(va+vb+vc) < 1e-18, 1e-18, va+vb+vc); v, w = vb/den, vc/den; e = lambda n, d: np.clip(n/np.where(np.abs(d) < 1e-18, 1e-18, d), 0, 1)
+    o = np.zeros_like(v); W = np.stack([1-v-w, v, w], -1); put = lambda m, x: np.where(m[..., None], np.stack(np.broadcast_arrays(*x), -1), W)
+    t = e(d4-d3, (d4-d3)+(d5-d6)); W = put((va <= 0) & (d4-d3 >= 0) & (d5-d6 >= 0), (o, 1-t, t)); t = e(d2, d2-d6); W = put((vb <= 0) & (d2 >= 0) & (d6 <= 0), (1-t, o, t)); t = e(d1, d1-d3); W = put((vc <= 0) & (d1 >= 0) & (d3 <= 0), (1-t, t, o))
+    W = put((d6 >= 0) & (d5 <= d6), (o, o, o+1)); W = put((d3 >= 0) & (d4 <= d3), (o, o+1, o)); W = put((d1 <= 0) & (d2 <= 0), (o+1, o, o)); return a*W[..., [0]]+b*W[..., [1]]+c*W[..., [2]], W
+
 def smooth_weights(w, t, it=6, lam=0.6):
     w = cloth.smooth(w, t, it, lam); w = np.maximum(w, 0); return w/w.sum(1)[:, None]
 
 def top4(w):
-    """(n,4) bone indices and weights that sum to 1"""
-    i = np.argsort(-w, axis=1)[:, :4]; x = np.take_along_axis(w, i, 1); x[x < 0.004] = 0; x /= x.sum(1)[:, None]; i[x == 0] = 0
+    """(n,4) bone indices and weights that sum to 1. The fifth weight is taken off the four that stay: a bone fades out before it
+    is dropped, so neighbouring points never jump apart"""
+    o = np.argsort(-w, axis=1)[:, :5]; x = np.take_along_axis(w, o, 1); i = o[:, :4].copy(); x = x[:, :4]-x[:, 4:]; x[x < 0.004] = 0; x /= x.sum(1)[:, None]; i[x == 0] = 0
     return i, x
 
 def dump(parts, path, tex):
