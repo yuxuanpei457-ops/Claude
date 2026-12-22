@@ -20,7 +20,7 @@ async function humGet(name){
 function humTex(file,o={}){
   if(HUM.tex[file]) return HUM.tex[file];
   const t=HUM.tex[file]=new THREE.Texture(); t.encoding=o.linear?THREE.LinearEncoding:THREE.sRGBEncoding; if(o.repeat) t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=o.aniso??8; t.flipY=o.flip!==false; if(o.noMip){ t.generateMipmaps=false; t.minFilter=THREE.LinearFilter; }
-  t.ready=new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; res(t); }; im.onerror=()=>rej(new Error(file)); im.src=HUM.base+file; }); t.ready.catch(()=>{}); return t;
+  t.ready=new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; res(t); }; im.onerror=()=>rej(new Error(file)); im.src=(o.base??HUM.base)+file; }); t.ready.catch(()=>{}); return t;
 }
 
 // ---------- the shared look of skin, cloth and hair ----------
@@ -115,7 +115,7 @@ function eyeMaterial(){ if(HUM.eyeM) return HUM.eyeM; const m=new THREE.MeshStan
 function faceMaterial(M){ const m=new THREE.MeshStandardMaterial({roughness:.8,metalness:0,skinning:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.3}); m.polygonOffset=true; m.polygonOffsetFactor=-1; m.polygonOffsetUnits=-2;
   return humPatch(m,'face',{tFace:hU(humTex('face.png')),uHair:hU(humColor(M.haircol))},'varying vec2 hUv;','hUv=uv;','varying vec2 hUv; uniform sampler2D tFace; uniform vec3 uHair;','diffuseColor.rgb=uHair*.8+.002; diffuseColor.a=texture2D(tFace,hUv).a*.92;',{grey:true}); }
 function starMaterial(M){ const u={tHead:hU(null),uTint:hU(new THREE.Vector3(...M.tint.map((t,i)=>t*HUM.S.meta.ref[i]))),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uSss:hU(new THREE.Vector3(.34,.16,.10))};
-  const t=new THREE.Texture(), im=new Image(); t.encoding=THREE.sRGBEncoding; t.anisotropy=8; im.onload=()=>{ t.image=im; t.needsUpdate=true; }; im.src=`assets/heads/${M.star}_head.jpg`; u.tHead.value=t;
+  u.tHead.value=humTex(`${M.star}_head.jpg`,{base:'assets/heads/'});
   const m=new THREE.MeshStandardMaterial({roughness:.5,metalness:0,skinning:true,envMapIntensity:.85});
   return humPatch(m,'star',u,'attribute float aFade; varying float vFade; varying vec2 hUv;','hUv=uv; vFade=aFade;','varying vec2 hUv; varying float vFade; uniform sampler2D tHead,tFur; uniform vec3 uTint,uSss;'+HUM_BUMP,`
     vec3 hd=pow(texture2D(tHead,hUv).rgb,vec3(2.2)); diffuseColor.rgb=mix(uTint,hd,smoothstep(0.,1.,vFade)); float hr=1.-smoothstep(.02,.10,dot(hd,vec3(.3,.6,.1))); float pore=texture2D(tFur,hUv*60.).b*.6+texture2D(tFur,hUv*190.).r*.4;`,
@@ -174,7 +174,8 @@ function humLoadChar(key){
 }
 async function humLoad(onDone){
   try{ HUM.S=await humGet('shared.bin'); const keys=Object.values(HUM.KEY).concat(['ref0','ref1']); await Promise.all(keys.map(humLoadChar));
-    HUM.ready=true; onDone&&onDone(); }
+    for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.card||!M.star) hairMaterial(M); if(M.star) starMaterial(M); } eyeMaterial(); gearMaterial(); suitMaterial(); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
+    await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); await motLoad().catch(e=>{ MOT.failed=true; console.warn('no captured movement',e); }); HUM.ready=true; onDone&&onDone(); }
   catch(e){ HUM.failed=true; console.warn('characters not usable here',e); }
 }
 function humKey(p){ return p.ref?(p.idx?'ref1':'ref0'):HUM.KEY[p.name]; }

@@ -249,6 +249,7 @@ table.box th{color:var(--muted);font-weight:600}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="human.js?v=9"></script>
+<script src="motion.js?v=9"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -1945,16 +1946,18 @@ function updateYaw(p,dt){
   let t=p.yaw;
   if(p.state==='steal'&&p.stealOn) t=Math.atan2(p.stealOn.x-p.x,p.stealOn.z-p.z);
   else if(p.state==='move') t=p.mv.yaw0;
-  else if(p.state==='shoot'||p.state==='layup'||p.state==='dunk') t=toHoop;
-  else if(b.holder===p){ t=toHoop; if(sp>2.5){ const mv=Math.atan2(p.vx,p.vz); if(Math.abs(angDiff(toHoop,mv))>1.4) t=mv; } }
+  else if(p.state==='layup'||p.state==='dunk') t=p.jumped?p.yaw:p.lvF&&p.state==='layup'?Math.atan2(p.lvF.x,p.lvF.z):toHoop;   // no more turning once he has left the floor
+  else if(p.state==='shoot') t=toHoop;
+  else if(b.holder===p){ t=toHoop; if(sp>1.7){ const mv=Math.atan2(p.vx,p.vz), k=smooth((sp-1.7)/1.5); t=toHoop+angDiff(toHoop,mv)*k; } }   // on the move he faces where he runs, standing he squares up to the basket
   else if(game.mode==='practice') t=toHoop;
   else if(b.state==='shot'||b.state==='loose'||(b.state==='pass'&&b.passTo===p)) t=Math.atan2(b.x-p.x,b.z-p.z);
   else if(p.team!==game.off){
     const m=manOf(p); const tgt=m&&Math.hypot(m.x-p.x,m.z-p.z)<4?m:(b.holder||b);
-    t=Math.atan2(tgt.x-p.x,tgt.z-p.z); if(sp>4.5) t=Math.atan2(p.vx,p.vz);
-  } else { t=Math.atan2(b.x-p.x,b.z-p.z); if(sp>3.5) t=Math.atan2(p.vx,p.vz); }
+    t=Math.atan2(tgt.x-p.x,tgt.z-p.z); p.runD=sp>(p.runD?3.7:4.4); if(p.runD) t=Math.atan2(p.vx,p.vz);
+  } else { t=Math.atan2(b.x-p.x,b.z-p.z); if(sp>1.4){ const mv=Math.atan2(p.vx,p.vz); t+=angDiff(t,mv)*smooth((sp-1.4)/1.2); } }
   // spring-driven turning (smooth start and stop, no snapping)
-  const d=angDiff(p.yaw,t), w=15;
+  p.yawT=t;
+  const d=angDiff(p.yaw,t), w=p.state==='idle'?(sp>1?11:9.5):15;   // a body turns, it does not spin on the spot
   p.yawV=clamp((p.yawV||0)+(w*w*d-2*w*(p.yawV||0))*dt,-13,13);
   p.yaw+=p.yawV*dt;
 }
@@ -1986,6 +1989,7 @@ function movePlayer(p,dt){
     if(game.ball.holder===p) maxSp*=0.9;
     if(p.firstStep>0) maxSp*=1.22;
     if(p.screenedT>0) maxSp*=0.35;
+    p.wantSp=maxSp;
     let tvx=0,tvz=0,acc=7.5+p.a.speed*0.05;
     if(p.fall>0) acc=6;
     else if(p.biteT>0){ tvx=p.biteV.x; tvz=p.biteV.z; acc=14; }
@@ -1995,7 +1999,7 @@ function movePlayer(p,dt){
         const fx=Math.sin(p.yaw), fz=Math.cos(p.yaw), dot=p.desire.x*fx+p.desire.z*fz;
         k=dot<-0.3?0.78:dot<0.5?0.9:1; // backpedal / slide slower than running forward
       }
-      tvx=p.desire.x*p.desire.mag*maxSp*k; tvz=p.desire.z*p.desire.mag*maxSp*k;
+      tvx=p.desire.x*p.desire.mag*maxSp*k; tvz=p.desire.z*p.desire.mag*maxSp*k; p.wantSp=maxSp*k;
     }
     else if(p.state==='layup'||p.state==='dunk'){ tvx=p.lv.x; tvz=p.lv.z; acc=16; }
     else if(p.state==='oop'&&p.oop){ const o=p.oop, rem=Math.max(0.12,o.T-0.36-(game.time-o.t0)), dx=o.ax-p.x, dz=o.az-p.z, dd=Math.hypot(dx,dz)||1, v=Math.min(7.5,dd/rem); tvx=dx/dd*v; tvz=dz/dd*v; acc=22; }
@@ -2048,6 +2052,7 @@ function crouchBase(p){
   return 0;
 }
 function ballLocal(p){
+  if(p.vb&&Math.abs(game.time-p.vbT)<0.06) return V(p.vb.x,p.vb.y,p.vb.z);
   const r=ballLocal0(p), g=p.grab;
   if(p.passW){ const w=p.passW, k=smooth(1-w.T/PASS_WIND), q=passRelLocal(p); return V(lerp(r.x,q.x,k),lerp(r.y,q.y,k),lerp(r.z,q.z,k)); }
   if(g&&p.state==='idle'){ const k=smooth((game.time-g.t)/0.2); if(k<1) return V(lerp(g.x,r.x,k),lerp(g.y,r.y,k),lerp(g.z,r.z,k)); }
@@ -3797,6 +3802,12 @@ function poseRig(p,dt){
   const tight=smooth((p.hmT-0.08)/0.35);
   if(dt>0) for(const k of POSE_KEYS){ let w=POSE_W[k]; if((k==='hL'||k==='hR')&&tp.hm==='reach') w=60; else if((k==='hL'||k==='hR')&&(tp.hm==='pass'||tp.grip)) w=p.state==='layup'?130:p.passW||tp.grip?90:55; else if((k==='hL'||k==='hR')&&tp.ballHand) w=lerp(w,70,tight); else if(tp.lockFeet&&(k==='fL'||k==='fR')) w=120; else if(tp.fast&&k!=='fL'&&k!=='fR') w=lerp(w,Math.max(w*2.3,42),tight);   /* running: follow the captured bounce and arm swing closely instead of smoothing it away */ sdamp(p.pose[k],p.poseV[k],tp[k],w,dt); }
   const P=p.pose, h=p.h, S=h/2;
+  if(R.human&&MOT.ready){   // captured movement, see motion.js
+    R.g.position.set(p.rx??p.x,p.ry??p.y,p.rz??p.z); R.g.rotation.y=p.ryaw??p.yaw;
+    if(R.blob){ const y=R.g.position.y, k=1/(1+y*1.6); R.blob.position.y=0.008-y; R.blob.material.opacity=k*(p.fall>0?0.6:1); R.blob.scale.set(R.blobH*(0.42+0.25*y),R.blobH*(0.36+0.25*y)*(p.fall>0?1.8:1),1); }
+    if(!p.poles) p.poles={L:{...tp.poleL},R:{...tp.poleR},g:0}; if(!p.hand) p.hand={nL:{...tp.nL},nR:{...tp.nR},cL:tp.cL,cR:tp.cR};
+    { const kp=dt>0?1-Math.exp(-dt*12):0; for(const [q,t] of [[p.poles.L,tp.poleL],[p.poles.R,tp.poleR],[p.hand.nL,tp.nL],[p.hand.nR,tp.nR]]){ q.x+=(t.x-q.x)*kp; q.y+=(t.y-q.y)*kp; q.z+=(t.z-q.z)*kp; } }
+    poseHuman(p,dt,tp,handsClear(p,P)); return; }
   if(!_q2) _q2=new THREE.Quaternion();
   const proc=p.state==='idle'&&!(p.fall>0)&&(p.y||0)<0.02&&!(p.hang>0);
   p.footW=(p.footW||0)+((proc?1:0)-(p.footW||0))*(dt>0?1-Math.exp(-dt*12):0);
@@ -3965,6 +3976,10 @@ function syncScene(dt){
   for(const r of game.refs||[]) poseRig(r,dt);
   const b=game.ball;
   ballMesh.position.set(b.rx??b.x,b.ry??b.y,b.rz??b.z);
+  { const q=b.holder&&b.holder.vb, bo=MOT.bo||(MOT.bo={x:0,y:0,z:0,h:null}), pm=ballMesh.position;   // held: exactly in the drawn hand; let go: it carries on from there
+    if(q){ const h=b.holder, y=h.ryaw??h.yaw, c=Math.cos(y), sn=Math.sin(y); pm.set((h.rx??h.x)+q.x*c+q.z*sn,(h.ry??h.y)+q.y,(h.rz??h.z)-q.x*sn+q.z*c); bo.x=bo.y=bo.z=0; }
+    else { if(bo.h&&MOT.bw){ bo.x=clamp(MOT.bw.x-pm.x,-0.5,0.5); bo.y=clamp(MOT.bw.y-pm.y,-0.5,0.5); bo.z=clamp(MOT.bw.z-pm.z,-0.5,0.5); } const e=Math.exp(-Math.max(0,dt)*14); bo.x*=e; bo.y*=e; bo.z*=e; pm.x+=bo.x; pm.y+=bo.y; pm.z+=bo.z; }
+    bo.h=b.holder; const w=MOT.bw||(MOT.bw={x:0,y:0,z:0}); w.x=pm.x; w.y=pm.y; w.z=pm.z; }
   let wx=b.wx,wy=b.wy,wz=b.wz;
   if(b.holder){ const h=b.holder; wx=Math.cos(h.yaw)*10; wz=-Math.sin(h.yaw)*10; wy=0; }
   else if(b.y<=BALL_R+0.01){ wx=b.vz/BALL_R; wz=-b.vx/BALL_R; }

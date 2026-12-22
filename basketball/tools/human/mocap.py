@@ -46,7 +46,8 @@ class Clip:
     """fps 30; root (n,3) x, z in units of the T-pose hip height and yaw; hip (n,3) relative to the root; q (n,22,4) xyzw in the root frame"""
     pass
 
-def load(path, fps=30, a=1, b=None, cut=9.0):
+def load(path, fps=30, a=1, b=None, cut=9.0, face=None):
+    """face: a fixed direction (degrees) for the travelling frame instead of the way the body faces"""
     B = read_bvh(path); f0 = 1/B['dt']; b = b or B['n']; R0 = {j: B['R'][j][0] for j in SRC}; T0 = {k: v[0] for k, v in B['T'].items()}; floor = min(T0['LeftToeBase'][1], T0['RightToeBase'][1])
     hipH = (T0['LeftUpLeg'][1]+T0['RightUpLeg'][1])/2-floor
     # the T-pose faces +z with the left arm on +x; if not, turn the whole take
@@ -57,6 +58,7 @@ def load(path, fps=30, a=1, b=None, cut=9.0):
     q = mix(q); q /= np.linalg.norm(q, axis=2)[:, :, None]; P = {k: mix(v) for k, v in P.items()}; c = Clip(); c.name = os.path.basename(path)[:-4]; c.fps = fps; c.n = len(q)
     hip = (P['LeftUpLeg']+P['RightUpLeg'])/2; fwd = np.cross(P['LeftUpLeg']-P['RightUpLeg'], [0, 1, 0]); sh = np.cross(P['LeftArm']-P['RightArm'], [0, 1, 0]); f = fwd/np.linalg.norm(fwd, axis=1)[:, None]*.6+sh/np.linalg.norm(sh, axis=1)[:, None]*.4
     yaw = np.unwrap(np.arctan2(f[:, 0], f[:, 2])); yaw = lowpass(yaw, fps, 2.0) if c.n > 20 else yaw; rx, rz = [lowpass(hip[:, k], fps, 2.5) if c.n > 20 else hip[:, k] for k in (0, 2)]
+    if face is not None: yaw = np.full(c.n, np.radians(face))
     fl = np.percentile(np.minimum(P['LeftToeBase'][:, 1], P['RightToeBase'][:, 1]), 4)-(T0['LeftToeBase'][1]-floor)/hipH; c.root = np.stack([rx, rz, yaw], 1); Y = Rot.from_euler('y', -yaw[:, None]); loc = lambda p: Y.apply(p-np.stack([rx, np.full(c.n, fl), rz], 1))
     c.q = np.stack([(Y*Rot.from_quat(q[:, j])).as_quat() for j in range(22)], 1)
     for j in range(22): c.q[:, j] = qcont(c.q[:, j])

@@ -1,0 +1,139 @@
+"""Motion library: captured basketball (CMU), cut, cleaned, annotated and packed for motion.js.
+
+usage: python motion.py <folder with the CMU bvh files> <out folder>
+
+Every take keeps 30 poses a second: root velocity and turn rate, hip position, 22 joint rotations, which feet are on the
+floor, and for takes with a ball where it is: in a hand, or on its way to the floor and back (worked out from the hand:
+the ball leaves on the push, falls, bounces and meets the hand again on its way up)."""
+import os, sys
+import numpy as np
+from scipy.signal import find_peaks
+from scipy.spatial.transform import Rotation as Rot
+import mocap
+from pack import Pack
+FPS = 30
+QS = 5000        # steps of a rotation component (0.02 degrees)
+# tag: N without the ball, D dribbling, G defending, H holding the ball, others are single actions.
+# (file, first frame, last frame, tag) at 30 frames a second; None = to the end
+TAKES = [
+    # running, jogging, turning, stopping
+    ('09_01', 0, None, 'N'), ('09_04', 0, None, 'N'), ('09_06', 0, None, 'N'), ('09_08', 0, None, 'N'), ('16_35', 0, None, 'N'), ('16_36', 0, None, 'N'), ('16_37', 0, None, 'N'), ('16_39', 0, None, 'N'),
+    ('16_41', 0, None, 'N'), ('16_43', 0, None, 'N'), ('16_45', 0, None, 'N'), ('16_46', 0, None, 'N'), ('16_48', 0, None, 'N'), ('16_49', 0, None, 'N'), ('16_51', 0, None, 'N'), ('16_53', 0, None, 'N'),
+    ('16_55', 0, None, 'N'), ('16_56', 0, None, 'N'), ('16_57', 0, None, 'N'), ('16_08', 0, None, 'N'), ('35_17', 0, None, 'N'), ('35_19', 0, None, 'N'), ('35_20', 0, None, 'N'), ('02_03', 0, None, 'N'),
+    ('102_10', 0, None, 'N'), ('38_03', 0, None, 'N'),
+    # walking and standing
+    ('35_01', 0, None, 'N'), ('02_01', 0, None, 'N'), ('16_11', 0, None, 'N'), ('16_13', 0, None, 'N'), ('16_17', 0, None, 'N'), ('16_19', 0, None, 'N'), ('16_31', 0, None, 'N'), ('16_33', 0, None, 'N'), ('16_34', 0, None, 'N'),
+    ('38_04', 0, 900, 'N'), ('137_28', 60, 860, 'N'), ('82_08', 0, None, 'N'),
+    # with the ball
+    ('06_02', 40, None, 'D'), ('06_03', 20, None, 'D'), ('06_04', 0, None, 'D'), ('06_05', 0, None, 'D'), ('06_06', 0, None, 'D'), ('06_07', 0, None, 'D'), ('06_08', 0, None, 'D'), ('06_09', 0, None, 'D'),
+    ('06_10', 0, None, 'D'), ('06_11', 0, None, 'D'), ('06_12', 0, None, 'D'), ('06_13', 0, None, 'D'), ('86_14', 0, 150, 'D'),
+    ('102_01', 0, None, 'D'), ('102_02', 0, None, 'D'), ('102_03', 0, None, 'D'), ('102_04', 0, None, 'D'), ('102_05', 0, None, 'D'), ('102_06', 0, None, 'D'), ('102_07', 0, None, 'D'), ('102_08', 0, None, 'D'),
+    ('102_11', 0, None, 'D'), ('102_12', 0, None, 'D'), ('102_13', 0, None, 'D'), ('102_14', 0, None, 'D'), ('102_15', 0, None, 'D'), ('102_16', 0, None, 'D'), ('102_17', 0, None, 'D'), ('102_18', 0, None, 'D'),
+    ('102_19', 0, None, 'D'), ('102_20', 80, None, 'D'), ('102_21', 80, None, 'D'), ('102_30', 0, None, 'D'), ('102_31', 0, None, 'D'), ('102_32', 0, None, 'D'), ('102_33', 0, None, 'D'), ('78_09', 0, None, 'D'),
+    # defending
+    ('102_22', 0, None, 'G'), ('102_23', 0, None, 'G'), ('102_24', 0, None, 'G'), ('102_25', 0, None, 'G'), ('102_26', 0, None, 'G'), ('102_27', 0, None, 'G'), ('102_28', 0, None, 'G'),
+    # holding the ball
+    ('102_29', 0, None, 'H'), ('102_20', 0, 90, 'H'), ('102_21', 0, 90, 'H'),
+    # single actions: 'yaw' = the direction of the basket (or of the pass) in the take, in degrees; frames of the take-off, release and landing
+    ('124_05', 56, 126, 'shot', dict(yaw=8, start=82, take=95, rel=101, land=112)), ('06_15', 46, 108, 'pull', dict(yaw=-183, start=62, take=82, rel=87, land=94)), ('124_03', 86, 154, 'set', dict(yaw=3, start=102, rel=126)),
+    ('124_04', 84, 158, 'free', dict(yaw=-19, start=96, rel=135)), ('124_06', 50, 128, 'layup', dict(yaw=2, start=66, take=92, rel=101, land=113)),
+    ('16_03', 22, 82, 'high', dict(yaw=-8, start=30, take=44, land=64)), ('13_39', 24, 80, 'leap', dict(yaw=0, start=27, take=41, land=57)),
+    ('15_12', 496, 540, 'chest', dict(yaw=0, start=506, rel=518)), ('15_12', 630, 676, 'over', dict(yaw=-1, start=640, rel=653)), ('15_12', 802, 850, 'base', dict(yaw=0, start=810, rel=823)),
+]
+
+def palm(c, s):
+    a, b = c.P[s+'Hand'], c.P[s+'FingerBase']; return a+(b-a)*1.1
+def palm_down(c, j): return -Rot.from_quat(c.q[:, j]).apply([0, -1, 0])[:, 1]
+
+def contacts(c):
+    """feet on the floor: the ball of the foot is low and nearly still (or the heel, at the strike)"""
+    y, w = c.root[:, 2], np.stack([c.root[:, 0], np.zeros(c.n), c.root[:, 1]], 1); Y = Rot.from_euler('y', y[:, None]); out = []
+    for s in ('Left', 'Right'):
+        f = np.zeros(c.n, bool)
+        for jn, hi in (('ToeBase', .055), ('Foot', .035)):
+            p = Y.apply(c.P[s+jn])+w; v = np.linalg.norm(np.gradient(p, 1/c.fps, axis=0), axis=1); lo = np.percentile(p[:, 1], 6); f |= (p[:, 1] < lo+hi) & (v < .95)
+        for i in range(1, c.n-1):   # single frame holes and blips
+            if f[i-1] == f[i+1] != f[i]: f[i] = f[i-1]
+        out.append(f)
+    return out
+
+BR = .125        # ball radius in hip heights
+def dribble(c60, verbose=False):
+    """events of a dribbling take at 60 fps: list of (release frame, hand, catch frame, hand)"""
+    g = 9.81/.95; ps = {s: palm(c60, s) for s in ('Left', 'Right')}; ev = []
+    for s, j in (('Left', 9), ('Right', 13)):
+        p = ps[s]; vy = np.gradient(p[:, 1], 1/60); pk, _ = find_peaks(-vy, height=.85, distance=14); dn = palm_down(c60, j)
+        for i in pk:
+            top, low = p[max(0, i-25):i+1, 1].max(), p[i:i+25, 1].min()
+            if top-low > .12 and dn[max(0, i-5):i+6].mean() > .5: ev.append((i, s, top-low))
+    ev.sort(); keep = []
+    for e in ev:   # two hands pushing at once: the one that travels further is the one on the ball
+        if keep and e[0]-keep[-1][0] < 14:
+            if e[2] > keep[-1][2]: keep[-1] = e
+            continue
+        keep.append(e)
+    keep = [e[:2] for e in keep]
+    out = []
+    for k, (i, s) in enumerate(keep):
+        p = ps[s]; vy = np.gradient(p[:, 1], 1/60); r = min(i+1, c60.n-1); s2 = keep[k+1][1] if k+1 < len(keep) else s; q = ps[s2]; lim = keep[k+1][0]-5 if k+1 < len(keep) else c60.n-1+30; v0 = -vy[r]*1.15; got = None
+        for tr in range(40):
+            y, v, up = p[r, 1]-BR, -v0, False
+            for t in range(r+1, min(lim, r+60)):
+                for _ in range(4):
+                    v -= g/240; y += v/240
+                    if y < BR and not up: y, v, up = BR, -v*.80, True
+                h = q[min(t, c60.n-1), 1]-BR
+                if up and y >= h-.01: got = t; break
+                if up and v < 0: break
+            if got: break
+            v0 += .18
+        out.append((r, s, got if got else min(lim, r+34), s2, got is not None))
+        if verbose: print('   push %s@%d catch %s@%s dt %.2f v0 %.1f %s' % (s[0], r, s2[0], got, ((got or 0)-r)/60, v0, '' if got else 'FORCED'))
+    return out
+
+def ball_track(name, a, b, verbose=False):
+    """per 30 fps frame: ball position in the root frame, hand state (0 on its way, 1 left, 2 right, 4 unknown)"""
+    c = mocap.load(find(name), fps=60, cut=12); n = (c.n+1)//2; pos, st = np.zeros((c.n, 3)), np.full(c.n, 4); ev = dribble(c, verbose); y = c.root[:, 2]; W = np.stack([c.root[:, 0], np.zeros(c.n), c.root[:, 1]], 1); Y = Rot.from_euler('y', y[:, None]); H = {}
+    for s, j in (('Left', 9), ('Right', 13)): H[s] = Y.apply(palm(c, s)+Rot.from_quat(c.q[:, j]).apply([0, -1, 0])*(BR*.98))+W     # centre of the ball when it is in this hand (world)
+    prev = None
+    for (r, s, t, s2, ok) in ev:
+        a0 = prev[0] if prev else max(0, r-16)
+        for i in range(a0, min(r+1, c.n)): pos[i] = H[s][i]; st[i] = 1 if s == 'Left' else 2
+        t1 = min(t, c.n-1); A, B = H[s][min(r, c.n-1)], H[s2][t1]; T = max(1, t-r); f0 = .46
+        for i in range(r+1, min(t, c.n)):
+            u = (i-r)/T; p = A+(B-A)*u
+            p[1] = A[1]+(BR-A[1])*(.55*(u/f0)+.45*(u/f0)**2) if u < f0 else BR+(B[1]-BR)*(1-(1-(u-f0)/(1-f0))**1.6); pos[i] = p; st[i] = 0
+        prev = (t, s2)
+    if prev and prev[0] < c.n:
+        for i in range(prev[0], c.n): pos[i] = H[prev[1]][i]; st[i] = 1 if prev[1] == 'Left' else 2
+    loc = Y.inv().apply(pos-W); return loc[::2][a:b], st[::2][a:b], [e[2]-e[0] for e in ev]
+
+SRC = []
+def find(n):
+    for d in SRC:
+        f = os.path.join(d, n+'.bvh')
+        if os.path.exists(f): return f
+    raise FileNotFoundError(n)
+
+def delta(x):
+    """time differences per channel (16 bit, wrapping): packs to about half"""
+    x = x.reshape(len(x), -1); d = np.diff(x, axis=0, prepend=np.zeros((1, x.shape[1]), x.dtype)); return d.T.copy()
+
+if __name__ == '__main__':
+    SRC[:] = sys.argv[1].split(':'); out = sys.argv[2]; meta, Q, HP, RV, CT, BL, BS = [], [], [], [], [], [], []; at = 0; verbose = '-v' in sys.argv
+    for name, a, b, tag, *opt in TAKES:
+        o = dict(opt[0]) if opt else {}; c = mocap.load(find(name), fps=FPS, face=o.pop('yaw', None)); b = min(b or c.n, c.n); y = c.root[:, 2]; v = np.gradient(c.root[:, :2], 1/FPS, axis=0); w = np.gradient(y, 1/FPS); cy, sy = np.cos(y), np.sin(y)
+        rv = np.stack([v[:, 0]*cy-v[:, 1]*sy, v[:, 0]*sy+v[:, 1]*cy, w], 1)[a:b]; L, R = contacts(c); n = b-a
+        if 'take' in o:   # the flight itself belongs to the game: take the rise of the whole body out of the hips
+            T = (o['land']-o['take'])/FPS; t = np.clip((np.arange(c.n)-o['take'])/FPS, 0, T); lift = .5*(9.81/.95)*t*(T-t); air = lift > 0; toe = np.minimum(c.P['LeftToeBase'][:, 1], c.P['RightToeBase'][:, 1]); k = np.clip((toe[air].max()-.05)/lift.max(), .6, 1.7); c.hip[:, 1] -= lift*k; L[air] = R[air] = False; o['air'] = round(float(T), 3)
+        for k in ('start', 'take', 'rel', 'land'):
+            if k in o: o[k] -= a
+        if tag == 'D':
+            if verbose: print(name)
+            bl, bs, _ = ball_track(name, a, b, verbose); m = min(n, len(bl)); bl = np.concatenate([bl[:m], np.repeat(bl[m-1:m], n-m, 0)]); bs = np.concatenate([bs[:m], np.repeat(bs[m-1:m], n-m)])
+        else: bl, bs = np.zeros((n, 3)), np.full(n, 4)
+        Q.append(c.q[a:b]); HP.append(c.hip[a:b]); RV.append(rv); CT.append((L*1+R*2)[a:b].astype(np.uint8)); BL.append(bl); BS.append(bs.astype(np.uint8)); meta.append([name, at, n, tag, o]); at += n
+    Q = np.concatenate(Q); P = Pack(fps=FPS, takes=meta)
+    P.add('q', delta(np.round(np.clip(Q, -1, 1)*QS).astype(np.int16)), 'i2'); P.add('hip', delta(np.round(np.concatenate(HP)*8000).astype(np.int16)), 'i2'); P.add('rv', delta(np.round(np.concatenate(RV)*2000).astype(np.int16)), 'i2')
+    P.add('con', np.concatenate(CT), 'u1'); P.add('ball', delta(np.round(np.concatenate(BL)*8000).astype(np.int16)), 'i2'); P.add('bs', np.concatenate(BS), 'u1')
+    print('frames', at, 'takes', len(meta), 'bytes', P.save(os.path.join(out, 'motion.bin')))
