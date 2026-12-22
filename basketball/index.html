@@ -1415,12 +1415,13 @@ function startJumpBall(){
   resetAssign(); b.holder=null; b.state='jb'; b.x=0; b.z=14; b.y=1.55; b.vx=b.vy=b.vz=0;
   game.jb={t:0,tossed:false,tipped:false,jumpers:[cA,cB]}; game.crossed=false;
   if(!game.auto) game.user=cA;
-  game.refs.forEach((r,i)=>{ r.x=i?(game.flip?8.1:-8.1):-2.4; r.z=14; r.vx=r.vz=0; });
+  game.refs.forEach((r,i)=>{ r.x=i?(game.flip?8.1:-8.1):-0.66; r.z=14; r.vx=r.vz=0; r.yaw=Math.PI/2; r.yawV=0; });
   banner('跳球',1.2);
 }
 function updateJumpBall(dt){
   const J=game.jb; if(!J) return; const b=game.ball; J.t+=dt;
-  if(!J.tossed){ b.holder=null; b.state='jb'; b.x=0; b.z=14; b.y=1.55; b.vx=b.vy=b.vz=0; if(J.t>1.5){ J.tossed=true; b.vy=6.6; sWhistle(); } return; }
+  if(!J.tossed){ b.holder=null; b.state='jb'; b.x=-0.06; b.z=14; b.y=1.42-0.22*smooth((J.t-1.05)/0.45);   // held on the referee's hand, a little dip before the toss
+    b.vx=b.vy=b.vz=0; if(J.t>1.5){ J.tossed=true; J.t0=game.time; b.vy=7.0; sWhistle(); } return; }
   if(J.tipped) return;
   for(const q of J.jumpers){
     if(q.y<0.05) continue;
@@ -2284,7 +2285,8 @@ function updateRefs(dt){
   const b=game.ball; if(!game.refs||!b) return;
   game.refs.forEach((r,i)=>{
     let tx,tz;
-    if(i===0){ tx=clamp(b.x*0.7,-6,6); if(Math.abs(tx)<1.7) tx=(tx<0?-1.7:1.7); tz=-0.9; }   // lead official on the baseline
+    if(i===0&&game.jb&&!game.jb.tipped){ tx=-0.66; tz=14; }   // he tosses the ball up between the two jumpers
+    else if(i===0){ tx=clamp(b.x*0.7,-6,6); if(Math.abs(tx)<1.7) tx=(tx<0?-1.7:1.7); tz=-0.9; }   // lead official on the baseline
     else { tx=game.flip?8.1:-8.1; tz=clamp(b.z+1.5,2.5,courtLen()-1); }                                         // trail official on the far sideline
     const dx=tx-r.x, dz=tz-r.z, d=Math.hypot(dx,dz), vmax=Math.min(4.2,d*2.2);
     const tvx=d>0.05?dx/d*vmax:0, tvz=d>0.05?dz/d*vmax:0, k=1-Math.exp(-dt*5);

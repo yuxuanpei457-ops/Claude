@@ -125,7 +125,7 @@ function motUpdate(p,m,dt){
   motPose(m,dt);
 }
 const _cf=new Float32Array(31);
-function motLive(){ const b=game.ball; return game.mode==='game'&&!!b&&(b.state==='held'||b.state==='pass'||b.state==='shot'||b.state==='loose')&&!(game.ft||game.over||game.quarterBreak>0); }
+function motLive(){ const b=game.ball; return game.mode==='game'&&!!b&&(b.state==='held'||b.state==='pass'||b.state==='shot'||b.state==='loose'||b.state==='jb')&&!(game.ft||game.over||game.quarterBreak>0); }
 function motQueryPose(p,m,Q,HLm,g){   // feet as they are on the screen now (after an action or a change of role)
   const W=MOT_W, F=m.feet, yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw), px=p.rx??p.x, pz=p.rz??p.z;
   for(let i=0;i<2;i++){ const f=F[i], sd=i?-1:1; if(f.ox===undefined){ Q[i*3]=sd*.12*W.pos; Q[i*3+1]=.06*W.pos; Q[i*3+2]=0; } else { const dx=f.ox-px, dz=f.oz-pz; Q[i*3]=clamp((dx*c-dz*s)/HLm,-.8,.8)*W.pos; Q[i*3+1]=clamp((f.oy||.06)/HLm,0,.6)*W.pos; Q[i*3+2]=clamp((dx*s+dz*c)/HLm,-.8,.8)*W.pos; } const v=f.lock?1:0; Q[6+i*3]=-(p.vx*c-p.vz*s)/HLm*v*W.vel; Q[7+i*3]=0; Q[8+i*3]=-(p.vx*s+p.vz*c)/HLm*v*W.vel; }
@@ -200,7 +200,7 @@ function poseHuman(p,dt,tp,P){
   // ---- head: the captured movement, with the eyes on the play
   { const w=m.act&&wp<.1?(m.act==='shoot'?.25:.45):.62; Q[5].slerp(qH,Math.max(w,wp)); const a=Q[3].angleTo(Q[5]); if(a>NECK_MAX) Q[5].copy(_qa1.copy(Q[3]).slerp(Q[5],NECK_MAX/a)); Q[4].copy(Q[3]).slerp(Q[5],.5); fk(5); if(window.__audit) p.audN=Q[3].angleTo(Q[5]); }
   // ---- arms
-  const dk=st==='dunk'?motDunk(p,m,h,c,s,px,py,pz,has):null; m.dk=dk; const T=motArmsWanted(p,m,tp,P,has,h); m.bL+=(T[0]-m.bL)*ex(T[0]>m.bL?16:9); m.bR+=(T[1]-m.bR)*ex(T[1]>m.bR?16:9);
+  const dk=st==='dunk'?motDunk(p,m,h,c,s,px,py,pz,has):p.ref&&game.jb?motToss(p,h,c,s,px,py,pz):null; m.dk=dk; const T=motArmsWanted(p,m,tp,P,has,h); m.bL+=(T[0]-m.bL)*ex(T[0]>m.bL?16:9); m.bR+=(T[1]-m.bR)*ex(T[1]>m.bR?16:9);
   for(let i=0;i<2;i++){ const sd=i?-1:1, cl=i?10:6, A=_arm[i], w=Math.max(i?m.bR:m.bL,wp); 
     fk(cl); fk(cl+1); const E=_c1.copy(off[cl+2]).multiplyScalar(h).applyQuaternion(Q[cl+1]).add(pos[cl+1]); A.W.copy(off[cl+3]).multiplyScalar(h).applyQuaternion(Q[cl+2]).add(E); A.hn.set(0,-sd,0).applyQuaternion(Q[cl+1]); A.q.copy(Q[cl+3]);
     motTrunkClear(E,pos[0],pos[3],h,.026*h); motTrunkClear(A.W,pos[0],pos[3],h,.020*h); A.pole.copy(pos[cl+1]).add(A.W).multiplyScalar(-.5).add(E); { const l=A.pole.length(); if(l<.02*h) A.pole.set(sd*.4,-.4,-.8); else A.pole.multiplyScalar(1/l); }
@@ -227,6 +227,10 @@ function motDunk(p,m,h,c,s,px,py,pz,has){
     const on=smooth(clamp(k/.3,0,1)); D.w[1]=on; if(two) D.w[0]=on; return D; }
   if(p.hang>0||p.released&&p.t-jt<.36+.05){ const fr=Math.max(.22,rh-RIM.r), gy=Math.min(RIM.y-py+.012,1.33*h); for(let i=0;i<2;i++){ const o=D[i], sd=i?-1:1, a=sd*(two?.15:.06); set(o.palm,fx*fr+fz*a,gy,fz*fr-fx*a); set(o.n,fx*.25,-.95,fz*.25); set(o.pole,sd*.7,-.1,-.3); } D.w[1]=1; D.w[0]=two?1:0; return D; }
   return null;
+}
+function motToss(p,h,c,s,px,py,pz){   // the referee puts the ball up for the jump
+  const J=game.jb, b=game.ball, D=_dk, o=D[1]; D.w[0]=D.w[1]=0; if(p!==game.refs[0]||J.tipped&&!(J.t0&&game.time-J.t0<1.2)) return null; const t=J.tossed?game.time-(J.t0||0):0, dx=-.06-px, dz=14-pz; if(Math.hypot(dx,dz)>1) return null;
+  const up=J.tossed?smooth(t/.16)*.42*(1-.75*smooth((t-.35)/.5)):0; o.palm.x=dx*c-dz*s; o.palm.z=(dx*s+dz*c)*(1-.35*smooth((t-.3)/.6)); o.palm.y=(J.tossed?1.2:b.y)-BALL_R*.99+up-py; o.n.x=0; o.n.y=.97; o.n.z=.25; o.pole.x=-.35; o.pole.y=-.9; o.pole.z=-.2; D.w[1]=J.tossed?1-smooth((t-.5)/.5):smooth(J.t/.3); return D;
 }
 function motArmsWanted(p,m,tp,P,has,h){   // which arms must reach for something the capture knows nothing about
   const st=p.state; if(p.fall>0) return [1,1]; if(p.hang>0) return [0,0]; if(st==='shoot'||st==='layup'||m.act==='shoot'||m.act==='layup') return [0,0]; if(p.passW||p.passAnim>0) return [0,0];
