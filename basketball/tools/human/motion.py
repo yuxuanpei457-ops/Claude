@@ -175,4 +175,4 @@ if __name__ == '__main__':
     Q = np.concatenate(Q); P = Pack(fps=FPS, takes=meta)
     P.add('q', delta(np.round(np.clip(Q, -1, 1)*QS).astype(np.int16)), 'i2'); P.add('hip', delta(np.round(np.concatenate(HP)*8000).astype(np.int16)), 'i2'); P.add('rv', delta(np.round(np.concatenate(RV)*2000).astype(np.int16)), 'i2')
     P.add('con', np.concatenate(CT), 'u1'); P.add('ball', delta(np.round(np.concatenate(BL)*8000).astype(np.int16)), 'i2'); P.add('bs', np.concatenate(BS), 'u1')
-    print('frames', at, 'takes', len(meta), 'bytes', P.save(os.path.join(out, 'motion.bin')))
+    print('frames', at, 'takes', len(meta), 'bytes', P.save(os.path.join(out, 'motion.json')))

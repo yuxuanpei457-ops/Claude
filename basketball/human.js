@@ -2,7 +2,7 @@
 // Every character: skin, uniform, shoes and bands, hair, eyes, brows. 66 bones bend the mesh; the game animates 22 joints and
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
-const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',v:'?v=9',loaded:0,total:16.8e6,   // v: raise it with every new build of the files
+const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',build:9.1,loaded:0,total:21.34e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
 
@@ -12,23 +12,38 @@ function humUnpack(buf){
   return {meta:h.meta,has:k=>k in h.a,n:k=>h.a[k].n,raw:k=>{ const a=h.a[k]; return new T[a.t](buf,base+a.o,a.c); },
     num:k=>{ const a=h.a[k], r=new T[a.t](buf,base+a.o,a.c); if(a.s===undefined) return a.t==='Float32'?r:Float32Array.from(r); const o=new Float32Array(a.c), m=a.s/MX[a.t]; for(let i=0;i<o.length;i++) o[i]=r[i]*m; return o; }};
 }
-async function humBytes(r){   // the body of an answer, counted while it arrives
-  if(!r.body||!r.body.getReader){ const b=await r.arrayBuffer(); HUM.loaded+=b.byteLength; return b; }
-  const rd=r.body.getReader(), parts=[]; let n=0; for(;;){ const {done,value}=await rd.read(); if(done) break; parts.push(value); n+=value.length; HUM.loaded+=value.length; }
+// Models and movement come as text, JSON with the packed bytes in base64: a page inside Claude can only load kinds of files that its host knows, and a bare binary is not one of them.
+function b64Bytes(s){ if(Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const t=atob(s), o=new Uint8Array(t.length); for(let i=0;i<o.length;i++) o[i]=t.charCodeAt(i); return o; }
+// What has arrived whole stays on the device: the next visit, or a visit that was cut off, does not ask for it again.
+const STORE={name:'courtside-'+HUM.build,p:null};
+function store(){   // the promise of the cache, or of null where a page may not have one
+  return STORE.p||(STORE.p=Promise.resolve().then(async()=>{ const c=await caches.open(STORE.name); caches.keys().then(l=>{ for(const k of l) if(k.startsWith('courtside-')&&k!==STORE.name) caches.delete(k); }).catch(()=>{}); return c; }).catch(()=>null));
+}
+const LINE={n:0,wait:[]};   // six files at a time: a slow line finishes some of them instead of starting all of them
+async function inLine(job){ while(LINE.n>=6) await new Promise(f=>LINE.wait.push(f)); LINE.n++; try{ return await job(); }finally{ LINE.n--; const f=LINE.wait.shift(); if(f) f(); } }
+async function humBytes(r,came){   // the body of an answer, counted while it arrives
+  if(!r.body||!r.body.getReader){ const b=await r.arrayBuffer(); came(b.byteLength); return b; }
+  const rd=r.body.getReader(), parts=[]; let n=0; for(;;){ const {done,value}=await rd.read(); if(done) break; parts.push(value); n+=value.length; came(value.length); }
   const o=new Uint8Array(n); let k=0; for(const p of parts){ o.set(p,k); k+=p.length; } return o.buffer;
 }
-async function humFetch(name){   // a phone on the move loses a request now and then: three tries
-  for(let i=0;;i++) try{ const r=await fetch(HUM.base+name+HUM.v); if(!r.ok) throw new Error(name+' '+r.status); return await humBytes(r); }catch(e){ if(i>=2) throw e; await new Promise(f=>setTimeout(f,600*(i+1))); }
+// One file, opened by read(bytes), which throws if they are not whole. A line that breaks or falls silent is no reason to give up: the file is asked for again, for as long as it takes.
+// Only a file that is really not there, or cannot be read even when it is whole, ends the attempt.
+async function humFile(path,read){
+  const c=await Promise.race([store(),new Promise(f=>setTimeout(f,3000,null))]), key='https://courtside.invalid/'+path;
+  if(c) try{ const h=await c.match(key); if(h){ const b=await h.arrayBuffer(), v=await read(b); HUM.loaded+=b.byteLength; return v; } }catch(_){ c.delete(key).catch(()=>{}); }
+  return inLine(async()=>{ let bad=0; for(let i=0;;i++){
+    const ac=new AbortController(); let quiet=0, got=0, b=null; const came=n=>{ got+=n; HUM.loaded+=n; clearTimeout(quiet); quiet=setTimeout(()=>ac.abort(),15000); };
+    try{ came(0); const r=await fetch(path+'?v='+HUM.build+(i?'.'+i:''),{signal:ac.signal}); if(!r.ok){ if(r.status<500&&r.status!==408&&r.status!==429) bad++; throw new Error(path+' '+r.status); }
+      b=await humBytes(r,came); clearTimeout(quiet); const v=await read(b); store().then(c=>c&&c.put(key,new Response(new Blob([b])))).catch(()=>{}); HUM.trouble=0; return v; }
+    catch(e){ clearTimeout(quiet); HUM.loaded-=got; if(b) bad++; if(bad>2) throw e; HUM.trouble++; await new Promise(f=>{ const t=setTimeout(f,Math.min(5000,500*2**i)); addEventListener('online',()=>{ clearTimeout(t); f(); },{once:true}); }); }
+  } });
 }
-async function humGet(name){
-  let b=await humFetch(name); const u=new Uint8Array(b,0,2);
-  if(u[0]===0x1f&&u[1]===0x8b){ if(typeof DecompressionStream==='undefined') throw new Error('no gzip support'); b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
-  return humUnpack(b);
-}
+function humGet(name){ return humFile(HUM.base+name+'.json',async b=>humUnpack(await new Response(new Blob([b64Bytes(JSON.parse(new TextDecoder().decode(b)).gz)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); }
 function humTex(file,o={}){
   if(HUM.tex[file]) return HUM.tex[file];
   const t=HUM.tex[file]=new THREE.Texture(); t.encoding=o.linear?THREE.LinearEncoding:THREE.sRGBEncoding; if(o.repeat) t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=o.aniso??8; t.flipY=o.flip!==false; if(o.noMip){ t.generateMipmaps=false; t.minFilter=THREE.LinearFilter; }
-  t.ready=new Promise((res,rej)=>{ const im=new Image(); let n=0; const src=(o.base??HUM.base)+file+HUM.v; im.onload=()=>{ t.image=im; t.needsUpdate=true; HUM.loaded+=2.6e5; res(t); }; im.onerror=()=>{ if(++n>2) rej(new Error(file)); else setTimeout(()=>{ im.src=src+'&t='+n; },600*n); }; im.src=src; }); t.ready.catch(()=>{}); return t;
+  t.ready=humFile((o.base??HUM.base)+file,b=>new Promise((res,rej)=>{ const im=new Image(), u=URL.createObjectURL(new Blob([b],{type:'image/'+({jpg:'jpeg',png:'png',webp:'webp'})[file.split('.').pop()]})), free=()=>URL.revokeObjectURL(u);
+    im.onload=()=>{ t.onUpdate=()=>{ t.onUpdate=null; free(); }; t.image=im; t.needsUpdate=true; res(t); }; im.onerror=()=>{ free(); rej(new Error(file)); }; im.src=u; })); t.ready.catch(()=>{}); return t;
 }
 
 // ---------- the shared look of skin, cloth and hair ----------
@@ -186,15 +201,15 @@ class HumSkeleton{ constructor(){ this.bones=[]; this.boneInverses=[]; this.bone
 
 function humLoadChar(key){
   const C=HUM.ch[key]||(HUM.ch[key]={}); if(C.p) return C.p;
-  return C.p=humGet(key+'.bin').then(F=>{ C.M=F.meta; C.B=humBody(F); C.geo={body:humGeo(F,'body',HUM.S,F.meta.index)}; { const g=C.geo.body, n=g.attributes.position.count; g.setAttribute('aCut',new THREE.BufferAttribute(F.has('body_c')?F.raw('body_c'):new Uint8Array(n),1,true)); }   // under cloth the skin steps back a little from the eye
+  return C.p=humGet(key).then(F=>{ C.M=F.meta; C.B=humBody(F); C.geo={body:humGeo(F,'body',HUM.S,F.meta.index)}; { const g=C.geo.body, n=g.attributes.position.count; g.setAttribute('aCut',new THREE.BufferAttribute(F.has('body_c')?F.raw('body_c'):new Uint8Array(n),1,true)); }   // under cloth the skin steps back a little from the eye
     for(const n of ['kit','gear','suit','hair','star','eyes','face']) if(F.has(n+'_p')){ const g=C.geo[n]=humGeo(F,n);
       if(n==='kit') g.setAttribute('aKit',new THREE.BufferAttribute(F.raw('kit_k'),4,true)); if(n==='gear') g.setAttribute('aCol',new THREE.BufferAttribute(F.raw('gear_c'),4,true));
       if(n==='hair'&&F.has('hair_f')) g.setAttribute('aFur',new THREE.BufferAttribute(F.raw('hair_f'),4,true)); if(n==='star') g.setAttribute('aFade',new THREE.BufferAttribute(F.raw('star_f'),4,true)); }
     C.ready=true; return C; });
 }
-async function humLoad(){   // everything at once; fails as a whole
+async function humLoad(){   // fails as a whole, and only where the real people cannot be used at all
   if(typeof DecompressionStream==='undefined') throw new Error('no gzip support');
-  const keys=Object.values(HUM.KEY).concat(['ref0','ref1']), mot=humGet('motion.bin'); mot.catch(()=>{}); HUM.S=await humGet('shared.bin'); await Promise.all(keys.map(humLoadChar));
+  const keys=Object.values(HUM.KEY).concat(['ref0','ref1']), mot=humGet('motion'); mot.catch(()=>{}); HUM.S=await humGet('shared'); await Promise.all(keys.map(humLoadChar));
   for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.card||!M.star) hairMaterial(M); if(M.star) starMaterial(M); } eyeMaterial(); gearMaterial(); suitMaterial(HUM.ch.ref0.M); suitMaterial(HUM.ch.ref1.M); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
   await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); motInit(await mot); HUM.ready=true;
 }

@@ -1,4 +1,4 @@
-// How the players move: captured basketball (assets/human/motion.bin, made by tools/human/motion.py from the CMU motion
+// How the players move: captured basketball (assets/human/motion.json, made by tools/human/motion.py from the CMU motion
 // capture database) picked frame by frame to fit what the game wants each player to do ("motion matching"), planted on the
 // floor, with the ball in the hand that really dribbled it.
 // "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
@@ -6,7 +6,7 @@
 const MOT={ready:false,failed:false,SW:[0,1,2,3,4,5,10,11,12,13,6,7,8,9,18,19,20,21,14,15,16,17],ND:31,byTag:{}};
 
 // ---------- the library ----------
-function motInit(F){   // F: the unpacked motion.bin; the characters must be here already
+function motInit(F){   // F: the unpacked motion.json; the characters must be here already
   const M=F.meta, N=F.raw('con').length, un=(k,C,s)=>{ const d=F.raw(k), o=new Float32Array(N*C); for(let c=0;c<C;c++){ let a=0; for(let i=0;i<N;i++){ a=(a+d[c*N+i])<<16>>16; o[i*C+c]=a*s; } } return o; };
   MOT.N=N; MOT.q=un('q',88,1/5000); MOT.hip=un('hip',3,1/8000); MOT.rv=un('rv',3,1/2000); MOT.ball=un('ball',3,1/8000); MOT.con=F.raw('con'); MOT.bs=F.raw('bs');
   MOT.takes=M.takes.map(([name,at,n,tag,o],i)=>({name,at,n,tag,o:o||{},i})); for(const T of MOT.takes) (MOT.byTag[T.tag]||(MOT.byTag[T.tag]=[])).push(T);
