@@ -114,6 +114,16 @@
     project(x, y, z) { const v = (this.v3 = this.v3 || new T.Vector3()).set(x, y, z).project(this.cam); return { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h }; }
     ground(sx, sy) { const v = new T.Vector3(sx / this.w * 2 - 1, 1 - sy / this.h * 2, 0.5).unproject(this.cam).sub(this.cam.position); const k = -this.cam.position.y / v.y; return { x: this.cam.position.x + v.x * k, z: this.cam.position.z + v.z * k }; }
 
+    // 普攻范围圈：半径是普攻距离加半个身位，敌人的脚踩到线就能打到。打得到时变成金色，亮起的一段指着最近的敌人
+    reach(dt, a, mode) {
+      const m = this.me, S = this.sim; let N = this.rg; if (!N || N.u !== m) N = this.rg = { u: m, a: 0, r: 0, hot: 0, arc: 0, rot: 0, near: 0, tap: 0, keep: 0, aim: 0 };
+      const R = S.atkRange(m); N.r = N.r ? ease(N.r, R, dt, 10) : R; N.tap = Math.max(0, N.tap - dt * 2.2); N.keep = m.holdAtk || m.act === 'atk' ? 1 : Math.max(0, N.keep - dt); N.aim = a ? N.aim + dt : 0;
+      const on = this.play && m.alive && (mode === 2 || (mode === 1 && N.keep > 0)) && !(a && (a.drag || a.R || N.aim > 0.2)); N.a = ease(N.a, on ? 1 : 0, dt, on ? 9 : 14); if (N.a < 0.01) return;
+      let t = null, gap = 3, bs = 1e9, hot = 0, near = 0; for (const u of S.units) { if (!u.alive || u.team === m.team || !u.vis[m.team]) continue; const g = hyp(u.x - m.x, u.z - m.z) - u.r - R; if (g > 7 || S.untar(u)) continue; near = 1; if (g > 3) continue; if (g <= 0) hot = 1; const s = u === m.target ? -99 : g - (u.kind === 'hero' ? 9 : 0); if (s < bs) { bs = s; t = u; gap = g; } }
+      if (t) { const f = Math.atan2(t.rx - m.rx, t.rz - m.rz); N.rot = N.arc < 0.05 ? f : M.angLerp(N.rot, f, 1 - Math.exp(-dt * 16)); } N.near = ease(N.near, near, dt, 5); N.hot = ease(N.hot, hot, dt, 11); N.arc = ease(N.arc, t ? clamp(1 - gap / 2.6, 0, 1) : 0, dt, 9);
+      const r = N.r + 0.64; this.fx.mark(16, m.rx, m.rz, r, r, N.rot, '#fff2d8', N.a * (0.62 + 0.38 * Math.max(N.near, N.tap)), N.tap, N.hot, 0, 1.15, undefined, N.arc);
+    }
+    tapReach() { if (this.rg) { this.rg.tap = 1; this.rg.keep = 1; } }
     // 施法指示器、目标圈、塔的射程
     indicate(a, target) {
       const F = this.fx, m = this.me, x = m.rx, z = m.rz; if (this.play && m.alive) for (const t of this.sim.towers) if (t.alive && t.team !== m.team && t.kind === 'tower') { const d = hyp(t.x - x, t.z - z), R = M.CFG.towerRange; if (d < R + 5) F.mark(0, t.x, t.z, R, R, 0, d < R ? '#ff3018' : '#ff8a50', clamp((R + 5 - d) / 3, 0, 1) * (d < R ? 0.9 : 0.5), 0, 0, 1, 1.2); }
@@ -122,7 +132,7 @@
 
     // —— 每帧 ——
     render(dt, al, ui) {
-      this.play = ui.play; this.time += dt; M.uTime.value = this.time; const sim = this.sim, me = this.me, W = this.world, F = this.fx, P = this.post; this.syncUnits(dt, al); this.camera(dt, ui.aim); this.wt = (this.wt || 0) - dt; if (this.wt <= 0) { this.wt = 0.1; W.updateWar(sim, me.team); } W.fadeWar(dt); W.enterBush(me.alive ? me.bush : 0); W.updateTowers(this.time, dt, sim, me); this.indicate(ui.aim, ui.target); F.tick(dt, al, this.cam.position); F.flush();
+      this.play = ui.play; this.time += dt; M.uTime.value = this.time; const sim = this.sim, me = this.me, W = this.world, F = this.fx, P = this.post; this.syncUnits(dt, al); this.camera(dt, ui.aim); this.wt = (this.wt || 0) - dt; if (this.wt <= 0) { this.wt = 0.1; W.updateWar(sim, me.team); } W.fadeWar(dt); W.enterBush(me.alive ? me.bush : 0); W.updateTowers(this.time, dt, sim, me); this.reach(dt, ui.aim, ui.reach); this.indicate(ui.aim, ui.target); F.tick(dt, al, this.cam.position); F.flush();
       this.gray = ease(this.gray || 0, ui.play && !me.alive ? 0.8 : 0, dt, 4); P.U.uGray.value = this.gray < 0.01 ? 0 : this.gray; const low = ui.play && me.alive ? clamp((0.32 - me.hp / me.S.hp) / 0.32, 0, 1) * (0.46 + 0.14 * Math.sin(this.time * 5)) : 0; this.hurt = Math.max(0, (this.hurt || 0) - dt * 2.2); P.U.uHurt.value = Math.max(low, this.hurt);
       const Q = F.shocks; for (let i = 0; i < 2; i++) { const k = Q[i], U = P.U.uShock.value[i]; if (!k) { U.w = 0; continue; } k.t += dt; const q = k.t / k.dur; if (q >= 1) { Q.splice(i, 1); i--; continue; } const s = this.project(k.x, 0.6, k.z); U.set(s.x / this.w, 1 - s.y / this.h, 0.03 + 0.42 * (1 - (1 - q) ** 2), k.s * (1 - q) ** 1.3); if (Q.length < 2) P.U.uShock.value[1].w = 0; }
       if (this.cam.view) this.cam.clearViewOffset(); this.r.info.reset(); if (this.halfSh) { this.r.shadowMap.autoUpdate = false; this.shF = !this.shF; this.r.shadowMap.needsUpdate = this.shF; } P.render(this.scene, this.cam); this.overlay(dt, ui); this.tune(dt);

@@ -54,7 +54,7 @@
 
   // —— 地面贴花 ——
   const flat = new T.PlaneGeometry(2, 2); flat.rotateX(-PI / 2);
-  const DK = (M.DK = { circle: 0, ring: 1, cone: 2, line: 3, splat: 4, warn: 5, rune: 6, dash: 7, ink: 8, shade: 9, crack: 10, scorch: 11, self: 12, unit: 13, target: 14, spot: 15 });
+  const DK = (M.DK = { circle: 0, ring: 1, cone: 2, line: 3, splat: 4, warn: 5, rune: 6, dash: 7, ink: 8, shade: 9, crack: 10, scorch: 11, self: 12, unit: 13, target: 14, spot: 15, reach: 16 });
   class Decals {
     constructor(scene, max) {
       this.max = max; this.n = 0; const G0 = new T.InstancedBufferGeometry(); G0.index = flat.index; G0.setAttribute('position', flat.attributes.position); this.D = new Float32Array(max * 16); const B = (this.B = new T.InstancedInterleavedBuffer(this.D, 16)); B.setUsage(T.DynamicDrawUsage); 'ABCD'.split('').forEach((k, i) => G0.setAttribute('i' + k, new T.InterleavedBufferAttribute(B, 4, i * 4))); this.geo = G0; G0.instanceCount = 0;
@@ -76,10 +76,11 @@
           else if(k<12.5){ if(r>1.) discard; a=.95*L(r-.80,.030,px)+.35*L(r-.93,.010,px)+.16*smoothstep(.35,.8,r)*step(r,.8); float d=abs(an); float y=vU.y; float tr=step(.86,y)*step(abs(vU.x),(1.0-y)*.95); a=max(a*(1.-smoothstep(.36,.26,d)*smoothstep(.7,.75,r)),tr*1.1); a+=.45*smoothstep(.10,.0,abs(fract(an/6.28318*3.+uT*.16)-.5)-.38)*L(r-.80,.030,px); }
           else if(k<13.5){ if(r>1.) discard; a=.85*L(r-.86,.035,px)+.14*smoothstep(.3,.86,r)*step(r,.86); a*=.72+.28*step(.25,fract(an/6.28318*4.+.125)); }
           else if(k<14.5){ if(r>1.) discard; float g1=an+uT*1.2; float q=fract(g1/6.28318*4.); float br=step(.18,q)*step(q,.82); a=.95*L(r-.88,.045,px)*br; a+=.75*L(r-.70,.012,px); a+=.8*smoothstep(.055,.04,abs(q-.5)*(1.8-r))*step(.70,r)*step(r,.86); }
-          else { a=pow(max(0.,1.-r),1.8); hot=pow(max(0.,1.-r),6.)*.6; }
+          else if(k<15.5){ a=pow(max(0.,1.-r),1.8); hot=pow(max(0.,1.-r),6.)*.6; }
+          else { float d=(1.-r)*R-.14; if(d<-.14||d>1.5) discard; float q=px*R, w=.034+.012*p2+.045*p, ad=abs(d), ar=exp(-an*an*7.)*vD.w; float ln=smoothstep(w+q,max(0.,w-q),ad), gl=step(0.,d)*pow(max(0.,1.-d/min(1.5,R*.34)),2.2), dk=.36*smoothstep(w+.11,w,ad)*(1.-ln); gl*=.75+.5*N(vU*R*.08+uT*.012); float b=ln*(.74+.24*p2+.4*ar+.4*p)+gl*(.17+.13*p2+.55*ar+.34*p); a=b+dk; c=mix(c,vec3(1.,.52,.08),p2*min(1.,.85+ar*.4)); c+=c*ln*(.25+.4*p2+1.3*ar+.9*p); c*=b/max(a,.001); add=1.-ln; }
           a=clamp(a,0.,1.6)*vC.a; if(a<.004) discard; vec3 o=(c*vD.z+vec3(hot)*max(vD.z,.6))*a; gl_FragColor=vec4(o,min(a,1.)*(1.-add*.42)); }` }, PRE)); this.mesh = new T.Mesh(G0, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; scene.add(this.mesh);
     }
-    put(k, x, y, z, sx, sz, rot, c, a, p, p2, add, h) { if (this.n >= this.max) return; const D = this.D, o = this.n++ * 16; D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = rot; D[o + 4] = sx; D[o + 5] = sz; D[o + 6] = k; D[o + 7] = p2; D[o + 8] = c.r; D[o + 9] = c.g; D[o + 10] = c.b; D[o + 11] = a; D[o + 12] = p; D[o + 13] = add; D[o + 14] = h; }
+    put(k, x, y, z, sx, sz, rot, c, a, p, p2, add, h, w) { if (this.n >= this.max) return; const D = this.D, o = this.n++ * 16; D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = rot; D[o + 4] = sx; D[o + 5] = sz; D[o + 6] = k; D[o + 7] = p2; D[o + 8] = c.r; D[o + 9] = c.g; D[o + 10] = c.b; D[o + 11] = a; D[o + 12] = p; D[o + 13] = add; D[o + 14] = h; D[o + 15] = w || 0; }
     flush() { const B = this.B; this.geo.instanceCount = this.n; if (B.clearUpdateRanges) { B.clearUpdateRanges(); B.addUpdateRange(0, this.n * 16); } B.needsUpdate = true; this.n = 0; }
   }
 
@@ -173,7 +174,7 @@
     }
     decal(k, x, z, sx, sz, rot, c, dur, o) { o = o || {}; if (this.dec.length > 110) this.dec.shift(); const d = { k, x, z, sx, sz, rot: rot || 0, c, dur, t: -(o.dl || 0), a: o.a === undefined ? 1 : o.a, add: o.add ? 1 : 0, h: o.h || (o.add ? 2 : 1), p2: o.p2 === undefined ? R() : o.p2, y: o.y === undefined ? 0.07 : o.y, fill: o.fill, follow: o.follow, spin: o.spin || 0, draw: o.draw, grow: o.grow || 0, hold: o.hold || 0 }; this.dec.push(d); return d; }
     drop(d) { if (d && d.t < d.dur - 0.25) d.t = d.dur - 0.25; }
-    mark(k, x, z, sx, sz, rot, c, a, p, p2, add, h, y) { this.D.put(k, x, y === undefined ? 0.06 + Math.max(0, M.groundH(x, z)) : y, z, sx, sz, rot, col(c), a, p || 0, p2 || 0, add ? 1 : 0, h || 1); }
+    mark(k, x, z, sx, sz, rot, c, a, p, p2, add, h, y, w) { this.D.put(k, x, y === undefined ? 0.06 + Math.max(0, M.groundH(x, z)) : y, z, sx, sz, rot, col(c), a, p || 0, p2 || 0, add ? 1 : 0, h || 1, w); }
     light(x, y, z, r, c, i, dur) { if (this.lights.length > 8) this.lights.shift(); const q = col(c), m = Math.max(q.r, q.g, q.b) || 1; this.lights.push({ x, y, z, r, c: { r: (q.r / m) ** 1.6, g: (q.g / m) ** 1.6, b: (q.b / m) ** 1.6 }, i, dur, t: 0 }); }
     shock(x, z, s, dur = 0.4) { if (this.shocks.length > 1) this.shocks.shift(); this.shocks.push({ x, z, s, dur, t: 0 }); }
     beam(x0, y0, z0, x1, y1, z1, c, w, dur, o) { o = o || {}; this.B.add(x0, y0, z0, x1, y1, z1, col(c), o.h || 3, w, dur, o.jag || 0, 0, o.dl || 0); }

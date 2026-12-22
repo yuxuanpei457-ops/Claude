@@ -6,7 +6,7 @@
 
   class App {
     constructor() {
-      this.el = $('#app'); this.state = 'boot'; let s = {}; try { s = JSON.parse(localStorage.getItem('baiyi.v1') || '{}'); } catch (e) { /* 没有存储也能玩 */ } this.save = Object.assign({ prio: 'near', zoom: 1, joyFix: false, sens: 70, autoLv: false, autoBuy: false, wasd: false, lastHit: true, music: true, sfx: true, voice: true, q: mobile ? 1 : 2, games: 0, wins: 0 }, s); const qp = new URLSearchParams(location.search).get('q'); this.q = qp !== null ? +qp : this.save.q;
+      this.el = $('#app'); this.state = 'boot'; let s = {}; try { s = JSON.parse(localStorage.getItem('baiyi.v1') || '{}'); } catch (e) { /* 没有存储也能玩 */ } this.save = Object.assign({ prio: 'near', zoom: 1, joyFix: false, sens: 70, autoLv: false, autoBuy: false, wasd: false, reach: 2, lastHit: true, music: true, sfx: true, voice: true, q: mobile ? 1 : 2, games: 0, wins: 0 }, s); const qp = new URLSearchParams(location.search).get('q'); this.q = qp !== null ? +qp : this.save.q;
       this.view = new M.View($('#gl'), this.q); this.ui = new M.UI(this); this.input = new M.Input(this); this.resize(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { if (document.hidden) { A.suspend(); this.hidden = true; this.input.release(); } else { A.resume(); this.hidden = false; this.last = 0; if (this.lost) this.revive(); } }); this.guard();
       // 苹果手机要等手指抬起才准许发声，所以按下和抬起都试一次
       for (const k of ['pointerdown', 'pointerup', 'touchend', 'click']) addEventListener(k, () => { A.unlock(); if (k !== 'pointerdown') A.prime(); }, true);
@@ -87,7 +87,7 @@
       const run = !this.paused && this.state !== 'end'; const sim = this.sim; const A1 = this.input.tick(dt);
       if (run) { this.acc += Math.min(dt, 0.1); let n = 0; while (this.acc >= sim.dt && n < 4) { sim.step(); this.acc -= sim.dt; n++; } if (n === 4) this.acc = 0; this.drain(); }
       if (this.state === 'play') { const me = this.me; if (this.save.autoLv) M.AI.levels(sim, me); if (this.save.autoBuy && me.gold > 220 && sim.frame % 15 === 0) { const n = sim.nextBuy(me); if (n && n.ok) sim.buy(me, n.id); } const heat = sim.heroes.some((h) => h.team && h.alive && h.vis[0] && M.dist(h, me) < 11); this.calm = heat ? 4 : Math.max(0, (this.calm || 0) - dt); A.mode(this.ended ? 'menu' : this.calm > 0 ? 'fight' : 'play'); }
-      this.view.render(this.paused ? 0.0001 : dt, this.acc / sim.dt, { aim: A1, play: this.state === 'play', hide: this.state === 'end', target: this.state === 'play' && this.me.target && this.me.target.alive ? this.me.target : null, lastHit: this.state === 'play' && this.save.lastHit }); if (this.state === 'play') this.ui.update(dt);
+      this.view.render(this.paused ? 0.0001 : dt, this.acc / sim.dt, { aim: A1, play: this.state === 'play', hide: this.state === 'end', target: this.state === 'play' && this.me.target && this.me.target.alive ? this.me.target : null, lastHit: this.state === 'play' && this.save.lastHit, reach: this.save.reach }); if (this.state === 'play') this.ui.update(dt);
     }
   }
   const app = (G.app = new App()); app.boot().catch((e) => { $('#boottip').textContent = '加载失败：' + e.message; console.error(e); });
