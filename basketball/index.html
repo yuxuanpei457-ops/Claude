@@ -3220,6 +3220,7 @@ function sampleClip(c,u,hip,q){
     q[b].set(Qa[o0]*k+Qa[o1]*sg,Qa[o0+1]*k+Qa[o1+1]*sg,Qa[o0+2]*k+Qa[o1+2]*sg,Qa[o0+3]*k+Qa[o1+3]*sg).normalize(); }
 }
 // rotation that takes bone i's rest direction and hinge axis onto dir and hn
+const WRIST_C=Math.cos(65*Math.PI/180), WRIST_S=Math.sin(65*Math.PI/180), PRON_C=Math.cos(105*Math.PI/180), PRON_S=Math.sin(105*Math.PI/180);
 function aimQ(out,i,dir,hn){
   const S=SK, e1=S.v[13].copy(dir).normalize(), e2=S.v[14].copy(hn).addScaledVector(e1,-hn.dot(e1));
   if(e2.lengthSq()<1e-10){ e2.set(e1.y,e1.z,e1.x); e2.addScaledVector(e1,-e2.dot(e1)); }
@@ -3268,8 +3269,10 @@ function poseSkin(p,dt,tp,P,FL,FR,pitchL,pitchR,shiftX){
     hip.lerp(mpos[0],wm); qP.slerp(mq[0],wm); qC.slerp(mq[3],wm); qH.slerp(mq[5],wm*0.6);
   }
   // ---- spine ----
+  { const ang=qC.angleTo(qH); if(ang>NECK_MAX) qH.copy(qs[8].copy(qC).slerp(qH,NECK_MAX/ang)); }   // the neck turns and tips about 50 degrees from the chest, the body has to do the rest
   Q[0].copy(qP); Q[1].copy(qP).slerp(qC,0.35); Q[2].copy(qP).slerp(qC,0.7); Q[3].copy(qC); Q[4].copy(qC).slerp(qH,0.5); Q[5].copy(qH);
   for(let i=1;i<=5;i++) fk(i);
+  if(window.__audit) p.audN=Q[3].angleTo(Q[5]);
   // ---- arms ----
   for(const sd of [1,-1]){
     const cl=sd>0?6:10, L=sd>0, palm=L?P.hL:P.hR, free=L?tp.freeL:tp.freeR, pole=L?p.poles.L:p.poles.R, gs=L?0:p.poles.g, wk=L?'wArmL':'wArmR';
@@ -3291,11 +3294,28 @@ function poseSkin(p,dt,tp,P,FL,FR,pitchL,pitchR,shiftX){
       if(hint&&(hint.x*hint.x+hint.y*hint.y+hint.z*hint.z)>1e-4) n.set(hint.x,hint.y,hint.z).normalize(); else { const u=smooth((f.y-0.1)/0.6); n.set(-sd*0.75,0,-0.5*(1-u)+1.6*u); }
       if(gs>0) n.lerp(v[5].set(0,-0.7,-0.7),gs);
     }
+    // ---- a human wrist: the hand cannot bend more than about 65 degrees off the forearm, and the palm can only turn
+    //      about a quarter turn either way from facing the body (pronation / supination) ----
+    { const med=v[9].set(k1.B.x-A.x,k1.B.y-A.y,k1.B.z-A.z).cross(f);
+      if(med.lengthSq()<0.02*L1*L1) med.crossVectors(v[10].set(pole.x,pole.y,pole.z),v[11].set(palm.x-A.x,palm.y-A.y,palm.z-A.z));
+      if(med.lengthSq()>1e-10){ med.normalize().multiplyScalar(sd);                // the side of the forearm that faces the body
+        const c=d.dot(f); if(c<WRIST_C){ const dp=v[10].copy(d).addScaledVector(f,-c); if(dp.lengthSq()<1e-8) dp.copy(med); dp.normalize(); d.copy(f).multiplyScalar(WRIST_C).addScaledVector(dp,WRIST_S); }
+        const nf=n.dot(f), np=v[10].copy(n).addScaledVector(f,-nf); let nl=np.length();
+        if(nl<0.5){ np.addScaledVector(med,0.5-nl).addScaledVector(_up,-(0.5-nl)*0.6); np.addScaledVector(f,-np.dot(f)); nl=np.length()||1; }   // palm hint nearly along the forearm: settle on a relaxed, slightly turned-down palm
+        np.multiplyScalar(1/nl); const cm=np.dot(med);
+        if(cm<PRON_C){ const t=v[11].copy(np).addScaledVector(med,-cm); if(t.lengthSq()<1e-8) t.crossVectors(f,med); t.normalize(); np.copy(med).multiplyScalar(PRON_C).addScaledVector(t,PRON_S); }
+        n.copy(np).multiplyScalar(nl).addScaledVector(f,clamp(nf,-0.9,0.9)); if(window.__audit) p['aud'+(L?'L':'R')]={wb:Math.acos(clamp(d.dot(f),-1,1)),pt:Math.acos(clamp(np.dot(med),-1,1)),el:Math.acos(clamp(v[11].set(k1.B.x-A.x,k1.B.y-A.y,k1.B.z-A.z).normalize().dot(f),-1,1)),free:wA}; } }
     const qHand=qs[4]; aimQ(qHand,cl+3,d,n);
     const nn=v[6].copy(n).addScaledVector(d,-n.dot(d)).normalize();
     const wrist=v[7].set(palm.x,palm.y,palm.z).addScaledVector(d,-0.042*h).addScaledVector(nn,-0.012*h), poleV=v[8].set(pole.x,pole.y,pole.z);
     if(wA>0.01){ wrist.lerp(mpos[cl+3],wA); const mp=v[5].copy(mpos[cl+1]).add(mpos[cl+3]).multiplyScalar(-0.5).add(mpos[cl+2]); if(mp.lengthSq()>1e-8) poleV.lerp(mp.normalize(),wA); qHand.slerp(mq[cl+3],wA); }
-    const k=ik(A,wrist,L1,L2,poleV); pos[cl+2].set(k.B.x,k.B.y,k.B.z); pos[cl+3].set(k.C.x,k.C.y,k.C.z);
+    let k=ik(A,wrist,L1,L2,poleV);
+    // a human shoulder: the upper arm swings only about 35 degrees behind the chest, so an elbow that would end up
+    // further back is brought round to the side / front
+    { const Fw=v[12].set(0,0,1).applyQuaternion(Q[3]); let back=((k.B.x-A.x)*Fw.x+(k.B.y-A.y)*Fw.y+(k.B.z-A.z)*Fw.z)/L1;
+      for(let it=0;it<5&&back<-SH_BACK&&wA<0.5;it++){ poleV.normalize().addScaledVector(Fw,(-SH_BACK-back)*2.5+0.3); k=ik(A,wrist,L1,L2,poleV); back=((k.B.x-A.x)*Fw.x+(k.B.y-A.y)*Fw.y+(k.B.z-A.z)*Fw.z)/L1; }
+      if(window.__audit){ const a=p['aud'+(L?'L':'R')]; if(a) a.sb=Math.asin(clamp(-back,-1,1)); } }
+    pos[cl+2].set(k.B.x,k.B.y,k.B.z); pos[cl+3].set(k.C.x,k.C.y,k.C.z);
     const ua=v[1].subVectors(pos[cl+2],A), fo=v[2].subVectors(pos[cl+3],pos[cl+2]), hn=v[3].crossVectors(ua,fo);
     if(hn.lengthSq()<1e-10) hn.crossVectors(poleV,v[4].subVectors(pos[cl+3],A));
     aimQ(Q[cl+1],cl+1,ua,hn); aimQ(Q[cl+2],cl+2,fo,hn);
@@ -3324,12 +3344,16 @@ function poseSkin(p,dt,tp,P,FL,FR,pitchL,pitchR,shiftX){
   if(R.shoes) for(let k=0;k<2;k++){ const ft=k?20:16, sh=R.shoes[k];   // sole under the ankle joint, forefoot follows the toe bone
     sh.quaternion.copy(Q[ft]); sh.position.copy(v[0].set(0,-rest[ft].y*h,-0.012*h).applyQuaternion(Q[ft]).add(pos[ft]));
     sh.userData.fore.quaternion.copy(qs[8].copy(Q[ft]).invert().multiply(Q[ft+1])); }
-  R.head.position.copy(v[0].set(0,0.05*h,(B.d.v>=2?-0.008:0.012)*h).applyQuaternion(Q[5]).add(pos[5])); R.head.quaternion.copy(Q[5]);
+  R.head.position.copy(v[0].set(0,0.034*h,(B.d.v>=2?-0.008:0.012)*h).applyQuaternion(Q[5]).add(pos[5])); R.head.quaternion.copy(Q[5]);
 }
 // two-bone IK: middle joint for root A, end C, bending toward pole
+const SH_BACK=Math.sin(35*Math.PI/180);
+const NECK_MAX=50*Math.PI/180;
+const IK_FOLD=Math.cos(35*Math.PI/180);
 function ik(A,C,L1,L2,pole){
   let dx=C.x-A.x,dy=C.y-A.y,dz=C.z-A.z; let d=Math.hypot(dx,dy,dz)||1e-4;
   const maxD=(L1+L2)*0.999; if(d>maxD){ const k=maxD/d; dx*=k;dy*=k;dz*=k; C={x:A.x+dx,y:A.y+dy,z:A.z+dz}; d=maxD; }
+  const minD=Math.sqrt(L1*L1+L2*L2-2*L1*L2*IK_FOLD); if(d<minD){ const k=minD/d; dx*=k;dy*=k;dz*=k; C={x:A.x+dx,y:A.y+dy,z:A.z+dz}; d=minD; }   // an elbow or knee folds to about 145 degrees, no further
   const ux=dx/d,uy=dy/d,uz=dz/d;
   const a=(L1*L1-L2*L2+d*d)/(2*d), hh=Math.sqrt(Math.max(0,L1*L1-a*a));
   const pd=pole.x*ux+pole.y*uy+pole.z*uz; let px=pole.x-ux*pd,py=pole.y-uy*pd,pz=pole.z-uz*pd; const pl=Math.hypot(px,py,pz)||1; px/=pl;py/=pl;pz/=pl;
@@ -3538,10 +3562,10 @@ function targetPose(p){
     const side=p.stealSide, hit=p.stealRes==='hit', t=p.t;
     const a=clamp(t/STEAL_T,0,1), snap=a*a*(3-2*a)*a, thru=smooth((t-STEAL_T)/0.13), rec=smooth((t-(hit?0.3:0.34))/0.16), step=smooth(t/0.12);
     const by=clamp((tgt.y??0.8)-p.y,0.25,0.95*h), bz=clamp(bl.z,0.25,0.66*h), bx=clamp(bl.x,-0.5,0.5);
-    const cock=V(side*0.36*S,0.7*h-crouch,0.12), at=V(bx,by+0.05,bz), past=V(bx-side*(hit?0.34:0.26),by-(hit?0.06:0.16),bz-(hit?0.1:0.02)), home=V(side*0.3*S,0.64*h-crouch,0.3);
+    const cock=V(side*0.34*S,0.62*h-crouch,0.26), at=V(bx,by+0.05,bz), past=V(bx-side*(hit?0.34:0.26),by-(hit?0.06:0.16),bz-(hit?0.1:0.02)), home=V(side*0.3*S,0.64*h-crouch,0.3);
     let r=V3L(cock,at,snap); r=V3L(r,past,thru); r=V3L(r,home,rec);
-    const sw=Math.sin(Math.min(1,t/0.3)*Math.PI), bal=V3L(V(-side*0.42*S,(0.66-0.06*sw)*h-crouch,-0.1-0.16*sw),V(-side*0.3*S,0.64*h-crouch,0.28),rec);
-    if(side>0){ hL=r; hR=bal; poleL=V(0.8,-0.4,-0.2); } else { hR=r; hL=bal; poleR=V(-0.8,-0.4,-0.2); } hm='reach';
+    const sw=Math.sin(Math.min(1,t/0.3)*Math.PI), bal=V3L(V(-side*0.44*S,(0.62-0.04*sw)*h-crouch,0.02-0.12*sw),V(-side*0.3*S,0.64*h-crouch,0.28),rec);
+    if(side>0){ hL=r; hR=bal; poleL=V(0.45,-0.9,-0.3); } else { hR=r; hL=bal; poleR=V(-0.45,-0.9,-0.3); } hm='reach';
     const lean=(snap*(1-0.4*thru)+(hit?0:0.25*thru))*(1-rec);
     chest.z+=0.12*h*lean; chest.y-=0.035*h*lean; chest.x+=side*0.05*h*lean; pel.z+=0.035*h*lean; pel.y-=0.02*h*lean;
     twist=-side*(0.42*snap-0.75*thru*(hit?1:0.7))*(1-rec); hipTw=-side*0.12*snap*(1-rec);
@@ -3642,7 +3666,7 @@ function targetPose(p){
   else if(hm==='follow'){ nR=V(0,-0.3,-1); cR=0.5; nL=V(-1,0,0); cL=0.2; }
   else if(hm==='def'||hm==='catch'||hm==='pass'){ nL=V(-0.3,0,1); nR=V(0.3,0,1); cL=cR=0.12; }
   else if(hm==='up'){ nL=V(0,0.2,1); nR=V(0,0.2,1); cL=cR=0.18; }
-  else if(hm==='reach'){ nL=V(0,-0.4,1); nR=V(0,-0.4,1); cL=cR=0.3; }
+  else if(hm==='reach'){ nL=V(-0.45,-1,0.1); nR=V(0.45,-1,0.1); cL=cR=0.3; }   // palm down on the ball
   if(hm==='shoot'){ cock=p.jumped?1:clamp(clamp(p.t/(p.gather||GATHER),0,1)*1.6-0.4,0,1); }
   const head=V(chest.x+(chest.x-pel.x)*0.15,chest.y+0.115*h,chest.z+(chest.z-pel.z)*0.2+0.01*h);
   // head tracks the ball (or the rim when shooting / handling)
