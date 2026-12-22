@@ -3168,7 +3168,7 @@ function bodyTex(p,K,T){
     g.font='700 92px Oswald, Arial Narrow, sans-serif'; g.strokeText(p.num,384,138); g.fillText(p.num,384,138);
   }
   // shorts: y 256 (waistband) .. 384 (hem)
-  g.fillStyle=ref?'#141414':K.dark; g.fillRect(0,256,512,128);
+  g.fillStyle=ref?'#141414':K.dark; g.fillRect(0,256,512,128); if(ref) g.fillRect(0,384,544,24);
   if(!ref){ g.fillStyle='rgba(255,255,255,.05)'; for(let y=256;y<384;y+=4) g.fillRect(0,y,512,1);
     for(const x of [0,256,512]){ g.fillStyle=K.trim; g.fillRect(x-16,256,32,128); g.fillStyle=K.color; g.fillRect(x-7,256,14,128); }
     g.fillStyle=K.trim; g.fillRect(0,256,512,10); g.fillRect(0,378,512,6); }
@@ -3197,6 +3197,9 @@ function bodyRough(){   // same layout as bodyTex: cloth (jersey, shorts, socks)
   if(BODY.rough) return BODY.rough;
   const c=document.createElement('canvas'); c.width=256; c.height=128; const g=c.getContext('2d'), R=BODY.reg, G=v=>`rgb(0,${Math.round(v*255)},0)`;
   g.fillStyle=G(0.46); g.fillRect(0,0,256,128); g.fillStyle=G(0.86); g.fillRect(0,0,136,96);
+  // bare skin inside the jersey block (arm holes, collar) shines like the rest of the skin, or the shoulder shows a seam against the arm
+  g.fillStyle=G(0.46); for(const x of [0,64,128]){ g.beginPath(); g.ellipse(x,0,12.5,26,0,0,Math.PI*2); g.fill(); }
+  g.beginPath(); g.moveTo(18.5,0); g.quadraticCurveTo(32,23,45.5,0); g.closePath(); g.fill(); g.beginPath(); g.ellipse(96,0,14,7.5,0,0,Math.PI*2); g.fill();
   const ly=yh=>128-yh/R.legTop*128; g.fillStyle=G(0.8); g.fillRect(140,ly(0.135),10,ly(0.058)-ly(0.135)); g.fillStyle=G(0.38); g.fillRect(140,ly(0.058),10,128-ly(0.058));
   const t=new THREE.CanvasTexture(c); return BODY.rough=t;
 }
@@ -3211,6 +3214,8 @@ function makeSkinRig(p){
   // the body ends at the ankle: shoes are separate pieces that ride on the foot bones
   if(BODY.d.regions.ankleCut){ const ref=!!p.ref, mk=()=>ref?makeShoe2(h/2,'#2a2a2e','#141416','#3a3a40'):makeShoe2(h/2,T.color,'#f4f4f4',T.trim||T.color); R.shoes=[mk(),mk()]; for(const sh of R.shoes) g.add(sh); }
   R.head=new THREE.Group(); g.add(R.head); R.headPivot=makeHead(p,T,hr,std(p.skin,0.55),std(p.hair,0.95),std(K.trim,0.6)); R.head.add(R.headPivot);
+  // the body mesh stops at the base of the neck; one smooth column carries on up into the head, so there is no seam under the jaw
+  { const ng=new THREE.CylinderGeometry(0.0375*h,0.043*h,1,18,1,true); ng.scale(1,1,0.92); R.neckCol=new THREE.Mesh(ng,std(p.skin,0.62)); R.neckCol.castShadow=true; g.add(R.neckCol); }
   return R;
 }
 function sampleClip(c,u,hip,q){
@@ -3345,6 +3350,7 @@ function poseSkin(p,dt,tp,P,FL,FR,pitchL,pitchR,shiftX){
     sh.quaternion.copy(Q[ft]); sh.position.copy(v[0].set(0,-rest[ft].y*h,-0.012*h).applyQuaternion(Q[ft]).add(pos[ft]));
     sh.userData.fore.quaternion.copy(qs[8].copy(Q[ft]).invert().multiply(Q[ft+1])); }
   R.head.position.copy(v[0].set(0,0.034*h,(B.d.v>=2?-0.008:0.012)*h).applyQuaternion(Q[5]).add(pos[5])); R.head.quaternion.copy(Q[5]);
+  if(R.neckCol){ const a=v[1].set(0,-0.012*h,0).applyQuaternion(Q[3]).add(pos[4]), b=v[2].set(0,0.03*h,0).applyQuaternion(Q[5]).add(pos[5]); placeSeg(R.neckCol,a,b); }
 }
 // two-bone IK: middle joint for root A, end C, bending toward pole
 const SH_BACK=Math.sin(35*Math.PI/180);
