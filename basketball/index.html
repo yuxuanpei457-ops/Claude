@@ -3981,7 +3981,7 @@ function drawHUD(){
     const bnr=game.banner, a=Math.min(1,bnr.t*5,(bnr.dur-bnr.t)*4);
     ctx.globalAlpha=Math.max(0,a);
     ctx.font=`800 19px ${FONT}`; const tw=ctx.measureText(bnr.text).width+36;
-    const by=SAFE.t+(game.full?98:(game.mode==='game'&&game.needClear&&game.off===0?100:72));
+    const by=bannerY();
     ctx.fillStyle='rgba(10,12,18,.8)'; rr(W/2-tw/2,by-18,tw,36,8); ctx.fill();
     ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.fillText(bnr.text,W/2,by+1);
     ctx.globalAlpha=1;
@@ -4019,6 +4019,7 @@ function drawStamina(){
     const bx=x0+78,bw=40; ctx.fillStyle='rgba(255,255,255,.12)'; ctx.fillRect(bx,yy-2,bw*(p.staMax/100),4);
     ctx.fillStyle=p.exh&&Math.sin(game.time*14)>0?'#fff':staColor(staF(p)); ctx.fillRect(bx,yy-2,bw*staF(p),4); });
 }
+function bannerY(){ return SAFE.t+(game.full?98:(game.mode==='game'&&game.needClear&&game.off===0?100:72)); }
 function drawRuleStatus(y0){
   const u=game.user; let msg=null, col='#ffd34d';
   if(game.jb&&!game.jb.tipped) msg=game.jb.jumpers.includes(u)&&!game.auto?'跳球：球升到最高点时按「跳球」':'跳球';
@@ -4026,7 +4027,7 @@ function drawRuleStatus(y0){
   else if(game.ft&&!game.ft.live) msg=game.ft.o.name+' '+game.ft.label+'  第'+(game.ft.total-game.ft.left+1)+'/'+game.ft.total+'次'+(game.ft.o===u&&!game.auto?' · 按住「罚球」，最高点松开':'');
   else if(game.shotFoul) { msg='哨响 · 投篮犯规，看球进不进'; col='#ffb02e'; }
   if(!msg) return;
-  ctx.font=`700 12px ${FONT}`; const tw=ctx.measureText(msg).width+22, yy=y0+(game.full?46:38);
+  ctx.font=`700 12px ${FONT}`; const tw=ctx.measureText(msg).width+22, B=game.banner; let yy=y0+(game.full?46:38); if(B) yy=lerp(yy,Math.max(yy,bannerY()+23),smooth(Math.min(B.t*5,(B.dur-B.t)*4)));   // the line makes room for a banner
   ctx.fillStyle='rgba(12,14,20,.86)'; rr(W/2-tw/2,yy,tw,22,11); ctx.fill(); ctx.fillStyle=col; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(msg,W/2,yy+11);
 }
 function drawContestPill(){
