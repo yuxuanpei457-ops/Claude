@@ -68,7 +68,7 @@ def character(root, key, masks):
         elif hk == 'twists': parts.append(hair.twists(P, masks[1], p['hair'][1], band=band))
         if p['beard'][0] > .5: q = hair.fur(P, masks[1], scalp=0, beard=.0055, name='beard'); parts.append(q)
         if parts: out['hair'] = parts[0] if len(parts) == 1 else hair.join('hair', *parts)
-    if band: out['gear'].append(gear.headband(P, out['star'].v if 'star' in out else P.bv, band, press=[out[n] for n in ('star', 'hair') if n in out], share=45 if 'star' in out else 80))
+    if band: out['gear'].append(gear.headband(P, out['star'].v if 'star' in out else P.bv, band, press=[out[n] for n in ('star', 'hair') if n in out], share=45 if 'star' in out else 90, flare=.0035 if 'star' in out else .014))
     if isinstance(out['gear'], list): out['gear'] = gear.merge('gear', out['gear'])
     # ---- baked occlusion ----
     B = P.body(); vis = P.bt[~hid[P.bt].all(1)]; solid += [(P.bv, vis), (out['gear'].v, out['gear'].t)]

@@ -1,0 +1,130 @@
+// The baskets and the ball: padded portable stands with two pairs of lifting arms, glass boards in an aluminium frame, rims with
+// their mount and net hooks, nets of real cord that the ball pushes through, and a pebbled leather ball.
+'use strict';
+
+// ---------- small geometry kit ----------
+function hoopMerge(list){   // several geometries with one material become one draw call
+  let n=0, m=0; const L=list.map(g=>{ const i=g.index?Array.from(g.index.array):Array.from({length:g.attributes.position.count},(_,k)=>k); n+=g.attributes.position.count; m+=i.length; return [g,i]; });
+  const P=new Float32Array(n*3), N=new Float32Array(n*3), U=new Float32Array(n*2), I=n>65535?new Uint32Array(m):new Uint16Array(m); let a=0, b=0;
+  for(const [g,i] of L){ P.set(g.attributes.position.array,a*3); N.set(g.attributes.normal.array,a*3); if(g.attributes.uv) U.set(g.attributes.uv.array,a*2); for(const k of i) I[b++]=k+a; a+=g.attributes.position.count; g.dispose(); }
+  const o=new THREE.BufferGeometry(); o.setAttribute('position',new THREE.BufferAttribute(P,3)); o.setAttribute('normal',new THREE.BufferAttribute(N,3)); o.setAttribute('uv',new THREE.BufferAttribute(U,2)); o.setIndex(new THREE.BufferAttribute(I,1)); return o;
+}
+function hoopSoft(g,deg=48){   // rounded edges shade smoothly, flat faces stay flat
+  const P=g.attributes.position.array, N=g.attributes.normal.array, M=new Map(), c=Math.cos(deg*Math.PI/180), O=new Float32Array(N.length);
+  for(let i=0;i<P.length;i+=3){ const k=Math.round(P[i]*2e3)+','+Math.round(P[i+1]*2e3)+','+Math.round(P[i+2]*2e3); (M.get(k)||M.set(k,[]).get(k)).push(i); }
+  for(const l of M.values()) for(const i of l){ let x=0,y=0,z=0; for(const j of l) if(N[i]*N[j]+N[i+1]*N[j+1]+N[i+2]*N[j+2]>c){ x+=N[j]; y+=N[j+1]; z+=N[j+2]; } const s=1/(Math.hypot(x,y,z)||1); O[i]=x*s; O[i+1]=y*s; O[i+2]=z*s; }
+  g.attributes.normal.array.set(O); return g;
+}
+function hoopPad(w,h,d,r,x,y,z,b=r){   // foam block with rounded edges, r corners of the outline, b of the front
+  const s=new THREE.Shape(), X=w/2-b, Y=h/2-b, R=Math.max(.001,r-b*.5); s.moveTo(-X+R,-Y); s.lineTo(X-R,-Y); s.quadraticCurveTo(X,-Y,X,-Y+R); s.lineTo(X,Y-R); s.quadraticCurveTo(X,Y,X-R,Y); s.lineTo(-X+R,Y); s.quadraticCurveTo(-X,Y,-X,Y-R); s.lineTo(-X,-Y+R); s.quadraticCurveTo(-X,-Y,-X+R,-Y);
+  const g=new THREE.ExtrudeGeometry(s,{depth:d-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:4,curveSegments:6}); g.translate(x,y,z-d/2+b); return hoopSoft(g);
+}
+const _hpm=new THREE.Matrix4(), _hpq=new THREE.Quaternion(), _hpa=new THREE.Vector3(), _hpb=new THREE.Vector3(), _hpu=new THREE.Vector3(0,1,0), _hp1=new THREE.Vector3(1,1,1);
+function hoopTube(a,b,r,seg=14,r2=r){ _hpa.set(...a); _hpb.set(...b).sub(_hpa); const l=_hpb.length(), g=new THREE.CylinderGeometry(r2,r,l,seg,1); g.translate(0,l/2,0); g.applyMatrix4(_hpm.compose(_hpa,_hpq.setFromUnitVectors(_hpu,_hpb.multiplyScalar(1/l)),_hp1)); return g; }
+function hoopBeam(a,b,w,h){   // rectangular tube; h is measured in the plane of the basket
+  const dx=b[0]-a[0], dy=b[1]-a[1], dz=b[2]-a[2], l=Math.hypot(dx,dy,dz), g=new THREE.BoxGeometry(w,h,l), m=new THREE.Matrix4(); m.lookAt(new THREE.Vector3(...b),new THREE.Vector3(...a),_hpu); m.setPosition((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2); g.applyMatrix4(m); return g;
+}
+const hoopBox=(w,h,d,x,y,z)=>{ const g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); return g; };
+
+// ---------- the stand, the board, the ring ----------
+function hoopPadTex(){   // lettering on the pads
+  const c=document.createElement('canvas'); c.width=512; c.height=1024; const g=c.getContext('2d'); g.clearRect(0,0,512,1024); g.textAlign='center'; g.textBaseline='middle';
+  g.fillStyle='rgba(255,255,255,.95)'; g.save(); g.translate(256,560); g.rotate(-Math.PI/2); g.font='700 170px Oswald, Arial Narrow, sans-serif'; g.fillText('COURTSIDE',0,6,800); g.restore();
+  g.font='700 120px Oswald, Arial Narrow, sans-serif'; g.fillStyle='#ffb648'; g.fillText('3V3',256,72); const t=canvasTex(c); return t;
+}
+let hoopTex=null;
+function buildHoop(scene){
+  const red=std('#8c1626',.62), dark=std('#1b1e26',.5,.35), cover=std('#15171d',.8), alu=std('#aeb4bd',.38,.75), white=std('#f4f6fa',.45), orange=std('#e0471a',.38,.35), add=(m,g,sh=true)=>{ const o=new THREE.Mesh(g,m); o.castShadow=sh; o.receiveShadow=true; scene.add(o); return o; };
+  hoopTex=hoopTex||hoopPadTex();
+  // base: tall pad towards the court, low padded chassis behind it
+  add(red,hoopMerge([hoopPad(1.06,1.98,.34,.07,0,1.03,-1.86,.045),hoopPad(1.24,.66,.30,.07,-0,.37,-1.95,.045),hoopPad(.24,.62,1.55,.06,-.55,.35,-2.82,.045),hoopPad(.24,.62,1.55,.06,.55,.35,-2.82,.045)]));
+  { const m=new THREE.MeshStandardMaterial({map:hoopTex,transparent:true,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2}), p=new THREE.PlaneGeometry(.86,1.72); p.translate(0,1.05,-1.86+.17+.0015); const o=add(m,p,false); o.renderOrder=1;
+    const S=[-1,1].map(s=>{ const q=new THREE.PlaneGeometry(.29,.58); q.rotateZ(Math.PI/2); q.rotateY(s*Math.PI/2); q.translate(s*(.67+.0015),.36,-2.84); return q; }); if(S) S.forEach(q=>q.dispose()); }
+  add(cover,hoopMerge([hoopPad(1.0,.52,1.75,.05,0,.33,-2.95,.03),hoopPad(.62,.62,1.0,.05,0,.82,-2.95,.04)]));
+  // mast, lifting arms (a parallelogram), hydraulic cylinder, frame behind the board
+  const zE=.93, G=[hoopBeam([0,.5,-2.42],[0,2.42,-2.42],.40,.30)];
+  for(const s of [-1,1]){ const x=s*.19;
+    G.push(hoopBeam([x,1.98,-2.36],[x*.92,3.02,zE],.065,.115),hoopBeam([x,2.36,-2.62],[x*.92,3.55,zE],.055,.095),hoopBeam([x*.92,2.93,zE],[x*.92,3.66,zE+.001],.06,.07));
+    G.push(hoopTube([x*.92,3.02,zE],[s*.80,2.965,BOARD.z-.055],.019,10),hoopTube([x*.92,3.60,zE],[s*.80,3.87,BOARD.z-.055],.019,10),hoopTube([x*.92,3.60,zE],[s*.80,3.02,BOARD.z-.055],.013,8)); }
+  for(const [y,z] of [[2.17,-1.76],[2.45,-.86],[2.83,.35]]) G.push(hoopTube([-.19,y,z],[.19,y,z],.022,10));
+  for(const [y,z] of [[2.72,-1.6],[3.08,-.42],[3.38,.5]]) G.push(hoopTube([-.19,y,z],[.19,y,z],.018,10));
+  G.push(hoopBeam([-.18,3.0,zE],[.18,3.0,zE],.06,.06),hoopBeam([-.18,3.62,zE],[.18,3.62,zE],.05,.05),hoopBox(.26,.22,BOARD.z-zE-.03,0,3.06,(BOARD.z+zE)/2-.01));
+  add(dark,hoopMerge(G)); add(alu,hoopMerge([hoopTube([0,1.96,-2.28],[0,2.24,-1.56],.045,16),hoopTube([0,2.24,-1.56],[0,2.50,-.90],.026,16),hoopTube([-.23,1.98,-2.36],[.23,1.98,-2.36],.035,14),hoopTube([-.23,2.36,-2.62],[.23,2.36,-2.62],.03,14)]));
+  // the board
+  const boardGroup=new THREE.Group(); scene.add(boardGroup); const put=(m,g,sh=false)=>{ const o=new THREE.Mesh(g,m); o.castShadow=sh; boardGroup.add(o); return o; };
+  const by=(BOARD.y0+BOARD.y1)/2, bh=BOARD.y1-BOARD.y0, bw=BOARD.x1-BOARD.x0, zb=BOARD.z;
+  const glass=put(new THREE.MeshStandardMaterial({color:0xbfd4e4,transparent:true,opacity:.13,roughness:.04,metalness:0,envMapIntensity:2.2,depthWrite:false}),hoopBox(bw-.03,bh-.03,.012,0,by,zb-.007)); glass.renderOrder=3;
+  put(alu,hoopMerge([hoopBox(bw,.03,.05,0,BOARD.y0+.015,zb-.026),hoopBox(bw,.03,.05,0,BOARD.y1-.015,zb-.026),hoopBox(.03,bh-.06,.05,BOARD.x0+.015,by,zb-.026),hoopBox(.03,bh-.06,.05,BOARD.x1-.015,by,zb-.026)]),true);
+  const ln=(w,h,x,y)=>hoopBox(w,h,.004,x,y,zb-.0015), e=.03+.025;
+  put(white,hoopMerge([ln(bw-.06,.05,0,BOARD.y0+e),ln(bw-.06,.05,0,BOARD.y1-e),ln(.05,bh-.16,BOARD.x0+e,by),ln(.05,bh-.16,BOARD.x1-e,by),ln(.61,.05,0,3.505),ln(.61,.05,0,3.075),ln(.05,.38,-.28,3.29),ln(.05,.38,.28,3.29)]));
+  put(red,hoopMerge([hoopPad(bw+.07,.075,.10,.03,0,BOARD.y0-.012,zb-.028,.02),hoopPad(.07,.40,.10,.03,BOARD.x0-.012,BOARD.y0+.17,zb-.028,.02),hoopPad(.07,.40,.10,.03,BOARD.x1+.012,BOARD.y0+.17,zb-.028,.02)]),true);
+  // clock on top: shot clock and game clock on four sides
+  if(!clockCanvas){ clockCanvas=document.createElement('canvas'); clockCanvas.width=256; clockCanvas.height=192; clockTex=canvasTex(clockCanvas); }
+  { const y=BOARD.y1+.33, z=zb-.34; put(cover,hoopMerge([hoopBox(.68,.50,.50,0,y,z),hoopBox(.05,.16,.05,-.2,BOARD.y1+.02,z+.18),hoopBox(.05,.16,.05,.2,BOARD.y1+.02,z+.18)]),true);
+    const F=(w,x,zz,ry)=>{ const g=new THREE.PlaneGeometry(w,.45); g.rotateY(ry); g.translate(x,y,zz); return g; }; put(new THREE.MeshBasicMaterial({map:clockTex}),hoopMerge([F(.62,0,z+.2515,0),F(.62,0,z-.2515,Math.PI),F(.46,.3415,z,Math.PI/2),F(.46,-.3415,z,-Math.PI/2)])); }
+  // ring, mount, hooks for the net
+  const R=[], rg=new THREE.TorusGeometry(RIM.r+RIM.tube*.5,RIM.tube,12,56); rg.rotateX(Math.PI/2); R.push(rg);
+  { const zp=zb+.012, z0=RIM.z, y=0, r=RIM.r+RIM.tube; const P=(dx,dy,dz,x,yy,zz)=>hoopBox(dx,dy,dz,x,yy,zz-z0); R.push(P(.20,.155,.018,0,-.045,zp),P(.15,.012,z0-r-zp+.03,0,-.006,(zp+z0-r)/2+.01),P(.13,.07,.06,0,-.045,zp+.035));
+    for(const s of [-1,1]){ const a=s*.62, x=Math.sin(a)*r, z=-Math.cos(a)*r; R.push(hoopTube([s*.075,-.10,zp-z0+.01],[x,-.008,z],.0075,8),hoopTube([s*.085,-.006,zp-z0+.01],[Math.sin(a*.75)*r,-.004,-Math.cos(a*.75)*r],.0075,8)); } }
+  for(let i=0;i<NET_N;i++){ const a=i/NET_N*Math.PI*2, h=new THREE.TorusGeometry(.0085,.0026,5,10); h.rotateY(a+Math.PI/2); h.translate(Math.sin(a)*(RIM.r+.002),-.013,Math.cos(a)*(RIM.r+.002)); R.push(h); }
+  const rimMesh=add(orange,hoopMerge(R)); rimMesh.position.set(RIM.x,RIM.y,RIM.z);
+  return {rimMesh,boardGroup,net:netBuild(scene)};
+}
+function hoopClock(v,t){   // the digits over the board
+  const g=clockCanvas.getContext('2d'); g.fillStyle='#050608'; g.fillRect(0,0,256,192); g.textAlign='center'; g.textBaseline='middle';
+  g.font='700 122px Oswald, "Arial Narrow", sans-serif'; g.fillStyle=v<=5?'#ff3426':'#ffb02e'; g.fillText(v,128,124); if(t){ g.font='700 52px Oswald, "Arial Narrow", sans-serif'; g.fillStyle='#ff5a3c'; g.fillText(t,128,34); } clockTex.needsUpdate=true;
+}
+
+// ---------- the net: cords with weight, tied to the ring, pushed open by the ball ----------
+const NET_N=12, NET_K=7, NET_R=[.2286,.208,.180,.152,.129,.114,.108], NET_Y=[-.02,-.088,-.162,-.236,-.308,-.376,-.440], CORD=.0052;
+function netBuild(scene){
+  const n=NET_N*NET_K, P=new Float32Array(n*3), E=[], H=[]; let k,i;
+  for(k=0;k<NET_K;k++) for(i=0;i<NET_N;i++){ const a=(i+(k%2)*.5)/NET_N*Math.PI*2, o=(k*NET_N+i)*3; P[o]=RIM.x+Math.sin(a)*NET_R[k]; P[o+1]=RIM.y+NET_Y[k]; P[o+2]=RIM.z+Math.cos(a)*NET_R[k]; }
+  const d=(a,b)=>Math.hypot(P[a*3]-P[b*3],P[a*3+1]-P[b*3+1],P[a*3+2]-P[b*3+2]);
+  for(k=0;k<NET_K-1;k++) for(i=0;i<NET_N;i++){ const a=k*NET_N+i, b=(k+1)*NET_N+i, c=(k+1)*NET_N+(k%2===0?(i+NET_N-1)%NET_N:(i+1)%NET_N); E.push([a,b,d(a,b)],[a,c,d(a,c)]); }
+  for(k=1;k<NET_K;k++) for(i=0;i<NET_N;i++){ const a=k*NET_N+i, b=k*NET_N+(i+1)%NET_N, c=k*NET_N+(i+NET_N/2)%NET_N; H.push([a,b,d(a,b),.10]); if(i<NET_N/2) H.push([a,c,d(a,c),.05]); }
+  // cords are drawn as ribbons that always face the camera
+  const m=E.length, A=new Float32Array(m*12), B=new Float32Array(m*12), S=new Float32Array(m*8), I=new Uint16Array(m*6); for(let e=0;e<m;e++){ S.set([-1,0,1,0,-1,1,1,1],e*8); I.set([0,1,2,2,1,3].map(x=>x+e*4),e*6); }
+  const g=new THREE.BufferGeometry(), at=(x,c)=>{ const q=new THREE.BufferAttribute(x,c); q.setUsage(THREE.DynamicDrawUsage); return q; }; g.setAttribute('position',at(A,3)); g.setAttribute('aB',at(B,3)); g.setAttribute('aS',new THREE.BufferAttribute(S,2)); g.setIndex(new THREE.BufferAttribute(I,1)); g.boundingSphere=new THREE.Sphere(new THREE.Vector3(RIM.x,RIM.y-.2,RIM.z),.6);
+  const mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{uW:{value:CORD},uPx:{value:.002}},vertexShader:`attribute vec3 aB; attribute vec2 aS; uniform float uW,uPx; varying vec3 vS; varying float vF;
+    void main(){ vec4 a=modelViewMatrix*vec4(position,1.), b=modelViewMatrix*vec4(aB,1.); vec4 p=mix(a,b,aS.y); vec2 d=normalize((b.xy/-b.z)-(a.xy/-a.z)+vec2(1e-6)); float mn=uPx*-p.z, w=max(uW,mn); vF=min(1.,uW/mn+.25); p.xy+=vec2(-d.y,d.x)*aS.x*w*.5; p.z+=w*.4; vS=vec3(aS.x,aS.y*length(b.xyz-a.xyz)/uW,d.x); gl_Position=projectionMatrix*p; }`,
+    fragmentShader:`varying vec3 vS; varying float vF; void main(){ float n=sqrt(max(0.,1.-vS.x*vS.x)), tw=.86+.14*sin(vS.y*2.4+vS.x*2.2); vec3 c=mix(vec3(.34,.33,.33),vec3(.92,.90,.86),n)*tw; gl_FragColor=vec4(c*mix(.55,1.,vF),1.);
+    #include <tonemapping_fragment>
+    #include <encodings_fragment>
+    }`});
+  const mesh=new THREE.Mesh(g,mat); mesh.frustumCulled=true; scene.add(mesh);
+  const N={n,P,O:Float32Array.from(P),R:Float32Array.from(P),E,H,A,B,g,mat,sleep:0,acc:0,fly:0}; netDraw(N); return N;
+}
+function netDraw(N){ const {P,E,A,B}=N; for(let e=0;e<E.length;e++){ const a=E[e][0]*3, b=E[e][1]*3; for(let v=0;v<4;v++){ const o=e*12+v*3; A[o]=P[a]; A[o+1]=P[a+1]; A[o+2]=P[a+2]; B[o]=P[b]; B[o+1]=P[b+1]; B[o+2]=P[b+2]; } } N.g.attributes.position.needsUpdate=true; N.g.attributes.aB.needsUpdate=true; }
+function netStep(N,ball,bv,dt,rimDy,cam,px){   // ball {x,y,z} in the frame of this basket, bv its speed
+  N.mat.uniforms.uPx.value=2*Math.tan(cam.fov*Math.PI/360)/px*1.15;
+  const near=Math.hypot(ball.x-RIM.x,ball.y-(RIM.y-.2),ball.z-RIM.z)<.75||Math.abs(rimDy)>5e-4; if(near) N.sleep=0; else if(N.sleep>40) return; if(!(dt>0)) return;
+  const {P,O,R,E,H,n}=N, h=1/120, r=BALL_R+.007; N.acc=Math.min(.05,N.acc+dt); let mv=0;
+  while(N.acc>=h){ N.acc-=h; const drag=.992, inn=Math.hypot(ball.x-RIM.x,ball.z-RIM.z)<.2;
+    // the ball has just left through the bottom: the cords spring back up
+    if(N.by!==undefined&&N.by>RIM.y-.50&&ball.y<=RIM.y-.50&&inn&&bv.y<-1.2) for(let k=2;k<NET_K;k++) for(let i=0;i<NET_N;i++){ const o=(k*NET_N+i)*3, f=Math.pow((k-1)/(NET_K-2),1.4)*Math.min(4.6,-bv.y*.75)*h*(.8+.4*Math.abs(Math.sin(i*2.3+k))); O[o+1]=P[o+1]-f; O[o]=P[o]-(P[o]-RIM.x)*.10*(k/NET_K); O[o+2]=P[o+2]-(P[o+2]-RIM.z)*.10*(k/NET_K); }
+    N.by=ball.y;
+    for(let q=0;q<NET_N;q++) P[q*3+1]=R[q*3+1]+rimDy;
+    for(let q=NET_N;q<n;q++){ const o=q*3; for(let c=0;c<3;c++){ const v=(P[o+c]-O[o+c])*drag; O[o+c]=P[o+c]; P[o+c]+=v+(R[o+c]-P[o+c])*.0045; } P[o+1]-=4.2*h*h; }
+    for(let it=0;it<5;it++){
+      for(const L of [E,H]) for(const e of L){ const a=e[0]*3, b=e[1]*3, dx=P[b]-P[a], dy=P[b+1]-P[a+1], dz=P[b+2]-P[a+2], l=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6; let s=(l-e[2])/l*(e[3]||1); if(L===E&&l<e[2]) s*=.12; const fa=e[0]<NET_N?0:e[1]<NET_N?1:.5, fb=e[0]<NET_N?1:e[1]<NET_N?0:.5; P[a]+=dx*s*fa; P[a+1]+=dy*s*fa; P[a+2]+=dz*s*fa; P[b]-=dx*s*fb; P[b+1]-=dy*s*fb; P[b+2]-=dz*s*fb; }
+      if(near) for(let q=NET_N;q<n;q++){ const o=q*3, dx=P[o]-ball.x, dy=P[o+1]-ball.y, dz=P[o+2]-ball.z, l=Math.sqrt(dx*dx+dy*dy+dz*dz); if(l<r&&l>1e-5){ const f=r/l; P[o]=ball.x+dx*f; P[o+1]=ball.y+dy*f+(it===4?bv.y*h*.35:0); P[o+2]=ball.z+dz*f; } } } }
+  for(let q=NET_N*3;q<n*3;q++) mv=Math.max(mv,Math.abs(P[q]-O[q])); N.sleep=mv<6e-5&&!near?N.sleep+1:0; netDraw(N);
+}
+
+// ---------- the ball ----------
+function buildBall(){
+  const W=1024, H=512, hh=new Float32Array(W*H), col=new Uint8ClampedArray(W*H*4), nor=new Uint8ClampedArray(W*H*4), D=.0245; let seed=9; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, tone=Float32Array.from({length:4096},()=>rnd()), sm=t=>{ t=t<0?0:t>1?1:t; return t*t*(3-2*t); };
+  // the print
+  const pc=document.createElement('canvas'); pc.width=W; pc.height=H; const pg=pc.getContext('2d'); pg.textAlign='center'; pg.textBaseline='middle'; pg.fillStyle='#fff'; pg.font='700 21px Oswald, "Arial Narrow", sans-serif'; for(const u of [.25,.75]){ pg.fillText('COURTSIDE',(u+.0415)*W,.415*H,64); pg.fillText('3V3 PRO',(u-.0415)*W,.415*H,56); pg.font='700 13px Oswald, "Arial Narrow", sans-serif'; pg.fillText('OFFICIAL SIZE 7',(u+.0415)*W,.575*H,62); pg.font='700 21px Oswald, "Arial Narrow", sans-serif'; } const pr=pg.getImageData(0,0,W,H).data;
+  for(let j=0;j<H;j++){ const th=(j+.5)/H*Math.PI, st=Math.sin(th), y=Math.cos(th), row=Math.floor(th/D), rc=(row+.5)*D, cells=Math.max(3,Math.round(Math.PI*2*Math.sin(rc)/D));
+    for(let i=0;i<W;i++){ const ph=(i+.5)/W*Math.PI*2, x=-Math.cos(ph)*st, z=Math.sin(ph)*st, ax=Math.acos(Math.min(1,Math.abs(x))), s2=z*z/(y*y+z*z+1e-9), rho=.66+.36*sm(s2), k=j*W+i;
+      const d=Math.min(Math.asin(Math.min(1,Math.abs(x))),Math.asin(Math.abs(y)),Math.abs(ax-rho)*.96), g=sm((d-.018)/.016);   // distance to the nearest seam, in radians
+      const cu=(ph/(Math.PI*2)*cells+(row&1)*.5)%cells, cf=cu-Math.floor(cu)-.5, cv=th/D-row-.5, id=(Math.floor(cu)*7+row*131)&4095, jx=(tone[id]-.5)*.22, jy=(tone[(id+77)&4095]-.5)*.22, q=Math.max(0,1-((cf-jx)**2+(cv-jy)**2)/.21);
+      hh[k]=g*(1.0+q*.55*sm((d-.03)/.02)); const v=.88+.12*q+(tone[(id+901)&4095]-.5)*.07+Math.sin(ph*3+y*4)*.02, p=pr[k*4+3]/255*g, o=k*4;
+      let r=176*v, gg=78*v, b=30*v; r=r*(1-p)+226*p; gg=gg*(1-p)+178*p; b=b*(1-p)+96*p; col[o]=22+(r-22)*g; col[o+1]=16+(gg-16)*g; col[o+2]=13+(b-13)*g; col[o+3]=255; } }
+  for(let j=0;j<H;j++) for(let i=0;i<W;i++){ const k=j*W+i, st=Math.max(.15,Math.sin((j+.5)/H*Math.PI)), dx=(hh[j*W+(i+1)%W]-hh[j*W+(i+W-1)%W])*.62/st, dy=(hh[Math.min(H-1,j+1)*W+i]-hh[Math.max(0,j-1)*W+i])*.62, l=1/Math.sqrt(dx*dx+dy*dy+1), o=k*4; nor[o]=127.5-dx*l*127.5; nor[o+1]=127.5+dy*l*127.5; nor[o+2]=127.5+l*127.5; nor[o+3]=255; }
+  const tex=(d,s)=>{ const c=document.createElement('canvas'); c.width=W; c.height=H; c.getContext('2d').putImageData(new ImageData(d,W,H),0,0); const t=canvasTex(c); if(!s) t.encoding=THREE.LinearEncoding; t.wrapS=THREE.RepeatWrapping; return t; };
+  ballMesh=new THREE.Mesh(new THREE.SphereGeometry(BALL_R,48,32),new THREE.MeshStandardMaterial({map:tex(col,true),normalMap:tex(nor,false),normalScale:new THREE.Vector2(.9,.9),roughness:.56,envMapIntensity:.55}));
+  ballMesh.castShadow=true; simRoot.add(ballMesh);
+}

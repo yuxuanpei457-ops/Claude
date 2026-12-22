@@ -69,7 +69,7 @@ function floorBuild(scene){
       float inside(float d){ float f=max(fwidth(d),1e-4); return clamp(.5-d/f,0.,1.); }
       vec3 stands(vec3 P,vec3 R){   // rows rise by .588 per metre from 1 m, 10.6 m from the middle line and 17.6 m from mid-court
         vec3 o=vec3(P.x,P.y-1.15,P.z-14.); vec2 s=sign(R.xz); float tx=(.588*(o.x*s.x-10.6)-o.y)/(R.y-.588*abs(R.x)), tz=(.588*(o.z*s.y-17.6)-o.y)/(R.y-.588*abs(R.z)); if(tx<0.) tx=1e3; if(tz<0.) tz=1e3; float t=min(tx,tz);
-        vec3 H=P+R*t; if(t>90.||H.y>7.2) return vec3(.006,.007,.010); vec4 c=uVP*vec4(H,1.); vec2 u=c.xy/max(c.w,.01)*.5+.5; vec2 e=smoothstep(vec2(-.02),vec2(.06),u)*smoothstep(vec2(1.02),vec2(.94),u); vec3 g=texture2D(tStand,clamp(u,.005,.995),2.).rgb; return mix(vec3(.030,.028,.034),g*g,e.x*e.y*step(0.,c.w)); }
+        vec3 H=P+R*t; if(t>90.||H.y>7.2) return vec3(.006,.007,.010); vec4 c=uVP*vec4(H,1.); vec2 u=c.xy/max(c.w,.01)*.5+.5; vec2 e=smoothstep(vec2(-.02),vec2(.06),u)*smoothstep(vec2(1.02),vec2(.94),u); vec3 g=texture2D(tStand,clamp(u,.005,.995),4.2).rgb; return mix(vec3(.030,.028,.034),g*g,e.x*e.y*step(0.,c.w)); }
       // the lamps as the lacquer shows them: drawn out along the line of sight, brighter than any picture could hold
       float rowg(float x,float s,float w){ float d=(fract(x/s+.5)-.5)*s; return exp(-d*d/(w*w)); }
       float lamps(vec3 P,vec3 R){ vec2 a=abs(R.xz)/max(length(R.xz),1e-3); float u=1./max(R.y,.03),bx=mix(.85,4.2,a.x),bz=mix(.85,4.2,a.y),k=1./(bx*bz); vec2 H=P.xz+R.xz*(12.6-P.y)*u,d;
@@ -101,7 +101,7 @@ function floorBuild(scene){
       diffuseColor.rgb=al*uFloor*(1.-.50*smoothstep(7.4,11.,max(ax,-q.y+7.4)));`)
       .replace('#include <tonemapping_fragment>',`
       { vec4 r=uReflM*vec4(vWP,1.); vec2 ru=r.xy/r.w; float nv=clamp(normalize(cameraPosition-vWP).y,0.,1.); float smudge=texture2D(tWood,p/vec2(5.3,9.7)+.13,3.5).g-.5; ru+=vec2(tilt*.0026,tilt*.004);
-        vec4 a=texture2D(tRefl,ru),b=texture2D(tReflB,ru); a.rgb*=a.rgb; b.rgb*=b.rgb; a.rgb+=a.rgb*4.*smoothstep(.72,1.,a.g); b.rgb+=b.rgb*5.*smoothstep(.50,1.,b.g); a=mix(b,a,.45); vec3 R=reflect(normalize(vWP-cameraPosition),normalize(vec3(tilt*.012,1.,tilt*.02))); a.rgb+=(stands(vWP,R)*uStand+vec3(1.,.95,.86)*lamps(vWP,R)*uLamp*(.7+.9*(smudge+.5)))*(1.-a.a); float F=.065+.75*pow(1.-nv,3.2); float gl=(1.-.92*outer)*(1.-.35*w)*(.92+.5*smudge);
+        vec4 a=texture2D(tRefl,ru),b=texture2D(tReflB,ru); a.rgb*=a.rgb; b.rgb*=b.rgb; a.rgb+=a.rgb*4.*smoothstep(.72,1.,a.g); b.rgb+=b.rgb*5.*smoothstep(.50,1.,b.g); a=mix(b,a,.45); vec3 R=reflect(normalize(vWP-cameraPosition),normalize(vec3(tilt*.007,1.,tilt*.011))); a.rgb+=(stands(vWP,R)*uStand+vec3(1.,.95,.86)*lamps(vWP,R)*uLamp*(.7+.9*(smudge+.5)))*(1.-a.a); float F=.065+.75*pow(1.-nv,3.2); float gl=(1.-.92*outer)*(1.-.35*w)*(.92+.5*smudge);
         gl_FragColor.rgb=gl_FragColor.rgb*(1.-F*.55*uRefl*gl)+a.rgb*F*gl*uRefl; }
       #include <tonemapping_fragment>`); };
   const f=new THREE.Mesh(new THREE.PlaneGeometry(23.4,38),m); f.rotation.x=-Math.PI/2; f.position.set(0,0,14); f.receiveShadow=true; f.layers.set(L_MAIN); scene.add(f); GFX.floor=f;

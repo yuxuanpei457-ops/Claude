@@ -31,7 +31,7 @@ function motFeatures(){
   const TR=new Float32Array(N*9), rv=MOT.rv; MOT.traj=TR;
   for(const T of MOT.takes) for(let i=0;i<T.n;i++){ let x=0,z=0,y=0; for(let k=1;k<=18;k++){ const j=T.at+Math.min(T.n-1,i+k-1), c=Math.cos(y), s=Math.sin(y), vx=rv[j*3], vz=rv[j*3+1]; x+=(vx*c+vz*s)/30; z+=(-vx*s+vz*c)/30; y+=rv[j*3+2]/30*(i+k>=T.n?.6:1); if(k%6===0) TR.set([x,z,y],(T.at+i)*9+(k/6-1)*3); } }
   const W=MOT_W, D=MOT.ND; MOT.grp={};
-  for(const [g,tags] of [['N',['N','R']],['I',['N','I']],['D',['D']],['G',['G']]]){ const idx=[], mir=[];
+  for(const [g,tags] of [['N',['N','R']],['I',['N','I']],['D',['D']],['G',['G']],['R',['R']]]){ const idx=[], mir=[];
     for(const T of MOT.takes) if(tags.includes(T.tag)) for(let i=0;i<T.n-7;i++){ const f=T.at+i; if(g==='N'&&T.tag==='N'&&Math.hypot(rv[f*3],rv[f*3+1])<.4&&Math.hypot(TR[f*9+6],TR[f*9+7])<.16) continue; if(g==='G'&&MOT.hip[f*3+1]>.93&&Math.hypot(MOT.rv[f*3],MOT.rv[f*3+1])<1.6) continue; if(g==='D'){ let ok=true; for(let k=0;k<7;k++) if(MOT.bs[f+k]===4) ok=false; if(!ok) continue; } idx.push(f,f); mir.push(0,1); }
     const n=idx.length, X=new Float32Array(n*D); for(let k=0;k<n;k++) motFeat(idx[k],mir[k],X,k*D,g==='D'); MOT.grp[g]={n,idx:Int32Array.from(idx),mir:Uint8Array.from(mir),X}; }
   MOT.ft=new Int16Array(N); for(const T of MOT.takes) for(let i=0;i<T.n;i++) MOT.ft[T.at+i]=T.i;
@@ -43,9 +43,9 @@ function motFeat(f,mir,X,o,ball){
   for(let k=0;k<3;k++){ const t=f*9+k*3; X[o+14+k*2]=MOT.traj[t]*sg*W.tp[k]; X[o+15+k*2]=MOT.traj[t+1]*W.tp[k]; const y=MOT.traj[t+2]*sg; X[o+20+k*2]=Math.sin(y)*W.td[k]; X[o+21+k*2]=Math.cos(y)*W.td[k]; }
   if(ball){ const b=MOT.ball, by=(b[f1*3+1]-b[f0*3+1])*dt; X[o+26]=b[f*3]*sg*W.ball; X[o+27]=b[f*3+1]*W.ball; X[o+28]=b[f*3+2]*W.ball; X[o+29]=by*W.bv; let e=f; const end=T.at+T.n-1; while(e<end&&MOT.bs[e]===0) e++; const hd=MOT.bs[e]; X[o+30]=(hd===1?1:hd===2?-1:0)*sg*W.side; }
 }
-function motSearch(g,Q,nd,except){   // closest frame of a group: [candidate, cost]
+function motSearch(g,Q,nd,except,jit,seed){   // closest frame of a group: [candidate, cost]
   const G=MOT.grp[g], X=G.X, D=MOT.ND; let best=1e9, bi=-1;
-  for(let k=0,o=0;k<G.n;k++,o+=D){ let c=0; for(let j=14;j<nd;j++){ const e=X[o+j]-Q[j]; c+=e*e; } if(c>=best) continue; for(let j=0;j<14;j++){ const e=X[o+j]-Q[j]; c+=e*e; } if(c<best){ if(except&&G.idx[k]>=except[0]&&G.idx[k]<except[1]) continue; best=c; bi=k; } }
+  for(let k=0,o=0;k<G.n;k++,o+=D){ let c=0; for(let j=14;j<nd;j++){ const e=X[o+j]-Q[j]; c+=e*e; } if(c>=best) continue; for(let j=0;j<14;j++){ const e=X[o+j]-Q[j]; c+=e*e; } if(jit) c+=jit*Math.abs(Math.sin((k>>4)*12.9898+seed*78.233)); if(c<best){ if(except&&G.idx[k]>=except[0]&&G.idx[k]<except[1]) continue; best=c; bi=k; } }
   return [bi,best];
 }
 
@@ -86,7 +86,8 @@ function motWant(p){   // the velocity he is trying to reach
   const mx=(p.wantSp??(p.ref?3.2:4)); w.x=(d.x||0)*(d.mag||0)*mx; w.z=(d.z||0)*(d.mag||0)*mx; return w;
 }
 // single actions run on the game's own clock: which take, and where in it he is now
-const MOT_SHOT={set:'set',quick:'pull',fade:'shot',high:'shot',jump:'shot'};
+const JUMP_PUSH=.09;   // a jump: the legs still push for this long while the rules already have him going up
+function motAir(p){ const r=Math.sqrt(Math.max(0,p.vy*p.vy+19.62*Math.max(0,p.y))); return [(r-p.vy)/9.81,(r+p.vy)/9.81]; }   // time since he left the floor, time until he is back
 function motAction(p,m){
   const st=p.state, B=MOT.byTag, F=30;
   if(p.fall>0) return null;
@@ -98,7 +99,8 @@ function motAction(p,m){
     if(!p.jumped){ const r=clamp((o.take-o.start)/(jt*F),1,1.5); f=o.take-(jt-p.t)*F*r; } else if(!p.released) f=o.take+clamp((p.t-jt)/rl,0,1.3)*(o.rel-o.take); else { const tl=p.y>0?(p.vy+Math.sqrt(p.vy*p.vy+19.62*p.y))/9.81:0; f=Math.max(o.rel+(p.t-p.relAtT)*F*.6,o.land-tl*F); }
     return {T,f:Math.max(0,f),mir,k:'layup'}; }
   if(st==='dunk'||p.hang>0){ const T=B.layup[0], o=T.o, jt=p.dkT||.08; let f=!p.jumped?o.take-(jt-p.t)*F*clamp((o.take-o.start)/(jt*F),1,1.5):p.hang>0?o.take+7+4*(1-Math.min(1,p.hang/.32)):!p.released?o.take+(p.t-jt)/.3*7:Math.max(o.take+11,o.land-(p.y>0?(p.vy+Math.sqrt(p.vy*p.vy+19.62*p.y))/9.81:0)*F); return {T,f,mir:0,k:'dunk'}; }
-  if(st==='jump'||st==='oop'&&p.y>0){ const T=B.high[0], o=T.o, up=p.vy>0, tl=p.y>0?(p.vy+Math.sqrt(Math.max(0,p.vy*p.vy+19.62*p.y)))/9.81:.5; const f=clamp(o.land-tl*F*1.18,o.take-3,o.land); return {T,f,mir:p.idx&1,k:'jump'}; }
+  if(st==='jump'||st==='oop'&&p.y>0){ const T=B.leap[0], o=T.o, [tj,tl]=motAir(p), f=tj<JUMP_PUSH?o.take-7+7*tj/JUMP_PUSH:clamp(o.land-tl*F,o.take,o.land); return {T,f,mir:p.idx&1,k:'jump'}; }
+  if(st==='idle'&&game.jb&&game.jb.tossed&&!game.jb.tipped&&game.jb.jumpers.includes(p)) return {T:B.leap[0],f:9*smooth((game.time-(game.jb.t0||0))/.55),mir:p.idx&1,k:'load'};   // the ball is on its way up: he sinks and gets ready to jump
   return null;
 }
 // dribble moves are captured ones: take, first and last frame, hand before and after (1 left, -1 right), the way he turns
@@ -115,13 +117,13 @@ function motTurn(C,u){ const g=C.g; if(!g) return smooth(u); const x=clamp(u,0,1
 function motUpdate(p,m,dt){
   const h=p.h, B=p.rig.B, HLm=B.rest[14].y*h, F=30, A=motAction(p,m);
   m.next-=dt;
-  if(A){ if(m.act!==A.k||m.T!==A.T||m.mir!==A.mir){ motJump(m,A.T,A.f,A.mir,A.k==='jump'?.07:.09,dt); m.act=A.k; } else m.f=Math.max(m.f-.5,A.f); m.g=''; m.rate=1; m.next=0; motPose(m,dt); return; }
+  if(A){ if(m.act!==A.k||m.T!==A.T||m.mir!==A.mir){ motJump(m,A.T,A.f,A.mir,A.k==='jump'?.035:A.k==='load'?.13:.09,dt); m.act=A.k; } else m.f=Math.max(m.f-.5,A.f); m.g=''; m.rate=1; m.next=0; motPose(m,dt); return; }
   if(p.state==='move'&&p.mv&&p.mv.cap){ const C=p.mv.cap, f=C.f0+(C.f1-C.f0)*clamp(p.mv.t/p.mv.dur,0,1); if(m.mv!==p.mv){ m.mv=p.mv; motJump(m,C.T,f,C.mir,.08,dt); } else m.f=Math.max(m.f,f); m.g='D'; m.act=null; m.rate=(C.f1-C.f0)/(p.mv.dur*F); m.next=.08; motPose(m,dt); return; }
   const w=motWant(p), v=Math.hypot(p.vx,p.vz), ws=Math.hypot(w.x,w.z);
   // after a shot or a landing the take runs on until he is asked to go somewhere
   if(m.act&&p.state==='idle'&&!(p.fall>0)&&(p.y||0)<=.02&&ws<.6&&m.f<m.T.n-3&&game.ball.holder!==p){ m.f+=dt*F; motPose(m,dt); return; }
   m.act=null;
-  const has=game.ball&&game.ball.holder===p&&!(p.fall>0), def=!has&&(p.state==='steal'||isDefStance(p)&&!(v>(m.g==='G'?4.4:3.9))&&(isUser(p)||v>1||Math.hypot(game.ball.x-p.x,game.ball.z-p.z)<7)), g=has?'D':def?'G':p.ref||!motLive()?'I':'N', nd=g==='D'?31:26, Q=m.Q;
+  const has=game.ball&&game.ball.holder===p&&!(p.fall>0), def=!has&&(p.state==='steal'||isDefStance(p)&&!(v>(m.g==='G'?4.4:3.9))&&(isUser(p)||v>1||Math.hypot(game.ball.x-p.x,game.ball.z-p.z)<7)), tip=!has&&!p.ref&&game.jb&&!game.jb.tipped&&v<.3, g=has?'D':def?'G':tip?'R':p.ref||!motLive()?'I':'N', nd=g==='D'?31:26, Q=m.Q;
   if(m.T&&m.g===g){   // keep to the clip, a little faster or slower as he moves
     const j=(m.T.at+Math.min(m.T.n-1,Math.floor(m.f)))*3, cv=Math.hypot(MOT.rv[j],MOT.rv[j+1])*HLm, want=cv>.7&&v>.5?clamp(v/cv,.8,1.28):1; m.rate+=(want-m.rate)*(1-Math.exp(-dt*8)); m.f+=dt*F*m.rate; }
   const turn=Math.hypot(w.x-m.dx,w.z-m.dz)>1.1, end=!m.T||m.g!==g||m.f>=m.T.n-2.2;
@@ -131,7 +133,7 @@ function motUpdate(p,m,dt){
     if(g==='D') Q[30]=((p.state==='move'&&p.mv&&p.mv.s1)||p.ballSideCur||p.ballSide||-1)>0?MOT_W.side:-MOT_W.side;
     motAhead(p,Q,HLm);
     const G=MOT.grp[g], cur=m.T?m.T.at+Math.round(m.f):-1; let cc=1e9; if(!end){ const o=_cf; motFeat(cur,m.mir,o,0,g==='D'); cc=0; for(let j=0;j<nd;j++){ const e=o[j]-Q[j]; cc+=e*e; } }
-    const [bi,bc]=motSearch(g,Q,nd,end&&m.T?[m.T.at+m.f-3,m.T.at+m.T.n]:null);
+    const [bi,bc]=motSearch(g,Q,nd,end&&m.T?[m.T.at+m.f-3,m.T.at+m.T.n]:null,v<.3&&ws<.3&&g!=='D'?2.2:0,(p.idx||0)+(p.team||0)*7.3+(p.ref?3.1:0));
     if(bi>=0&&(end||bc<cc*.82-.12)){ const f=G.idx[bi], T=MOT.takes[MOT.ft[f]]; if(!(T===m.T&&G.mir[bi]===m.mir&&Math.abs(f-cur)<4)) motJump(m,T,f-T.at,G.mir[bi],m.g===''?.11:.13,dt); }
     m.g=g; m.cost=bc; }
   motPose(m,dt);
@@ -158,10 +160,11 @@ function motArm(cl,sd,A,Aq,h,B,pos,Q){   // shoulder is placed: put the wrist wh
   aimQ(Q[cl+1],cl+1,ua,hn); aimQ(Q[cl+2],cl+2,fo,hn); Q[cl+3].copy(A.q);
 }
 function motPalm(A,cl,sd,h,B,pos,Q){ A.nor.set(0,-1,0).applyQuaternion(Q[cl+3]); return A.palm.set(sd*B.hand*.50*h,0,0).applyQuaternion(Q[cl+3]).add(pos[cl+3]).addScaledVector(A.nor,.012*h); }
+function motHigh(p){ const y=p.ry??p.y??0; return p.state==='jump'&&y>0?y*smooth((motAir(p)[0]-.06)/.16):y; }   // how high he is drawn: he leaves the floor when the legs are straight
 function poseHuman(p,dt,tp,P){
   const R=p.rig, h=p.h, B=_B=R.B, S=SK, pos=S.pos, Q=S.q, par=B.par, off=B.off, rest=B.rest, HL=rest[14].y*h, kd=clamp(dt,0,.05), m=p.mo||(p.mo=motState()), ex=k=>1-Math.exp(-kd*k);
-  motUpdate(p,m,kd);
-  const yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw), px=p.rx??p.x, py=p.ry??p.y??0, pz=p.rz??p.z, mm=m.g!==''&&!m.act, st=p.state, b=game.ball, has=!!b&&b.holder===p, air=py>.02||p.hang>0;
+  motUpdate(p,m,kd); if(p.state==='jump') R.g.position.y=motHigh(p);
+  const yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw), px=p.rx??p.x, pz=p.rz??p.z, py=motHigh(p), mm=m.g!==''&&!m.act, st=p.state, b=game.ball, has=!!b&&b.holder===p, air=py>.02||p.hang>0;
   const lvx=p.vx*c-p.vz*s, lvz=p.vx*s+p.vz*c, v=Math.hypot(lvx,lvz);
   for(let i=0;i<22;i++) Q[i].copy(m.q[i]);
   const hip=_hipV.copy(m.hip).multiplyScalar(HL); if(p.landT>0&&mm) hip.y-=.045*h*Math.sin(Math.PI*clamp(p.landT/.22,0,1));
@@ -210,9 +213,9 @@ function poseHuman(p,dt,tp,P){
   const fk=i=>pos[i].copy(off[i]).multiplyScalar(h).applyQuaternion(Q[par[i]]).add(pos[par[i]]);
   fk(1); fk(2); fk(3); fk(4);
   // ---- head: the captured movement, with the eyes on the play
-  { const w=m.act&&wp<.1?(m.act==='shoot'?.25:.45):.62; Q[5].slerp(qH,Math.max(w,wp)); const a=Q[3].angleTo(Q[5]); if(a>NECK_MAX) Q[5].copy(_qa1.copy(Q[3]).slerp(Q[5],NECK_MAX/a)); Q[4].copy(Q[3]).slerp(Q[5],.5); fk(5); if(window.__audit) p.audN=Q[3].angleTo(Q[5]); }
+  { const w=m.act&&wp<.1?(m.act==='shoot'?.25:m.act==='load'||m.act==='jump'?1:.45):.62; Q[5].slerp(qH,Math.max(w,wp)); const a=Q[3].angleTo(Q[5]); if(a>NECK_MAX) Q[5].copy(_qa1.copy(Q[3]).slerp(Q[5],NECK_MAX/a)); Q[4].copy(Q[3]).slerp(Q[5],.5); fk(5); if(window.__audit) p.audN=Q[3].angleTo(Q[5]); }
   // ---- arms
-  const dk=st==='dunk'?motDunk(p,m,h,c,s,px,py,pz,has):p.ref&&game.jb?motToss(p,h,c,s,px,py,pz):null; m.dk=dk; const T=motArmsWanted(p,m,tp,P,has,h); m.bL+=(T[0]-m.bL)*ex(T[0]>m.bL?16:9); m.bR+=(T[1]-m.bR)*ex(T[1]>m.bR?16:9);
+  const dk=st==='dunk'?motDunk(p,m,h,c,s,px,py,pz,has):game.jb?p.ref?motToss(p,h,c,s,px,py,pz):st==='jump'?motTip(p,m,h,c,s,px,py,pz):null:null; m.dk=dk; const T=motArmsWanted(p,m,tp,P,has,h); m.bL+=(T[0]-m.bL)*ex(T[0]>m.bL?16:9); m.bR+=(T[1]-m.bR)*ex(T[1]>m.bR?16:9);
   for(let i=0;i<2;i++){ const sd=i?-1:1, cl=i?10:6, A=_arm[i], w=Math.max(i?m.bR:m.bL,wp); 
     fk(cl); fk(cl+1); const E=_c1.copy(off[cl+2]).multiplyScalar(h).applyQuaternion(Q[cl+1]).add(pos[cl+1]); A.W.copy(off[cl+3]).multiplyScalar(h).applyQuaternion(Q[cl+2]).add(E); A.hn.set(0,-sd,0).applyQuaternion(Q[cl+1]); A.q.copy(Q[cl+3]);
     motTrunkClear(E,pos[0],pos[3],h,.026*h); motTrunkClear(A.W,pos[0],pos[3],h,.020*h); A.pole.copy(pos[cl+1]).add(A.W).multiplyScalar(-.5).add(E); { const l=A.pole.length(); if(l<.02*h) A.pole.set(sd*.4,-.4,-.8); else A.pole.multiplyScalar(1/l); }
@@ -242,12 +245,16 @@ function motDunk(p,m,h,c,s,px,py,pz,has){
 }
 function motToss(p,h,c,s,px,py,pz){   // the referee puts the ball up for the jump
   const J=game.jb, b=game.ball, D=_dk, o=D[1]; D.w[0]=D.w[1]=0; if(p!==game.refs[0]||J.tipped&&!(J.t0&&game.time-J.t0<1.2)) return null; const t=J.tossed?game.time-(J.t0||0):0, dx=-.06-px, dz=14-pz; if(Math.hypot(dx,dz)>1) return null;
-  const up=J.tossed?smooth(t/.16)*.42*(1-.75*smooth((t-.35)/.5)):0; o.palm.x=dx*c-dz*s; o.palm.z=(dx*s+dz*c)*(1-.35*smooth((t-.3)/.6)); o.palm.y=(J.tossed?1.2:b.y)-BALL_R*.99+up-py; o.n.x=0; o.n.y=.97; o.n.z=.25; o.pole.x=-.35; o.pole.y=-.9; o.pole.z=-.2; D.w[1]=J.tossed?1-smooth((t-.5)/.5):smooth(J.t/.3); return D;
+  const up=J.tossed?.74*(1-Math.exp(-t*13))*(1-.8*smooth((t-.42)/.6)):0; o.palm.x=dx*c-dz*s; o.palm.z=(dx*s+dz*c)*(1-.35*smooth((t-.3)/.6)); o.palm.y=(J.tossed?1.2:b.y)-BALL_R*.99+up-py; o.n.x=0; o.n.y=.97; o.n.z=.25; o.pole.x=-.35; o.pole.y=-.9; o.pole.z=-.2; D.w[1]=J.tossed?1-smooth((t-.5)/.5):smooth(J.t/.3); return D;
+}
+function motTip(p,m,h,c,s,px,py,pz){   // the jumpers at the jump ball: one hand up to the ball
+  const J=game.jb, b=game.ball, D=_dk, i=1, o=D[i], tj=motAir(p)[0], q=m.tipAt||(m.tipAt={x:0,y:0,z:0}); D.w[0]=D.w[1]=0; if(!J.jumpers.includes(p)) return null;
+  if(!J.tipped||tj<.05){ const dx=b.x-px, dz=b.z-pz; q.x=dx*c-dz*s; q.z=dx*s+dz*c; q.y=b.y-py-.05; } o.palm.x=q.x; o.palm.y=q.y; o.palm.z=q.z; o.n.x=0; o.n.y=.35; o.n.z=.94; o.pole.x=-.9; o.pole.y=-.2; o.pole.z=-.1; D.w[i]=smooth((tj-.07)/.13)*(1-smooth((tj-.42)/.13)); return D;
 }
 function motArmsWanted(p,m,tp,P,has,h){   // which arms must reach for something the capture knows nothing about
   const st=p.state; if(p.fall>0) return [1,1]; if(p.hang>0) return [0,0]; if(st==='shoot'||st==='layup'||m.act==='shoot'||m.act==='layup') return [0,0]; if(p.passW||p.passAnim>0) return [0,0];
-  if(st==='dunk') return [0,0]; if(st==='steal') return p.stealSide>0?[1,.2]:[.2,1]; if(p.catchT>0&&has) return [1,1]; if(st==='move'&&has) return p.mv.cap&&p.mv.cap.ball?[0,0]:tp.ball&&tp.ball.x>=0?[1,0]:[0,1];
-  if(tp.hm==='catch') return [.9,.9]; if(tp.hm==='up') return [.9,.9]; if(p.screenSet) return [1,1]; if(tp.hm==='def') return [P.hL.y>1.08*h?1:0,P.hR.y>1.08*h?1:0]; return [0,0];
+  if(st==='dunk'||m.act==='load'||st==='jump'&&game.jb&&game.jb.jumpers.includes(p)) return [0,0]; if(st==='steal') return p.stealSide>0?[1,.2]:[.2,1]; if(p.catchT>0&&has) return [1,1]; if(st==='move'&&has) return p.mv.cap&&p.mv.cap.ball?[0,0]:tp.ball&&tp.ball.x>=0?[1,0]:[0,1];
+  if(tp.hm==='catch') return [.9,.9]; if(tp.hm==='up') return p.jumpKind==='block'&&st==='jump'?(tp.hL.y>tp.hR.y?[1,.25]:[.25,1]):[1,1]; if(p.screenSet) return [1,1]; if(tp.hm==='def') return [P.hL.y>1.08*h?1:0,P.hR.y>1.08*h?1:0]; return [0,0];
 }
 function motBusy(X,sd,cl,A,w,h,B,pos,Q){   // reach for a target: hand on the ball, up in a shooter's face, on the rim. X: where the palm goes, elbow direction, the ball it holds or the way the palm looks
   const palm=X.palm, pole=X.pole, L1=B.len[cl+2]*h, L2=B.len[cl+3]*h, SA=pos[cl+1], v=SK.v;
