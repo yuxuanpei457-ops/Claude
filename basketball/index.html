@@ -751,7 +751,7 @@ function tryShoot(p,user){
   if(dh>=2.7&&dh<4.8&&sp>2.2&&toward>0.4&&(user||nearestOpp(p).d<2.2)){ startFloater(p); return; }
   if(dh<2.7){
     const wantDunk=user?(input.mag>0.85&&toward>0.4):(Math.random()<(p.a.dunk-55)/40);
-    if(wantDunk && p.a.dunk>=70 && dh>0.5 && dh<2.6 && sp>2.0) startDunk(p); else startLayup(p,null);
+    if(wantDunk && p.a.dunk>=70 && dh>0.5 && dh<3.0 && sp>2.0) startDunk(p); else startLayup(p,null);
   } else startJumper(p,user);
 }
 function startJumper(p,user){
@@ -901,8 +901,9 @@ function releaseLayup(p){
 function startDunk(p){
   Object.assign(p,{state:'dunk',t:0,jumped:false,released:false});
   const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh;
-  const v=clamp((dh-0.45)/0.5,1.2,4.2);
-  p.lv={x:ux*v,z:uz*v};
+  // he gathers and takes one or two steps to a take-off spot about 1.6 m from the ring
+  const v=clamp(Math.hypot(p.vx,p.vz),2.4,5.6); p.dkT=clamp((dh-1.6)/v,0.1,0.42); p.dkTwo=Math.random()<(p.a.reb>80?0.7:0.2);
+  const v1=clamp((dh-1.5)/p.dkT,0.8,5.6); p.lv={x:ux*v1,z:uz*v1};
 }
 function slam(p){
   const b=game.ball; p.released=true; if(b.holder!==p) return;
@@ -1183,7 +1184,7 @@ function doPassNow(p,t,type){
 function oopFinish(r){
   const b=game.ball; b.holder=r; b.state='held'; b.passTo=null; r.oop=null; b.bouncePass=false;
   game.cheer=Math.max(game.cheer,2.6); sCrowd(0.45,1.6);
-  if(r.a.dunk>=68){ r.state='dunk'; r.jumped=true; r.released=false; r.t=0.38; r.lv={x:0,z:0}; slam(r); floatText('空中接力暴扣!',r.x,r.h+1.0,r.z,'#ffd34d',22); }
+  if(r.a.dunk>=68){ r.state='dunk'; r.jumped=true; r.released=false; r.dkT=0.08; r.t=0.38; r.lv={x:0,z:0}; slam(r); floatText('空中接力暴扣!',r.x,r.h+1.0,r.z,'#ffd34d',22); }
   else { r.state='layup'; r.jumped=true; r.released=false; r.floater=false; r.euro=null; r.lay=null; r.t=0.5; releaseLayup(r); floatText('空中接力!',r.x,r.h+1.0,r.z,'#ffd34d',20); }
 }
 // ----- steal: lunge, reach for the ball with the near hand, resolve at contact -----
@@ -1923,12 +1924,12 @@ function updatePlayer(p,dt){
     if(!p.released&&p.t>=relT+wait){ if(p.floater) releaseFloater(p); else releaseLayup(p); }
   } else if(p.state==='dunk'){
     p.t+=dt;
-    if(!p.jumped&&p.t>=0.08){ p.jumped=true; drain(p,7);
+    if(!p.jumped&&p.t>=p.dkT){ p.jumped=true; drain(p,7);
       // aim the flight: body ends ~0.5 m in front of the rim centre, ball hand above the rim when the slam happens
       const tf=0.3, dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, travel=Math.max(0,dh-0.5), v=Math.min(6,travel/tf);
       p.lv={x:ux*v,z:uz*v}; p.dunkUx=ux; p.dunkUz=uz;
       const need=RIM.y+0.22-1.25*p.h;   /* ball in the hand at full reach ~1.25 x height */ p.vy=clamp((need+0.5*G*tf*tf)/tf,2.6,4.9)*(1-0.05*tiredK(p,0.5)); }
-    if(!p.released&&p.t>=0.38) slam(p);
+    if(!p.released&&p.t>=p.dkT+0.3) slam(p);
   } else if(p.state==='jump') p.t+=dt;
   else if(p.state==='steal'){ p.t+=dt; if(!p.stealDone&&p.t>=STEAL_T) resolveSteal(p);
     if(p.t>=STEAL_DUR&&p.state==='steal'){ p.state='idle'; if(p.stealRes==='miss') p.stumbleT=Math.max(p.stumbleT,0.3); } }
