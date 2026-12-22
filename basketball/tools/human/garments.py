@@ -34,9 +34,10 @@ def jersey_pattern(bv, bt, J, L, size=0.011):
     v = bv0+vnormals(bv0, bt)*0.008
     x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]; zc = sh[2]
     front = sm(zc-0.045*k, zc+0.045*k, z)
-    t = np.clip((top-y)/(0.285*k), -0.3, 1.6)
-    xb = xo-(0.013+0.013*front)*k*np.sin(np.pi*np.clip(t*0.9, 0, 1))+0.15*k*np.clip(t, 0, 2)**9
-    f_arm = np.where(t > 1.3, 1.0, xb-x)
+    # arm hole: strap edge running down (cut in a little more on the chest), rounded into a level cut a hand's width below the armpit
+    t = np.clip((top-y)/(0.25*k), 0, 1.4); yb = sh[1]-0.236*k
+    xb = xo-(0.012+0.012*front)*k*np.sin(np.pi*np.clip(t*0.95, 0, 1)); a, b, kk = xb-x, yb-y, 0.105*k
+    q = np.maximum(kk-np.abs(a-b), 0)/kk; f_arm = np.maximum(a, b)+q*q*kk/4
     yF, yB, yS = J['clavicle.L'][1]-0.060*k, J['neck01'][1]-0.047*k, top+0.035*k
     r = np.clip(x/xi, 0, 3); yc = front*(yF+(yS-yF)*r**2.5)+(1-front)*(yB+(yS-yB)*r**3.2)
     f_col = np.where(x > xi*1.6, 1.0, yc-y)
@@ -77,7 +78,7 @@ def shorts_pattern(bv, J, L, size=0.012, room=1.0):
     s = np.clip((hip[1]-Y)/(hip[1]-knee[1]), -0.2, 1.1); cx = hip[0]+(knee[0]-hip[0])*s+0.006*k; cz = hip[2]+(knee[2]-hip[2])*s+0.022*k*(1-s)+0.006*k
     u = np.clip((Y-hem)/(cr-hem), 0, 1); rx, rz = (0.094+0.014*u)*k*room, (0.102+0.016*u)*k*room
     F2 = (np.sqrt(((np.abs(X)-cx)/rx)**2+((Z-cz)/rz)**2)-1)*np.minimum(rx, rz)+np.maximum(0, Y-hip[1])*1.5
-    kk = 0.022*k; q = np.clip(0.5+0.5*(F2-F1)/kk, 0, 1); F = F2*(1-q)+F1*q-kk*q*(1-q)
+    kk = 0.055*k; q = np.clip(0.5+0.5*(F2-F1)/kk, 0, 1); F = F2*(1-q)+F1*q-kk*q*(1-q)
     v, t, _, _ = marching_cubes(F, 0.0, spacing=(h, h, h)); v = v+lo; t = t[:, ::-1] if False else t
     nrm = vnormals(v, t); 
     if ((v-[0, 0, 0.03])*nrm)[:, [0, 2]].sum(1).mean() < 0: t = t[:, ::-1]
@@ -91,6 +92,6 @@ def drape_shorts(bv, J, L, sdf, size=0.012, room=1.0, gather=1.05):
     side = np.where(v[:, 1] < cr-0.02*k, np.sign(v[:, 0]), 0)
     def scale(mid, dr):
         y = mid[:, 1]; hor = 1-dr[:, 1]**2; return 1+(gather-1)*hor*sm(w-0.03*k, w-0.10*k, y)*(1-0.6*sm(cr, L['hem'], y))
-    x = drape(p, t, sdf, pin, scale, eps=0.006, side=side, kc=0.6, kb=0.14, steps=460, iters=14, rest_v=v)
+    x = drape(p, t, sdf, pin, scale, eps=0.006, side=side, kc=0.5, kb=0.24, steps=460, iters=14, rest_v=v)
     x = smooth_rims(smooth(x, t, 2, 0.5, fixed=pin, keep=True), t); d = sdf(x); m = d < 0.005; x[m] += sdf.grad(x[m])*(0.005-d[m])[:, None]
     return p, x, t

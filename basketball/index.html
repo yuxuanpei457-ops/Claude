@@ -248,6 +248,7 @@ table.box th{color:var(--muted);font-weight:600}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="human.js?v=9"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -3085,6 +3086,7 @@ function poseLimb(lb,A,B,C,sign){
   lb.b1.quaternion.copy(_lq0).invert().multiply(_lq1);
 }
 function makeRig(p){
+  if(HUM.ready){ const R=makeHumanRig(p); if(R) return R; }
   if(BODY.ready) return makeSkinRig(p);
   const T=TEAMS[p.team], K=STAR_KITS&&p.kit?Object.assign({},T,p.kit):T, h=p.h, S=h/2, hr=0.062*h;   // K: player's own jersey colours (shoes keep the team colour)
   const g=new THREE.Group(); (simRoot||scene).add(g);
@@ -3140,12 +3142,12 @@ function loadBody(){
     SK={pos:arr(v,NB),q:arr(q,NB),ma:arr(q,NB),mb:arr(q,NB),mpos:arr(v,NB),hipA:v(),hipB:v(),v:arr(v,16),qs:arr(q,10),m1:new THREE.Matrix4(),eu:new THREE.Euler(),X:new THREE.Vector3(1,0,0),Z:new THREE.Vector3(0,0,1)};
     Object.assign(BODY,{geo:g,d,NB,rest,off,len,aimT,clips,par:d.parent,reg:d.regions,inv:rest.map((r,i)=>{ if(!d.bind) return new THREE.Matrix4().makeTranslation(-r.x,-r.y,-r.z);   // the mesh is stored in its sculpted pose: each bone first turns it to the T-pose the kinematics work in
       return new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(d.tq[i*4],d.tq[i*4+1],d.tq[i*4+2],d.tq[i*4+3])).multiply(new THREE.Matrix4().makeTranslation(-d.bind[i*3],-d.bind[i*3+1],-d.bind[i*3+2])); }),ready:true});
-    rebuildRigs();
+    rebuildRigs(); humLoad(rebuildRigs);
   }).catch(fail); }catch(e){ fail(e); }
 }
 function rebuildRigs(){   // swap rigs made before the body finished loading
   const all=game.players.concat(game.refs||[],(game.bench&&game.bench[0])||[],(game.bench&&game.bench[1])||[]);
-  for(const p of all){ if(!p.rig||p.rig.skin) continue; const vis=p.rig.g.visible; if(p.rig.g.parent) p.rig.g.parent.remove(p.rig.g); p.rig=makeRig(p); p.rig.g.visible=vis; }
+  for(const p of all){ if(!p.rig||p.rig.human||(p.rig.skin&&!HUM.ready)) continue; const vis=p.rig.g.visible; if(p.rig.g.parent) p.rig.g.parent.remove(p.rig.g); p.rig=makeRig(p); p.rig.g.visible=vis; }
 }
 // player atlas (1024x512): jersey wrapped round the torso, shorts round the hips, one strip up the leg (shoe, sock, skin),
 // one strip along each arm (sleeve, wristband), skin for the rest. Layout must match tools/convert_body.js.
@@ -3232,14 +3234,15 @@ function sampleClip(c,u,hip,q){
 }
 // rotation that takes bone i's rest direction and hinge axis onto dir and hn
 const WRIST_C=Math.cos(65*Math.PI/180), WRIST_S=Math.sin(65*Math.PI/180), PRON_C=Math.cos(105*Math.PI/180), PRON_S=Math.sin(105*Math.PI/180);
+let _B=BODY;   // the body whose rest pose the solver works with
 function aimQ(out,i,dir,hn){
   const S=SK, e1=S.v[13].copy(dir).normalize(), e2=S.v[14].copy(hn).addScaledVector(e1,-hn.dot(e1));
   if(e2.lengthSq()<1e-10){ e2.set(e1.y,e1.z,e1.x); e2.addScaledVector(e1,-e2.dot(e1)); }
   e2.normalize(); const e3=S.v[15].crossVectors(e1,e2);
-  S.m1.makeBasis(e1,e2,e3).multiply(BODY.aimT[i]); return out.setFromRotationMatrix(S.m1);
+  S.m1.makeBasis(e1,e2,e3).multiply(_B.aimT[i]); return out.setFromRotationMatrix(S.m1);
 }
 function poseSkin(p,dt,tp,P,FL,FR,pitchL,pitchR,shiftX){
-  const R=p.rig, h=p.h, S=SK, B=BODY, rest=B.rest, pos=S.pos, Q=S.q, v=S.v, qs=S.qs, kd=dt>0?dt:0, par=B.par;
+  const R=p.rig, h=p.h, S=SK, B=_B=R.B||BODY, rest=B.rest, pos=S.pos, Q=S.q, v=S.v, qs=S.qs, kd=dt>0?dt:0, par=B.par;
   const fk=i=>pos[i].copy(B.off[i]).multiplyScalar(h).applyQuaternion(Q[par[i]]).add(pos[par[i]]);
   // ---- the game's own pose ----
   const lx=P.chest.x-P.pel.x, ly=Math.max(0.05*h,P.chest.y-P.pel.y), lz=P.chest.z-P.pel.z;
@@ -3275,6 +3278,7 @@ function poseSkin(p,dt,tp,P,FL,FR,pitchL,pitchR,shiftX){
       if(lean>0){ qy.setFromAxisAngle(S.X,lean); for(const i of [1,2,3,4,6,7,8,9,10,11,12,13]) mq[i].premultiply(qy); }
       mhip.y-=p.mCr/h*0.9;
     } else { const I=B.clips.idle; sampleClip(I,(game.time+(p.idx+p.team*3)*0.61)/I.dur,mhip,mq); wm=(p.wIdle-p.wLoco)*0.9; }
+    if(B!==BODY) mhip.y+=B.rest[0].y-BODY.rest[0].y;
     mpos[0].copy(mhip).multiplyScalar(h);
     for(let i=1;i<B.NB;i++) mpos[i].copy(B.off[i]).multiplyScalar(h).applyQuaternion(mq[par[i]]).add(mpos[par[i]]);
     hip.lerp(mpos[0],wm); qP.slerp(mq[0],wm); qC.slerp(mq[3],wm); qH.slerp(mq[5],wm*0.6);
@@ -3351,6 +3355,10 @@ function poseSkin(p,dt,tp,P,FL,FR,pitchL,pitchR,shiftX){
     if(hn.lengthSq()<1e-10) hn.crossVectors(pole,v[6].subVectors(pos[th+2],pos[th]));
     aimQ(Q[th],th,ua,hn); aimQ(Q[th+1],th+1,fo,hn); Q[th+2].copy(qF); fk(th+3); Q[th+3].copy(qT);
   }
+  if(R.human){
+    const kf=dt>0?1-Math.exp(-dt*12):1, hm=tp.hm, bx=tp.ball, on=q=>bx&&Math.hypot(bx.x-q.x,bx.y-q.y,bx.z-q.z)<0.34;
+    for(let s2=0;s2<2;s2++) humFingers(R,s2,on(s2?P.hR:P.hL)?'ball':hm==='run'?'run':hm==='def'||hm==='catch'||hm==='pass'||hm==='up'?'open':hm==='reach'?'reach':hm==='follow'&&s2?'follow':'relax',kf);
+    humSolve(p,R,pos,Q); return; }
   for(let i=0;i<B.NB;i++){ R.bones[i].position.copy(pos[i]); R.bones[i].quaternion.copy(Q[i]); }
   if(R.shoes) for(let k=0;k<2;k++){ const ft=k?20:16, sh=R.shoes[k];   // sole under the ankle joint, forefoot follows the toe bone
     sh.quaternion.copy(Q[ft]); sh.position.copy(v[0].set(0,-rest[ft].y*h,-0.012*h).applyQuaternion(Q[ft]).add(pos[ft]));

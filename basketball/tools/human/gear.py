@@ -1,0 +1,95 @@
+"""Shoes, socks, wristbands, sleeves, headbands: everything that is not skin, hair or the uniform."""
+import numpy as np
+from scipy.spatial import cKDTree
+import cloth, skin
+from cloth import sm
+from people import Part, tri, split
+from rig import DI
+from stars import clip_all
+SHOE_WHITE = (.985, .02)                                     # a plain spot of the shoe texture for knitted things
+
+def shell(P, f, off, rgb, name, uvfun, rim=.004, kind=255):
+    """copy of the skin where f(points) >= 0, lifted by `off`, cut exactly on f = 0, edges tucked down to the skin"""
+    fv = f(P.bv); n = cloth.vnormals(P.bv, P.bt); t = P.bt[(fv[P.bt] > -.03).any(1)]; u, inv = np.unique(t, return_inverse=True)
+    v, t, a = clip_all(P.bv[u], inv.reshape(t.shape), fv[u], dict(n=n[u], w=P.bw[u], f=fv[u])); n = a['n']/np.linalg.norm(a['n'], axis=1)[:, None]
+    lift = off*(.15+.85*np.sqrt(np.clip(a['f']/rim, 0, 1))); v = v+n*lift[:, None]; w = a['w']/a['w'].sum(1)[:, None]
+    return Part(name, v, n, uvfun(v), w, t, col=np.tile(np.r_[rgb, kind], (len(v), 1)))
+def rgb(h): return np.array([int(h[i:i+2], 16) for i in (1, 3, 5)])
+
+def along(P, a, b):
+    """(position along the bone a->b in metres, angle round it)"""
+    A, B = P.J[a], P.J[b]; d = (B-A)/np.linalg.norm(B-A); s = np.cross(d, [0, 0, 1]); s /= np.linalg.norm(s); u = np.cross(d, s)
+    return lambda p: ((p-A)@d, np.arctan2((p-A)@s, (p-A)@u)), np.linalg.norm(B-A)
+
+def limb_mask(P, names):
+    return P.bw[:, [DI[n] for n in names]].sum(1)
+
+def sock(P, S, top, colour, cuff=None):
+    """crew sock from inside the shoe to `top` metres above the floor"""
+    m = limb_mask(P, ['lowerleg01'+S, 'lowerleg02'+S, 'foot'+S, 'toe'+S]); fun, L = along(P, 'lowerleg01'+S, 'foot'+S); sd = 1 if S == '.L' else -1
+    def f(p): return np.where(p[:, 0]*sd > 0, np.minimum(top-p[:, 1], p[:, 1]-.035*P.H/2), -1)
+    def uv(p): s, a = fun(p); return np.stack([a*.055, s], 1)
+    q = shell(P, f, .0028, rgb(colour), 'sock'+S, uv)
+    if cuff: k = q.v[:, 1] > top-.030; k &= q.v[:, 1] < top-.012; q.tag['col'][k, :3] = rgb(cuff)
+    return q
+def leg_sleeve(P, S, colour):
+    fun, L = along(P, 'lowerleg01'+S, 'foot'+S); sd = 1 if S == '.L' else -1; lo, hi = P.J['foot'+S][1]+.06, P.J['lowerleg01'+S][1]+.115*P.H/2
+    def f(p): return np.where(p[:, 0]*sd > 0, np.minimum(hi-p[:, 1], p[:, 1]-lo), -1)
+    def uv(p): s, a = fun(p); return np.stack([a*.055, s], 1)
+    return shell(P, f, .0020, rgb(colour), 'legsleeve'+S, uv, kind=250)
+def arm_band(P, S, a, b, colour, off=.0045, kind=255):
+    """from a to b along the arm: 0 shoulder, 1 elbow, 2 wrist"""
+    f1, L1 = along(P, 'upperarm01'+S, 'lowerarm01'+S); f2, L2 = along(P, 'lowerarm01'+S, 'wrist'+S); sd = 1 if S == '.L' else -1; E = P.J['lowerarm01'+S]
+    d1 = E-P.J['upperarm01'+S]; d1 /= np.linalg.norm(d1); d2 = P.J['wrist'+S]-E; d2 /= np.linalg.norm(d2); bis = d1+d2; bis /= np.linalg.norm(bis)
+    def s(p):
+        lower = ((p-E)@bis) > 0; return np.where(lower, 1+f2(p)[0]/L2, f1(p)[0]/L1)
+    arm = limb_mask(P, ['upperarm01'+S, 'upperarm02'+S, 'lowerarm01'+S, 'lowerarm02'+S, 'wrist'+S]); tr = cKDTree(P.bv)
+    def f(p): t = s(p); g = np.minimum((t-a)*np.where(t < 1, L1, L2), (b-t)*np.where(t < 1, L1, L2)); return np.where((p[:, 0]*sd > 0) & (arm[tr.query(p)[1]] > .5), g, -1)
+    def uv(p): l, an = f2(p); return np.stack([an*.04, l], 1)
+    return shell(P, f, off, rgb(colour), 'band'+S, uv, kind=kind)
+
+def headband(P, pts, colour, width=.052, tilt=-.20):
+    """ring round the forehead that lies on whatever is there (skin, hair, the star head models)"""
+    L = skin.landmarks(P); k = L['k']; c = np.array([0, L['eye'][1]+.064*k, L['eye'][2]-.062*k]); ct, st = np.cos(tilt), np.sin(tilt)
+    ax = np.array([0, ct, st]); fw = np.array([0, -st, ct]); q = pts-c; h = q@ax; m = np.abs(h) < width*.62; q = q[m]; h = h[m]; an = np.arctan2(q[:, 0], q@fw); r = np.hypot(q[:, 0], q@fw); N = 72; rows = np.linspace(-.5, .5, 7); V, nn, uv = [], [], []
+    A = np.arange(N)/N*2*np.pi; prof = []
+    for j, s in enumerate(rows):
+        R = np.zeros(N)
+        for i in range(N):
+            d = np.abs((an-A[i]+np.pi) % (2*np.pi)-np.pi); mm = (d < .13) & (np.abs(h-s*width) < .010); R[i] = np.percentile(r[mm], 92) if mm.sum() > 2 else np.nan
+        prof.append(R)
+    prof = np.array(prof)
+    for R in prof: bad = np.isnan(R); R[bad] = np.interp(A[bad], A[~bad], R[~bad], period=2*np.pi) if (~bad).any() else .09
+    for _ in range(6): prof = prof*.5+(np.roll(prof, 1, 1)+np.roll(prof, -1, 1))*.25
+    prof[1:-1] = prof[1:-1]*.5+(prof[:-2]+prof[2:])*.25
+    for j, s in enumerate(rows):
+        bulge = .0012+.0042*np.sqrt(np.clip(1-(2*s)**2, 0, 1)); R = prof[j]+bulge; d = np.sin(A)[:, None]*np.array([1, 0, 0])+np.cos(A)[:, None]*fw
+        V.append(c+d*R[:, None]+ax*(s*width)); nn.append(d*np.sqrt(np.clip(1-(1.7*s)**2, .1, 1))+ax*1.7*s); uv.append(np.stack([A*.1, np.full(N, s*width)], 1))
+    t = [];
+    for j in range(len(rows)-1):
+        for i in range(N): a, b = j*N+i, j*N+(i+1) % N; t += [(a, b, a+N), (b, b+N, a+N)]
+    V, nn = np.concatenate(V), np.concatenate(nn); nn /= np.linalg.norm(nn, axis=1)[:, None]; w = np.zeros((len(V), P.bw.shape[1])); w[:, DI['head']] = 1
+    return Part('headband', V, nn, np.concatenate(uv), w, np.array(t), col=np.tile(np.r_[rgb(colour), 255], (len(V), 1)))
+
+def shoes(P, rel, upper, accent, scale=1.05):
+    """fitted shoes, a little larger and with a thicker sole than the running shoe they come from"""
+    q = P.wear(rel); v = q.v.copy()
+    for S, sd in (('.L', 1), ('.R', -1)):
+        m = v[:, 0]*sd > 0; c = np.array([P.J['foot'+S][0], 0, P.J['foot'+S][2]+.045*P.H/2]); d = v[m]-c; low = 1-sm(.05, .11, v[m][:, 1])
+        d[:, 0] *= 1+(scale+.03-1)*low; d[:, 2] *= 1+(scale-1)*low; v[m] = c+d
+    q.v = v; q.n = cloth.vnormals(v, q.t); q.tag = dict(col=np.tile(np.r_[rgb(upper), 0], (len(v), 1)), accent=accent); return weld_normals(q)
+def weld_normals(q):
+    """UV seams must not show in the shading: average the normals of vertices at the same place"""
+    key = np.round(q.v*20000).astype(np.int64); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel(); a = np.zeros((inv.max()+1, 3)); np.add.at(a, inv, q.n); n = a[inv]; q.n = n/np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]; return q
+def merge(name, ps):
+    o = 0; t = []
+    for p in ps: t.append(p.t+o); o += len(p.v)
+    return Part(name, *[np.concatenate([getattr(p, a) for p in ps]) for a in ('v', 'n', 'uv', 'w')], np.concatenate(t), col=np.concatenate([p.tag['col'] for p in ps]))
+
+def shoe_texture(root, size=1024):
+    """photo of the shoe -> R: brightness, G: how much the team colour tints it. The maker's mark on the toe is painted out"""
+    from PIL import Image
+    im = np.asarray(Image.open(root+'/clothes/shoes06/shoes06_diffuse.png').convert('RGB')).astype(np.float64)/255; s = im.shape[0]
+    y0, y1, x0, x1 = [int(a*s) for a in (.785, .835, .450, .520)]; dy = int(.055*s); w = np.zeros((y1-y0, x1-x0)); yy, xx = np.mgrid[0:y1-y0, 0:x1-x0]; w = np.clip(np.minimum.reduce([yy, y1-y0-1-yy, xx, x1-x0-1-xx])/8, 0, 1)[..., None]; im[y0:y1, x0:x1] = im[y0:y1, x0:x1]*(1-w)+im[y0-dy:y1-dy, x0:x1]*w
+    l = (im*[.3, .55, .15]).sum(2); b = np.clip((im[..., 2]-im[..., 0]*1.15-.03)/.12, 0, 1); L = np.where(b > .5, np.clip(l*2.55, 0, 1), np.clip(l*1.12, 0, 1)); from scipy.ndimage import gaussian_filter; b = gaussian_filter(b, .8); L = L*(1-0)
+    out = np.stack([L, b, np.zeros_like(L)], 2); out[:int(.05*s), int(.955*s):] = [1, 0, 0]; return (np.clip(out, 0, 1)*255).astype(np.uint8)

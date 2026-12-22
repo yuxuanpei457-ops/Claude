@@ -1,0 +1,120 @@
+"""Builds every player and referee and writes assets/human/*.bin (see pack.py) and the shared textures.
+
+    python build.py <makehuman data folder> <output folder> [key,key,...]
+Needs numpy, scipy, numba, pillow, scikit-image, pymeshlab, trimesh and embreex."""
+import sys, os, json, time, pickle
+import numpy as np
+from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from people import *
+import roster, skin, hair, stars, gear, kit, cloth
+from garments import *
+from pack import Pack, weights8
+from textures import BROWS
+HEADS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/heads')
+CACHE = os.environ.get('HUMAN_CACHE', '/tmp/human_cache')
+
+def occlusion(pts, nrm, meshes, rays=64, far=.32, lift=.0016, seed=1):
+    """share of the hemisphere that is open, 0..1"""
+    import trimesh
+    from trimesh.ray.ray_pyembree import RayMeshIntersector
+    o = 0; V, F = [], []
+    for v, t in meshes: V.append(v); F.append(t+o); o += len(v)
+    I = RayMeshIntersector(trimesh.Trimesh(np.concatenate(V), np.concatenate(F), process=False)); r = np.random.default_rng(seed); acc = np.zeros(len(pts)); n = nrm
+    a = np.where(np.abs(n[:, [1]]) < .9, [[0, 1., 0]], [[1., 0, 0]]); e1 = np.cross(n, a); e1 /= np.linalg.norm(e1, axis=1)[:, None]; e2 = np.cross(n, e1); g = (1+5**.5)/2
+    for i in range(rays):
+        u = (i+.5)/rays; ph = 2*np.pi*(i/g % 1)+r.random(len(pts))*.6; s, c = np.sqrt(u), np.sqrt(1-u); d = e1*(s*np.cos(ph))[:, None]+e2*(s*np.sin(ph))[:, None]+n*c
+        loc, ir, _ = I.intersects_location(pts+n*lift, d, multiple_hits=False); hit = np.zeros(len(pts)); dist = np.linalg.norm(loc-pts[ir], axis=1); hit[ir] = np.clip(1-dist/far, 0, 1)**.7; acc += hit
+    return 1-acc/rays
+
+def drape(key, P, L):
+    f = f'{CACHE}/{key}_kit.npz'; sig = json.dumps([roster.P[key]['m'], roster.P[key]['body'], P.H, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'garments.py')).read()], default=str)
+    if os.path.exists(f):
+        z = np.load(f, allow_pickle=True)
+        if str(z['sig']) == sig: return z['jx'], z['jt'], z['sx'], z['st']
+    k = L['k']; sdf = SDF(P.bv, P.bt, np.array([-.5, .55, -.3])*k, np.array([.5, 1.80, .4])*k, .006, smooth=.004); a, jx, jt = drape_jersey(P.bv, P.bt, P.J, L, sdf); b, sx, st = drape_shorts(P.bv, P.J, L, sdf); np.savez(f, jx=jx, jt=jt, sx=sx, st=st, sig=sig); return jx, jt, sx, st
+
+def cell(q, i):
+    """move the texture coordinates into cell i of the face atlas"""
+    q.uv = np.stack([(np.clip(q.uv[:, 0], .004, .996)+i % 4)/4, (np.clip(q.uv[:, 1], .004, .996)+1-i//4)/2], 1)
+
+def character(root, key, masks):
+    p = roster.P[key]; ref = key.startswith('ref'); T = roster.targets(load(root), key); P = Person(root, T, p['h'], 'clothes/shoes01' if ref else roster.SHOES); k = P.H/1.98; out = dict(key=key, P=P); L = kit_levels(P.J, P.H); solid = []
+    hid = np.zeros(len(P.bv), bool); team = roster.TEAM.get(key); C = roster.KIT[team] if team is not None else None
+    if ref:
+        c = P.wear('clothes/male_casualsuit06', .001); d = np.zeros(len(P.v), bool); d[c.tag['delete']] = True; hid |= d[P.m.bodyv]; sh = P.wear(P.shoes); d = np.zeros(len(P.v), bool); d[sh.tag['delete']] = True; hid |= d[P.m.bodyv]; hid |= P.bv[:, 1] < .05
+        out['suit'] = gear.weld_normals(c); out['gear'] = gear.weld_normals(sh); out['gear'].tag = dict(col=np.tile([40, 40, 44, 0], (len(sh.v), 1)))
+    else:
+        jx, jt, sx, st = drape(key, P, L); out['kit'], rep = kit.make(P, P.J, L, jx, jt, sx, st); out['rep'] = rep; hid |= kit.covered(P, P.J, L, jx, jt, sx, st); solid += [(jx, jt), (sx, st)]
+        top = P.J['foot.L'][1]+.165*k; cl = roster.WEAR.get(key, {}); g = [gear.shoes(P, P.shoes, cl.get('shoe', '#ffffff'), None)]
+        for S in ('.L', '.R'): g.append(gear.sock(P, S, top, cl.get('sock', '#f2f2f2'), C['color'] if cl.get('cuff') else None))
+        hid |= (P.bv[:, 1] < top-.03) & (np.abs(P.bv[:, 0]) < .35)
+        for S in cl.get('legsleeve', []): g.append(gear.leg_sleeve(P, S, cl.get('legcol', '#15161a')))
+        for S in cl.get('wrist', []): g.append(gear.arm_band(P, S, 1.70, 1.93, cl.get('wristcol', '#f4f4f4')))
+        for S in cl.get('sleeve', []): g.append(gear.arm_band(P, S, .52, 1.94, cl.get('sleevecol', '#15161a'), off=.0018, kind=250))
+        out['gear'] = g
+    # ---- head ----
+    hc = out['haircol'] = p['hair'][2] if len(p['hair']) > 2 else '#120d0a'; hk = p['hair'][0]; hp = [P.bv]; band = roster.WEAR.get(key, {}).get('band')
+    if 'head' in p: s, tone, cut = stars.head(P, p['head'], HEADS); out['star'] = s; out['tone'] = tone; hid_head = cut['cut'](P.bv); out['starcut'] = hid_head; hp = [s.v]
+    else:
+        out['eyes'] = P.wear('eyes/high-poly'); b = P.wear('eyebrows/'+p['brow'], .0004); l = P.wear('eyelashes/eyelashes01'); cell(b, BROWS.index(p['brow'])); cell(l, len(BROWS)); out['face'] = Part('face', *[np.concatenate([getattr(b, a), getattr(l, a)]) for a in ('v', 'n', 'uv', 'w')], np.concatenate([b.t, l.t+len(b.v)])); parts = []
+        sl = None
+        if hk == 'card': h = P.wear('hair/'+p['hair'][1]); h.tag['card'] = p['hair'][1]; out['hair'] = gear.weld_normals(h); hp.append(h.v)
+        elif hk == 'fur': parts.append(hair.fur(P, masks[1], scalp=p['hair'][1], beard=0, curl=1.0 if p['hair'][1] > .015 else 0.0))
+        elif hk == 'twists': parts.append(hair.twists(P, masks[1], p['hair'][1], band=band))
+        if p['beard'][0] > .5: q = hair.fur(P, masks[1], scalp=0, beard=.0055, name='beard'); parts.append(q)
+        if parts: out['hair'] = parts[0] if len(parts) == 1 else hair.join('hair', *parts)
+    if band: out['gear'].append(gear.headband(P, np.concatenate(hp), band))
+    if isinstance(out['gear'], list): out['gear'] = gear.merge('gear', out['gear'])
+    # ---- baked occlusion ----
+    B = P.body(); vis = P.bt[~hid[P.bt].all(1)]; solid += [(P.bv, vis), (out['gear'].v, out['gear'].t)]
+    if 'suit' in out: solid.append((out['suit'].v, out['suit'].t))
+    if 'star' in out: solid = [(P.bv, vis[(out['starcut'][vis] < .05).all(1)])]+[s for s in solid if s[0] is not P.bv]+[(out['star'].v, out['star'].t)]
+    if hk == 'card': solid.append((out['hair'].v, out['hair'].t))
+    out['ao'] = {}
+    for n in ('kit', 'gear', 'suit', 'star', 'eyes', 'hair'):
+        if n in out: out['ao'][n] = occlusion(out[n].v, out[n].n, solid, rays=48 if n != 'hair' else 16)
+    out['ao']['body'] = occlusion(B.v, B.n, solid, rays=64); out['hid'] = hid; out['body'] = B; return out
+
+def save_all(root, dst, keys, masks):
+    os.makedirs(dst, exist_ok=True); m = load(root); chars = {}
+    for key in keys:
+        t0 = time.time(); c = chars[key] = character(root, key, masks); print(key, {n: (len(c[n].v), len(c[n].t)) for n in ('kit', 'gear', 'suit', 'hair', 'star', 'eyes', 'body') if n in c}, c.get('rep'), round(time.time()-t0, 1), flush=True)
+    pickle.dump(chars, open(CACHE+'/chars.pkl', 'wb')); export(root, dst, chars); return chars
+
+def export(root, dst, chars):
+    m = load(root); B = next(iter(chars.values()))['body']; src = B.tag['src']; inv = -np.ones(len(m.base.v), int); inv[m.bodyv] = np.arange(len(m.bodyv)); pl = [c for k, c in chars.items() if 'kit' in c]; rf = [c for k, c in chars.items() if 'suit' in c]
+    idx = {}; full = B.t; bi = inv[src]
+    if pl: h = np.all([c['hid'] for c in pl], 0)[bi]; idx['player'] = full[~h[full].all(1)]
+    if rf: h = np.all([c['hid'] for c in rf], 0)[bi]; idx['ref'] = full[~h[full].all(1)]
+    for k, c in chars.items():
+        if 'starcut' in c: h = c['starcut'][bi] > .22; t = idx['player']; idx[k] = t[~h[t].any(1)]
+    used = np.unique(np.concatenate([t.ravel() for t in idx.values()])); mp = -np.ones(len(src), int); mp[used] = np.arange(len(used)); wi, wx = weights8(B.w[used])
+    S = Pack(bones=DEF, parents=DPAR, ctrl=CTRL, cpar=CPAR, crep=[DI[CREP[c]] for c in CTRL], verts=len(used), ref=skin.REF.tolist(), headbox=skin.HEAD_BOX, atlas=kit.ATLAS, box=kit.BOX)
+    S.add('uv', B.uv[used], 'u2', 2, 1.0); S.add('si', wi, 'u1', 4); S.add('sw', wx, 'u1', 4)
+    for k, t in idx.items(): S.add('idx_'+k, mp[t], 'u2', 1)
+    tot = [('shared', *S.save(dst+'/shared.bin'))]
+    for key, c in chars.items():
+        P, p, H = c['P'], roster.P[key], roster.P[key]['h']; r = P.rig or P
+        K = Pack(key=key, name=p['name'], h=H, skin=[p['skin'][0], p['skin'][1], p['skin'][2]], tint=((c['tone'] if 'tone' in c else skin.lin(skin.hexc(p['skin'][3])))/skin.REF).round(4).tolist(), beard=p.get('beard', (0, 0, 0)), haircol=c['haircol'], hair=p['hair'][0], card=p['hair'][1] if p['hair'][0] == 'card' else None, scalp=dict(fur=1, twists=1, card=.9, bald=.18, photo=0)[p['hair'][0]],
+                 star=p.get('head'), index='idx_'+(key if 'star' in c else 'ref' if 'suit' in c else 'player'), headtop=float(P.headtop[1]/H))
+        K.add('bind', P.bind/H, 'f4', 3); K.add('rest', P.rest/H, 'f4', 3); K.add('tq', np.array([quat(R) for R in P.tR]), 'f4', 4); K.add('faxis', r.faxis, 'f4', 3); K.add('tip', np.stack([P.N(r.tip['.L'])/H, P.N(r.tip['.R'])/H]), 'f4', 3)
+        def geo(n, v, nr, ao): K.add(n+'_p', v/H, 'i2', 3, 1.1); K.add(n+'_n', np.concatenate([nr, ao[:, None]], 1), 'i1', 4, 1.0)
+        bv = c['body'].v[used].copy()
+        if 'starcut' in c: h = c['starcut'][bi][used]; bv -= c['body'].n[used]*(.007*cloth.sm(-.02, .12, h))[:, None]
+        geo('body', bv, c['body'].n[used], c['ao']['body'][used])
+        for n in ('kit', 'gear', 'suit', 'hair', 'star', 'eyes', 'face'):
+            if n not in c: continue
+            q = c[n]; geo(n, q.v, q.n, c['ao'].get(n, np.ones(len(q.v)))); i, x = weights8(q.w); K.add(n+'_si', i, 'u1', 4); K.add(n+'_sw', x, 'u1', 4); K.add(n+'_i', q.t, 'u2' if len(q.v) < 65536 else 'u4', 1)
+            if n == 'hair' and 'fur' in q.tag: K.add(n+'_uv', q.uv, 'i2', 2, 12.0); K.add(n+'_f', q.tag['fur'], 'u1', 4, 1.0)
+            elif n == 'gear': K.add(n+'_uv', q.uv, 'i2', 2, 2.0); K.add(n+'_c', q.tag['col'], 'u1', 4)
+            else: K.add(n+'_uv', q.uv, 'u2', 2, 1.0)
+            if n == 'kit': K.add(n+'_k', np.concatenate([np.clip(q.tag['k']/[.25, .25, 1], 0, 1), np.zeros((len(q.v), 1))], 1), 'u2', 4, 1.0)
+            if n == 'star': K.add(n+'_f', np.repeat(q.tag['fade'][:, None], 4, 1), 'u1', 4, 1.0)
+        tot.append((key, *K.save(f'{dst}/{key}.bin')))
+    print('files', [(n, a//1024, b//1024) for n, a, b in tot], 'total KB', sum(b for _, _, b in tot)//1024); return tot
+
+if __name__ == '__main__':
+    root, dst = sys.argv[1:3]; keys = sys.argv[3].split(',') if len(sys.argv) > 3 else list(roster.P); os.makedirs(CACHE, exist_ok=True); mf = CACHE+'/masks.pkl'
+    if not os.path.exists(mf): P0 = Person(root, load(root).macro(muscle=.7, weight=.5, height=.6, proportions=.8, race=(.34, .33, .33)), 2.0); pickle.dump(skin.make_masks(root, P0), open(mf, 'wb'))
+    save_all(root, dst, keys, pickle.load(open(mf, 'rb')))
