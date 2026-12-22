@@ -2550,6 +2550,7 @@ function profileGeo(prof,S,seg=14){ return new THREE.LatheGeometry(prof.map(q=>n
 const PROF={UA:[[0,0.078],[0.22,0.085],[0.5,0.077],[0.8,0.061],[1,0.055]],FA:[[0,0.058],[0.25,0.064],[0.7,0.048],[1,0.04]],
   TH:[[0,0.108],[0.3,0.114],[0.65,0.096],[0.9,0.075],[1,0.068]],CA:[[0,0.066],[0.2,0.08],[0.38,0.082],[0.72,0.054],[1,0.045]],
   SL:[[0,0.122],[1,0.114]]};
+const STAR_KITS=false;   // true: star players wear their own jersey colours instead of the team uniform
 function jerseyTex(p,T){
   const c=document.createElement('canvas'); c.width=512; c.height=256; const g=c.getContext('2d');
   g.fillStyle=T.color; g.fillRect(0,0,512,256);
@@ -3055,7 +3056,7 @@ function poseLimb(lb,A,B,C,sign){
 }
 function makeRig(p){
   if(BODY.ready) return makeSkinRig(p);
-  const T=TEAMS[p.team], K=p.kit?Object.assign({},T,p.kit):T, h=p.h, S=h/2, hr=0.062*h;   // K: player's own jersey colours (shoes keep the team colour)
+  const T=TEAMS[p.team], K=STAR_KITS&&p.kit?Object.assign({},T,p.kit):T, h=p.h, S=h/2, hr=0.062*h;   // K: player's own jersey colours (shoes keep the team colour)
   const g=new THREE.Group(); (simRoot||scene).add(g);
   const skin=std(p.skin,0.55), white=std('#f4f4f4',0.5), hairM=std(p.hair,0.95), trimM=std(K.trim,0.6);
   const sleeveM=std(p.team===0?'#141519':'#f2f2f2',0.7), sockM=std('#f2f2f2',0.8), shortsM=new THREE.MeshStandardMaterial({map:shortsTex(K),roughness:0.75});
@@ -3172,7 +3173,7 @@ function bodyRough(){   // same layout as bodyTex: cloth (jersey, shorts, socks)
   const t=new THREE.CanvasTexture(c); return BODY.rough=t;
 }
 function makeSkinRig(p){
-  const T=TEAMS[p.team], K=p.kit?Object.assign({},T,p.kit):T, h=p.h, hr=0.064*h;
+  const T=TEAMS[p.team], K=STAR_KITS&&p.kit?Object.assign({},T,p.kit):T, h=p.h, hr=0.064*h;
   const g=new THREE.Group(); (simRoot||scene).add(g);
   const R={g,skin:true,bones:[]};
   for(let i=0;i<BODY.NB;i++){ const b=new THREE.Bone(); b.scale.setScalar(h); g.add(b); R.bones.push(b); }
