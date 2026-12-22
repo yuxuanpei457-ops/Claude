@@ -1,5 +1,6 @@
-"""Tiny binary container: u32 header length, JSON header, then the arrays (4-byte aligned), all gzipped."""
-import gzip, json
+"""Tiny binary container: u32 header length, JSON header, then the arrays (4-byte aligned), all gzipped, and written as {"gz": base64}:
+the game also runs as an artifact inside Claude, where a page can load .json files but no bare binaries."""
+import base64, gzip, json
 import numpy as np
 T = {'i1': 'Int8', 'u1': 'Uint8', 'i2': 'Int16', 'u2': 'Uint16', 'u4': 'Uint32', 'f4': 'Float32'}
 class Pack:
@@ -11,7 +12,7 @@ class Pack:
         b = np.ascontiguousarray(a.astype('<'+dt)).tobytes(); self.h['a'][name] = dict(t=T[dt], n=n, o=self.o, c=int(a.size), **({'s': scale} if scale is not None else {})); b += b'\0'*(-len(b) % 4); self.d.append(b); self.o += len(b)
     def save(self, path):
         h = json.dumps(self.h, separators=(',', ':')).encode(); h += b' '*(-len(h) % 4); raw = np.uint32(len(h)).tobytes()+h+b''.join(self.d)
-        z = gzip.compress(raw, 9, mtime=0); open(path, 'wb').write(z); return len(raw), len(z)
+        z = b'{"gz":"'+base64.b64encode(gzip.compress(raw, 9, mtime=0))+b'"}\n'; open(path, 'wb').write(z); return len(raw), len(z)
 def weights8(w):
     from people import top4
     i, x = top4(w); q = np.floor(x*255+.5).astype(int); q[:, 0] += 255-q.sum(1); return i.astype(np.uint8), np.clip(q, 0, 255).astype(np.uint8)

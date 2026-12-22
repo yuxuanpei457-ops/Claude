@@ -52,5 +52,5 @@ def main(root, dst):
     im = np.asarray(Image.open(root+'/eyes/materials/brown_eye.png').convert('RGB').resize((512, 512), Image.LANCZOS)).astype(np.float32)/255; Image.fromarray(u8(im)).save(dst+'/eye.jpg', quality=92, subsampling=0); print('eye', im.mean((0, 1)))
     Image.fromarray(gear.shoe_texture(root)).save(dst+'/shoe.jpg', quality=90, subsampling=0)
     suit(root, dst)
-    print({f: os.path.getsize(dst+'/'+f)//1024 for f in sorted(os.listdir(dst)) if not f.endswith('.bin')})
+    print({f: os.path.getsize(dst+'/'+f)//1024 for f in sorted(os.listdir(dst)) if not f.endswith('.json')})
 if __name__ == '__main__': main(*sys.argv[1:3])

@@ -1,5 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"></head><body>
 <title>Courtside 3v3</title>
+<meta name="claude:search" content="Courtside 3v3 是一款 3D 篮球游戏，球员、裁判和观众都是真人模型，动作来自真人动作捕捉。可以打 3v3 半场、全场 5v5、1v1 单挑和投篮练习。玩家用左侧摇杆移动、右侧滑动做运球招式，按键投篮、传球、叫掩护，投篮看绿条，还能在战术板选进攻战术和防守策略。画面是坐满观众的室内球馆，横屏游玩，支持触屏和键盘。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -71,7 +72,8 @@ body.playing.solo #tacBtn{display:none}
 .play .big{padding:13px 10px;text-align:left;line-height:1.15}
 .play .big small{display:block;font-size:11px;font-weight:600;letter-spacing:0;opacity:.78;margin-top:3px}
 .mrow{display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap}
-#loadTx{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#loadTx,#ver{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#loadTx:empty{display:none}
 .sheet{position:absolute;display:none;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;right:max(16px,env(safe-area-inset-right,0px));top:max(12px,env(safe-area-inset-top,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));width:min(50%,500px);background:rgba(13,15,21,.93);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
 .sheet.show{display:block}
 .sheet.help{background:rgba(13,15,21,.95);line-height:1.6}
@@ -117,7 +119,7 @@ table.box th{color:var(--muted);font-weight:600}
 .err{color:#ff8a8a;font-size:13px}
 @media (max-height:420px){.mside{gap:6px}.play .big{padding:10px}.wrap{gap:10px}.help{font-size:11px;line-height:1.45}.logo{font-size:clamp(28px,5.6vw,44px)}}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap" media="print" onload="this.media='all'">
 
 <canvas id="glc"></canvas><div id="vig"></div>
 <canvas id="hud"></canvas>
@@ -147,7 +149,7 @@ table.box th{color:var(--muted);font-weight:600}
     <div class="mrow">
       <button class="chip" id="openSet" aria-expanded="false">设置</button>
       <button class="chip" id="openHelp" aria-expanded="false">操作说明</button>
-      <span id="loadTx"></span>
+      <span id="loadTx"></span><span id="ver"></span>
     </div>
     <div class="err" id="glErr" hidden>这台设备或浏览器不支持 3D（WebGL），无法运行。</div>
   </div>
@@ -214,7 +216,7 @@ table.box th{color:var(--muted);font-weight:600}
   <div class="lbox">
     <div class="result small">球员正在入场</div>
     <div class="lbar"><i id="loadBar"></i></div>
-    <div class="tacdesc" id="loadMsg">第一次要下载真人模型和贴图，约 16 MB，之后打开就快了</div>
+    <div class="tacdesc" id="loadMsg">第一次要下载真人模型和贴图，约 18 MB，之后打开就快了</div>
   </div>
 </div>
 
@@ -287,12 +289,12 @@ table.box th{color:var(--muted);font-weight:600}
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="human.js?v=9"></script>
-<script src="motion.js?v=9"></script>
-<script src="crowd.js?v=9"></script>
-<script src="gfx.js?v=9"></script>
-<script src="hoop.js?v=9"></script>
+<script src="lib/three.min.js"></script>
+<script src="human.js?v=9.1"></script>
+<script src="motion.js?v=9.1"></script>
+<script src="crowd.js?v=9.1"></script>
+<script src="gfx.js?v=9.1"></script>
+<script src="hoop.js?v=9.1"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -4203,10 +4205,11 @@ function menuScene(dt){
   camera3.aspect=W/H; camera3.updateProjectionMatrix(); updateNet(dt); for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; updateCrowd(dt); updateExtras();
 }
 function loadTick(){   // how far the download is, and the start that was waiting for it
-  if(LOAD.done) return; const k=peopleReady()?1:Math.min(.99,HUM.loaded/HUM.total), pc=Math.floor(k*100); if(pc!==LOAD.pc){ LOAD.pc=pc; $('loadBar').style.width=pc+'%'; $('loadTx').textContent=k<1?'正在加载球员 '+pc+'%':''; }
+  if(LOAD.done) return; const k=peopleReady()?1:Math.min(.99,HUM.loaded/HUM.total), pc=Math.floor(k*100); if(pc!==LOAD.pc){ LOAD.pc=pc; $('loadBar').style.width=pc+'%'; $('loadTx').textContent=k<1?'正在加载球员 '+pc+'%':''; $('ver').textContent=k<1?'':'第 '+HUM.build+' 版'+(HUM.failed?'（这台设备打不开真人模型，先用简化人物）':''); }
+  if(LOAD.bad!==(HUM.trouble>2)){ LOAD.bad=HUM.trouble>2; $('loadMsg').textContent=LOAD.bad?'网络不稳，正在接着下载，已经下好的不会重来':LOAD.msg; }
   if(k>=1){ LOAD.done=true; if(startWant) setTimeout(()=>{ if(startWant) start(startWant); },0); }
 }
-const LOAD={pc:-1,done:false};
+const LOAD={pc:-1,done:false,bad:false,msg:$('loadMsg').textContent};
 let last=performance.now(), lastDraw=last, acc=0;
 function frame(now){
   requestAnimationFrame(frame);   // asked for first: one bad frame must never stop the game

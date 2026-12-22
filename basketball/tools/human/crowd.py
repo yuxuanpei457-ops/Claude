@@ -270,4 +270,4 @@ if __name__ == '__main__':
         A, L = person(root, i, Q0); x, y = i % GRID*CELL, i//GRID*CELL; atlas[y:y+CELL, x:x+CELL] = A; K.h['meta']['people'].append([i, *[[len(l[0]), len(l[-1])] for l in L], WHO[i][0]])
         for k, (V, N, UV, WI, WX, FL, AO, T) in enumerate(L):
             n = f'{i}_{k}_'; K.add(n+'p', V, 'i2', 3, 1.5); K.add(n+'n', np.concatenate([N, AO[:, None]], 1), 'i1', 4, 1.0); K.add(n+'uv', UV, 'u2', 2, 1.0) if k < 2 else K.add(n+'c', np.concatenate([np.sqrt(np.clip(UV, 0, 1)), np.ones((len(UV), 1))], 1), 'u1', 4, 1.0); K.add(n+'w', np.stack([WI[:, 0], WI[:, 1], np.round(WX*255), FL], 1), 'u1', 4); K.add(n+'i', T, 'u2', 1)
-    Image.fromarray((np.clip(skin.srgb(atlas), 0, 1)*255+.5).astype(np.uint8)).save(dst+'/crowd.jpg', quality=88, subsampling=0); print('frames', at, 'bytes', K.save(dst+'/crowd.bin'), os.path.getsize(dst+'/crowd.jpg'))
+    Image.fromarray((np.clip(skin.srgb(atlas), 0, 1)*255+.5).astype(np.uint8)).save(dst+'/crowd.jpg', quality=88, subsampling=0); print('frames', at, 'bytes', K.save(dst+'/crowd.json'), os.path.getsize(dst+'/crowd.jpg'))

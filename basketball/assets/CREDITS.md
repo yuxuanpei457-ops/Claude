@@ -2,8 +2,8 @@
 
 | What | Source | Licence |
 | --- | --- | --- |
-| Human base mesh, body shapes, skins, eyes, brows, lashes, hair cards, shoes and suit (`assets/human/*.bin`, `skin_*`, `hair_*`, `eye.jpg`, `face.png`, `shoe.jpg`, `ref_suit*`, `crowd.*`) | [MakeHuman](https://static.makehumancommunity.org/about/license.html) core and [system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), reshaped, dressed, simulated and re-baked by the scripts in `tools/human` | CC0 1.0 |
-| Movement (`assets/human/motion.bin`, clips in `assets/body/body.json`) | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), cut and retargeted by `tools/human/motion.py` | free to use, credit below |
+| Human base mesh, body shapes, skins, eyes, brows, lashes, hair cards, shoes and suit (`assets/human/*.json`, `skin_*`, `hair_*`, `eye.jpg`, `face.png`, `shoe.jpg`, `ref_suit*`, `crowd.*`) | [MakeHuman](https://static.makehumancommunity.org/about/license.html) core and [system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), reshaped, dressed, simulated and re-baked by the scripts in `tools/human` | CC0 1.0 |
+| Movement (`assets/human/motion.json`, clips in `assets/body/body.json`) | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), cut and retargeted by `tools/human/motion.py` | free to use, credit below |
 | Uniforms, headbands, sleeves, beards, floor, ball, basket, nets, seats, boards | made for this game (code in `tools/human`, `gfx.js`, `hoop.js`, `crowd.js`) | part of this project |
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

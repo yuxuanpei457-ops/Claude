@@ -155,7 +155,7 @@ function crowdRoom(S,cap){
 }
 async function crowdLoad(){
   try{
-    const F=await humGet('crowd.bin'), map=humTex('crowd.jpg',{flip:false,linear:true,aniso:4}); await map.ready; const M=F.meta; CROWD.F=F;
+    const F=await humGet('crowd'), map=humTex('crowd.jpg',{flip:false,linear:true,aniso:4}); await map.ready; const M=F.meta; CROWD.F=F;
     CROWD.U.map.value=map; CROWD.U.tBones.value=crowdClips(F); CROWD.U.uHead.value.fromArray(F.raw('bp'),15);
     for(const fl of [false,true]) for(const p of M.people) for(let l=0;l<3;l++) CROWD.sets.push(crowdSet(F,p[0],l,fl)); CROWD.C={}; for(const c of M.clips) CROWD.C[c[0]]=c; CROWD.kinds=[0,1,2,3].map(k=>M.clips.filter(c=>c[1]===k));
     crowdFill(); CROWD.ready=true;

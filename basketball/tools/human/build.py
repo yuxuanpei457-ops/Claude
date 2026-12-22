@@ -1,4 +1,4 @@
-"""Builds every player and referee and writes assets/human/*.bin (see pack.py) and the shared textures.
+"""Builds every player and referee and writes assets/human/*.json (see pack.py) and the shared textures.
 
     python build.py <makehuman data folder> <output folder> [key,key,...]
 Needs numpy, scipy, numba, pillow, scikit-image, pymeshlab, trimesh and embreex."""
@@ -113,7 +113,7 @@ def export(root, dst, chars):
     S = Pack(bones=DEF, parents=DPAR, ctrl=CTRL, cpar=CPAR, crep=[DI[CREP[c]] for c in CTRL], verts=len(used), ref=skin.REF.tolist(), headbox=skin.HEAD_BOX, atlas=kit.ATLAS, box=kit.BOX)
     S.add('uv', B.uv[used], 'u2', 2, 1.0); S.add('si', wi, 'u1', 4); S.add('sw', wx, 'u1', 4)
     for k, t in idx.items(): S.add('idx_'+k, mp[t], 'u2', 1)
-    tot = [('shared', *S.save(dst+'/shared.bin'))]
+    tot = [('shared', *S.save(dst+'/shared.json'))]
     for key, c in chars.items():
         P, p, H = c['P'], roster.P[key], roster.P[key]['h']; r = P.rig or P
         K = Pack(key=key, name=p['name'], h=H, skin=[p['skin'][0], p['skin'][1], p['skin'][2]], tint=((c['tone'] if 'tone' in c else skin.lin(skin.hexc(p['skin'][3])))/skin.REF).round(4).tolist(), beard=p.get('beard', (0, 0, 0)), haircol=c['haircol'], hair=p['hair'][0], card=p['hair'][1] if p['hair'][0] == 'card' else None, scalp=dict(fur=1, twists=1, card=.9, bald=.18, photo=0)[p['hair'][0]],
@@ -134,7 +134,7 @@ def export(root, dst, chars):
             else: K.add(n+'_uv', q.uv, 'u2', 2, 1.0)
             if n == 'kit': K.add(n+'_k', np.concatenate([np.clip(q.tag['k']/[.25, .25, 1], 0, 1), np.zeros((len(q.v), 1))], 1), 'u2', 4, 1.0)
             if n == 'star': K.add(n+'_f', np.clip(np.concatenate([q.tag['own']/2, q.tag['fade'][:, None]], 1), 0, 1), 'u1', 4, 1.0)
-        tot.append((key, *K.save(f'{dst}/{key}.bin')))
+        tot.append((key, *K.save(f'{dst}/{key}.json')))
     print('files', [(n, a//1024, b//1024) for n, a, b in tot], 'total KB', sum(b for _, _, b in tot)//1024); return tot
 
 if __name__ == '__main__':
