@@ -9,7 +9,7 @@ const GFX_TIERS=[
   {name:'中',dpr:1.6,shadow:2048,refl:.33,bg:.55,bias:.8,aniso:4},
   {name:'流畅',dpr:1.25,shadow:1536,refl:0,bg:.6,bias:.6,aniso:2},
   {name:'省电',dpr:1,shadow:1024,refl:0,bg:0,bias:.45,aniso:2}];
-const GFX={tier:0,max:0,auto:true,rt:{},w:0,h:0,U:null,t:0,acc:0,n:0,slow:0,good:0,hold:0,key:null};
+const GFX={tier:0,floor:0,auto:true,rt:{},w:0,h:0,U:null,t:0,acc:0,n:0,slow:0,good:0,hold:0,key:null};
 const L_BOTH=0, L_STANDS=1, L_MAIN=2;   // layers: seen in the floor too / the soft background / only in the main picture
 
 // ---------- film curve ----------
@@ -144,12 +144,24 @@ function gfxInit(rn,scene){
 
 // ---------- quality level ----------
 function gfxTier(rn,i){
-  const T=GFX_TIERS[GFX.tier=clamp(i,0,GFX_TIERS.length-1)]; rn.setPixelRatio(Math.min(window.devicePixelRatio||1,T.dpr)); const k=GFX.key; if(k&&k.shadow.mapSize.x!==T.shadow){ k.shadow.mapSize.set(T.shadow,T.shadow); if(k.shadow.map){ k.shadow.map.dispose(); k.shadow.map=null; } }
+  const T=GFX_TIERS[GFX.tier=clamp(i,GFX.floor,GFX_TIERS.length-1)]; rn.setPixelRatio(Math.min(window.devicePixelRatio||1,T.dpr)); const k=GFX.key; if(k&&k.shadow.mapSize.x!==T.shadow){ k.shadow.mapSize.set(T.shadow,T.shadow); if(k.shadow.map){ k.shadow.map.dispose(); k.shadow.map=null; } }
   if(typeof CROWD!=='undefined') CROWD.bias=T.bias; GFX.rtKey=null; GFX.n=0; GFX.acc=0; if(typeof resize==='function') resize();
 }
 // called with the time between two pictures; 60 pictures a second is the goal
 function gfxTick(rn,dt){
   if(!GFX.auto||dt<=0||dt>.25) return; GFX.acc+=dt; GFX.n++; if(GFX.acc<1.5) return; const ms=GFX.acc/GFX.n*1000; GFX.acc=0; GFX.n=0; GFX.ms=ms; if(GFX.hold>0){ GFX.hold--; return; }
   if(ms>19.5){ GFX.good=0; if(++GFX.slow>=2&&GFX.tier<GFX_TIERS.length-1){ GFX.slow=0; GFX.fell=(GFX.fell||0)+1; gfxTier(rn,GFX.tier+(ms>32?2:1)); GFX.hold=1; } }
-  else { GFX.slow=0; if(ms<17.4&&GFX.tier>0&&++GFX.good>=12*Math.pow(3,Math.min(3,(GFX.fell||1)-1))){ GFX.good=0; gfxTier(rn,GFX.tier-1); GFX.hold=1; } }
+  else { GFX.slow=0; if(ms<17.4&&GFX.tier>GFX.floor&&++GFX.good>=12*Math.pow(3,Math.min(3,(GFX.fell||1)-1))){ GFX.good=0; gfxTier(rn,GFX.tier-1); GFX.hold=1; } }
 }
+
+// ---------- a safety net ----------
+// A phone that runs out of memory closes the page without a word. While a game is on, a note says so; if the next visit still finds that note, it begins two levels lower (for three days).
+const GUARD={key:'cs3_guard',d:{}};
+function guardSave(){ try{ localStorage.setItem(GUARD.key,JSON.stringify(GUARD.d)); }catch(_){} }
+function guardInit(cv){
+  let d={}; try{ d=JSON.parse(localStorage.getItem(GUARD.key)||'{}')||{}; }catch(_){}
+  if(d.floor&&Date.now()-d.at>3*864e5) d.floor=0; if(d.open){ d.floor=Math.min(4,Math.max(d.floor||0,d.tier||0)+2); d.at=Date.now(); } d.open=0; GUARD.d=d; GFX.floor=d.floor||0; guardSave();
+  addEventListener('pagehide',()=>guardOpen(false)); document.addEventListener('visibilitychange',()=>{ if(document.hidden) guardOpen(false); });
+  let lost=0; cv.addEventListener('webglcontextlost',e=>{ e.preventDefault(); lost=setTimeout(()=>location.reload(),3000); }); cv.addEventListener('webglcontextrestored',()=>clearTimeout(lost));   // the note stays, so the reload comes back lighter
+}
+function guardOpen(on){ on=on?1:0; if((GUARD.d.open||0)===on&&(!on||GUARD.d.tier===GFX.tier)) return; GUARD.d.open=on; GUARD.d.tier=GFX.tier; guardSave(); }

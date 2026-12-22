@@ -64,6 +64,22 @@ body.playing.solo #tacBtn{display:none}
   padding:max(12px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
   background:radial-gradient(ellipse at 50% 40%,rgba(28,22,18,.86),rgba(6,7,10,.96))}
 .overlay.show{display:flex}
+/* main menu: the players stand on the right, everything to tap is on the left; settings and help slide over the picture */
+#menu{align-items:stretch;justify-content:flex-start;background:linear-gradient(90deg,rgba(6,7,10,.94) 0,rgba(6,7,10,.80) 26%,rgba(6,7,10,.28) 46%,rgba(6,7,10,0) 62%),linear-gradient(0deg,rgba(6,7,10,.50),rgba(6,7,10,0) 32%)}
+.mside{width:min(46%,440px);display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0}
+.play{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;max-width:360px}
+.play .big{padding:13px 10px;text-align:left;line-height:1.15}
+.play .big small{display:block;font-size:11px;font-weight:600;letter-spacing:0;opacity:.78;margin-top:3px}
+.mrow{display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap}
+#loadTx{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sheet{position:absolute;display:none;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;right:max(16px,env(safe-area-inset-right,0px));top:max(12px,env(safe-area-inset-top,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));width:min(50%,500px);background:rgba(13,15,21,.93);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.sheet.show{display:block}
+.sheet.help{background:rgba(13,15,21,.95);line-height:1.6}
+#setSheet .chips{margin:4px 0 8px}
+#loading{background:rgba(6,7,10,.90)}
+.lbox{width:min(420px,70%);text-align:center}
+.lbar{height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden;margin:16px 0 10px}
+.lbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff7a1a,#ffb02e);transition:width .25s}
 .wrap{width:100%;max-width:900px;max-height:100%;overflow:auto;display:grid;grid-template-columns:1fr 1.1fr;gap:18px;align-items:center}
 .wrap.single{grid-template-columns:1fr;max-width:680px}
 .brand{display:flex;flex-direction:column;gap:5px;min-width:0}
@@ -99,7 +115,7 @@ table.box th{color:var(--muted);font-weight:600}
 .tacgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .tacdesc{font-size:12.5px;color:var(--muted);min-height:18px;line-height:1.5}
 .err{color:#ff8a8a;font-size:13px}
-@media (max-height:420px){.wrap{gap:10px}.help{font-size:11px;line-height:1.45}.logo{font-size:clamp(28px,5.6vw,44px)}}
+@media (max-height:420px){.mside{gap:6px}.play .big{padding:10px}.wrap{gap:10px}.help{font-size:11px;line-height:1.45}.logo{font-size:clamp(28px,5.6vw,44px)}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
 
@@ -119,47 +135,53 @@ table.box th{color:var(--muted);font-weight:600}
 <div id="rotate"><div class="ph"></div><div>请把手机横过来玩</div><div style="color:var(--muted);font-size:13px">建议关闭竖屏锁定</div></div>
 
 <div class="overlay show" id="menu">
-  <div class="wrap">
-    <div class="brand">
-      <div class="logo">Courtside<br><span>3v3</span></div>
-      <div class="sub">3D 篮球 · 半场/全场 · 真实物理 · 手势运球</div>
-      <div class="lbl">难度</div>
-      <div class="chips" id="diffChips">
-        <button class="chip" data-d="0">新秀</button>
-        <button class="chip sel" data-d="1">职业</button>
-        <button class="chip" data-d="2">全明星</button>
-      </div>
-      <div class="lbl">镜头</div>
-      <div class="chips camChips">
-        <button class="chip sel" data-c="broadcast">转播视角</button>
-        <button class="chip" data-c="close">近景转播</button>
-        <button class="chip" data-c="behind">底线后方</button>
-      </div>
-      <div class="lbl">全场单节时长</div>
-      <div class="chips" id="qChips">
-        <button class="chip" data-m="2">2分钟</button>
-        <button class="chip sel" data-m="3">3分钟</button>
-        <button class="chip" data-m="5">5分钟</button>
-      </div>
-      <div class="lbl">观众（关掉更流畅）</div>
-      <div class="chips crowdChips">
-        <button class="chip sel" data-v="1">开</button>
-        <button class="chip" data-v="0">关</button>
-      </div>
-      <div class="lbl">画质</div>
-      <div class="chips qualChips">
-        <button class="chip sel" data-q="1">高清</button>
-        <button class="chip" data-q="0">流畅</button>
-      </div>
-      <div class="row">
-        <button class="big" id="startGame">3v3</button>
-        <button class="big alt" id="startFull">全场 5v5</button>
-        <button class="big alt" id="start1v1">1v1 单挑</button>
-        <button class="big alt" id="startPractice">练习</button>
-      </div>
-      <div class="err" id="glErr" hidden>这台设备或浏览器不支持 3D（WebGL），无法运行。</div>
+  <div class="mside">
+    <div class="logo">Courtside<br><span>3v3</span></div>
+    <div class="sub">3D 篮球 · 半场/全场 · 真实物理 · 手势运球</div>
+    <div class="play">
+      <button class="big" id="startGame">3v3<small>半场，先得 21 分</small></button>
+      <button class="big alt" id="startFull">全场 5v5<small>四节，NBA 规则</small></button>
+      <button class="big alt" id="start1v1">1v1 单挑<small>半场斗牛</small></button>
+      <button class="big alt" id="startPractice">练习<small>随便投，练手势</small></button>
     </div>
-    <div class="help">
+    <div class="mrow">
+      <button class="chip" id="openSet" aria-expanded="false">设置</button>
+      <button class="chip" id="openHelp" aria-expanded="false">操作说明</button>
+      <span id="loadTx"></span>
+    </div>
+    <div class="err" id="glErr" hidden>这台设备或浏览器不支持 3D（WebGL），无法运行。</div>
+  </div>
+  <div class="sheet" id="setSheet">
+    <div class="lbl">难度</div>
+    <div class="chips" id="diffChips">
+      <button class="chip" data-d="0">新秀</button>
+      <button class="chip sel" data-d="1">职业</button>
+      <button class="chip" data-d="2">全明星</button>
+    </div>
+    <div class="lbl">镜头</div>
+    <div class="chips camChips">
+      <button class="chip sel" data-c="broadcast">转播视角</button>
+      <button class="chip" data-c="close">近景转播</button>
+      <button class="chip" data-c="behind">底线后方</button>
+    </div>
+    <div class="lbl">全场单节时长</div>
+    <div class="chips" id="qChips">
+      <button class="chip" data-m="2">2分钟</button>
+      <button class="chip sel" data-m="3">3分钟</button>
+      <button class="chip" data-m="5">5分钟</button>
+    </div>
+    <div class="lbl">画质</div>
+    <div class="chips qualChips">
+      <button class="chip sel" data-q="1">最高（按手机实际速度自动调）</button>
+      <button class="chip" data-q="0">流畅省电</button>
+    </div>
+    <div class="lbl">观众（关掉更流畅）</div>
+    <div class="chips crowdChips">
+      <button class="chip sel" data-v="1">开</button>
+      <button class="chip" data-v="0">关</button>
+    </div>
+  </div>
+  <div class="sheet help" id="helpSheet">
       <h3>操作</h3>
       <ul>
         <li><b>左半屏拖动</b>移动，推到底冲刺</li>
@@ -185,7 +207,14 @@ table.box th{color:var(--muted);font-weight:600}
         <li><b>3v3 / 1v1（半场）</b>：计分和犯规同上；先得21分或时间到；抢到防守篮板或抢断要带出三分线，死球后在弧顶重新发球</li>
         <li style="opacity:.75">跑步与跳投动作采用真人动作捕捉数据：CMU Graphics Lab Motion Capture Database（mocap.cs.cmu.edu，NSF EIA-0196217 资助）</li>
       </ul>
-    </div>
+  </div>
+</div>
+
+<div class="overlay" id="loading">
+  <div class="lbox">
+    <div class="result small">球员正在入场</div>
+    <div class="lbar"><i id="loadBar"></i></div>
+    <div class="tacdesc" id="loadMsg">第一次要下载真人模型和贴图，约 16 MB，之后打开就快了</div>
   </div>
 </div>
 
@@ -2372,12 +2401,12 @@ function init3D(){
   renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1.0;   // curve: gfx.js
   scene=new THREE.Scene(); scene.background=new THREE.Color(0x07080c); scene.fog=new THREE.Fog(0x07080c,34,80);
   camera3=new THREE.PerspectiveCamera(40,1,0.1,200);
-  dirLight=gfxLights(scene); gfxInit(renderer,scene);
+  dirLight=gfxLights(scene); gfxInit(renderer,scene); guardInit(glc);
   simRoot=new THREE.Group(); scene.add(simRoot);
   floorBuild(scene); buildArena();
   const hA=new THREE.Group(); scene.add(hA); HOOPM.push(buildHoop(hA));
   const hB=new THREE.Group(); hB.rotation.y=Math.PI; hB.position.z=28; scene.add(hB); HOOPM.push(buildHoop(hB));
-  buildBall(); buildExtras(); loadBody();
+  buildBall(); buildExtras(); loadPeople();
   try{ const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(buildEnvScene(),0.035).texture; pm.dispose(); }catch(e){ console.warn(e); }
   const zm=()=>new THREE.MeshBasicMaterial({color:0x36d27a,transparent:true,opacity:0.3,depthWrite:false,side:THREE.DoubleSide});
   zoneFan=new THREE.Mesh(new THREE.RingGeometry(0.5,ZONE_R,36,1,-ZONE_HALF,ZONE_HALF*2),zm()); zoneFan.renderOrder=2;
@@ -2385,7 +2414,6 @@ function init3D(){
   zoneBack=new THREE.Mesh(new THREE.RingGeometry(0.5,ZONE_BACK,36,1,ZONE_HALF,Math.PI*2-ZONE_HALF*2),zm()); zoneBack.material.opacity=0.14;
   for(const m of [zoneFan,zoneEdge,zoneBack]){ m.position.y=0.011; m.visible=false; m.layers.set(L_MAIN); simRoot.add(m); }
   for(let i=0;i<3;i++){ const m=new THREE.Mesh(new THREE.RingGeometry(0.42,0.52,40),new THREE.MeshBasicMaterial({color:0xffd34d,transparent:true,opacity:0.9,depthWrite:false})); m.rotation.x=-Math.PI/2; m.position.y=0.012; m.visible=false; m.layers.set(L_MAIN); simRoot.add(m); rings.push(m); }
-  TEAMS.forEach(T=>T.players.forEach(q=>{ if(q.toon){ toonTex(q.toon,TOON[q.toon],q); if(TOON[q.toon].model) loadModelHead(TOON[q.toon].model); } }));   // paint the cartoon faces while the menu is up
 }
 function setCrowd(on){ game.crowdOn=on; crowdShow(on); }
 function setQuality(q){   // 1: as good as this device can (measured while playing), 0: the user asked for the light version
@@ -3007,6 +3035,14 @@ function makeRig(p){
 // Until the file is loaded (or if it cannot be, e.g. opened from file://) the old segment rig is used.
 const BODY={ready:false,dead:false,tex:{}};
 let SK=null;
+function skMake(NB){ const v=()=>new THREE.Vector3(), q=()=>new THREE.Quaternion(), arr=(f,m)=>Array.from({length:m},f); return {pos:arr(v,NB),q:arr(q,NB),ma:arr(q,NB),mb:arr(q,NB),mpos:arr(v,NB),hipA:v(),hipB:v(),v:arr(v,16),qs:arr(q,10),m1:new THREE.Matrix4(),eu:new THREE.Euler(),X:new THREE.Vector3(1,0,0),Z:new THREE.Vector3(0,0,1)}; }
+// The real people (human.js, motion.js) come first. Only a browser that cannot use them gets the simple body and heads of the earlier versions.
+function loadPeople(){
+  SK=skMake(22);
+  humLoad().then(()=>{ BODY.dead=!BODY.ready; rebuildRigs(); },e=>{ HUM.failed=true; console.warn('characters not usable here',e);
+    TEAMS.forEach(T=>T.players.forEach(q=>{ if(q.toon){ toonTex(q.toon,TOON[q.toon],q); if(TOON[q.toon].model) loadModelHead(TOON[q.toon].model); } })); loadBody(); });
+}
+const peopleReady=()=>HUM.ready||(HUM.failed&&(BODY.ready||BODY.dead));
 function loadBody(){
   const fail=e=>{ BODY.dead=true; console.warn('body model not usable here (serve the game over http)',e); };
   try{ fetch('assets/body/body.json').then(x=>{ if(!x.ok) throw 0; return x.json(); }).then(d=>{
@@ -3022,11 +3058,10 @@ function loadBody(){
     for(const [cl,sd] of [[6,1],[10,-1]]){ aimT[cl+1]=basisT(off[cl+2],new THREE.Vector3(0,-sd,0)); aimT[cl+2]=basisT(off[cl+3],new THREE.Vector3(0,-sd,0)); aimT[cl+3]=basisT(new THREE.Vector3(sd,0,0),new THREE.Vector3(0,-1,0)); }
     for(const th of [14,18]){ aimT[th]=basisT(off[th+1],new THREE.Vector3(1,0,0)); aimT[th+1]=basisT(off[th+2],new THREE.Vector3(1,0,0)); }
     const clips={}; for(const k in d.clips){ const c=d.clips[k]; clips[k]={n:c.n,dur:c.dur,speed:c.speed,off:c.off,hips:new Float32Array(c.hips),q:new Float32Array(c.q)}; }
-    const v=()=>new THREE.Vector3(), q=()=>new THREE.Quaternion(), arr=(f,m)=>Array.from({length:m},f);
-    SK={pos:arr(v,NB),q:arr(q,NB),ma:arr(q,NB),mb:arr(q,NB),mpos:arr(v,NB),hipA:v(),hipB:v(),v:arr(v,16),qs:arr(q,10),m1:new THREE.Matrix4(),eu:new THREE.Euler(),X:new THREE.Vector3(1,0,0),Z:new THREE.Vector3(0,0,1)};
+    SK=skMake(NB);
     Object.assign(BODY,{geo:g,d,NB,rest,off,len,aimT,clips,par:d.parent,reg:d.regions,inv:rest.map((r,i)=>{ if(!d.bind) return new THREE.Matrix4().makeTranslation(-r.x,-r.y,-r.z);   // the mesh is stored in its sculpted pose: each bone first turns it to the T-pose the kinematics work in
       return new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(d.tq[i*4],d.tq[i*4+1],d.tq[i*4+2],d.tq[i*4+3])).multiply(new THREE.Matrix4().makeTranslation(-d.bind[i*3],-d.bind[i*3+1],-d.bind[i*3+2])); }),ready:true});
-    rebuildRigs(); humLoad(rebuildRigs);
+    rebuildRigs();
   }).catch(fail); }catch(e){ fail(e); }
 }
 function rebuildRigs(){   // swap rigs made before the body finished loading
@@ -3875,7 +3910,7 @@ function drawHUD(){
     for(let t=0;t<2;t++){ const tx2=(game.full?'犯规':'全队犯规')+game.teamFouls[t]+(inBonus(t)?' 罚球线':'')+' · 暂停'+game.timeouts[t];
       ctx.fillStyle=inBonus(t)?'#ffb02e':'rgba(232,234,240,.75)'; ctx.textAlign=t===0?'left':'right'; ctx.fillText(tx2,t===0?x+6:x+w-6,y+h+9); }
     drawRuleStatus(y+h);
-    if(!game.full){
+    if(!game.full&&!game.banner){
       const qt=game.sudden?'加时 · 先得2分':('剩余 '+fmtClock(game.gameClock)+' · 先得21分');
       ctx.font='700 12px Oswald, monospace'; ctx.textAlign='center'; ctx.fillStyle=game.gameClock<30&&!game.sudden?'#ff5a3a':'#e8eaf0'; ctx.fillText(qt,W/2,y+h+24);
     }
@@ -4152,7 +4187,26 @@ if(!has3D) $('glErr').hidden=false;
 resize();
 if(has3D) setQuality(1);
 
-let last=performance.now(), lastDraw=last, acc=0, menuT=0;
+// ---------- the menu ----------
+// Three players of each side wait at centre court while the camera drifts past them. Before the models are here: a flight round the empty arena.
+const MENU={on:false,t:0,spots:[[[1.35,12.55,1.35],[.35,13.65,1.75],[.10,11.55,1.15]],[[-3.6,14.3,1.9],[-4.5,12.6,1.4],[-3.9,10.7,1.0]]]};
+function menuCast(){   // a fresh game that nobody plays yet
+  const sz=game.size; newGame('game3'); game.mode='menu'; game.banner=null; game.user=null; game.play=null; game.dead=0; game.ball.holder=null; game.ball.state='dead'; game.size=sz; game.refs.forEach(r=>{ r.rig.g.visible=false; });
+  game.teams.forEach((T,t)=>T.forEach((p,i)=>{ const q=MENU.spots[t][i]; resetP(p,q[0],q[1]); p.yaw=p.syaw=p.ryaw=q[2]; p.rx=p.x; p.ry=0; p.rz=p.z; })); MENU.on=true;
+}
+function menuScene(dt){
+  const t=MENU.t+=dt; if(HUM.ready&&!MENU.on&&!startWant) menuCast();
+  if(MENU.on){ const a=t*.16; camera3.fov=22; camera3.position.set(7.4+.5*Math.sin(a),1.62+.10*Math.sin(a*.7),12.9+.75*Math.sin(a*.53)); camera3.lookAt(0,1.22,13.85+.25*Math.sin(a*.53));
+    const b=game.ball; b.x=b.rx=camera3.position.x; b.y=b.ry=1.8; b.z=b.rz=camera3.position.z-.5; ballMesh.position.set(b.x,b.y,b.z); ballMesh.visible=false; for(const p of game.players) poseRig(p,dt); for(const r of rings) r.visible=false; updateZone(); }
+  else { camera3.fov=40; camera3.position.set(2+14*Math.cos(t*.12),6.5,7+9*Math.sin(t*.12)); camera3.lookAt(0,1.6,4); }
+  camera3.aspect=W/H; camera3.updateProjectionMatrix(); updateNet(dt); for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; updateCrowd(dt); updateExtras();
+}
+function loadTick(){   // how far the download is, and the start that was waiting for it
+  if(LOAD.done) return; const k=peopleReady()?1:Math.min(.99,HUM.loaded/HUM.total), pc=Math.floor(k*100); if(pc!==LOAD.pc){ LOAD.pc=pc; $('loadBar').style.width=pc+'%'; $('loadTx').textContent=k<1?'正在加载球员 '+pc+'%':''; }
+  if(k>=1){ LOAD.done=true; if(startWant) setTimeout(()=>{ if(startWant) start(startWant); },0); }
+}
+const LOAD={pc:-1,done:false};
+let last=performance.now(), lastDraw=last, acc=0;
 function frame(now){
   const dt=clamp((now-last)/1000,0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
   const playing=(game.mode==='game'||game.mode==='practice')&&!game.paused&&H<=W;
@@ -4164,10 +4218,10 @@ function frame(now){
   }
   if(has3D){
     if(game.ball&&game.mode!=='menu'){ updateCamera(dt); syncScene(playing?dt:0); }
-    else { menuT+=dt; camera3.position.set(2+14*Math.cos(menuT*0.12),6.5,7+9*Math.sin(menuT*0.12)); camera3.lookAt(0,1.6,4); camera3.aspect=W/H; camera3.fov=40; camera3.updateProjectionMatrix(); updateNet(dt); }
-    { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f; gfxRender(renderer,scene,camera3,f?f.fx*.6:0,f?f.fz:5); } if(playing) gfxTick(renderer,(now-lastDraw)/1000); lastDraw=now;
+    else menuScene(dt);
+    { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f&&!MENU.on; gfxRender(renderer,scene,camera3,f?f.fx*.6:0,f?f.fz:MENU.on?13.5:5); } if(playing) gfxTick(renderer,(now-lastDraw)/1000); lastDraw=now;
   }
-  drawHUD();
+  drawHUD(); if(has3D){ loadTick(); guardOpen(playing&&!document.hidden); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -4183,13 +4237,17 @@ function goFull(){
     if(r&&r.then) r.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(_){}}).catch(()=>{});
   }catch(_){}
 }
+let startWant=null;   // tapped while the models were still on their way: the game begins by itself when they are here
 function start(mode){
   if(!has3D) return;
   audioInit(); audioResume(); goFull();
+  if(!peopleReady()){ startWant=mode; show('loading',true); return; }
+  startWant=null; show('loading',false); MENU.on=false; ballMesh.visible=true;
   game.lastMode=mode; newGame(mode);
   document.body.classList.add('playing'); ['menu','endMenu','pauseMenu','tacMenu'].forEach(id=>show(id,false));
   lastLabelsKey=''; last=performance.now(); acc=0;
 }
+for(const [b,sh] of [['openSet','setSheet'],['openHelp','helpSheet']]) $(b).onclick=()=>{ const on=!$(sh).classList.contains('show'); for(const [x,y] of [['openSet','setSheet'],['openHelp','helpSheet']]){ const v=on&&y===sh; show(y,v); $(x).classList.toggle('sel',v); $(x).setAttribute('aria-expanded',v); } };
 $('startGame').onclick=()=>start('game3');
 $('start1v1').onclick=()=>start('game1');
 $('startFull').onclick=()=>start('full');
@@ -4224,7 +4282,7 @@ document.querySelectorAll('#playChips .chip').forEach(c=>c.onclick=()=>{ callPla
 document.querySelectorAll('#defChips .chip').forEach(c=>c.onclick=()=>{ const s=c.dataset.s; game.defScheme[0]=s; document.querySelectorAll('#defChips .chip').forEach(x=>x.classList.toggle('sel',x===c)); $('tacDesc').textContent=SCHEMES[s]+'：'+SCHEME_DESC[s]; });
 function closeTac(){ game.paused=false; show('tacMenu',false); last=performance.now(); }
 $('tacClose').onclick=closeTac;
-function toMenu(){ game.mode='menu'; game.paused=false; document.body.classList.remove('playing'); ['pauseMenu','endMenu','tacMenu'].forEach(id=>show(id,false)); show('menu',true); }
+function toMenu(){ game.mode='menu'; MENU.on=false; game.paused=false; document.body.classList.remove('playing'); ['pauseMenu','endMenu','tacMenu'].forEach(id=>show(id,false)); show('menu',true); }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden&&(game.mode==='game'||game.mode==='practice')&&!game.paused){ game.paused=true; show('pauseMenu',true);} });
 function endGame(){
   game.mode='ended'; document.body.classList.remove('playing');

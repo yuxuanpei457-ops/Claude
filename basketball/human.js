@@ -2,7 +2,8 @@
 // Every character: skin, uniform, shoes and bands, hair, eyes, brows. 66 bones bend the mesh; the game animates 22 joints and
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
-const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',loaded:0,total:0,skins:{},
+const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',v:'?v=9',loaded:0,total:16.2e6,   // v: raise it with every new build of the files
+  skins:{},
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
 
 // ---------- files ----------
@@ -11,16 +12,23 @@ function humUnpack(buf){
   return {meta:h.meta,has:k=>k in h.a,n:k=>h.a[k].n,raw:k=>{ const a=h.a[k]; return new T[a.t](buf,base+a.o,a.c); },
     num:k=>{ const a=h.a[k], r=new T[a.t](buf,base+a.o,a.c); if(a.s===undefined) return a.t==='Float32'?r:Float32Array.from(r); const o=new Float32Array(a.c), m=a.s/MX[a.t]; for(let i=0;i<o.length;i++) o[i]=r[i]*m; return o; }};
 }
+async function humBytes(r){   // the body of an answer, counted while it arrives
+  if(!r.body||!r.body.getReader){ const b=await r.arrayBuffer(); HUM.loaded+=b.byteLength; return b; }
+  const rd=r.body.getReader(), parts=[]; let n=0; for(;;){ const {done,value}=await rd.read(); if(done) break; parts.push(value); n+=value.length; HUM.loaded+=value.length; }
+  const o=new Uint8Array(n); let k=0; for(const p of parts){ o.set(p,k); k+=p.length; } return o.buffer;
+}
+async function humFetch(name){   // a phone on the move loses a request now and then: three tries
+  for(let i=0;;i++) try{ const r=await fetch(HUM.base+name+HUM.v); if(!r.ok) throw new Error(name+' '+r.status); return await humBytes(r); }catch(e){ if(i>=2) throw e; await new Promise(f=>setTimeout(f,600*(i+1))); }
+}
 async function humGet(name){
-  const r=await fetch(HUM.base+name); if(!r.ok) throw new Error(name+' '+r.status);
-  let b=await r.arrayBuffer(); HUM.loaded+=b.byteLength; const u=new Uint8Array(b,0,2);
+  let b=await humFetch(name); const u=new Uint8Array(b,0,2);
   if(u[0]===0x1f&&u[1]===0x8b){ if(typeof DecompressionStream==='undefined') throw new Error('no gzip support'); b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
   return humUnpack(b);
 }
 function humTex(file,o={}){
   if(HUM.tex[file]) return HUM.tex[file];
   const t=HUM.tex[file]=new THREE.Texture(); t.encoding=o.linear?THREE.LinearEncoding:THREE.sRGBEncoding; if(o.repeat) t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=o.aniso??8; t.flipY=o.flip!==false; if(o.noMip){ t.generateMipmaps=false; t.minFilter=THREE.LinearFilter; }
-  t.ready=new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; res(t); }; im.onerror=()=>rej(new Error(file)); im.src=(o.base??HUM.base)+file; }); t.ready.catch(()=>{}); return t;
+  t.ready=new Promise((res,rej)=>{ const im=new Image(); let n=0; const src=(o.base??HUM.base)+file+HUM.v; im.onload=()=>{ t.image=im; t.needsUpdate=true; HUM.loaded+=2.6e5; res(t); }; im.onerror=()=>{ if(++n>2) rej(new Error(file)); else setTimeout(()=>{ im.src=src+'&t='+n; },600*n); }; im.src=src; }); t.ready.catch(()=>{}); return t;
 }
 
 // ---------- the shared look of skin, cloth and hair ----------
@@ -168,7 +176,7 @@ function humBody(F){   // rest skeleton of one character in the form the kinemat
   const tip=F.num('tip'), palm=Math.abs(tip[0])-Math.abs(rest[9].x);
   return {NB,rest,off,len,aimT,par,hand:palm,rest66:Array.from({length:66},(_,i)=>V3(i)),off66:Array.from({length:66},(_,i)=>S.parents[i]<0?V3(i):V3(i).sub(V3(S.parents[i]))),
     inv:(()=>{ const b=F.num('bind'), q=F.num('tq'), o=[]; for(let i=0;i<66;i++) o.push(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(q[i*4],q[i*4+1],q[i*4+2],q[i*4+3])).multiply(new THREE.Matrix4().makeTranslation(-b[i*3],-b[i*3+1],-b[i*3+2]))); return o; })(),
-    fax:(()=>{ const a=F.num('faxis'), o=[]; for(let i=0;i<66;i++) o.push(new THREE.Vector3(a[i*3],a[i*3+1],a[i*3+2])); return o; })(),d:{v:3,regions:{}},clips:BODY.clips};
+    fax:(()=>{ const a=F.num('faxis'), o=[]; for(let i=0;i<66;i++) o.push(new THREE.Vector3(a[i*3],a[i*3+1],a[i*3+2])); return o; })(),d:{v:3,regions:{}},clips:null};
 }
 // a skeleton that is just a texture of 66 matrices, in the player's own frame
 class HumSkeleton{ constructor(){ this.bones=[]; this.boneInverses=[]; this.boneTextureSize=20; this.boneMatrices=new Float32Array(20*20*4); this.boneTexture=new THREE.DataTexture(this.boneMatrices,20,20,THREE.RGBAFormat,THREE.FloatType); this.frame=-1; this.dirty=true; }
@@ -182,11 +190,11 @@ function humLoadChar(key){
       if(n==='hair'&&F.has('hair_f')) g.setAttribute('aFur',new THREE.BufferAttribute(F.raw('hair_f'),4,true)); if(n==='star'){ const f=F.raw('star_f'), o=new Uint8Array(f.length/4); for(let i=0;i<o.length;i++) o[i]=f[i*4]; g.setAttribute('aFade',new THREE.BufferAttribute(o,1,true)); } }
     C.ready=true; return C; });
 }
-async function humLoad(onDone){
-  try{ HUM.S=await humGet('shared.bin'); const keys=Object.values(HUM.KEY).concat(['ref0','ref1']); await Promise.all(keys.map(humLoadChar));
-    for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.card||!M.star) hairMaterial(M); if(M.star) starMaterial(M); } eyeMaterial(); gearMaterial(); suitMaterial(); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
-    await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); await motLoad().catch(e=>{ MOT.failed=true; console.warn('no captured movement',e); }); HUM.ready=true; onDone&&onDone(); }
-  catch(e){ HUM.failed=true; console.warn('characters not usable here',e); }
+async function humLoad(){   // everything at once; fails as a whole
+  if(typeof DecompressionStream==='undefined') throw new Error('no gzip support');
+  const keys=Object.values(HUM.KEY).concat(['ref0','ref1']), mot=humGet('motion.bin'); mot.catch(()=>{}); HUM.S=await humGet('shared.bin'); await Promise.all(keys.map(humLoadChar));
+  for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.card||!M.star) hairMaterial(M); if(M.star) starMaterial(M); } eyeMaterial(); gearMaterial(); suitMaterial(); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
+  await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); motInit(await mot); HUM.ready=true;
 }
 function humKey(p){ return p.ref?(p.idx?'ref1':'ref0'):HUM.KEY[p.name]; }
 function makeHumanRig(p){
