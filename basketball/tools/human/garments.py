@@ -68,7 +68,7 @@ def drape_jersey(bv, bt, J, L, sdf, size=0.011, loose=1.12, blouse=1.034, g=1.9,
     d = sdf(x); g0 = sdf.grad(x); tucked = far < 0.012*k; a = tucked & (d > 0.006); x[a] += g0[a]*(0.006-d[a])[:, None]; b = ~tucked & (x[:, 1] < w+0.006*k); lim = BAND+0.0035; b &= d < lim; x[b] += g0[b]*(lim-d[b])[:, None]
     return p, x, t
 
-def shorts_pattern(bv, J, L, size=0.012, room=1.0):
+def shorts_pattern(bv, J, L, size=0.012, room=1.0, split=2.4):
     from skimage.measure import marching_cubes
     k = L['k']; w, hem, cr = L['waist'], L['hem'], L['crotch']; hip, knee = J['upperleg01.L'], J['lowerleg01.L']
     h = 0.007; lo = np.array([-0.36*k, hem-0.03, -0.24*k]); hi = np.array([0.36*k, w+0.03, 0.30*k]); dim = np.ceil((hi-lo)/h).astype(int)
@@ -79,7 +79,7 @@ def shorts_pattern(bv, J, L, size=0.012, room=1.0):
         s = torso[np.abs(torso[:, 1]-y) < 0.014]; ax.append(np.abs(s[:, 0]).max()); z0.append(s[:, 2].min()); z1.append(s[:, 2].max())
     ax, z0, z1 = [np.convolve(np.pad(a, 3, mode='edge'), np.ones(7)/7, 'valid') for a in (np.array(ax), np.array(z0), np.array(z1))]
     ease = 0.004+0.026*k*room*sm(w-0.035*k, cr, ys); A = np.interp(Y, ys, ax+ease); C = np.interp(Y, ys, (z0+z1)/2); D = np.interp(Y, ys, (z1-z0)/2+ease*0.9)
-    n = 2.3; F1 = ((np.abs(X/A)**n+np.abs((Z-C)/D)**n)**(1/n)-1)*np.minimum(A, D)+np.maximum(0, cr+0.03*k-Y)*1.2
+    n = 2.3; F1 = ((np.abs(X/A)**n+np.abs((Z-C)/D)**n)**(1/n)-1)*np.minimum(A, D)+np.maximum(0, cr+0.055*k-Y)*split      # split: how soon the two legs part below the crotch
     s = np.clip((hip[1]-Y)/(hip[1]-knee[1]), -0.2, 1.1); cx = hip[0]+(knee[0]-hip[0])*s+0.006*k; cz = hip[2]+(knee[2]-hip[2])*s+0.022*k*(1-s)+0.006*k
     u = np.clip((Y-hem)/(cr-hem), 0, 1); rx, rz = (0.094+0.014*u)*k*room, (0.102+0.016*u)*k*room
     F2 = (np.sqrt(((np.abs(X)-cx)/rx)**2+((Z-cz)/rz)**2)-1)*np.minimum(rx, rz)+np.maximum(0, Y-hip[1])*1.5

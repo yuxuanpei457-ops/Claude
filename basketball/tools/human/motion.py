@@ -45,6 +45,11 @@ TAKES = [
     ('16_03', 22, 82, 'high', dict(yaw=-8, start=30, take=44, land=64)), ('13_39', 24, 80, 'leap', dict(yaw=0, start=27, take=41, land=57)),
     ('90_18', 14, 36, 'fall'), ('140_09', 40, 160, 'rise'),   # losing his feet; back up from the floor
     ('15_12', 496, 540, 'chest', dict(yaw=0, start=506, rel=518)), ('15_12', 630, 676, 'over', dict(yaw=-1, start=640, rel=653)), ('15_12', 802, 850, 'base', dict(yaw=0, start=810, rel=823)),
+    # what people do after a basket, a foul, a whistle (tag E, k: the name react.js knows it by): joy, anger, clapping, two men who slap hands, the signals of a referee
+    ('79_69', 22, 82, 'E', dict(k='yes')), ('79_94', 150, 214, 'E', dict(k='flex2')), ('79_74', 46, 98, 'E', dict(k='upset1')), ('79_74', 98, 142, 'E', dict(k='upset2')), ('80_43', 40, 110, 'E', dict(k='clap')), ('80_48', 62, 126, 'E', dict(k='argue1')),
+    ('141_21', 10, 50, 'E', dict(k='shrug')), ('20_11', 10, 57, 'E', dict(k='five3')), ('21_11', 6, 57, 'E', dict(k='five4')), ('142_09', 54, 96, 'E', dict(k='leapjoy')), ('142_09', 200, 236, 'E', dict(k='joy1')), ('142_09', 372, 424, 'E', dict(k='joy3')),
+    ('17_01', 1406, 1470, 'E', dict(k='what3')), ('17_01', 78, 112, 'E', dict(k='what4')),
+    ('28_01', 308, 378, 'E', dict(k='rthree')), ('28_01', 408, 466, 'E', dict(k='rcancel')), ('28_01', 512, 582, 'E', dict(k='rboth')), ('28_01', 598, 672, 'E', dict(k='rpush')), ('28_01', 694, 776, 'E', dict(k='r24')),
 ]
 
 def palm(c, s):
@@ -175,6 +180,14 @@ def low_back(): return crouched('141_31', 6, 162, .15, 17)
 def low_slide(): return crouched('141_33', 14, 250, .17, 15)
 def low_cross(): return crouched('141_32', 24, 212, .13, 14)
 
+def knees(q):
+    """a knee never bends backwards: where a capture says so (straight legs, a marker that slipped) it is mirrored to the front, hip and ankle stay where they were"""
+    q = q.copy()
+    for j, sx in ((14, -.017), (18, .017)):
+        T, S = Rot.from_quat(q[:, j]), Rot.from_quat(q[:, j+1]); x = T.apply([1, 0, 0]); u, f = T.apply([sx, -1, 0]), S.apply([sx, -1, 0]); a = np.arctan2((np.cross(u, f)*x).sum(1), (u*f).sum(1)); d = np.sqrt(a**2+.045**2)-a
+        q[:, j] = mocap.qcont((Rot.from_rotvec(x*(-d/2)[:, None])*T).as_quat()); q[:, j+1] = mocap.qcont((Rot.from_rotvec(x*(d/2)[:, None])*S).as_quat())
+    return q
+
 def delta(x):
     """time differences per channel (16 bit, wrapping): packs to about half"""
     x = x.reshape(len(x), -1); d = np.diff(x, axis=0, prepend=np.zeros((1, x.shape[1]), x.dtype)); return d.T.copy()
@@ -183,7 +196,7 @@ if __name__ == '__main__':
     SRC[:] = sys.argv[1].split(':'); out = sys.argv[2]; meta, Q, HP, RV, CT, BL, BS = [], [], [], [], [], [], []; at = 0; verbose = '-v' in sys.argv
     for name, a, b, tag, *opt in TAKES:
         if name.startswith('@'):
-            q, hip, rv, L, R, o = globals()[name[1:]](); n = len(q); Q.append(q); HP.append(hip); RV.append(rv); CT.append((L*1+R*2).astype(np.uint8)); BL.append(np.zeros((n, 3))); BS.append(np.full(n, 4, np.uint8)); meta.append([name, at, n, tag, o]); at += n; continue
+            q, hip, rv, L, R, o = globals()[name[1:]](); n = len(q); Q.append(knees(q)); HP.append(hip); RV.append(rv); CT.append((L*1+R*2).astype(np.uint8)); BL.append(np.zeros((n, 3))); BS.append(np.full(n, 4, np.uint8)); meta.append([name, at, n, tag, o]); at += n; continue
         o = dict(opt[0]) if opt else {}; c = mocap.load(find(name), fps=FPS, face=o.pop('yaw', None), cut=o.pop('cut', 9.0)); b = min(b or c.n, c.n); y = c.root[:, 2]; v = np.gradient(c.root[:, :2], 1/FPS, axis=0); w = np.gradient(y, 1/FPS); cy, sy = np.cos(y), np.sin(y)
         rv = np.stack([v[:, 0]*cy-v[:, 1]*sy, v[:, 0]*sy+v[:, 1]*cy, w], 1)[a:b]; L, R = contacts(c); n = b-a
         if tag == 'G':   # only the low part of a slide: he does not stand up again between two of them
@@ -196,7 +209,7 @@ if __name__ == '__main__':
             if verbose: print(name)
             bl, bs, _ = ball_track(name, a, b, verbose); m = min(n, len(bl)); bl = np.concatenate([bl[:m], np.repeat(bl[m-1:m], n-m, 0)]); bs = np.concatenate([bs[:m], np.repeat(bs[m-1:m], n-m)])
         else: bl, bs = np.zeros((n, 3)), np.full(n, 4)
-        Q.append(c.q[a:b]); HP.append(c.hip[a:b]); RV.append(rv); CT.append((L*1+R*2)[a:b].astype(np.uint8)); BL.append(bl); BS.append(bs.astype(np.uint8)); meta.append([name, at, n, tag, o]); at += n
+        Q.append(knees(c.q[a:b])); HP.append(c.hip[a:b]); RV.append(rv); CT.append((L*1+R*2)[a:b].astype(np.uint8)); BL.append(bl); BS.append(bs.astype(np.uint8)); meta.append([name, at, n, tag, o]); at += n
     Q = np.concatenate(Q); P = Pack(fps=FPS, takes=meta)
     P.add('q', delta(np.round(np.clip(Q, -1, 1)*QS).astype(np.int16)), 'i2'); P.add('hip', delta(np.round(np.concatenate(HP)*8000).astype(np.int16)), 'i2'); P.add('rv', delta(np.round(np.concatenate(RV)*2000).astype(np.int16)), 'i2')
     P.add('con', np.concatenate(CT), 'u1'); P.add('ball', delta(np.round(np.concatenate(BL)*8000).astype(np.int16)), 'i2'); P.add('bs', np.concatenate(BS), 'u1')
