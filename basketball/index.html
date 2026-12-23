@@ -831,8 +831,8 @@ function contestInfo(p,x,z){
   let best=0,sum=0,who=[];
   for(const d of game.players){
     if(d.team===p.team||d.fall>0) continue;
-    const dx=d.x-x,dz=d.z-z,dd=Math.hypot(dx,dz); if(dd>ZONE_R) continue;
-    const ang=dd>0.01?Math.acos(clamp((dx*ux+dz*uz)/dd,-1,1)):0;
+    const dx=d.x-x,dz=d.z-z,dr=Math.hypot(dx,dz), dd=Math.max(0,dr-(dr>0.01?0.11*smooth((-(Math.sin(d.yaw)*dx+Math.cos(d.yaw)*dz)/dr-0.45)/0.4)*(1-smooth((dr-0.95)/0.45)):0)); if(dr>ZONE_R) continue;   // a man who looks the shooter in the face stands a head further off (faceRoom), his hand is just as near
+    const ang=dr>0.01?Math.acos(clamp((dx*ux+dz*uz)/dr,-1,1)):0;
     let k;
     if(ang<=ZONE_HALF) k=1-dd/ZONE_R*0.78;            // in front of the shooter: strongest when close and square
     else if(dd<ZONE_BACK) k=(1-dd/ZONE_BACK)*0.62;    // trailing contest from beside / behind
@@ -2280,7 +2280,9 @@ function resolveCollisions(dt){   // bodies give: they press harder the closer t
   const P=game.players, now=game.time; for(const p of P) bodyFront(p,dt);
   for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
     const a=P[i],c=P[j], dx=c.x-a.x,dz=c.z-a.z,d=Math.hypot(dx,dz), key=i*16+j; if(d>1.0||d<1e-6||Math.abs(a.y-c.y)>1.0){ TCV[key]=0; continue; }
-    const nx=dx/d,nz=dz/d, dn=a.fall>0||c.fall>0, H=dn?0.40:bodyGirth(a,nx,nz)+bodyGirth(c,-nx,-nz), R=H+(dn?0.18:0.26); if(d>=R){ TCV[key]=Math.max(0,(a.vx-c.vx)*nx+(a.vz-c.vz)*nz); continue; }   // shoulders are wide, a chest or a back is not: chest to back they stand closer than side by side
+    const nx=dx/d,nz=dz/d, dn=a.fall>0||c.fall>0, H=dn?0.40:bodyGirth(a,nx,nz)+bodyGirth(c,-nx,-nz), R=H+(dn?0.18:0.26), X=dn?0:faceRoom(a,c,nx,nz);
+    if(X>0&&d<R+X){ const s=(R+X-d)/(R+X-H), rv=(c.vx-a.vx)*nx+(c.vz-a.vz)*nz, f=Math.min(18,13*s*s+(rv<0?-rv*9*Math.min(1,s):0))*dt, ma=massOf(a), mc=massOf(c), wa=a.screenSet?0.1:c.screenSet?1.9:2*mc/(ma+mc), wc=2-wa; a.vx-=nx*f*wa; a.vz-=nz*f*wa; c.vx+=nx*f*wc; c.vz+=nz*f*wc; }   // two who look each other in the face slow down earlier: there are two heads between them
+    if(d>=R){ TCV[key]=Math.max(0,(a.vx-c.vx)*nx+(a.vz-c.vz)*nz); continue; }   // shoulders are wide, a chest or a back is not: chest to back they stand closer than side by side
     const ma=massOf(a), mc=massOf(c); let wa=a.hang>0?0:2*mc/(ma+mc), wc=c.hang>0?0:2*ma/(ma+mc); const u=(R-d)/(R-H);
     if(u>0.53){
       if(!(now-TCH[key]<0.45&&now>=TCH[key])&&!dn) tcHit(a,c,nx,nz,Math.max((TCV[key]||0)*0.85,(a.vx-c.vx)*nx+(a.vz-c.vz)*nz)); TCH[key]=now;
