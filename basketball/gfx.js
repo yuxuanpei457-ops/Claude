@@ -9,7 +9,8 @@ const GFX_TIERS=[
   {name:'中',dpr:1.6,shadow:2048,refl:.33,bg:.55,bias:.8,aniso:4},
   {name:'流畅',dpr:1.25,shadow:1536,refl:0,bg:.6,bias:.6,aniso:2},
   {name:'省电',dpr:1,shadow:1024,refl:0,bg:0,bias:.45,aniso:2}];
-const GFX={tier:0,floor:0,auto:true,rt:{},w:0,h:0,U:null,t:0,acc:0,n:0,slow:0,good:0,hold:0,key:null};
+const GFX={far:[],mid:[],tier:0,floor:0,auto:true,rt:{},w:0,h:0,U:null,t:0,acc:0,n:0,slow:0,good:0,hold:0,key:null};
+// far: what is always as soft as the stands, though the floor mirrors it; mid: boards round the court, soft only behind a face close by
 const L_BOTH=0, L_STANDS=1, L_MAIN=2;   // layers: seen in the floor too / the soft background / only in the main picture
 
 // ---------- film curve ----------
@@ -145,7 +146,7 @@ const _gfxQ={s:null,c:null,m:null};
 const GFX_BLUR=`varying vec2 vUv; uniform sampler2D t; uniform vec2 d; uniform float mode;
 void main(){ vec4 c=vec4(0.); float w=0.;
   if(mode<.5){ for(int i=-5;i<=5;i++){ float g=exp(-float(i*i)*.09); c+=texture2D(t,vUv+d*float(i))*g; w+=g; } }
-  else for(int i=0;i<14;i++){ float a=float(i)*2.39996,r=sqrt((float(i)+.5)/14.); vec4 s=texture2D(t,vUv+vec2(cos(a),sin(a))*r*d); float g=1.+dot(s.rgb,s.rgb); c+=s*g; w+=g; }   // round, bright points stay discs
+  else for(int i=0;i<40;i++){ if(float(i)>=mode) break; float a=float(i)*2.39996,r=sqrt((float(i)+.5)/mode); vec4 s=texture2D(t,vUv+vec2(cos(a),sin(a))*r*d); float g=1.+dot(s.rgb,s.rgb); c+=s*g; w+=g; }   // round, bright points stay discs
   gl_FragColor=c/w; }`;
 function gfxQuad(rn,tex,target,dx,dy,mode){
   const Q=_gfxQ; if(!Q.s){ Q.s=new THREE.Scene(); Q.c=new THREE.OrthographicCamera(-1,1,1,-1,0,1); Q.m=new THREE.ShaderMaterial({uniforms:{t:{value:null},d:{value:new THREE.Vector2()},mode:{value:0}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',fragmentShader:GFX_BLUR,depthTest:false,depthWrite:false,toneMapped:false}); const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),Q.m); q.frustumCulled=false; Q.s.add(q); }
@@ -165,9 +166,10 @@ function gfxMirror(cam){   // the same camera under the floor
 function gfxRender(rn,scene,cam,fx,fz){
   if(!GFX.ready||GFX.plain){ cam.layers.enableAll(); rn.setRenderTarget(null); rn.render(scene,cam); return; }
   gfxTargets(rn); gfxShadowFollow(fx,fz); const R=GFX.rt, bg=scene.background; rn.shadowMap.autoUpdate=false; rn.shadowMap.needsUpdate=true;
-  scene.background=null; rn.setClearColor(0x000000,0); softRender(rn,ballMesh); if(R.r){ rn.setRenderTarget(R.r); rn.render(scene,gfxMirror(cam)); const w=1/R.a.width, h=1/R.a.height; gfxQuad(rn,R.r.texture,R.a0,w*.55,0,0); gfxQuad(rn,R.a0.texture,R.a,0,h*1.1,0); gfxQuad(rn,R.a.texture,R.b0,2.2/R.b.width,0,0); gfxQuad(rn,R.b0.texture,R.b,0,5.5/R.b.height,0); GFX.U.tRefl.value=R.a.texture; GFX.U.tReflB.value=R.b.texture; GFX.U.uRefl.value=1; }
+  scene.background=null; rn.setClearColor(0x000000,0); softRender(rn,ballMesh); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH); if(R.r){ rn.setRenderTarget(R.r); rn.render(scene,gfxMirror(cam)); const w=1/R.a.width, h=1/R.a.height; gfxQuad(rn,R.r.texture,R.a0,w*.55,0,0); gfxQuad(rn,R.a0.texture,R.a,0,h*1.1,0); gfxQuad(rn,R.a.texture,R.b0,2.2/R.b.width,0,0); gfxQuad(rn,R.b0.texture,R.b,0,5.5/R.b.height,0); GFX.U.tRefl.value=R.a.texture; GFX.U.tReflB.value=R.b.texture; GFX.U.uRefl.value=1; }
   else GFX.U.uRefl.value=0;
-  if(R.g&&!GFX.flat){ cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); rn.render(scene,cam); const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,1); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; GFX.U.tStand.value=R.gb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }
+  for(const o of GFX.far) o.layers.set(L_STANDS); if(near) for(const o of GFX.mid) o.layers.set(L_STANDS);
+  if(R.g&&!GFX.flat){ cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); rn.render(scene,cam); const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; GFX.U.tStand.value=R.gb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }
   else { cam.layers.enableAll(); GFX.back.visible=false; GFX.U.uStand.value=0; }
   rn.setRenderTarget(null); rn.render(scene,cam); scene.background=bg; GFX.back.visible=false;
 }

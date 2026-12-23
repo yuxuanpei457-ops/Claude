@@ -6,11 +6,10 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy.ndimage import gaussian_filter, binary_dilation, distance_transform_edt
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import skin, hair, gear, roster
+import skin, hair, gear, roster, brows
 from people import *
 CACHE = os.environ.get('HUMAN_CACHE', '/tmp/human_cache')
-BROWS = ['eyebrow001', 'eyebrow002', 'eyebrow004', 'eyebrow008', 'eyebrow011', 'eyebrow012']   # cells 0..5 of the face atlas (4 x 2), 6 = lashes
-CELL = 512
+CELL = brows.CELL
 def u8(a): return (np.clip(a, 0, 1)*255+.5).astype(np.uint8)
 
 # where the shirt's seams lie on its picture (1024 units)
@@ -31,6 +30,14 @@ def suit(root, dst):
     ao = np.asarray(Image.open(d+'_ao.png').convert('L').resize((n, n), Image.LANCZOS)).astype(np.float32)/255; shirt = yy < .432; trou = np.clip(l*.10+.028, 0, 1); shc = np.clip(l*.62, 0, 1)*(.35+.65*ao); rgb = np.where(shirt[..., None], shc[..., None]*np.array([.98, 1, 1.04]), (trou*(.4+.6*ao))[..., None]*np.array([.98, 1, 1.08]))
     for i, num in enumerate(('27', '14')): Image.fromarray(u8(referee(rgb, num))).resize((1024, 1024), Image.LANCZOS).save(f'{dst}/ref_suit{i or ""}.jpg', quality=90)
     Image.open(d+'_normal.png').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(dst+'/ref_suit_n.jpg', quality=90)
+def atlas(root):
+    """brows and lashes, 4 x 2 cells: brightness of the hair and alpha, coloured in the game. Cells 0..5 are the brows in the order of brows.NAMES, 6 the lashes"""
+    A = np.zeros((CELL*2, CELL*4, 4), np.uint8)
+    for i, n in enumerate(brows.NAMES+['lash']):
+        if n == 'lash': a = np.asarray(Image.open(f'{root}/eyelashes/eyelashes01/eyelashes01.png').convert('RGBA').resize((CELL, CELL), Image.LANCZOS)).copy(); a[..., :3] = 255
+        else: g, al = brows.cell(n, i); a = u8(np.stack([g, g, g, al], 2))
+        A[(i//4)*CELL:(i//4+1)*CELL, (i % 4)*CELL:(i % 4+1)*CELL] = a
+    return A
 def main(root, dst):
     os.makedirs(dst, exist_ok=True); m = load(root); masks = pickle.load(open(CACHE+'/masks.pkl', 'rb')); chars = pickle.load(open(CACHE+'/chars.pkl', 'rb'))
     # skin that can be seen on anybody; the rest is filled with one flat tone (nothing under the uniform is stored)
@@ -39,16 +46,8 @@ def main(root, dst):
     w = gaussian_filter(vis.astype(np.float32), 4)[..., None]; need = sorted({s for p in roster.P.values() for s in p['skin'][:2]})
     for k in need:
         im = skin.neutral(root, k).copy(); im = im*w+skin.REF.astype(np.float32)*(1-w); Image.fromarray(u8(skin.srgb(im))).save(f'{dst}/skin_{k}.jpg', quality=90, subsampling=0)
-    Image.fromarray(u8(masks[0])).save(dst+'/masks.jpg', quality=88, subsampling=0); Image.fromarray(hair.fur_tile()).save(dst+'/fur.png')
-    # face atlas: white-ish strands with alpha, tinted with the hair colour in the game
-    A = np.zeros((CELL*2, CELL*4, 4), np.uint8)
-    for i, n in enumerate(BROWS+['lash']):
-        im = Image.open(f'{root}/eyebrows/{n}/{n}.png' if n != 'lash' else f'{root}/eyelashes/eyelashes01/eyelashes01.png').convert('RGBA').resize((CELL, CELL), Image.LANCZOS); a = np.asarray(im).copy(); a[..., :3] = 255; A[(i//4)*CELL:(i//4+1)*CELL, (i % 4)*CELL:(i % 4+1)*CELL] = a
-    Image.fromarray(A).save(dst+'/face.png')
-    for n in sorted({p['hair'][1] for p in roster.P.values() if p['hair'][0] == 'card'}):
-        d = f'{root}/hair/{n}'; f = [x for x in os.listdir(d) if x.endswith('_diffuse.png')][0]; im = np.asarray(Image.open(d+'/'+f).convert('RGBA').resize((1024, 1024), Image.LANCZOS)).astype(np.float32)/255; l = (im[..., :3]*[.3, .59, .11]).sum(2); a = im[..., 3]; mean = (l*a).sum()/a.sum(); l = np.clip(.5*l/max(mean, 1e-3), 0, 1)
-        # spread the strands' brightness under the transparent texels so the edges do not pick up black
-        g, ga = gaussian_filter(l*a, 6), gaussian_filter(a, 6); l = np.where(a > .5, l, g/np.maximum(ga, 1e-3)); Image.fromarray(u8(np.stack([l, l, l, a], 2))).save(f'{dst}/hair_{n}.webp', quality=88, exact=True)
+    Image.fromarray(u8(masks[0])).save(dst+'/masks.jpg', quality=92, subsampling=0); Image.fromarray(hair.fur_tile()).save(dst+'/fur.png')
+    Image.fromarray(atlas(root)).save(dst+'/face.webp', quality=88, alpha_quality=90, exact=True, method=6)
     im = np.asarray(Image.open(root+'/eyes/materials/brown_eye.png').convert('RGB').resize((512, 512), Image.LANCZOS)).astype(np.float32)/255; Image.fromarray(u8(im)).save(dst+'/eye.jpg', quality=92, subsampling=0); print('eye', im.mean((0, 1)))
     suit(root, dst)
     print({f: os.path.getsize(dst+'/'+f)//1024 for f in sorted(os.listdir(dst)) if not f.endswith('.json')})

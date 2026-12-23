@@ -226,7 +226,7 @@ table.box th{color:var(--muted);font-weight:600}
   <div class="lbox">
     <div class="result small">球员正在入场</div>
     <div class="lbar"><i id="loadBar"></i></div>
-    <div class="tacdesc" id="loadMsg">第一次要下载真人模型和贴图，约 24 MB，之后打开就快了</div>
+    <div class="tacdesc" id="loadMsg">第一次要下载真人模型和贴图，约 25 MB，之后打开就快了</div>
   </div>
 </div>
 
@@ -301,15 +301,15 @@ table.box th{color:var(--muted);font-weight:600}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="human.js?v=13"></script>
-<script src="face.js?v=13"></script>
-<script src="motion.js?v=13"></script>
-<script src="touch.js?v=13"></script>
-<script src="crowd.js?v=13"></script>
-<script src="gfx.js?v=13"></script>
-<script src="hoop.js?v=13"></script>
-<script src="replay.js?v=13"></script>
-<script src="react.js?v=13"></script>
+<script src="human.js?v=14"></script>
+<script src="face.js?v=14"></script>
+<script src="motion.js?v=14"></script>
+<script src="touch.js?v=14"></script>
+<script src="crowd.js?v=14"></script>
+<script src="gfx.js?v=14"></script>
+<script src="hoop.js?v=14"></script>
+<script src="replay.js?v=14"></script>
+<script src="react.js?v=14"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -2585,7 +2585,7 @@ function ledCanvas(w,h,text,col){
   const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d');
   g.fillStyle='#05060a'; g.fillRect(0,0,w,h);
   g.font=`700 ${h*0.6}px Oswald, Arial Narrow, sans-serif`; g.textBaseline='middle';
-  let x=10, i=0; while(x<w){ g.fillStyle=i%2?col:'#ffffff'; g.fillText(text,x,h/2); x+=g.measureText(text).width+40; i++; }
+  const tw=g.measureText(text).width+40, n=2*Math.max(1,Math.round(w/tw/2)), k=w/n/tw; g.scale(k,1); for(let i=0;i<n;i++){ g.fillStyle=i%2?col:'#ffffff'; g.fillText(text,i*tw+20,h/2); }   // fits a whole number of times: it runs round without a cut
   return c;
 }
 function buildArena(){
@@ -2599,11 +2599,11 @@ function buildArena(){
   hallBuild(CROWD.root,glow);
   const led=(...a)=>{ const t=canvasTex(ledCanvas(2048,64,...a)); t.wrapS=THREE.RepeatWrapping; ledTex.push(t); WORDS.push(()=>{ t.image=ledCanvas(2048,64,...a); t.needsUpdate=true; }); return t; };
   const t1=led('COURTSIDE 3V3   ·   MAKE SOME NOISE','#ff7a1a');
-  const m1=new THREE.MeshBasicMaterial({map:t1}), ledBoard=(x,z)=>{ const o=box(8.15,0.9,0.15,x,0.45,z,m1), uv=o.geometry.attributes.uv; for(let i=0;i<uv.count;i++) uv.setX(i,uv.getX(i)*0.45+(x<0?0:0.5)); if(z>14) o.rotation.y=Math.PI; };
+  const m1=new THREE.MeshBasicMaterial({map:t1}), ledBoard=(x,z)=>{ const o=box(8.15,0.9,0.15,x,0.45,z,m1), uv=o.geometry.attributes.uv; for(let i=0;i<uv.count;i++) uv.setX(i,uv.getX(i)*0.45+(x<0?0:0.5)); if(z>14) o.rotation.y=Math.PI; GFX.mid.push(o); };
   for(const z of [-2.75,30.75]) for(const x of [-4.92,4.92]) ledBoard(x,z);   // left and right of the stand
   const t2=led('赤焰 VS 苍狼   ·   COURTSIDE','#36d27a'), m2=new THREE.MeshBasicMaterial({map:t2});
-  box(0.15,0.9,26,9.6,0.45,14,m2); box(0.06,0.42,30,-BOWL.X-BOWL.d+0.43+0.03,0.72,14,m2);   // near side board; ribbon on the front of the far stands
-  const m3=new THREE.MeshBasicMaterial({map:t2,color:0xcfd6e6}); for(const s of [-1,1]){ box(0.08,0.9,58,s*20.95,7.6,14,m3); box(42,0.9,0.08,0,7.6,14+s*28,m3); }
+  GFX.mid.push(box(0.15,0.9,26,9.6,0.45,14,m2),box(0.06,0.42,30,-BOWL.X-BOWL.d+0.43+0.03,0.72,14,m2));   // near side board; ribbon on the front of the far stands
+  const m3=new THREE.MeshBasicMaterial({map:t2,color:0xcfd6e6}); for(const s of [-1,1]) GFX.far.push(box(0.08,0.9,58,s*20.95,7.6,14,m3),box(42,0.9,0.08,0,7.6,14+s*28,m3));
   box(0.6,0.68,6.9,-8.98,0.36,14,std('#0b0c10',0.9)).castShadow=true; courtBuild(new THREE.MeshBasicMaterial({map:t1}));   // scorer's table and benches (crowd.js)
 }
 function buildEnvScene(){

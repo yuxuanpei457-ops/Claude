@@ -34,7 +34,7 @@ def leg_sleeve(P, S, colour):
     def f(p): return np.where(p[:, 0]*sd > 0, np.minimum(hi-p[:, 1], p[:, 1]-lo), -1)
     def uv(p): s, a = fun(p); return np.stack([a*.055, s], 1)
     return shell(P, f, .0034, rgb(colour), 'legsleeve'+S, uv, kind=250)
-def arm_band(P, S, a, b, colour, off=.0045, kind=255):
+def arm_band(P, S, a, b, colour, off=.0045, kind=252):
     """from a to b along the arm: 0 shoulder, 1 elbow, 2 wrist"""
     f1, L1 = along(P, 'upperarm01'+S, 'lowerarm01'+S); f2, L2 = along(P, 'lowerarm01'+S, 'wrist'+S); sd = 1 if S == '.L' else -1; E = P.J['lowerarm01'+S]
     d1 = E-P.J['upperarm01'+S]; d1 /= np.linalg.norm(d1); d2 = P.J['wrist'+S]-E; d2 /= np.linalg.norm(d2); bis = d1+d2; bis /= np.linalg.norm(bis)
@@ -45,6 +45,9 @@ def arm_band(P, S, a, b, colour, off=.0045, kind=255):
     def uv(p): l, an = f2(p); return np.stack([an*.04, l], 1)
     return shell(P, f, off, rgb(colour), 'band'+S, uv, kind=kind)
 
+def band_at(P, width=.047, tilt=-.20):
+    """middle, axis and width of a headband"""
+    L = skin.landmarks(P); k = L['k']; return np.array([0, L['eye'][1]+.064*k, L['eye'][2]-.062*k]), np.array([0, np.cos(tilt), np.sin(tilt)]), width
 def headband(P, pts, colour, press=(), share=92, width=.047, tilt=-.20, flare=.0035):
     """ring round the forehead that lies on `pts` (the skull); hair and head models in `press` are pressed flat underneath it.
     flare: how much wider than its middle an edge may be (the back of a bare skull bulges below the band)"""
@@ -66,18 +69,19 @@ def headband(P, pts, colour, press=(), share=92, width=.047, tilt=-.20, flare=.0
     for _ in range(3): prof[1:-1] = prof[1:-1]*.5+(prof[:-2]+prof[2:])*.25
     if bare:            # bare skull: nothing of it may stand out of the band
         top = np.array([[max([0, *r[(np.abs((an-x+np.pi) % (2*np.pi)-np.pi) < .06) & (np.abs(h-y*width) < .0025)]]) for x in A] for y in rows]); ear = np.abs(np.abs((A+np.pi) % (2*np.pi)-np.pi)-np.pi/2) < .55; top[:, ear] = 0; prof = np.maximum(prof, top+.0008); prof = np.maximum(prof, uniform_filter1d(prof, 5, axis=1, mode='wrap'))
-    for j, s in enumerate(rows):
-        bulge = .0010+.0022*np.clip(1-(2*s)**6, 0, 1); R = prof[j]+bulge; A1 = np.r_[A, 2*np.pi]+np.pi; R = np.roll(R, -N//2); R = np.r_[R, R[0]]; d = np.sin(A1)[:, None]*np.array([1, 0, 0])+np.cos(A1)[:, None]*fw       # the seam is at the back
-        V.append(c+d*R[:, None]+ax*(s*width)); nn.append(d*np.sqrt(np.clip(1-(1.7*s)**2, .1, 1))+ax*1.7*s); uv.append(np.stack([A1*.1, np.full(N+1, s*width)], 1))
+    J = np.r_[0, np.arange(len(rows)), len(rows)-1]          # both edges are folded over: one more ring at each, further in
+    for i, j in enumerate(J):
+        s = rows[j]; fold = i in (0, len(J)-1); bulge = .0010+.0022*np.clip(1-(2*s)**6, 0, 1)-.0050*fold; R = prof[j]+bulge; A1 = np.r_[A, 2*np.pi]+np.pi; R = np.roll(R, -N//2); R = np.r_[R, R[0]]; d = np.sin(A1)[:, None]*np.array([1, 0, 0])+np.cos(A1)[:, None]*fw       # the seam is at the back
+        V.append(c+d*R[:, None]+ax*(s*width)); nn.append(d*np.sqrt(np.clip(1-(1.7*s)**2, .1, 1))*(.15 if fold else 1)+ax*1.7*s); uv.append(np.stack([A1*.1, np.full(N+1, s*width)], 1))
     t = [];
-    for j in range(len(rows)-1):
+    for j in range(len(J)-1):
         for i in range(N): a, b = j*(N+1)+i, j*(N+1)+i+1; t += [(a, b, a+N+1), (b, b+N+1, a+N+1)]
     for p in press:
         q = p.v-c; h = q@ax; x, z = q[:, 0], q@fw; r = np.hypot(x, z); a = np.arctan2(x, z) % (2*np.pi)*N/(2*np.pi); i0 = a.astype(int) % N; f = a-np.floor(a); g = np.clip(h/width+.5, 0, 1)*6; j0 = np.minimum(g.astype(int), 5); e = g-j0
         R = (prof[j0, i0]*(1-f)+prof[j0, (i0+1) % N]*f)*(1-e)+(prof[j0+1, i0]*(1-f)+prof[j0+1, (i0+1) % N]*f)*e-.0012; on = 1-sm(width*.5+(.002 if bare else -.004), width*.5+.011, np.abs(h)); nr = np.minimum(r, R*on+r*(1-on)); m = nr < r-1e-6
         p.v = p.v.copy(); p.v[m] += (np.array([1, 0, 0])*x[m, None]+fw*z[m, None])*(nr[m]/r[m]-1)[:, None]
     V, nn = np.concatenate(V), np.concatenate(nn); nn /= np.linalg.norm(nn, axis=1)[:, None]; w = np.zeros((len(V), P.bw.shape[1])); w[:, DI['head']] = 1
-    return Part('headband', V, nn, np.concatenate(uv), w, np.array(t), col=np.tile(np.r_[rgb(colour), 255], (len(V), 1)))
+    return Part('headband', V, nn, np.concatenate(uv), w, np.array(t), col=np.tile(np.r_[rgb(colour), 252], (len(V), 1)))
 
 def under(P, q, edge=.012):
     """skin points that lie under a sleeve or sock, away from its ends"""

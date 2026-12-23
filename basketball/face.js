@@ -9,15 +9,15 @@ function faceTable(F){   // F: file of the character
   const M=F.meta.fx; if(!M) return null; const N=M.n, K=M.names.length, d=F.raw('fx'), C=Math.floor(2048/(K*2)), W=C*K*2, H=Math.ceil(N/C), T=new Uint8Array(W*H*4).fill(128);
   for(let r=0;r<K*6;r++){ let v=0; for(let i=0;i<N;i++){ v=(v+d[r*N+i])<<24>>24; const k=(r/6)|0, c=r%6; T[(((i/C)|0)*W+(i%C)*K*2+k*2+(c>2?1:0))*4+c%3]=v+128; } }
   const t=new THREE.DataTexture(T,W,H,THREE.RGBAFormat,THREE.UnsignedByteType); t.needsUpdate=true;
-  return {names:M.names,far:M.far.map(x=>x/127),u:{tFx:{value:t},uFx:{value:Array.from({length:9},()=>new THREE.Vector2())},uFxC:{value:new THREE.Vector2(C,K)},uGaze:{value:new THREE.Vector2()},uEye:{value:new THREE.Vector3(...M.eye)}}};
+  return {names:M.names,far:M.far.map(x=>x/127),u:{tFx:{value:t},uFx:{value:Array.from({length:9},()=>new THREE.Vector2())},uFxC:{value:new THREE.Vector2(C,K)},uGaze:{value:new THREE.Vector2()},uOpen:{value:0},uEye:{value:new THREE.Vector3(...M.eye)}}};
 }
 const FACE_PARS=`attribute float aFx; uniform sampler2D tFx; uniform vec2 uFx[9],uFxC; vec3 fxP,fxN;
 void fxSum(){ fxP=fxN=vec3(0.); if(aFx<.5||uFxC.x<.5) return; int i=int(aFx+.5)-1,c=int(uFxC.x+.5),y=i/c,x=(i-y*c)*int(uFxC.y+.5)*2;
   for(int k=0;k<9;k++){ if(uFx[k].x==0.) continue; fxP+=(texelFetch(tFx,ivec2(x+k*2,y),0).xyz*255.-128.)*uFx[k].x; fxN+=(texelFetch(tFx,ivec2(x+k*2+1,y),0).xyz*255.-128.)*uFx[k].y; } }`;
-const FACE_NONE={tFx:{value:null},uFx:{value:Array.from({length:9},()=>new THREE.Vector2())},uFxC:{value:new THREE.Vector2()},uGaze:{value:new THREE.Vector2()},uEye:{value:new THREE.Vector3(.0168,.939,.07)}};
+const FACE_NONE={tFx:{value:null},uFx:{value:Array.from({length:9},()=>new THREE.Vector2())},uFxC:{value:new THREE.Vector2()},uGaze:{value:new THREE.Vector2()},uOpen:{value:1},uEye:{value:new THREE.Vector3(.0168,.939,.07)}};
 const faceUni=M=>{ const C=M&&HUM.ch[M.key]; return C&&C.fx?C.fx.u:FACE_NONE; };
 function faceShow(R){   // the numbers of this face go to the shader
-  const F=R.face, X=R.C.fx; if(!F||!X) return; for(let k=0;k<7;k++){ const w=F.w[k]; X.u.uFx.value[k].set(Math.abs(w)<.004?0:w*X.far[k],w*FX_N); } X.u.uGaze.value.set(F.w[7],F.w[8]);
+  const F=R.face, X=R.C.fx; if(!F||!X) return; for(let k=0;k<7;k++){ const w=F.w[k]; X.u.uFx.value[k].set(Math.abs(w)<.004?0:w*X.far[k],w*FX_N); } X.u.uGaze.value.set(F.w[7],F.w[8]); X.u.uOpen.value=clamp(F.w[3]*4+F.w[1]*2.4+F.w[2]*1.8-.12,0,1);
   if(X.names.length>7) for(let k=7;k<9;k++) X.u.uFx.value[k].set(clamp(F.w[k],-.34,.34)*X.far[k],0);   // photo heads: the painted iris slides between the lids
 }
 
@@ -65,6 +65,7 @@ function humFace(p,R,dt){
   W[0]=Math.max(l,to[0]+.10*F.br+clamp(-W[8]*.62,0,.30)-clamp(W[8]*.4,0,.12));
   if(game.ball&&!p.ref&&t>F.tk){ F.tk=t+rand(3.5,11); if(Math.random()<.6&&F.br<.7) F.talk=t+rand(.5,1.5); }
   if(F.wh>0) F.wh-=dt; faceShow(R);
+  if(R.C.M.sweat){ p.wet=clamp((p.wet??.18)+dt*(p.ref?0:v>1.5?.0014*v:-.0012),.16,1); R.C.M.sweat.value=p.wet; }   // after two minutes of running he shines
 }
 function faceWhistle(){   // the referee closest to the ball blows: his cheeks fill
   const b=game.ball; let n=null, d=1e9; for(const r of game.refs||[]){ const e=b?Math.hypot(r.x-b.x,r.z-b.z):0; if(r.rig&&r.rig.face&&e<d){ d=e; n=r; } } if(n) n.rig.face.wh=.6;
