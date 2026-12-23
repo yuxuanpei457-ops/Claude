@@ -115,3 +115,21 @@ def hair(g, c0, c1, c2=None, seed=0, lines=1.0, rough=0.36, wl=0.0040, hi=0.35):
     """发丝：沿长度方向的细丝，根部深、发梢浅"""
     u = g.mu / wl; q = np.stack([u, g.mv * 3.0], 1); s = noise(q, 1, seed, 2); s2 = noise(np.stack([u * 2.4, g.mv * 5.0], 1), 1, seed + 5, 2); s3 = noise(np.stack([u * 0.33, g.mv * 2.0], 1), 1, seed + 9, 2); f = np.clip((s * 0.45 + s2 * 0.25 + s3 * 0.30 - 0.5) * 1.5 + 0.5, 0, 1)
     g.fill(g.ramp(np.clip(g.v * 1.0 + (f - 0.5) * 0.35, 0, 1), *([c0, c1] if c2 is None else [c0, c1, c2])), rough); g.mul(0.66 + 0.66 * f * lines + (1 - lines) * 0.33); g.h += 0.0016 * f * lines; band = np.exp(-((g.v - 0.22) / 0.12) ** 2) * hi; g.mul(1 + band * (0.4 + f)); g.rough += 0.12 * (0.5 - f); g.aok = 0.85; g.cav = 0.7; return g
+
+
+def mountains(g, x, y, H=0.40, c=('#c3ccd8', '#8a96a8', '#4c5668', '#1c222e'), seed=3, period=None, k=1.0, mist='#f4f6f8'):
+    """水墨远山：x 横向米数，y 离下摆的高度（米），H 最远一层的高度；近处的山浓、远处的淡，山脚化进雾里"""
+    n = len(c)
+    for i, col in enumerate(c):
+        f = i / max(1, n - 1); s = seed + i * 7; X = np.asarray(x, float) if period is None else np.asarray(x, float) % period; q = np.stack([X * (7 + 5 * f), np.full(len(X), s * 1.7)], 1); r = noise(q, 1, s, 5); r2 = noise(np.stack([X * 38, np.full(len(X), s * 3.1)], 1), 1, s + 2, 3); h = H * (1 - 0.74 * f) * (0.52 + 0.95 * (r - 0.18)) + 0.020 * (r2 - 0.5)
+        m = ss(0.0035, -0.0035, y - h); wash = noise(np.stack([X * 16, y * 30, np.full(len(X), s * 1.0)], 1), 1, s + 5, 4); fade = 0.22 + 0.78 * ss(h - (0.20 - 0.07 * f), h - 0.004, y) if f < 0.99 else 0.75 + 0.25 * ss(h - 0.12, h, y); g.mix(m * k, mist if f < 0.99 else hx(col)); g.mix(m * np.clip(fade * (0.72 + 0.5 * wash), 0, 1) * k, col, rough=0.6)
+    return g
+
+
+def splash(g, x, y, seed=5, n=9, W=1.0, H=0.6, c='#1a1f2a', s=0.05, k=1.0):
+    """墨点：一滩主墨带飞溅的小点"""
+    rng = np.random.default_rng(seed); w = noise(np.stack([x * 30, y * 30, np.full(len(x), 3.0)], 1), 1, seed, 3) - 0.5
+    for i in range(n):
+        cx, cy, r = rng.random() * W, rng.random() * H, s * (0.25 + 0.9 * rng.random() ** 2); d = np.hypot(x - cx, (y - cy) * 0.8) + w * r * 1.1; g.mix(ss(r, r * 0.86, d) * k, c, rough=0.45)
+        for j in range(5): a = rng.random() * TAU; q = r * (1.25 + 1.0 * rng.random()); rr = r * (0.06 + 0.12 * rng.random()); g.mix(ss(rr, rr * 0.7, np.hypot(x - cx - math.cos(a) * q, y - cy - math.sin(a) * q)) * k, c, rough=0.45)
+    return g

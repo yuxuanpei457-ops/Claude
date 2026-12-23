@@ -23,7 +23,8 @@ def run(hid, out='/tmp/at/out', quick=False, views=('full', 'back', 'bust')):
         elif v == 'face': S.camera((0, eye - 0.03, 0), 0.95, 0.2, 0.0, 24); wh = (700, 860)
         elif v == 'side': S.camera((0, eye - 0.14, 0), 1.75, 1.6, 0.03, 26); wh = (700, 860)
         elif v == 'low': S.camera((0, 0.5, 0), 2.3, 0.35, 0.06, 26); wh = (700, 860)
-        elif v == 'wep': S.camera((-3.0, 1.0, r.get('wz', 0)), 5.0, 1.57, 0.0, 26); wh = (900, 860)
+        elif v == 'wep': S.camera((-3.0, 1.0, r.get('wz', 0.15)), 4.6, -1.35, 0.12, 26); wh = (1000, 860)
+        elif v == 'off': S.camera((3.0, 1.0, r.get('wz', 0.15)), 4.6, 1.35, 0.12, 26); wh = (1000, 860)
         S.shoot(f'{out}/{hid}_{v}.jpg', *wh, 20); ims.append(Image.open(f'{out}/{hid}_{v}.jpg'))
     W = sum(i.width for i in ims); im = Image.new('RGB', (W, max(i.height for i in ims))); x = 0
     for i in ims: im.paste(i, (x, 0)); x += i.width

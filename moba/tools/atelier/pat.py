@@ -13,6 +13,7 @@ class Tile:
         P = skia.Path(); P.moveTo(pts[0][0] * self.W, pts[0][1] * self.H); [P.lineTo(x * self.W, y * self.H) for x, y in pts[1:]]; (P.close() if close else None); self.draw(P, self.paint(a, 0 if fill else w)); return self
     def taper(self, pts, w0, w1, a=1.0):
         p = np.asarray(pts, float); n = len(p); d = np.gradient(p, axis=0); d /= np.linalg.norm(d, axis=1)[:, None] + 1e-9; m = np.stack([-d[:, 1], d[:, 0]], 1); w = np.linspace(w0, w1, n)[:, None] / 2; q = np.concatenate([p + m * w, (p - m * w)[::-1]]); return self.line(q.tolist(), 0, a, True, True)
+    def poly(self, pts, a=1.0): return self.line(list(pts), 0, a, True, True)
     def dot(self, x, y, r, a=1.0, w=0): P = skia.Path(); P.addCircle(x * self.W, y * self.H, r * self.W); self.draw(P, self.paint(a, w)); return self
     def arr(self): return self.sf.toarray(colorType=skia.kRGBA_8888_ColorType)[..., 0].astype(np.float32) / 255
 
@@ -140,3 +141,52 @@ def paper():
 def lamellar():
     """札甲：竖长方甲片，上下叠压，带穿绳孔"""
     t = Tile(256, 256); t.wrap = False; p = skia.Paint(AntiAlias=True); r = skia.Rect.MakeXYWH(14, 10, 228, 236); p.setShader(skia.GradientShader.MakeLinear([(0, 0), (0, 256)], [skia.Color(255, 255, 255), skia.Color(200, 200, 200), skia.Color(120, 120, 120)], [0, .6, 1])); t.c.drawRoundRect(r, 46, 46, p); return t.arr()
+
+
+@functools.lru_cache(None)
+def fire():
+    """火焰纹：三股火舌往一边卷，下面托一团火珠"""
+    t = Tile()
+    for ox, oy, k, f in ((0.25, 0.10, 1.0, 1), (0.75, 0.60, 1.0, -1)):
+        def tongue(x0, h, w, bend):
+            n = 26; q = np.linspace(0, 1, n); cx = ox + f * k * (x0 + bend * (q ** 1.6) + 0.030 * np.sin(q * 5.2)); cy = oy + k * h * q; r = k * w * (np.sin(np.clip(q * 1.15 + 0.10, 0, 1) * math.pi) ** 0.8 * (1 - q) ** 0.35 + 0.002); L = [(cx[i] - r[i], cy[i]) for i in range(n)]; R = [(cx[i] + r[i], cy[i]) for i in range(n)][::-1]; return L + R
+        for a in ((0.0, 0.40, 0.046, 0.085), (-0.095, 0.27, 0.034, 0.030), (0.090, 0.25, 0.032, 0.085), (-0.150, 0.15, 0.020, 0.0)): t.poly(tongue(*a))
+        t.dot(ox + f * 0.0, oy - 0.005, 0.030); t.dot(ox, oy - 0.005, 0.052, w=0.010)
+    return t.arr()
+
+
+@functools.lru_cache(None)
+def feather():
+    """羽纹：斜着的羽片，一排压一排"""
+    t = Tile()
+    for r in range(4):
+        for i in range(4):
+            x = (i + 0.5 * (r % 2)) / 4 + 0.05; y = r / 4 + 0.03; n = 14; q = np.linspace(0, 1, n); cx = x + 0.050 * q ** 1.4; cy = y + 0.215 * q; w = 0.052 * np.sin(np.clip(q * 0.94 + 0.06, 0, 1) * math.pi) ** 0.7; t.poly([(cx[k] - w[k], cy[k]) for k in range(n)] + [(cx[k] + w[k], cy[k]) for k in range(n)][::-1], 0.55); t.line(list(zip(cx, cy)), 0.009)
+            for k in range(2, 12, 2): t.line([(cx[k], cy[k]), (cx[k] + w[k] * 0.8, cy[k] + 0.030)], 0.005); t.line([(cx[k], cy[k]), (cx[k] - w[k] * 0.8, cy[k] + 0.030)], 0.005)
+    return t.arr()
+
+
+@functools.lru_cache(None)
+def peony():
+    """团花：层层花瓣的牡丹，配叶子"""
+    t = Tile()
+    for ox, oy, k in ((0.27, 0.27, 1.0), (0.77, 0.77, 0.82)):
+        for j in range(7): a = j / 7 * TAU; t.poly([(ox + k * (0.105 * math.cos(a) + 0.020 * math.cos(a) * math.cos(b) - 0.045 * math.sin(a) * math.sin(b) + 0.03 * math.cos(a) * math.cos(b)), oy + k * (0.105 * math.sin(a) + 0.050 * math.sin(a) * math.cos(b) + 0.045 * math.cos(a) * math.sin(b))) for b in np.linspace(0, TAU, 16)], 0.60)
+        for j in range(6): a = j / 6 * TAU + 0.4; t.dot(ox + k * 0.058 * math.cos(a), oy + k * 0.058 * math.sin(a), k * 0.034, 0.85); t.dot(ox + k * 0.058 * math.cos(a), oy + k * 0.058 * math.sin(a), k * 0.034, 0.0, w=0.006)
+        t.dot(ox, oy, k * 0.030, 1.0)
+        for j in range(4): a = j / 4 * TAU + 0.75; c = np.array([ox, oy]) + k * 0.205 * np.array([math.cos(a), math.sin(a)]); d = np.array([math.cos(a + 0.5), math.sin(a + 0.5)]); n = np.array([-d[1], d[0]]); q = np.linspace(-1, 1, 9); t.poly([tuple(c + d * 0.050 * k * s + n * 0.018 * k * (1 - s * s)) for s in q] + [tuple(c + d * 0.050 * k * s - n * 0.018 * k * (1 - s * s)) for s in q[::-1]], 0.8)
+    return t.arr()
+@functools.lru_cache(None)
+def lantern():
+    """小灯笼：圆肚、灯骨、上下盖、流苏，间以星点"""
+    t = Tile()
+    def one(x, y, s):
+        a = np.linspace(0, TAU, 33)[:-1]; t.line(np.stack([x + 0.105 * s * np.cos(a), y + 0.085 * s * np.sin(a)], 1).tolist(), 0.016 * s, close=True)
+        for k in (-0.5, 0.0, 0.5): u = np.linspace(-1, 1, 13); t.line(np.stack([x + k * 0.105 * s * np.sqrt(np.maximum(0, 1 - (u * 0.98) ** 2)), y + 0.085 * s * u], 1).tolist(), 0.008 * s)
+        for q in (-1, 1): t.poly([(x - 0.045 * s, y + q * 0.084 * s), (x + 0.045 * s, y + q * 0.084 * s), (x + 0.040 * s, y + q * 0.106 * s), (x - 0.040 * s, y + q * 0.106 * s)])
+        t.line([(x, y - 0.105 * s), (x, y - 0.150 * s)], 0.008 * s); [t.taper(np.stack([np.linspace(x, x + k * 0.022 * s, 8), np.linspace(y + 0.106 * s, y + 0.215 * s, 8)], 1), 0.012 * s, 0.004 * s) for k in (-1, 0, 1)]
+    def star(x, y, r):
+        for k in range(4): a = k * TAU / 4; t.taper(np.stack([np.linspace(x, x + r * math.sin(a), 6), np.linspace(y, y + r * math.cos(a), 6)], 1), r * 0.42, 0.001)
+    one(0.27, 0.27, 1.15); one(0.76, 0.74, 0.95)
+    for x, y, r in ((0.72, 0.20, 0.060), (0.22, 0.74, 0.050), (0.50, 0.50, 0.034), (0.93, 0.42, 0.030), (0.45, 0.93, 0.036), (0.05, 0.52, 0.026)): star(x, y, r)
+    return t.arr()

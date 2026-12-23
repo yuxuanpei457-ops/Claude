@@ -2,25 +2,19 @@
 import math, numpy as np
 import kit as K, paint as A, pat, wear as W, props as X
 from kit import Part, TAU
-from human import Human, ss, nrm
-from face import Face
-from rigx import Rig
+from human import ss, nrm
+from looks import Look
 
 ICE, DEEP, WHITE, SILV = '#a9cdf0', '#2f5f9e', '#eef4fb', '#ccd8ea'
 
 
 def build(quick=False):
     fr = 20 if quick else 48
-    H = Human(0, 0.42, 0.36, face={'chin/chin-triangle': 0.5, 'head/head-oval': 0.4, 'nose/nose-point-width-less': 0.6, 'nose/nose-width1-min': 0.5, 'nose/nose-width2-min': 0.4, 'nose/nose-width3-min': 0.4, 'mouth/mouth-trans-backward': 0.35}, height=1.76, head=1.18, legs=1.08, hand=1.02, neck=0.9, waist=0.9, abd=0.52, elbow=0.55, cup=0.22)
-    f = Face(H, lift=0.0038); H.curl('R', 1.0); H.curl('L', 0.35, 0.3); H.frames(); D = W.Doll(H); J = H.J; P = []; yw = J['chest'][1] - 0.055; ey = f.c[1]
     def mark(fc, c, pt):  # 额间雪花
         for k in range(6):
             a = k / 6 * TAU + math.pi / 2; d = np.array([math.cos(a), math.sin(a)]); o = np.array([0, fc.c[1] + 0.034]); c.drawPath(fc._taper([o, o + d * 0.0075], [0.0006, 0.0003]), pt('#5fb4ff', 0.95, 0.0001)); [c.drawPath(fc._taper([o + d * 0.0045, o + d * 0.0045 + np.array([math.cos(a + s), math.sin(a + s)]) * 0.0028], [0.0004, 0.0002]), pt('#5fb4ff', 0.95)) for s in (0.9, -0.9)]
-    dec = f.paint(skin='#f7dccb', lip='#d0707c', shadow='#6f8fd0', liner='#33303f', brow='#5d6884', blush='#f08a8a', blushk=0.26, shadowk=0.55, browt=0.0021, mark=mark, crease=0.5)
-    iris = f.iris(col=('#16335e', '#4f9ae0', '#c6f0ff'))
-    skin = '#f8dfd0'
-    # —— 皮肤：头颈、手 ——
-    P.append(W.head_part(D, f, lambda g: A.skin(g, skin, H, decal=dec, fuv=f.uv(g.P), fm=np.clip((g.N[:, 2] + 0.05) / 0.25, 0, 1) * (g.P[:, 2] > J['head'][2] + 0.02)))); P += W.hands(D, lambda g: A.skin(g, skin, H)); P += W.eyes(D, f, iris, '#2a2836')
+    me = Look(0, quick, skin='#f8dfd0', paint=dict(lip='#d0707c', shadow='#6f8fd0', liner='#33303f', brow='#5d6884', blush='#f08a8a', shadowk=0.55, mark=mark), iris=dict(col=('#16335e', '#4f9ae0', '#c6f0ff')), lash='#2a2836')
+    H, f, D, J, P = me.H, me.f, me.D, me.J, me.P; yw = J['chest'][1] - 0.055; ey = me.ey
     # —— 中衣上身：交领 ——
     hw = lambda y: np.interp(y, [yw + 0.17, J['clavL'][1] + 0.02, J['neck'][1] + 0.03], [0.0, 0.045, 0.062]); arm = D.limb
     from scipy.spatial import cKDTree
@@ -66,29 +60,19 @@ def build(quick=False):
         i = (int(round(k / n * nu)) % nu) + nu * nv; q = V[i]; d = dr[i % nu]; b = X.bell(q + np.array([0, -0.018, 0]) + d * 0.006, 0.0125, paint=X.psilver(), tris=90); b.W = {a: np.full(len(b.V), w[i]) for a, w in yp.W.items()}; P.append(b)
     cb = W.band(D.trunk, D.ring(ny + 0.018, ra, off=0.012), w=0.050, h=0.004, close=True, off=0.012, name='collar', paint=pc, tris=240); P.append(D.bind(cb))
     # —— 头发 ——
-    hr = W.Hair(D, [bod, yp, ov], fr=0.060, vol=0.012); rng = np.random.default_rng(3); bun = hr.C + hr.dirv(math.pi, 1.02) * 0.118; ph = lambda g: A.hair(g, '#aebfd8', '#e9f0fa', '#cfe0f6', rough=0.34)
-    P.append(hr.cap('cap', lambda g: (A.hair(g, '#a9b9d2', '#dfe8f5', rough=0.4), None), off=0.006, low=-0.05).rigid('head'))
-    # 前半头发往后束到髻上：左右两片，中分
+    hr = me.hair('#7f92b2', '#c9d6ea', '#aac0e0', coll=[bod, yp, ov], rough=0.40); bun = hr.C + hr.dirv(math.pi, 1.02) * 0.118; ph = me.ph
     P.append(hr.sweep('top', (-1.95, 1.95), bun, ph, lift=lambda a: 0.020 * (1 - abs(a * 2 - 1) * 0.7), seed=4, nu=130, tris=820, freq=32))
-    # 刘海：中分两缕加碎发
-    for s in (1, -1):
-        for j, (t0, L, w, ou) in enumerate(((0.05, 0.075, 0.0065, 0.45), (0.14, 0.115, 0.0085, 0.70), (0.25, 0.150, 0.0100, 0.92), (0.38, 0.185, 0.0095, 1.02), (0.52, 0.215, 0.0080, 1.02), (0.20, 0.095, 0.0050, 0.62))): p0 = hr.on(s * t0, 0.98 - 0.07 * j, 0.010); p1 = hr.on(s * (t0 + 0.12), hr.line(0) + 0.14, 0.020); Q = [p0, p1] + [p1 + np.array([s * ou * (0.045 * math.sin(k / 7 * 1.7)), -L * k / 7, 0.014 * math.sin(k / 7 * 2.6) - 0.012 * (k / 7) ** 2]) for k in range(1, 8)]; hr.add(Q, w, 0.0032, 'cap', up=lambda q: nrm(q - hr.C), taper=(0.35, 1, 0.9, 0.5, 0.03), col=rng.random())
-        for j, (t0, L, w) in enumerate(((1.02, 0.52, 0.012), (1.22, 0.60, 0.013), (0.92, 0.42, 0.007))): p0 = hr.on(s * t0, 0.42, 0.010); p1 = hr.on(s * (t0 + 0.12), 0.06, 0.014); g_ = hr.grow(p1, np.array([s * 0.02, -1, 0.30 - 0.06 * j]), L, 22, grav=0.08, keep=0.012, curl=0.06, cf=8, ph=j * 1.3, pull=(np.array([s * (0.085 + 0.02 * j), p1[1] - 0.75, J['chest'][2] + 0.24]), 0.16)); hr.add(np.concatenate([[p0], g_]), w, 0.0048, 'lock' + ('L' if s > 0 else 'R'), taper=(0.6, 1, 0.85, 0.5, 0.03), col=rng.random())
-    # 后披发：一大片打底，外面压十来缕
-    P.append(hr.curtain('fall', 2.75, lambda x: 0.98 - 0.22 * x * x, narrow=0.16 , paint=ph, start=lambda x: 0.72 - 0.35 * x * x, seed=2, tris=900, off=0.012, keep=0.016)); P.append(hr.curtain('fall2', 2.1, lambda x: 0.84 - 0.16 * x * x, narrow=0.14, paint=ph, start=lambda x: 0.95 - 0.2 * x * x, seed=5, tris=700, off=0.026, keep=0.034, wave=0.014, rag=0.24)); fl = P[-2:]
-    for i in range(9):
-        x = (i + 0.5) / 9 * 2 - 1; th = math.pi + x * 0.95; p0 = hr.on(th, 0.55, 0.030); p1 = hr.on(th, 0.05, 0.040); p2 = hr.on(th, -0.32, 0.042); g_ = hr.grow(p2, nrm(np.array([-math.sin(th) * 0.10, -1, -0.10])), 0.62 + 0.24 * rng.random(), 24, grav=0.06, keep=0.045, curl=0.05, cf=6 + 2 * rng.random(), ph=rng.random() * 6); hr.add(np.concatenate([[p0, p1], g_]), 0.013 + 0.007 * rng.random(), 0.007, 'back', taper=(0.3, 0.9, 1, 0.75, 0.03), col=rng.random())
+    for k in (1, -1):  # 中分刘海扫过额角，胸前两缕长鬓
+        me.parted(k, w=0.019, L=0.17)
+        q = 'L' if k > 0 else 'R'; me.lock(q, 0.98, 0.54, w=0.0190, h=0.0060); me.lock(q, 1.24, 0.63, w=0.0160, wide=0.105, front=0.20); me.lock(q, 0.86, 0.40, w=0.0065, h=0.0035, wide=0.075, front=0.27, curl=0.09)
+    # 后披发：一大片打底，外面压几缕
+    fl = [hr.curtain('fall', 2.75, lambda x: 0.98 - 0.22 * x * x, narrow=0.20, width=0.115, pk=0.16, paint=ph, start=lambda x: 0.72 - 0.35 * x * x, seed=2, tris=900, off=0.012, keep=0.016), hr.curtain('fall2', 2.1, lambda x: 0.84 - 0.16 * x * x, narrow=0.20, width=0.10, pk=0.16, paint=ph, start=lambda x: 0.95 - 0.2 * x * x, seed=5, tris=700, off=0.026, keep=0.034, wave=0.014, rag=0.24)]; P += fl
+    for i in range(6): x = (i + 0.5) / 6 * 2 - 1; th = math.pi + x * 0.85; r = me.rng.random(); p0 = hr.on(th, 0.55, 0.030); p1 = hr.on(th, 0.05, 0.040); p2 = hr.on(th, -0.32, 0.042); g_ = hr.grow(p2, nrm(np.array([-math.sin(th) * 0.10, -1, -0.10])), 0.62 + 0.24 * r, 24, grav=0.06, keep=0.045, curl=0.05, cf=6 + 2 * r, ph=r * 6, pull=(np.array([x * 0.09, J['hip'][1] - 0.1, hr.C[2] - 0.24]), 0.08)); hr.add(np.concatenate([[p0, p1], g_]), 0.021 + 0.007 * r, 0.009, 'back', taper=(0.3, 0.9, 1, 0.8, 0.03), col=r)
     # 发髻：双环
     for s in (1, -1):
         for r_, w in ((0.052, 0.013), (0.040, 0.010)): a = np.linspace(-0.4, TAU - 0.6, 18); Q = bun + np.stack([s * (0.026 + np.sin(a * 0.5) * 0.030 + r_ * 0.55 * (1 - np.cos(a)) * 0.6), 0.012 + r_ * np.sin(a) * 1.0 + 0.030, 0.0 + r_ * 0.35 * np.cos(a)], 1); hr.add(Q, w, 0.010, 'cap', up=lambda q: nrm(q - bun + np.array([0, 0.0, 0.03])), taper=(0.7, 1, 1, 0.7), col=0.5, n=13, k=7)
     a = np.linspace(0, TAU, 16); hr.add(bun + np.stack([np.cos(a) * 0.026, np.sin(a) * 0.012 + 0.010, np.sin(a) * 0.026], 1), 0.011, 0.010, 'cap', taper=(1, 1, 1, 1), col=0.4, n=12)
-    L = lambda y0, n_: [np.array([0, y0 - 0.19 * i, J['head'][2] - 0.115 - 0.012 * i]) for i in range(n_)]; hb = L(J['neck'][1] + 0.03, 3); lk = {s: [np.array([k * 0.085, ey - 0.06, J['head'][2] + 0.045]), np.array([k * 0.095, ey - 0.26, J['head'][2] + 0.085])] for s, k in (('L', 1), ('R', -1))}
-    def bones(p):
-        y = p.V[:, 1]; W_ = {}; bk = p.tag == 'back'; W_['head'] = np.ones(len(y)); s0 = ss(hb[0][1] + 0.05, hb[0][1] - 0.05, y) * bk; s1 = ss(hb[1][1] + 0.07, hb[1][1] - 0.07, y) * bk; s2 = ss(hb[2][1] + 0.07, hb[2][1] - 0.07, y) * bk; W_['hair'] = s0 * (1 - s1); W_['hair2'] = s1 * (1 - s2); W_['hair3'] = s2; W_['head'] = 1 - s0
-        for s in 'LR': m = p.tag == 'lock' + s; a0 = ss(lk[s][0][1] + 0.03, lk[s][0][1] - 0.05, y) * m; a1 = ss(lk[s][1][1] + 0.06, lk[s][1][1] - 0.06, y) * m; W_['lock' + s] = a0 * (1 - a1); W_['lock' + s + '2'] = a1; W_['head'] = np.where(m, 1 - a0, W_['head'])
-        return W.norm(W_)
-    P.append(hr.build('hair', ph, bones, seg=0.05))
-    for q in fl: q.tag = np.array(['back'] * len(q.V)); q.W = bones(q)
+    me.hairdone(extra=fl)
     # —— 头饰：银冠、步摇 ——
     cr = []
     for k in range(6): a = math.pi / 2 + k / 6 * TAU; o = bun + np.array([0, 0.060, 0.034]); d = np.array([math.cos(a), math.sin(a), 0]); cr.append(K.tube([o, o + d * 0.024, o + d * 0.046], lambda t: 0.0036 * (1 - 0.8 * t), 6)); [cr.append(K.tube([o + d * 0.024, o + d * 0.024 + np.array([math.cos(a + s), math.sin(a + s), 0]) * 0.016], lambda t: 0.0024 * (1 - 0.7 * t), 5)) for s in (0.95, -0.95)]
@@ -107,7 +91,7 @@ def build(quick=False):
     def psh(g): A.silk(g, '#e6eefa', rough=0.5); g.mix(g.tile(pat.cloud(), 0.08), '#5f90d0', h=0.0004); A.trim(g, g.A['bd'], 0.010, '#33609f', lc='#dfe8f6')
     b, so = W.boot(D, 'L', top=0.10, off=0.009, name='shoe', toe=0.022, paint=psh, tris=260); so.paint = lambda g: A.cloth(g, '#f2f4f8'); b.mir = so.mir = True; P += [b, so]
     # —— 铃杖 ——
-    rig = Rig(H); rig.weapon('wep', 'R', (-3.0, 1.0, 0)); O = np.array([-3.0, 1.0, 0.0]); wp = []; z = lambda V: np.asarray(V)[:, [0, 2, 1]] * [1, -1, 1]  # y 轴 -> z 轴
+    rig = me.rig; rig.weapon('wep', 'R', (-3.0, 1.0, 0)); O = np.array([-3.0, 1.0, 0.0]); wp = []; z = lambda V: np.asarray(V)[:, [0, 2, 1]] * [1, -1, 1]  # y 轴 -> z 轴
     def add(name, m, size, paint, tris, cls=3, **k): V, F, uv = m; q = Part(name, z(V) + O, F, uv, size, paint, tris=tris, cls=cls, **k).rigid('wep'); P.append(q); return q
     def psf(g): A.metal(g, '#a9bfe0', rough=0.3); sp = (g.u * 1 + g.v * 9) % 1; g.mix(ss(0.10, 0.06, np.abs(sp - 0.5)), '#f2f7ff', h=0.0008); g.mix((g.n2(20, 20, 5) > 0.62) * 0.4, '#5f8fd0')
     add('staff', K.tube([[0, y, 0] for y in np.linspace(-0.92, 0.70, 24)], 0.0135, 10, up=(0, 0, 1)), (0.085, 1.62), psf, 220)
@@ -126,8 +110,7 @@ def build(quick=False):
     add('ice', K.merge(sp), (0.05 * len(sp), 0.12), pic, 520, cls=4, hard=True)
     P.append(X.chime(O + np.array([0, 0.0, 0.0]) + np.array([0, 0.0, 0.0]), 0.052, 0.10, name='bigbell', paint=X.pgold('#e6c070', pat.vine(), 0.05), tris=420)); bb = P[-1]; bb.V = z(bb.V - O + np.array([0, 0.845, 0])) + O; bb.rigid('wep'); add('bellpin', K.tube([[0, cy_ + R - 0.01, 0], [0, 0.94, 0]], 0.004, 6), (0.02, 0.15), X.psilver(), 40); add('clap', K.lathe([(0.001, 0.80), (0.012, 0.808), (0.014, 0.82), (0.008, 0.835), (0.001, 0.84)], 10), (0.05, 0.05), X.psilver(), 50)
     for s in (1, -1): b = X.bell(np.array([s * R * 0.94, cy_ - 0.055, 0]), 0.019, paint=X.pgold('#e6c070')); b.V = z(b.V) + O; b.rigid('wep'); P.append(b)
-    for s in (1, -1): Q = [np.array([s * (0.02 + 0.10 * t), 0.66 - 0.40 * t, 0.012 * math.sin(t * 9)]) for t in np.linspace(0, 1, 7)]; r = X.ribbon(Q, 0.032, (0, 0, 1), 'wrib', pr, tris=80); r.V = z(r.V) + O; r.rigid('wep'); P.append(r)
+    for k in (1, -1):  # 杖上两条结带，末端坠流苏
+        Q = [np.array([k * (0.014 + 0.030 * math.sin(t * 2.6)), 0.655 - 0.24 * t, 0.016 * math.sin(t * 5)]) for t in np.linspace(0, 1, 8)]; add('wcord', K.tube(Q, 0.0042, 6), (0.026, 0.25), X.pcord('#e4edf9', pitch=0.012), 56, cls=0); t = X.tassel(Q[-1], 0.15, 0.013, '#5f93d4', cap='#dfe8f6', d=(0, -1, 0), tris=110); t.V = z(t.V) + O; t.rigid('wep'); P.append(t)
     # —— 骨架 ——
-    rig.skirt(8, yw - 0.05, 0.06, 0.13, 0.36); rig.chain(['hair', 'hair2', 'hair3'], 'head', hb); [rig.chain(['lock' + s, 'lock' + s + '2'], 'head', lk[s]) for s in 'LR']
-    for s in 'LR': rig.add('slv' + s, 'fore' + s, J['fore' + s] * 0.35 + J['hand' + s] * 0.65)
-    return dict(parts=P, rig=rig, meta=dict(y=round(float(J['headtop'][1] + 0.13), 3)))
+    me.skirtbones(yw - 0.05); me.slv(); return me.done(y=0.13)

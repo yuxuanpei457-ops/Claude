@@ -41,7 +41,7 @@ def lash_roots(V, side):
 class Face:
     def __init__(self, H, w=0.0202, hu=0.0112, hl=0.0056, ex=0.0362, ey=0.0, lift=0.0036, peak=0.05, nosew=0.74, nosey=0.10, noseh=0.0, mouthw=0.84, mouthy=0.10, lipu=1.05, lipl=1.05, smile=0.0026, jaw=0.90, chin=0.0, cheek=1.0, depth=0.0012, inner=0.0014):
         """w 半眼宽 hu/hl 上下眼睑离中线高 lift 外眼角上扬 nosew/mouthw 宽度倍数；单位按 1.78 米身高"""
-        self.H = H; V = H.V; J = H.J; self.c = np.array([0, (J['eyeL'][1] + J['eyeR'][1]) / 2 + ey]); hw = H.W[:, H.ix['head']]
+        self.H = H; self.nd = nosey * 0.03; V = H.V; J = H.J; self.c = np.array([0, (J['eyeL'][1] + J['eyeR'][1]) / 2 + ey]); hw = H.W[:, H.ix['head']]
         lids = {s: lash_roots(V, s) for s, _ in SIDE}; src = []; dst = []; self.lid = {}
         def lid(t, up):  # t -1 内眼角 1 外眼角
             base = lift * t; e = np.clip(1 - np.abs(t) ** 2.2, 0, 1) ** 0.8; sk = 1 + peak * 4 * t * (1 - t * t)
@@ -85,7 +85,9 @@ class Face:
         # 眼下、颧骨、额头抹平，去掉变形留下的折痕
         from kit import smooth
         near_ = np.nonzero((hw > 0.3) & (V[:, 2] > zc + 0.02) & (np.abs(V[:, 0]) < 0.095) & (V[:, 1] > ny - 0.085) & (V[:, 1] < ny + 0.075))[0]; bf = B.faces_of('body')[0]; bf = bf[np.isin(bf, near_).all(1)]; un, iv = np.unique(bf, return_inverse=True); L_ = np.concatenate([np.concatenate([V[lids[s][0]], V[lids[s][1]]]) for s, _ in SIDE]); from scipy.spatial import cKDTree
-        P_ = V[un]; dl = cKDTree(L_[:, :2]).query(P_[:, :2])[0]; ax_ = np.abs(P_[:, 0]); mk = ss(0.0045, 0.012, dl) * ss(0.011, 0.020, ax_ + np.maximum(0, P_[:, 1] - ny + 0.012) * 0.9) * np.where(P_[:, 1] < ny - 0.045, ss(0.020, 0.034, ax_), 1); q_ = smooth(P_, iv.reshape(-1, 4), 46, 0.5); q_ = smooth(P_ + (q_ - P_) * mk[:, None], iv.reshape(-1, 4), 0, 0.5); V[un] = q_
+        P_ = V[un]; dl = cKDTree(L_[:, :2]).query(P_[:, :2])[0]; ax_ = np.abs(P_[:, 0]); mk = ss(0.0045, 0.012, dl) * ss(0.011, 0.020, ax_ + np.maximum(0, P_[:, 1] - ny + 0.012) * 0.9) * np.where(P_[:, 1] < ny - 0.045, ss(0.020, 0.034, ax_), 1); q_ = smooth(P_, iv.reshape(-1, 4), 46, 0.5); q_ = P_ + (q_ - P_) * mk[:, None]
+        # 鼻翼两侧和鼻底：收窄鼻子挤出来的细褶抹掉，鼻孔填浅
+        yn = P_[:, 1] - ny - self.nd; k2 = np.exp(-((ax_ - 0.0185) / 0.0085) ** 2 - ((yn + 0.043) / 0.016) ** 2) + np.exp(-(ax_ / 0.0125) ** 2 - ((yn + 0.0565) / 0.0065) ** 2); q3 = smooth(q_, iv.reshape(-1, 4), 9, 0.5); V[un] = q_ + (q3 - q_) * np.clip(k2 * 1.15, 0, 1)[:, None]
         for s, k in SIDE: self.lid[s] = (V[lids[s][0]].copy(), V[lids[s][1]].copy())
         self.lips = {'u': V[LIP_U].copy(), 'l': V[LIP_L].copy(), 'm': V[LIP_M].copy()}
         # 眼球：贴着眼睑内缘拟合一个浅椭球
@@ -155,9 +157,8 @@ class Face:
             x, y = self.px(k * 0.050, cy - 0.030); c.save(); c.translate(x, y); c.rotate(-k * 24); c.drawOval(skia.Rect.MakeXYWH(-0.021 * S, -0.010 * S, 0.042 * S, 0.020 * S), P(blush, blushk, 0.0085)); c.restore()
             c.drawPath(self._taper([(k * 0.0125, cy + 0.012), (k * 0.0090, cy - 0.006), (k * 0.0085, cy - 0.024), (k * 0.0125, cy - 0.040)], [0.0008, 0.0022, 0.0020, 0.0010]), P('#8a4a38', 0.20 * nose, 0.0030))
             c.drawPath(self._taper([(k * 0.072, cy - 0.020), (k * 0.060, cy - 0.055), (k * 0.040, cy - 0.080)], [0.002, 0.007, 0.002]), P('#9a5644', 0.24, 0.0080))
-        c.drawPath(self._taper([(0, cy + 0.006), (0, cy - 0.030)], [0.0012, 0.0018]), P('#fff4e6', 0.26 * nose, 0.0016)); c.drawPath(self._taper([(-0.002, cy - 0.041), (0.002, cy - 0.041)], [0.0022, 0.0022]), P('#fff4e6', 0.36 * nose, 0.0016))
-        c.drawPath(self._taper([(-0.010, cy - 0.0545), (0, cy - 0.0575), (0.010, cy - 0.0545)], [0.0006, 0.0016, 0.0006]), P('#7a3c30', 0.42 * nose, 0.0014))
-        for k in (1, -1): c.drawPath(self._taper([(k * 0.0042, cy - 0.0520), (k * 0.0085, cy - 0.0518)], [0.0010, 0.0005]), P('#5a2420', 0.55 * nose, 0.0007))
+        c.drawPath(self._taper([(0, cy + 0.006), (0, cy - 0.030)], [0.0012, 0.0018]), P('#fff4e6', 0.26 * nose, 0.0016)); c.drawPath(self._taper([(-0.002, cy - 0.041 + self.nd), (0.002, cy - 0.041 + self.nd)], [0.0022, 0.0022]), P('#fff4e6', 0.36 * nose, 0.0016))
+        c.drawPath(self._taper([(-0.009, cy - 0.0545 + self.nd), (0, cy - 0.0570 + self.nd), (0.009, cy - 0.0545 + self.nd)], [0.0006, 0.0016, 0.0006]), P('#7a3c30', 0.42 * nose, 0.0014))
         # 眼影、双眼皮、眼线、卧蚕
         for s, k in SIDE:
             U, L = self.lid[s]; up = U.copy(); out = U[-1]; inn = U[0]; w = self.w
@@ -178,6 +179,14 @@ class Face:
         c.drawPath(self._taper(m, [0.0003, 0.0005, 0.0005, 0.0005, 0.0003]), P('#4a1a1c', 0.85, 0.0004)); lx, ly = l[len(l) // 2]; c.drawPath(self._taper([(-0.009, ly - 0.0035), (0, ly - 0.0045), (0.009, ly - 0.0035)], [0.0006, 0.0016, 0.0006]), P('#8a4038', 0.30, 0.0018))
         if mark: mark(self, c, P)
         a = np.array(sf.makeImageSnapshot().toarray(colorType=skia.kRGBA_8888_ColorType, alphaType=skia.kUnpremul_AlphaType) if False else sf.toarray(colorType=skia.kRGBA_8888_ColorType)); return a
+
+    def roots(self, dec, hr, col, col2, n=300, a=0.62, span=1.5, L=0.30, seed=4):
+        """发际线：在额头皮肤上画一圈细短的发根，让头发和脸自然衔接"""
+        sf = skia.Surface(RES, RES); c = sf.getCanvas(); c.clear(skia.Color4f(0, 0, 0, 0)); S = RES / SPAN; rng = np.random.default_rng(seed); H = lambda s, q: skia.ColorSetA(skia.Color(*(int(s[i:i + 2], 16) for i in (1, 3, 5))), int(255 * q))
+        tt = np.linspace(-span, span, 60); ln = [hr.on(t, hr.line(t) + 0.02)[:2] for t in tt]; c.drawPath(self._taper(ln, [0.004, 0.0065, 0.0065, 0.0065, 0.004]), skia.Paint(AntiAlias=True, Color=H(col, a * 0.75), MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, 0.0032 * S)))
+        for i in range(n):
+            t = rng.uniform(-span, span); e = hr.line(t); l = L * (0.25 + 0.75 * rng.random() ** 2.0) * 0.32; b_ = 0.10 * math.sin(t * 1.2); j_ = rng.normal(0, 0.012); q0 = hr.on(t, e + 0.05)[:2]; q1 = hr.on(t + j_ + b_ * 0.4, e - l * 0.55)[:2]; q2 = hr.on(t + j_ * 2 + b_, e - l)[:2]; c.drawPath(self._taper([q0, q1, q2], [0.0009, 0.0006, 0.0001]), skia.Paint(AntiAlias=True, Color=H(col if i % 3 else col2, a), MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, 0.00012 * S)))
+        r = np.array(sf.toarray(colorType=skia.kRGBA_8888_ColorType)).astype(np.float32) / 255; d = dec.astype(np.float32) / 255; ra, da = r[..., 3:], d[..., 3:]; o = ra + da * (1 - ra); rgb = (r[..., :3] * ra + d[..., :3] * da * (1 - ra)) / np.maximum(o, 1e-5); return np.clip(np.concatenate([rgb, o], -1) * 255 + 0.5, 0, 255).astype(np.uint8)
 
     def iris(self, col=('#3a1c10', '#a8602c', '#f0b060'), r=0.0098, white='#f4eee8', look=(0.0, 0.0), pupil=0.42, glow=0.0, hi=1.0):
         """眼白、虹膜、瞳孔、高光。col：外圈、主色、下方亮色"""

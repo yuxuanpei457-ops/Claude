@@ -375,6 +375,7 @@
   M.rigOf = rigOf;
   // 实例化一个带骨骼的模型
   M.makeRig = function (kind, id, o = {}) {
+    if (kind === 'h' && M.actor(id)) return M.actorRig(o.r, id, o);
     const R = rigOf(kind, id), bones = R.bones.map((b) => { const n = new T.Bone(); n.name = b.name; n.position.set(b.x, b.y, b.z); return n; }); R.bones.forEach((b, i) => { if (b.parent >= 0) bones[b.parent].add(bones[i]); });
     const group = new T.Group(), mat = M.unitMat({ rim: o.rim, rimK: o.rimK, face: kind === 'h' ? M.faceTex(id) : null, big: kind === 'm', fuv: 1, war: o.war, cheap: o.cheap }); const mesh = new T.SkinnedMesh(R.geo, mat); mesh.add(bones[0]); const sk = new T.Skeleton(bones); mesh.bind(sk); mesh.frustumCulled = false; mesh.castShadow = o.shadow !== false; mesh.customDepthMaterial = M.depthMat('s'); mesh.receiveShadow = !!o.receive; group.add(mesh);
     const s = R.s * (o.scale || 1); group.scale.setScalar(s); const B = {}; bones.forEach((b) => { B[b.name] = b; b.userData.o = b.position.clone(); b.userData.v = [0, 0, 0]; }); return { group, mesh, mat, U: mat.userData.U, B, names: Object.keys(B), def: R, atk: R.atk, carry: R.carry, phase: Math.random() * 6, s, y: (R.y || 1.92) * s, kind };
@@ -428,6 +429,7 @@
       if (st.stun) { set('head', 0.4, sin(time * 5) * 0.3, 0.2); set('spine', 0.3, 0, sin(time * 5) * 0.08); set('armL', 0.1, 0, 0.1); set('armR', 0.1, 0, -0.1); } if (st.dash) { set('spine', 0.75); set('head', -0.5); set('armL', 0.95, 0, 0.4); if (!st.act) set('armR', 0.95, 0, -0.4); set('legL', -0.9); set('shinL', 1.0); set('legR', 0.75); set('shinR', 0.35); set('cape', 1.35); set('cape2', 0.3); set('hair', 1.1); set('skirt', -0.6); hipY -= 0.14; } if (st.glide) { set('armL', -2.8, 0, 0.3); set('armR', -2.8, 0, -0.3); set('foreL'); set('foreR'); set('legL', 0.4); set('legR', 0.2); hipY += 0.9; }
       if (st.win) { const b = Math.abs(sin(time * 4)); hipY += b * 0.12; set('armR', -2.7, 0, -0.3); set('foreR', -0.2); set('armL', -0.4, 0, 0.6); set('foreL', -1.4); }
     }
+    if (rig.actor) return M.actorPose(rig, tgt, hipX, hipY, hipZ, slide, st, dt, time);
     const kf = 1 - Math.exp(-dt * (st.act ? 34 : 17)), sd = Math.min(dt, 0.034), N = rig.names; for (let i = 0; i < N.length; i++) { const n = N[i], b = B[n], t = tgt[n]; if (!t || n === 'root') continue; const r = b.rotation, sf = SOFT[n];
       if (sf && rig.kind !== 'm') { const v = b.userData.v; v[0] += ((t[0] - r.x) * sf[0] - v[0] * sf[1]) * sd; v[1] += ((t[1] - r.y) * sf[0] - v[1] * sf[1]) * sd; v[2] += ((t[2] - r.z) * sf[0] - v[2] * sf[1]) * sd; r.set(r.x + v[0] * sd, r.y + v[1] * sd, r.z + v[2] * sd); } else r.set(r.x + (t[0] - r.x) * kf, r.y + (t[1] - r.y) * kf, r.z + (t[2] - r.z) * kf); }
     // 长杆兵器拄地时，手往上握

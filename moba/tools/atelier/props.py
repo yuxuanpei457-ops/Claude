@@ -63,3 +63,22 @@ def ribbon(P, w=0.03, up=(0, 0, 1), name='ribbon', paint=None, n=None, sag=0.0, 
     n = n or max(10, int(K.length(P) / 0.02)); Q = curve(P)(np.linspace(0, 1, n + 1)); U = np.array([up(q) for q in Q]) if callable(up) else np.broadcast_to(np.asarray(up, float), Q.shape); T, X, N = K.frames(Q, U); t = np.linspace(0, 1, n + 1); W = np.array([wf(a) for a in t]) * w if wf else np.full(n + 1, w)
     def fn(u, v): i = np.round(v * n).astype(int); s = u - 0.5; return Q[i] + X[i] * (s * W[i])[:, None] + N[i] * ((0.25 - s * s) * curlx * W[i] * 4)[:, None]
     V, F, uv = grid(fn, m, n); p = Part(name, V, F, uv, (float(np.mean(W)), K.length(Q)), paint, tris=tris, **k); p.vv = np.repeat(t, m + 1); return p.rigid(bone) if bone else p
+
+def flower(o, z=(0, 0, 1), r=0.03, c0='#ffe0ec', c1='#f07aa8', heart='#f0c040', n=5, layers=2, y=(0, 1, 0), name='flower', bone=None, cup=0.30, wide=0.78, notch=0.0, tris=None):
+    """绢花：一层层花瓣，花心一点金"""
+    z = nrm(np.asarray(z, float)); y = np.asarray(y, float); y = nrm(y - z * np.dot(y, z)); x = np.cross(y, z); o = np.asarray(o, float)
+    def make(gu, gv):
+        ms = []
+        for l in range(layers):
+            for i in range(n):
+                a = (i + 0.5 * l) / n * TAU; d = x * math.sin(a) + y * math.cos(a); s_ = np.cross(d, z); k = 1 - 0.30 * l
+                def fn(u, v, d=d, s_=s_, k=k, l=l): q = u * 2 - 1; w = np.sin(np.pi * np.clip(v, 0.02, 0.985) ** 0.62) ** 0.75 * wide * 0.62; h = (cup + 0.42 * l) * v ** 1.4 - 0.30 * v ** 4 + 0.16 * q * q * (0.3 + v); return o + (d * (v * k * (1 - notch * np.exp(-(q / 0.28) ** 2) * v ** 6))[:, None] + s_ * (q * w * k)[:, None] + z * (h * k * 0.8 + 0.05 * l)[:, None]) * r
+                V, F, uv = grid(fn, gu, gv); nn = np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]]) @ z
+                if nn.sum() < 0: F, uv = F[:, ::-1], uv[:, ::-1]
+                ms.append((V, F, uv))
+        rows = [(0.02, .34), (0.12, .32), (0.17, .20), (0.15, 0.05)]; V, F, uv = lathe([(a * r, b * r) for a, b in rows], 7 if gu < 5 else 12); V = place(V, o + z * r * 0.10 * layers, z, y); ms.append((V, F, uv)); return ms
+    hi = make(6, 6); V, F, uv = K.merge(hi); m = len(hi); ns = {}
+    def f(g):
+        i = np.floor(g.u * m); u = (g.u * m) % 1; q = np.abs(u - 0.5) * 2; h = i > m - 1.5; g.fill(g.ramp(np.clip(g.v * 1.05 + 0.12 * (q - 0.5), 0, 1), c1, c0, c0, c1) if False else g.ramp(np.clip(g.v, 0, 1), c1, c0, c1), 0.55); vein = np.abs(np.sin(u * 22 + (u - 0.5) * g.v * 10)); g.mul(0.90 + 0.12 * vein); g.mix((q > 0.86) * 0.5 + (g.v > 0.93) * 0.5, '#ffffff'); g.mix(h * 1.0, heart, metal=0.8, rough=0.35, h=0.0004); g.aok = 0.45; g.cav = 0.2
+    lo = make(2, 3); L = K.merge(lo); lq = make(1, 2); L1 = K.merge(lq); p = Part(name, V, F, uv, (r * 0.9 * m, r * 1.1), f, tris=0, cls=0); nt = len(L[1]) * 2; p.tris = nt; p.lo = lambda t: L if t > nt * 0.75 else L1; p.noflip = True
+    return p.rigid(bone) if bone else p

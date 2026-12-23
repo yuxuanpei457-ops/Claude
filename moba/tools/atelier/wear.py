@@ -16,7 +16,7 @@ class Doll:
         self.limb = sum(H.W[:, i] for i, n in enumerate(H.names) if LIMB(n)); self.headw = H.W[:, H.ix['head']]; self.legw = sum(H.W[:, H.ix[n]] for n in ('legL', 'legR', 'shinL', 'shinR', 'footL', 'footR', 'toeL', 'toeR'))
         if sub >= 0:  # 衣服用的底：躯干抹平
             u = np.unique(F); b = V[u].copy(); n0 = self.N[u]; ar = np.zeros(len(V)); fa = np.linalg.norm(np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]]), axis=1); [np.add.at(ar, F[:, i], fa) for i in range(4)]; ar = ar[u]; m = np.clip(sum(H.W[u][:, H.ix[n]] for n in ('hip', 'spine', 'chest')), 0, 1) * (1 - ss(0.2, 0.5, self.limb[u])); q = b
-            for sg in (0.030, 0.022):
+            for sg in (0.030, 0.022) if H.sex else (0.046, 0.032, 0.022):
                 t = cKDTree(q); nb = t.query_ball_point(q, sg * 2.2); r = np.empty_like(q)
                 for i, js in enumerate(nb): js = np.array(js); js = js[(n0[js] @ n0[i]) > -0.2]; w = ar[js] * np.exp(-((q[js] - q[i]) ** 2).sum(1) / (sg * sg)); r[i] = (q[js] * w[:, None]).sum(0) / w.sum()
                 d = ((q - r) * n0).sum(1); lo = np.array([d[js].mean() for js in nb]); q = q + n0 * (((r - q) * n0).sum(1) + np.clip(lo, -0.004, 0.010) * 0.9)[:, None]
@@ -93,7 +93,7 @@ def shell(D, name, field, off=0.008, sm=4, sub=1, loose=0.0, **kw):
     f = field(D.V); keep = (f > -0.05)[D.F].any(1); F, uv = D.F[keep], D.uv[keep]; u, inv = np.unique(F, return_inverse=True); V = D.V[u]; F = inv.reshape(F.shape); V, F, uv = K.subdiv(V, F, uv, sub) if sub else (V, F, uv); d, i = D.tree.query(V, k=4); w = 1 / np.maximum(d, 1e-5) ** 2; w /= w.sum(1)[:, None]; N = (D.N[D.used][i] * w[..., None]).sum(1); N /= np.linalg.norm(N, axis=1)[:, None] + 1e-9
     V, T, U, A = clip(V, F, uv, field(V), {'n': N}); N = A['n']; N /= np.linalg.norm(N, axis=1)[:, None] + 1e-9; o = off(V) if callable(off) else off; o = np.broadcast_to(o, (len(V),)); X = V + N * o[:, None]
     if sm: X = smooth(X, T, sm, 0.5); X = np.where((D_dist(D, X) < o * 0.6)[:, None], X + N * (o * 0.4)[:, None], X)
-    p = Part(name, X, T, U, **kw); d, a = edge_attr(X, T); p.attrs.update(bd=d, ba=a); p.src = V; D.bind(p); return p
+    p = Part(name, X, T, U, **kw); d, a = edge_attr(X, T); p.attrs.update(bd=d, ba=a); p.src = V; p.noflip = True; D.bind(p); return p
 
 
 def D_dist(D, X):
@@ -165,17 +165,22 @@ def thick(p, t=0.006, rim=True):
     p.V = np.concatenate([V, V2]); p.F = np.concatenate(Fs); p.uv = np.concatenate(Us); p.attrs = {a: np.concatenate([x, x]) for a, x in p.attrs.items()}; p.W = {a: np.concatenate([x, x]) for a, x in p.W.items()}; [setattr(p, a, np.concatenate([getattr(p, a)] * 2)) for a in ('vv', 'uu', 'th', 'tt') if hasattr(p, a)]; return p
 
 
-def boot(D, side, top=0.42, off=0.010, name='boot', sole=0.016, toe=0.0, sm=26, shaft=None, heel=0.0, **kw):
-    """靴子：脚和小腿的壳抹平脚趾，加鞋底"""
-    H = D.H; J = H.J; s = side; y0 = J[f'foot{s}'][1]; f = lambda V: np.minimum(top - V[:, 1], np.where((V[:, 0] > 0) == (s == 'L'), 0.05, -0.05)); leg = D.V; fld = lambda V: f(V); p = shell(D, name, fld, off=off, sm=0, sub=0, **kw); V = p.V; low = V[:, 1] < y0 + 0.03; q = smooth(V, p.F, sm, 0.6); w = ss(y0 + 0.06, y0 - 0.02, V[:, 1]); V = V * (1 - w)[:, None] + q * w[:, None]; c = J[f'foot{s}']; z = V[:, 2] - c[2]
-    V[:, 1] = np.maximum(V[:, 1], sole * 0.6); V[:, 1] += toe * ss(0.08, 0.20, z) ** 2 * (V[:, 1] < 0.12); p.V = smooth(V, p.F, 4, 0.5)
-    if shaft: r = shaft(p.V); p.V[:, 0] = c[0] + (p.V[:, 0] - (J[f'shin{s}'][0] * 0 + c[0])) * r; p.V[:, 2] = c[2] + (p.V[:, 2] - c[2]) * r
-    # 鞋底：脚的地面投影外扩一圈
-    from scipy.spatial import ConvexHull
-    g = p.V[p.V[:, 1] < 0.055][:, [0, 2]]; h = g[ConvexHull(g).vertices]; m = h.mean(0); h = m + (h - m) * 1.0; h = resample(np.concatenate([h]), 40, True)
-    for _ in range(4): h = (h + np.roll(h, 1, 0) + np.roll(h, -1, 0)) / 3
-    d = h - m; h = h + d / np.linalg.norm(d, axis=1)[:, None] * 0.007; rows = [(0.0, 0.94), (0.0, 1.0), (0.25, 1.02), (0.75, 1.02), (1.0, 1.0), (1.05, 0.86)]; P = np.array([[*(m + (q - m) * k), y] for y, k in rows for q in h]).reshape(len(rows), len(h), 3); zz = P[..., 1] - c[2]; yb = heel * ss(0.02, -0.05, zz) * 0 + toe * ss(0.08, 0.2, zz) ** 2; SV = np.stack([P[..., 0], P[..., 2] * sole * 1.5 + yb, P[..., 1]], -1).reshape(-1, 3); k = len(h); i, j = np.meshgrid(np.arange(k), np.arange(len(rows) - 1)); i, j = i.ravel(), j.ravel(); i1 = (i + 1) % k; F = np.stack([j * k + i, (j + 1) * k + i, (j + 1) * k + i1, j * k + i1], 1); uv = np.stack([np.stack([i / k, j / 5], 1), np.stack([i / k, (j + 1) / 5], 1), np.stack([(i + 1) / k, (j + 1) / 5], 1), np.stack([(i + 1) / k, j / 5], 1)], 1)
-    sp = Part(name + '_sole', SV, F, uv, (K.length(h) if False else 0.62, 0.04), tris=110, hard=False); D.bind(sp); return p, sp
+def boot(D, side, top=0.42, off=0.012, name='boot', sole=0.018, toe=0.0, shaft=None, fat=1.16, flare=0.006, paint=None, tris=420, point=0.0, **kw):
+    """靴子：靴筒贴着小腿放宽一点，鞋身按鞋楦放样（鞋头圆、足弓收、脚背斜下去），另加鞋底"""
+    H = D.H; J = H.J; s = side; c = J[f'foot{s}']; y0 = c[1]; t_ = J[f'toe{s}']; k_ = fat / 1.16; f = lambda V: np.minimum(np.minimum(top - V[:, 1], V[:, 1] - (y0 - 0.026) - 0.85 * np.maximum(0, V[:, 2] - c[2] - 0.004)), np.where((V[:, 0] > 0) == (s == 'L'), 0.05, -0.05)); p = shell(D, name, f, off=lambda V: off + flare * ss(y0 + 0.05, top, V[:, 1]) + 0.002 * ss(y0 + 0.06, y0 - 0.01, V[:, 1]), sm=6, sub=0, paint=paint, tris=int(tris * 0.52), **kw)
+    if shaft: r = shaft(p.V); p.V[:, 0] = c[0] + (p.V[:, 0] - c[0]) * r; p.V[:, 2] = c[2] + (p.V[:, 2] - c[2]) * r
+    w0 = p.V[p.V[:, 1] < y0 + 0.02]; hw = max(0.034, np.ptp(w0[:, 0]) / 2) if len(w0) else 0.045; zb = (w0[:, 2].min() if len(w0) else c[2] - 0.05) - c[2]; zt = t_[2] - c[2] + 0.050 + point; g_ = lambda xs, ys: PchipInterpolator(xs, ys); ah = y0 + 0.012; sb = sole * 0.75
+    zs = [zb, zb * 0.55, 0.0, 0.045, 0.090, zt - 0.045, zt - 0.018, zt]; wf = g_(zs, np.array([0.50, 0.86, 0.90, 0.88, 1.00, 1.06, 0.80, 0.26]) * hw * k_); hf = g_(zs, [sb + (ah - sb) * 0.50, ah * 0.98, ah * 1.32, ah * 1.20, sb + (ah - sb) * 0.74, sb + 0.037 * k_, sb + 0.030 * k_, sb + 0.017]); ax = lambda z: np.interp(z, [0.0, 0.08, 0.20], [c[0], c[0] + (t_[0] - c[0]) * 0.8, t_[0]])
+    def loft(nu, nv):
+        def fn(u, v): q = 0.5 - 0.5 * np.cos(v * math.pi); q = v * 0.35 + q * 0.65; z = zb + (zt - zb) * q; a = u * TAU - math.pi / 2; w = wf(z); h = hf(z); cs, sn = np.cos(a), np.sin(a); n_ = 2.5; X_ = np.sign(cs) * np.abs(cs) ** (2 / n_); Y_ = np.sign(sn) * np.abs(sn) ** (2 / n_); yr = 0.5 + 0.5 * Y_; nar = 1 - 0.30 * yr ** 1.8 * ss(-0.02, 0.06, z); return np.stack([ax(z) + X_ * w * nar, sb + (h - sb) * yr + toe * ss(0.08, 0.20, z) ** 2, c[2] + z], 1)
+        V, F, uv = K.grid(fn, nu, nv, closed=True); m0, m1 = V[:nu].mean(0) - [0, 0, 0.004], V[-nu:].mean(0) + [0, 0, 0.004]; b = len(V); i = np.arange(nu); i1 = (i + 1) % nu; o = nv * nu; V = np.concatenate([V, [m0, m1]]); Fa = np.stack([i1, i, np.full(nu, b), np.full(nu, b)], 1); Fb = np.stack([o + i, o + i1, np.full(nu, b + 1), np.full(nu, b + 1)], 1); ua = np.stack([np.stack([(i + 1) / nu, 0 * i], 1), np.stack([i / nu, 0 * i], 1), np.stack([(i + 0.5) / nu, 0 * i - 0.05], 1), np.stack([(i + 0.5) / nu, 0 * i - 0.05], 1)], 1); ub = np.stack([np.stack([i / nu, 0 * i + 1.0], 1), np.stack([(i + 1) / nu, 0 * i + 1.0], 1), np.stack([(i + 0.5) / nu, 0 * i + 1.05], 1), np.stack([(i + 0.5) / nu, 0 * i + 1.05], 1)], 1); return V, np.concatenate([F, Fa, Fb]), np.concatenate([uv, ua, ub])
+    V, F, uv = loft(40, 44); q = Part(name + '_shoe', V, F, uv, (0.235, 0.29), paint, tris=0, cls=p.cls, dens=p.dens); q.attrs = {'bd': np.full(len(V), 1.0), 'ba': np.zeros(len(V))}; L0, L1 = loft(12, 9), loft(8, 5); q.tris = 12 * 9 * 2 + 24; q.lo = lambda t: L0 if t > 160 else L1; m = V[F].mean(1); nn = np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]])
+    if (nn * (m - V.mean(0))).sum() < 0: q.F, q.uv = F[:, ::-1], uv[:, ::-1]; q.lo = lambda t: (lambda e: (e[0], e[1][:, ::-1], e[2][:, ::-1]))(L0 if t > 160 else L1)
+    q.rigid(f'foot{s}')
+    # 鞋底：鞋身的地面投影外扩一圈
+    q_ = np.linspace(0, 1, 21)[1:-1]; q_ = zb + (zt - zb) * (0.5 - 0.5 * np.cos(q_ * math.pi)); hx_ = wf(q_) * 0.96 + 0.0055; h = np.concatenate([[[ax(zb), c[2] + zb - 0.006]], np.stack([ax(q_) + hx_, c[2] + q_], 1), [[ax(zt), c[2] + zt + 0.006]], np.stack([ax(q_) - hx_, c[2] + q_], 1)[::-1]]); m = h.mean(0); h = resample(h, 40, True); h = (h * 2 + np.roll(h, 1, 0) + np.roll(h, -1, 0)) / 4
+    rows = [(0.0, 0.94), (0.0, 1.0), (0.25, 1.02), (0.75, 1.02), (1.0, 1.0), (1.05, 0.90), (1.05, 0.02)]; P = np.array([[*(m + (e_ - m) * k), y] for y, k in rows for e_ in h]).reshape(len(rows), len(h), 3); zz = P[..., 1] - c[2]; yb = toe * ss(0.08, 0.2, zz) ** 2; SV = np.stack([P[..., 0], P[..., 2] * sole * 1.35 + yb, P[..., 1]], -1).reshape(-1, 3); k = len(h); i, j = np.meshgrid(np.arange(k), np.arange(len(rows) - 1)); i, j = i.ravel(), j.ravel(); i1 = (i + 1) % k; F = np.stack([j * k + i, (j + 1) * k + i, (j + 1) * k + i1, j * k + i1], 1); uv = np.stack([np.stack([i / k, j / 6], 1), np.stack([i / k, (j + 1) / 6], 1), np.stack([(i + 1) / k, (j + 1) / 6], 1), np.stack([(i + 1) / k, j / 6], 1)], 1)
+    sp = Part(name + '_sole', SV, F, uv, (0.62, 0.05), tris=150, hard=False); sp.rigid(f'foot{s}'); return p, q, sp
 
 
 def drape(surf, P0, dirs, S, off, down=0.25, sm=2):
@@ -209,9 +214,9 @@ def eyes(D, f, iris, lash='#2a1a18', up=0.0058, lo=0.0016, wing=1.0):
 
 # —— 头发：沿头皮和空间生长的发束 ——
 class Hair:
-    def __init__(self, D, colliders=(), fr=0.062, side=0.0, nape=-0.055, front=None, vol=0.010):
+    def __init__(self, D, colliders=(), fr=0.062, side=0.0, nape=-0.055, front=None, vol=0.010, peak=0.005):
         """fr 发际线比眼睛高多少；vol 头发离头皮的厚度"""
-        H = D.H; J = H.J; self.D = D; self.H = H; self.ey = (J['eyeL'][1] + J['eyeR'][1]) / 2; hv = D.headw > 0.6; top = J['headtop'][1]; self.C = np.array([0, self.ey + 0.022, J['head'][2] - 0.004]); F = D.F[hv[D.F].all(1)]; self.skull = Surf(D.V, F); self.vol = vol; self.cl = []; self.fr = fr; self.nape = nape; parts = [(D.V, D.F)] + [(p.V, p.F) for p in colliders]; V = np.concatenate([a for a, _ in parts]); b = 0; Fs = []
+        H = D.H; J = H.J; self.D = D; self.H = H; self.ey = (J['eyeL'][1] + J['eyeR'][1]) / 2; hv = D.headw > 0.6; top = J['headtop'][1]; self.C = np.array([0, self.ey + 0.022, J['head'][2] - 0.004]); F = D.F[hv[D.F].all(1)]; self.skull = Surf(D.V, F); self.vol = vol; self.cl = []; self.fr = fr; self.nape = nape; self.peak = peak; parts = [(D.V, D.F)] + [(p.V, p.F) for p in colliders]; V = np.concatenate([a for a, _ in parts]); b = 0; Fs = []
         for a, f in parts: f = f if f.shape[1] == 4 else np.concatenate([f, f[:, 2:]], 1); Fs.append(f + b); b += len(a)
         self.body = Surf(V, np.concatenate(Fs)); self.R = {}
     def dirv(self, th, ph): return np.array([math.sin(th) * math.cos(ph), math.sin(ph), math.cos(th) * math.cos(ph)])
@@ -220,7 +225,7 @@ class Hair:
         d = self.dirv(th, ph); p = self.skull.out(self.C, d, 0.4); r = 0.1 if p is None else np.linalg.norm(p - self.C); r = max(r, 0.085 + 0.012 * max(0, math.sin(ph))) if ph > 0.1 else r; return self.C + d * (r + off)
     def line(self, th):
         """发际线仰角"""
-        a = abs((th + math.pi) % TAU - math.pi); e = [(0, self.fr), (0.45, self.fr + 0.002), (0.85, self.fr - 0.020), (1.15, self.fr - 0.048), (1.45, 0.012), (1.75, 0.0), (2.2, -0.030), (math.pi, self.nape)]; y = np.interp(a, [x for x, _ in e], [y for _, y in e]) - 0.022; return math.atan2(y, 0.095)
+        a = abs((th + math.pi) % TAU - math.pi); e = [(0, self.fr), (0.45, self.fr + 0.002), (0.85, self.fr - 0.020), (1.15, self.fr - 0.048), (1.45, 0.012), (1.75, 0.0), (2.2, -0.030), (math.pi, self.nape)]; y = np.interp(a, [x for x, _ in e], [y for _, y in e]) - 0.022 - self.peak * math.exp(-(a / 0.13) ** 2) + self.peak * 0.7 * math.exp(-((a - 0.62) / 0.20) ** 2) + 0.0011 * math.sin(a * 23) + 0.0009 * math.sin(a * 41 + 1); return math.atan2(y, 0.095)
     def grow(self, p, d, L, n=18, grav=0.10, drag=0.0, keep=0.012, curl=0.0, cf=6.0, ph=0.0, pull=None, outw=0.0, rng=None):
         """自由生长：受重力弯垂、不穿进身体。pull：(目标点, 强度)"""
         p = np.array(p, float); d = nrm(np.array(d, float)); st = L / n; P = [p.copy()]; ax = nrm(np.cross(d, [0, 1, 0.01])) 
@@ -249,12 +254,19 @@ class Hair:
         for i in range(n + 1):
             tw = c['tw'] * t[i]; cc, s_ = np.cos(a + 0), np.sin(a); x = cc * c['w'] * tp[i]; y = np.where(s_ > 0, s_, s_ * 0.55) * c['h'] * (0.35 + 0.65 * tp[i]) * min(1, tp[i] * 1.6 + 0.02); y = y * (1 + ridge * np.sin(a * 5 + 1.0) * 0.5 + ridge * rf); y -= 0.35 * (cc ** 2) * c['h'] * tp[i] * 0.6; V[i] = P[i] + X[i] * (x * math.cos(tw) - y * math.sin(tw))[:, None] + N[i] * (x * math.sin(tw) + y * math.cos(tw))[:, None]
         i, j = np.meshgrid(np.arange(k), np.arange(n)); i, j = i.ravel(), j.ravel(); i1 = (i + 1) % k; F = np.stack([j * k + i, (j + 1) * k + i, (j + 1) * k + i1, j * k + i1], 1); uv = np.stack([np.stack([i / k, j / n], 1), np.stack([i / k, (j + 1) / n], 1), np.stack([(i + 1) / k, (j + 1) / n], 1), np.stack([(i + 1) / k, j / n], 1)], 1); return V.reshape(-1, 3), F, uv, np.repeat(t, k)
-    def build(self, name, paint, bones, seg=0.03, dens=2.0, variants=9, tris=None, kl=5, W=None):
-        """合成一个部件。所有发束共用几条贴图（variants），低模直接按较少的段数生成。bones(P, tag, t)->权重字典"""
-        Vs, Fs, Us, Ts, Tg, Cs = [], [], [], [], [], []; LV, LF, LU = [], [], []; b = lb = 0; sh, sl = [], []; variants = min(variants, len(self.cl))
-        for ci, c in enumerate(self.cl):
-            L = K.length(c['P']); n = c['n'] or max(4, int(L / seg)); v = ci % variants; V, F, uv, t = self._mesh(c, n * 3, 16, 0.10); uv[..., 0] = (uv[..., 0] * 0.92 + 0.04 + v) / variants; Vs.append(V); Fs.append(F + b); Us.append(uv); Ts.append(t); sh.append(np.full(len(F), ci < variants)); Tg += [c['tag']] * len(V); Cs.append(np.full(len(V), c['col'])); b += len(V); V, F, uv, t = self._mesh(c, n, kl if c['k'] >= kl else c['k'], 0); uv[..., 0] = (uv[..., 0] * 0.92 + 0.04 + v) / variants; LV.append(V); LF.append(F + lb); LU.append(uv); lb += len(V); sl.append(np.full(len(F), ci < variants))
-        V, F, uv = np.concatenate(Vs), np.concatenate(Fs), np.concatenate(Us); mL = float(np.median([K.length(c['P']) for c in self.cl])); mw = float(np.mean([c['w'] for c in self.cl])) * 4.4; p = Part(name, V, F, uv, (mw * variants, mL), paint=paint, cls=2, dens=dens); p.t = np.concatenate(Ts); p.tag = np.array(Tg); p.attrs['cc'] = np.concatenate(Cs); lo = (np.concatenate(LV), np.concatenate(LF), np.concatenate(LU)); p.lo = lo; p.tris = len(lo[1]) * 2; p.sel = (np.concatenate(sh), np.concatenate(sl)); p.nvar = variants; p.W = bones(p) if bones else {'head': np.ones(len(V))}; return p
+    def build(self, name, paint, bones, seg=0.03, dens=2.0, variants=9, kl=6, thin=0.0065):
+        """合成一个部件。所有发束共用几条贴图（variants），低模直接按较少的段数生成，远处那档再减半。bones(P)->权重字典"""
+        Vs, Fs, Us, Ts, Tg, Cs, sh = [], [], [], [], [], [], []; b = 0; self.cl.sort(key=lambda c: -c['w']); variants = min(variants, len(self.cl)); at = lambda uv, v: np.stack([(uv[..., 0] * 0.92 + 0.04 + v) / variants, uv[..., 1]], -1)
+        for ci, c in enumerate(self.cl): n = c['n'] or max(5, int(K.length(c['P']) / seg)); V, F, uv, t = self._mesh(c, n * 3, 16, 0.10); Vs.append(V); Fs.append(F + b); Us.append(at(uv, ci % variants)); Ts.append(t); sh.append(np.full(len(F), ci < variants)); Tg += [c['tag']] * len(V); Cs.append(np.full(len(V), c['col'])); b += len(V)
+        memo = {}
+        def low(lv):
+            if lv in memo: return memo[lv]
+            LV, LF, LU, sl = [], [], [], []; b = 0
+            for ci, c in enumerate(self.cl):
+                if lv and c['w'] < thin and ci >= variants: continue
+                n = c['n'] or max(5, int(K.length(c['P']) / seg)); V, F, uv, t = self._mesh(c, max(3, int(n * 0.55)) if lv else n, 4 if lv else kl, 0); LV.append(V); LF.append(F + b); LU.append(at(uv, ci % variants)); b += len(V); sl.append(np.full(len(F), ci < variants))
+            memo[lv] = ((np.concatenate(LV), np.concatenate(LF), np.concatenate(LU)), np.concatenate(sl)); return memo[lv]
+        V, F, uv = np.concatenate(Vs), np.concatenate(Fs), np.concatenate(Us); mL = float(np.median([K.length(c['P']) for c in self.cl])); mw = float(np.mean([c['w'] for c in self.cl])) * 4.4; p = Part(name, V, F, uv, (mw * variants, mL), paint=paint, cls=2, dens=dens); p.t = np.concatenate(Ts); p.tag = np.array(Tg); p.attrs['cc'] = np.concatenate(Cs); p.tris = len(low(0)[0][1]) * 2; far = lambda tris: int(tris < p.tris * 0.8); p.lo = lambda tris: low(far(tris))[0]; p.sel = (np.concatenate(sh), lambda tris: low(far(tris))[1]); p.nvar = variants; p.noflip = True; p.W = bones(p) if bones else {'head': np.ones(len(V))}; return p
     def sweep(self, name, th, target, paint, start=None, lift=0.010, vol0=0.004, nu=72, nv=26, groove=0.0022, freq=30, tris=520, dens=1.0, seed=0, over=0.0, mid=None, end=None, **kw):
         """一大片贴头梳拢的头发：从发际线（th 范围）梳向 target 点（世界坐标）"""
         T = nrm(target - self.C); rng = np.random.default_rng(seed); ph = rng.random(6) * 6
@@ -263,7 +275,7 @@ class Hair:
             for a, t in zip(u, v):
                 t0 = th[0] + (th[1] - th[0]) * a; e0 = (self.line(t0) if start is None else start(t0)); A_ = self.dirv(t0, e0); w = math.acos(np.clip(A_ @ T, -0.999, 0.999)); s_ = min(t, 0.999); d = (A_ * math.sin((1 - s_) * w) + T * math.sin(s_ * w)) / math.sin(w); q = self.on(math.atan2(d[0], d[2]), math.asin(np.clip(d[1], -1, 1)), 0); r = np.linalg.norm(q - self.C); g_ = groove * (math.sin(a * freq * TAU + ph[0] + 1.2 * math.sin(a * 9 + ph[1])) * 0.6 + math.sin(a * freq * 2.3 * TAU + ph[2]) * 0.4); lf = lift(a) if callable(lift) else lift; o = vol0 + self.vol * min(1, t * 6 + 0.10) + lf * math.sin(min(1, t * 1.5) * math.pi) ** 0.8 * (1 - 0.5 * t) + g_ * min(1, t * 5 + 0.1); P.append(self.C + d * (r + o))
             return np.array(P)
-        V, F, uv = grid(fn, nu, nv); L = float(np.mean([K.length(V[i::nu + 1]) for i in range(0, nu + 1, 12)])); W0 = K.length(V[(nu + 1) * (nv // 3):(nu + 1) * (nv // 3) + nu + 1]); p = Part(name, V, F[:, ::-1], uv[:, ::-1], (W0, L), paint=paint, tris=tris, dens=dens, cls=2, **kw); p.vv = np.repeat(np.arange(nv + 1) / nv, nu + 1); return p.rigid('head')
+        V, F, uv = grid(fn, nu, nv); L = float(np.mean([K.length(V[i::nu + 1]) for i in range(0, nu + 1, 12)])); W0 = K.length(V[(nu + 1) * (nv // 3):(nu + 1) * (nv // 3) + nu + 1]); p = Part(name, V, F, uv, (W0, L), paint=paint, tris=tris, dens=dens, cls=2, **kw); p.vv = np.repeat(np.arange(nv + 1) / nv, nu + 1); return p.rigid('head')
     def curtain(self, name, th, L, paint, ng=11, nu=84, nv=60, off=0.014, start=0.55, groove=0.004, freq=22, tris=900, dens=1.0, seed=1, rag=0.16, side=0.25, wave=0.010, narrow=0.0, width=0.16, pk=0.12, keep=0.014, flick=0.02, curl=0.02, back=0.10, vol=0.012, **kw):
         """披在背后的大片长发：几条引导线沿头皮再沿背部垂下，中间插值"""
         rng = np.random.default_rng(seed); G_ = []; xs = np.linspace(-1, 1, ng)

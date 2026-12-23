@@ -21,12 +21,12 @@ def islands(T, U):
     key = np.concatenate([T.reshape(-1, 1).astype(np.float64), np.round(U.reshape(-1, 2) * 2e4)], 1); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1, 3); n = inv.max() + 1; r = np.concatenate([inv[:, 0], inv[:, 1]]); c = np.concatenate([inv[:, 1], inv[:, 2]]); k, lab = connected_components(coo_matrix((np.ones(len(r)), (r, c)), (n, n)), False); return k, lab[inv[:, 0]]
 
 
-def pack(sizes, W, pad):
-    """天际线装箱，可旋转。sizes 像素；放得下返回位置"""
+def pack(sizes, W, pad, fix=None):
+    """天际线装箱，可旋转（fix 里标了的不转）。sizes 像素；放得下返回位置"""
     order = sorted(range(len(sizes)), key=lambda i: -max(sizes[i])); sky = [(0, 0, W)]; out = [None] * len(sizes)
     for i in order:
         best = None
-        for rot in (0, 1):
+        for rot in ((0,) if fix and fix[i] else (0, 1)):
             w, h = sizes[i] if not rot else sizes[i][::-1]; w, h = int(math.ceil(w)) + pad * 2, int(math.ceil(h)) + pad * 2
             for a in range(len(sky)):
                 x = sky[a][0]
@@ -66,7 +66,7 @@ def ao_pass(parts, dist=0.22, samples=48):
         o = obs[i]; i += 2 if p.mir else 1
         for x in bpy.context.selected_objects: x.select_set(False)
         o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='AO', target='VERTEX_COLORS'); c = np.empty(len(o.data.vertices) * 4, np.float32); o.data.color_attributes['AO'].data.foreach_get('color', c); p.ao = c.reshape(-1, 4)[:, 0].astype(np.float32)
-        if p.ao.mean() < 0.06:
+        if p.ao.mean() < 0.06 and not getattr(p, 'noflip', False):
             o.data.flip_normals(); bpy.ops.object.bake(type='AO', target='VERTEX_COLORS'); c2 = c.copy(); o.data.color_attributes['AO'].data.foreach_get('color', c2); a2 = c2.reshape(-1, 4)[:, 0]
             if a2.mean() > p.ao.mean() * 2.5: print('flip', p.name, round(float(p.ao.mean()), 3), round(float(a2.mean()), 3)); p.ao = a2.astype(np.float32).copy(); p.F = p.F[:, ::-1]; p.uv = p.uv[:, ::-1]; p.lo = (p.lo[0], np.asarray(p.lo[1])[:, ::-1], np.asarray(p.lo[2])[:, ::-1]) if p.lo is not None else None
     for o in obs + [fl]: bpy.data.objects.remove(o)
@@ -87,13 +87,25 @@ def lownormals(V, T, hard):
     return C
 
 
+def fnrm(V, T): n = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); return n / (np.linalg.norm(n, axis=1)[:, None] + 1e-12)
+
+
 class Low: pass
+
+
+def edge_at(V, T, Q):
+    """任意点到低模开口边的距离和沿边弧长，滚边因此宽窄一致"""
+    bl = K.border(np.asarray(T)); P, L = [], []
+    for l in bl:
+        p = V[l]; q = np.concatenate([p, p[:1]]); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]); n = max(2, int(s[-1] / 0.0012)); t = np.linspace(0, s[-1], n, endpoint=False); P.append(np.stack([np.interp(t, s, q[:, i]) for i in range(3)], 1)); L.append(t)
+    if not P: return None
+    d, i = cKDTree(np.concatenate(P)).query(Q); return d, np.concatenate(L)[i]
 
 
 def build_low(p, tris, isl):
     if p.lo is not None: V, F, uv = p.lo if not callable(p.lo) else p.lo(tris); T, U = tris_of(np.asarray(F), np.asarray(uv)); V = np.asarray(V, float)
     else: V, T, U = K.decimate(p.V, p.F, p.uv, tris)
-    n, lab, T0, U0 = isl; L = Low(); L.V, L.T, L.U = V, T, U; L.lsel = None if p.sel is None else np.concatenate([p.sel[1](tris)] * 2) if callable(p.sel[1]) else np.concatenate([p.sel[1]] * 2); L.isl = np.zeros(len(T), int) if n == 1 else np.clip((U[..., 0].mean(1) * p.nvar).astype(int), 0, p.nvar - 1) if p.sel is not None else lab[cKDTree(U0.mean(1)).query(U.mean(1))[1]]; L.N = lownormals(V, T, p.hard); d, i = cKDTree(p.V).query(V, k=min(4, len(p.V))); w = 1 / np.maximum(d, 1e-5) ** 2; w /= w.sum(1)[:, None]; L.W = {b: (np.asarray(a)[i] * w).sum(1) for b, a in p.W.items()}; L.ao = (p.ao[i] * w).sum(1); return L
+    n, lab, T0, U0 = isl; L = Low(); L.V, L.T, L.U = V, T, U; L.lsel = None if p.sel is None else np.concatenate([p.sel[1](tris)] * 2) if callable(p.sel[1]) else np.concatenate([p.sel[1]] * 2); L.isl = np.zeros(len(T), int) if n == 1 else np.clip((U[..., 0].mean(1) * p.nvar).astype(int), 0, p.nvar - 1) if p.sel is not None else lab[cKDTree(np.concatenate([U0.mean(1) * np.array(p.size), fnrm(p.V, T0) * 0.06], 1)).query(np.concatenate([U.mean(1) * np.array(p.size), fnrm(V, T) * 0.06], 1))[1]]; L.N = lownormals(V, T, p.hard); d, i = cKDTree(p.V).query(V, k=min(4, len(p.V))); w = 1 / np.maximum(d, 1e-5) ** 2; w /= w.sum(1)[:, None]; L.W = {b: (np.asarray(a)[i] * w).sum(1) for b, a in p.W.items()}; L.ao = (p.ao[i] * w).sum(1); return L
 
 
 def assemble(parts, size=2048, final=1024, lods=(1.0, 0.45), pad=5, log=print, aodist=0.22, cull=True):
@@ -101,7 +113,7 @@ def assemble(parts, size=2048, final=1024, lods=(1.0, 0.45), pad=5, log=print, a
     for p in parts:
         while p.name in names: p.name += '_'
         names.add(p.name)
-    ao_pass(parts, aodist); log('ao %.0fs' % (time.time() - t0)); rects = []; info = []
+    ao_pass(parts, aodist); log('ao %.0fs' % (time.time() - t0)); rects = []; info = []; fix = []
     for p in parts:
         T, U = p.tri(); g = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); T, U = T[g], U[g]
         if cull and not p.keep and p.cls != 2:  # 完全看不见的面不要
@@ -111,11 +123,11 @@ def assemble(parts, size=2048, final=1024, lods=(1.0, 0.45), pad=5, log=print, a
             if k.sum() > 20 and (~k).sum() > 0:
                 p.F, p.uv = T[k], U[k]; T, U = p.F, p.uv
         M = U * np.array(p.size); n, lab = islands(T, U) if p.sel is None else (p.nvar, np.clip((U[..., 0].mean(1) * p.nvar).astype(int), 0, p.nvar - 1)); L = []; a3 = np.linalg.norm(np.cross(p.V[T[:, 1]] - p.V[T[:, 0]], p.V[T[:, 2]] - p.V[T[:, 0]]), axis=1); a2 = np.abs((M[:, 1, 0] - M[:, 0, 0]) * (M[:, 2, 1] - M[:, 0, 1]) - (M[:, 2, 0] - M[:, 0, 0]) * (M[:, 1, 1] - M[:, 0, 1]))
-        for i in range(n): m = lab == i; q = M[m].reshape(-1, 2); lo, hi = q.min(0), q.max(0); k = math.sqrt(max(a3[m].sum(), 1e-9) / max(a2[m].sum(), 1e-9)); k = min(max(k, 0.2), 8) if (p.size == (1, 1) or n > 1) and p.sel is None else 1.0; L.append((lo, hi, k)); rects.append(((hi - lo) * k * p.dens))
+        for i in range(n): m = lab == i; q = M[m].reshape(-1, 2); lo, hi = q.min(0), q.max(0); k = math.sqrt(max(a3[m].sum(), 1e-9) / max(a2[m].sum(), 1e-9)); k = min(max(k, 0.2), 8) if (p.size == (1, 1) or n > 1) and p.sel is None else 1.0; L.append((lo, hi, k)); rects.append(((hi - lo) * k * p.dens)); fix.append(p.cls == 2)
         info.append((T, U, n, lab, L))
     lo, hi = 50.0, 6000.0
     for _ in range(16):
-        mid = (lo + hi) / 2; r = pack([(max(2, a * mid), max(2, b * mid)) for a, b in rects], size, pad)
+        mid = (lo + hi) / 2; r = pack([(max(2, a * mid), max(2, b * mid)) for a, b in rects], size, pad, fix)
         if r: lo, best = mid, r
         else: hi = mid
     d = lo; log('density %.0f px/m, %d rects' % (d, len(rects))); H = size
@@ -132,8 +144,18 @@ def assemble(parts, size=2048, final=1024, lods=(1.0, 0.45), pad=5, log=print, a
         if p.zkey is not None: o_ = np.argsort(p.zkey(p.V)[T].mean(1), kind='stable'); T, U, lab = T[o_], U[o_], lab[o_]  # 参数重叠时外层盖住里层
         X = atlas(U, lab); x0, y0 = np.floor(X.reshape(-1, 2).min(0)).astype(int) - 1; x1, y1 = np.ceil(X.reshape(-1, 2).max(0)).astype(int) + 1; x0, y0 = max(x0, 0), max(y0, 0); x1, y1 = min(x1, H), min(y1, H); w, h = x1 - x0, y1 - y0; off = np.array([x0, y0]); tid, bx, by = raster(X - off, w, h); ok = tid >= 0; t = tid[ok]; b = np.stack([bx[ok], by[ok], 1 - bx[ok] - by[ok]], 1)[:, :, None]
         ip = lambda a: (a * b).sum(1); N = p.normals(); uv = ip(U[t]); P = ip(p.V[T[t]]); Nn = ip(N[T[t]]); Nn /= np.linalg.norm(Nn, axis=1)[:, None] + 1e-9; ao = ip(p.ao[T[t]][..., None])[:, 0]
-        g = G(p, uv[:, 0], uv[:, 1], P, Nn, ao, {k: ip(np.asarray(v, float)[T[t]][..., None] if np.ndim(v) == 1 else np.asarray(v, float)[T[t]]) for k, v in p.attrs.items()}); g.A = {k: (v[:, 0] if v.shape[1] == 1 else v) for k, v in g.A.items()}; g.dens = d * p.dens
+        # 先出低模：画花纹时用低模上的真实位置，直线和圆才不会歪
+        for li, ls in enumerate(lods):
+            q = build_low(p, max(12, int(p.tris * ls)), (n, info[parts.index(p)][3], info[parts.index(p)][0], info[parts.index(p)][1])); q.X = atlas(q.U, q.isl); q.p = p; lows[li].append(q); q.Tg = tangents(q, H)
+        q = lows[0][-1]; ls_ = np.nonzero(q.lsel)[0] if q.lsel is not None else np.argsort(p.zkey(q.V)[q.T].mean(1), kind='stable') if p.zkey is not None else np.arange(len(q.T)); tid2, b2x, b2y = raster(q.X[ls_] - off, w, h); o2 = tid2 >= 0; m2 = ok & ~o2
+        if m2.any() and o2.any(): ix = distance_transform_edt(~o2, return_distances=False, return_indices=True); tid2 = tid2[ix[0], ix[1]]; b2x = b2x[ix[0], ix[1]]; b2y = b2y[ix[0], ix[1]]
+        t2 = ls_[tid2[ok]]; bb = np.stack([b2x[ok], b2y[ok], 1 - b2x[ok] - b2y[ok]], 1)[:, :, None]; Pp = (q.V[q.T[t2]] * bb).sum(1) if p.sel is None and p.cls != 2 else P
+        g = G(p, uv[:, 0], uv[:, 1], Pp, Nn, ao, {k: ip(np.asarray(v, float)[T[t]][..., None] if np.ndim(v) == 1 else np.asarray(v, float)[T[t]]) for k, v in p.attrs.items()}); g.A = {k: (v[:, 0] if v.shape[1] == 1 else v) for k, v in g.A.items()}; g.dens = d * p.dens
+        if 'bd' in g.A and p.lo is None and p.sel is None:
+            e_ = edge_at(q.V, q.T, Pp)
+            if e_ is not None: g.A['bd'], g.A['ba'] = e_
         if p.paint: p.paint(g)
+        gd = np.clip(g.metal * 1.6 - 0.6, 0, 1) * np.clip((g.col[:, 0] / np.maximum(g.col[:, 2], 1e-3) - 1.3) * 2, 0, 1); g.col = g.col * (1 - gd[:, None] * np.array([0.0, 0.085, 0.10]))  # 金色往暖处偏一点，免得在冷光里发绿
         # 凹凸 -> 法线
         hm = np.zeros((h, w), np.float32); hm[ok] = g.h; PP = np.zeros((h, w, 3), np.float32); PP[ok] = P; NN = np.zeros((h, w, 3), np.float32); NN[ok] = Nn
         idx = distance_transform_edt(~ok, return_distances=False, return_indices=True) if not ok.all() else None
@@ -146,13 +168,9 @@ def assemble(parts, size=2048, final=1024, lods=(1.0, 0.45), pad=5, log=print, a
         # 棱线提亮、凹处压暗（按法线散度）
         NN[ok] = n2; pm = 1.0 / (d * p.dens); cv = ((grad(NN, 1)[ok] * Px).sum(1) / np.maximum((Px ** 2).sum(1), 1e-12) + (grad(NN, 0)[ok] * Py).sum(1) / np.maximum((Py ** 2).sum(1), 1e-12)) * pm; cm = np.zeros((h, w), np.float32); cm[ok] = np.clip(cv, -1, 1); wt = gaussian_filter(ok.astype(np.float32), 1.2) + 1e-6; c1 = (gaussian_filter(cm, 1.2) / wt)[ok]; wt2 = gaussian_filter(ok.astype(np.float32), 4) + 1e-6; c2 = (gaussian_filter(cm, 4) / wt2)[ok]; e = np.clip(c1 * 3.2 + c2 * 4.5, -1, 1); up = np.maximum(e, 0) * g.cav; dn = np.maximum(-e, 0) * g.cav; wr = g.wear
         col = g.col * (1 - dn[:, None] * (0.42 + 0.25 * wr) * np.array([0.9, 1.0, 1.02])) ; col = col + (np.minimum(col * 1.55 + 0.05, 1.0) - col) * (up * (0.34 + 0.5 * wr))[:, None]; g.rough = g.rough - up * 0.10 * wr + dn * 0.18
-        a = np.clip(ao, 0, 1) ** 0.85; k = (1 - g.aok * 0.78 * (1 - a)); tint = np.array([1.0, 0.90, 0.88]) if p.cls == 1 else np.array([1.0, 0.985, 1.02]); sat = 1 + 0.30 * (1 - a) * g.aok; mx = col.max(1, keepdims=True) + 1e-6; col = mx * (col / mx) ** sat[:, None]; col = col * (k[:, None] ** (1 / tint)); 
+        a = np.clip(ao, 0, 1) ** 0.72; k = (1 - g.aok * 0.70 * (1 - a)); tint = np.array([1.0, 0.90, 0.88]) if p.cls == 1 else np.array([0.90, 0.97, 1.09]) if p.cls == 0 else np.array([0.98, 0.985, 1.03]); sat = 1 + 0.30 * (1 - a) * g.aok; mx = col.max(1, keepdims=True) + 1e-6; col = mx * (col / mx) ** sat[:, None]; col = col * (k[:, None] ** (1 / tint)); 
         A['col'][y0:y1, x0:x1][ok] = np.clip(col, 0.004, 1); A['rough'][y0:y1, x0:x1][ok] = np.clip(g.rough, 0.05, 1); A['metal'][y0:y1, x0:x1][ok] = np.clip(g.metal, 0, 1); A['emit'][y0:y1, x0:x1][ok] = np.clip(g.emit, 0, 1); A['ok'][y0:y1, x0:x1] |= ok
-        for li, ls in enumerate(lods):
-            q = build_low(p, max(12, int(p.tris * ls)), (n, info[parts.index(p)][3], info[parts.index(p)][0], info[parts.index(p)][1])); q.X = atlas(q.U, q.isl); q.p = p; lows[li].append(q); q.Tg = tangents(q, H)
-        q = lows[0][-1]; ls_ = np.nonzero(q.lsel)[0] if q.lsel is not None else np.argsort(p.zkey(q.V)[q.T].mean(1), kind='stable') if p.zkey is not None else np.arange(len(q.T)); tid2, b2x, b2y = raster(q.X[ls_] - off, w, h); o2 = tid2 >= 0; m2 = ok & ~o2
-        if m2.any() and o2.any(): ix = distance_transform_edt(~o2, return_distances=False, return_indices=True); tid2 = tid2[ix[0], ix[1]]; b2x = b2x[ix[0], ix[1]]; b2y = b2y[ix[0], ix[1]]
-        t2 = ls_[tid2[ok]]; bb = np.stack([b2x[ok], b2y[ok], 1 - b2x[ok] - b2y[ok]], 1)[:, :, None]; Nl = (q.N[t2] * bb).sum(1); Nl /= np.linalg.norm(Nl, axis=1)[:, None] + 1e-9; Tl = (q.Tg[t2][..., :3] * bb).sum(1); Tl /= np.linalg.norm(Tl, axis=1)[:, None] + 1e-9; sg = q.Tg[t2][:, 0, 3:]; Bl = np.cross(Nl, Tl) * sg; Bl /= np.linalg.norm(Bl, axis=1)[:, None] + 1e-9; Mx = np.stack([Tl, Bl, Nl], 2)
+        Nl = (q.N[t2] * bb).sum(1); Nl /= np.linalg.norm(Nl, axis=1)[:, None] + 1e-9; Tl = (q.Tg[t2][..., :3] * bb).sum(1); Tl /= np.linalg.norm(Tl, axis=1)[:, None] + 1e-9; sg = q.Tg[t2][:, 0, 3:]; Bl = np.cross(Nl, Tl) * sg; Bl /= np.linalg.norm(Bl, axis=1)[:, None] + 1e-9; Mx = np.stack([Tl, Bl, Nl], 2)
         dt = np.linalg.det(Mx); bad = np.abs(dt) < 1e-3; Mx[bad] = np.eye(3); nt = np.linalg.solve(Mx, n2[..., None])[..., 0]; nt[bad] = (0, 0, 1); nt[:, 2] = np.maximum(nt[:, 2], 0.12); nt /= np.linalg.norm(nt, axis=1)[:, None]
         A['nx'][y0:y1, x0:x1][ok] = nt[:, 0]; A['ny'][y0:y1, x0:x1][ok] = nt[:, 1]; ri += n
     log('paint %.0fs' % (time.time() - t0)); return finish(A, lows, size, final), lows, A
