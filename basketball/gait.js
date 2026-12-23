@@ -63,13 +63,13 @@ function gaitRoot(p,now){
   else if(dt>0){ const w=(p.y||0)>0||p.state==='dunk'||p.state==='layup'||p.state==='oop'?20:p.state!=='idle'?16:p===game.user?13:10.5, e=Math.exp(-w*dt), one=(k,v)=>{ const V=p[v], E=R[k]-(p['r'+k]-V*dt), r=R[v]-V, j=r+w*E; let E1=e*(E+j*dt), r1=e*(r-j*w*dt); const lim=.24; if(Math.abs(E1)>lim) E1=Math.sign(E1)*lim; const v1=V+r1; R['a'+k]=clamp((v1-R[v])/dt,-30,30); R[v]=v1; R[k]=p['r'+k]+E1; }; one('x','vx'); one('z','vz'); }
   p.rx=R.x; p.rz=R.z;
 }
-function gaitFlip(p,L){ const R=p.gr; if(R){ R.x=-R.x; R.z=L-R.z; for(const k of ['vx','vz','ax','az']) R[k]=-R[k]; } const G=p.mo&&p.mo.ga; if(G) for(const f of G.f){ for(const k of ['x','lx','tx']) f[k]=-f[k]; for(const k of ['z','lz','tz']) f[k]=L-f[k]; f.yaw+=Math.PI; f.lyaw+=Math.PI; } }
+function gaitFlip(p,L){ const R=p.gr; p.pax=-(p.pax||0); p.paz=-(p.paz||0); if(R){ R.x=-R.x; R.z=L-R.z; for(const k of ['vx','vz','ax','az']) R[k]=-R[k]; } const G=p.mo&&p.mo.ga; if(G) for(const f of G.f){ for(const k of ['x','lx','tx']) f[k]=-f[k]; for(const k of ['z','lz','tz']) f[k]=L-f[k]; f.yaw+=Math.PI; f.lyaw+=Math.PI; } }
 
 // ---------- the clock and the feet ----------
 function gaitOff(m){ if(m.ga) m.ga.on=false; }
 function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R without
   const h=p.h, HLm=p.rig.B.rest[14].y*h, R=p.gr, px=p.rx??p.x, pz=p.rz??p.z, yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw), vx=R?R.vx:p.vx, vz=R?R.vz:p.vz, sp=Math.hypot(vx,vz), W=motWant(p), ws=Math.hypot(W.x,W.z);
-  const G=m.ga||(m.ga={on:false,mv:false,ph:0,T:1,D:.65,v:0,A:0,psi:0,k:'F',m:'N',w:{F:1,B:0,SL:0,SR:0},f:[0,1].map(()=>({st:true,x:0,z:0,yaw:0,lx:0,lz:0,lyaw:0,tx:0,tz:0,w:0,up:0})),t:0,land:0});
+  const G=m.ga||(m.ga={on:false,mv:false,ph:0,T:1,D:.65,v:0,A:0,psi:0,k:'F',m:'N',w:{F:1,B:0,SL:0,SR:0},f:[0,1].map(()=>({st:true,x:0,z:0,yaw:0,lx:0,lz:0,lyaw:0,tx:0,tz:0,w:0,up:0})),t:0,land:0,dl:0,hu:0,sT:0});
   G.m=g==='D'?'D':g==='G'?'G':'N'; const put=G.on&&Math.hypot(px-G.px,pz-G.pz)>.6; G.px=px; G.pz=pz;
   const run=smooth((G.v-1.7)/1.3), wide=G.k==='S'?(G.m==='G'?.150:.118):lerp(.050,.018,run), stand=lerp(clamp(m.sG.w,.095,.19),wide,G.A), stag=G.m==='D'?.05:G.m==='G'?.035:.02;
   const zm=lerp(.115,gaitTab(GAIT_Z[G.k],G.v),G.A);
@@ -87,25 +87,29 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
     if(G.k==='S') G.sd=th>0?1:-1; const nom=G.k==='F'?0:G.k==='B'?Math.PI:G.sd*Math.PI/2; motFollow(G,'psi',clamp(angDiff(nom,th),-1.15,1.15),hl>.5?13:7,dt); G.th=th; } else motFollow(G,'psi',0,7,dt);
   { let n=0; const to=G.k==='S'?(G.sd>0?'SL':'SR'):G.k; for(const k in G.w){ G.w[k]=clamp(G.w[k]+(k===to?1:-1)*dt/.24,0,1); n+=G.w[k]; } for(const k in G.w) G.w[k]/=n||1; }
   const jam=p.jam>game.time&&!(p.fall>0);   // he has run into somebody: the foot that is in the air comes down now, and he catches himself with quick short steps
-  const tT=smooth(1), T0=gaitTab(GAIT_T[G.k],G.v)*Math.sqrt(h/1.98), D0=gaitTab(GAIT_D[G.k],G.v); G.T+=(T0*(jam?.92:1)-G.T)*(1-Math.exp(-dt*14)); G.D+=(D0-G.D)*(1-Math.exp(-dt*14)); const T=G.T, D=G.D, lift=i=>.5*i+D+.002;
+  const tT=smooth(1), off=smooth((ws-sp-.8)/1.2)*(1-smooth((sp-2.2)/1.6)), T0=gaitTab(GAIT_T[G.k],Math.max(G.v,off*Math.min(2.2,ws/HLm*.8)))*Math.sqrt(h/1.98), D0=lerp(gaitTab(GAIT_D[G.k],G.v),Math.min(.55,gaitTab(GAIT_D[G.k],G.v)),off); G.T+=(T0*(jam?.92:1)-G.T)*(1-Math.exp(-dt*14)); G.D+=(D0-G.D)*(1-Math.exp(-dt*14)); const T=G.T, D=G.D, lift=i=>.5*i+D+.002;
   const err=i=>{ const o=home(i,_gv,yaw,0), f=G.f[i]; return Math.hypot(f.x-px-o.x,f.z-pz-o.z)/h; }, tw=i=>Math.abs(angDiff(yaw,G.f[i].yaw)-(i?-.1:.1));
   G.hold=Math.max(0,(G.hold||0)-dt);
   if(!G.mv){ G.t+=dt;
     if((ws>.3||sp>.45)&&!(G.hold>0)&&!(p.fall>0)){ let i=0; if(G.k==='S') i=G.sd>0?0:1; else { const dx=(cur?cur[0]:0), dz=(cur?cur[1]:0), a=G.f[0].x*dx+G.f[0].z*dz, b=G.f[1].x*dx+G.f[1].z*dz; i=a<b?0:1; } G.mv=true; G.fix=false; G.go=lift(i); }   // the foot that is behind goes first; to the side the near one
-    else { const e0=err(0)+tw(0)*.10, e1=err(1)+tw(1)*.10, i=e0>e1?0:1, e=Math.max(e0,e1); if(e>(G.t>.5?.075:.10)&&(G.t>.09||e>.2)){ G.mv=true; G.fix=true; G.go=lift(i); } } }
+    else { const e0=err(0)+tw(0)*.17, e1=err(1)+tw(1)*.17, i=e0>e1?0:1, e=Math.max(e0,e1); if(e>(G.t>.5?.075:.10)&&(G.t>.09||e>.2)){ G.mv=true; G.fix=true; G.go=lift(i); } } }
+  G.sT=Math.max(0,(G.sT||0)-dt); if(G.mv&&G.go===undefined&&!(G.hold>0)&&!(G.sT>0)&&!(p.fall>0)&&ws-sp>1.2&&sp<1&&G.f[0].st&&G.f[1].st){   // he sets off out of a stand: a foot goes at once, whatever the slow clock of the small steps says. With one foot well in front the back leg pushes and the front foot goes; else the one behind
+    const q=f=>(f.x*W.x+f.z*W.z)/ws, d=q(G.f[0])-q(G.f[1]); let i=G.k==='S'?(G.sd>0?0:1):Math.abs(d)>.12*h?(d>0?0:1):(d<0?0:1); G.fix=false; G.go=lift(i); G.sT=.45; G.T=Math.min(G.T,.84); G.D=Math.min(G.D,.55); G.go=.5*i+G.D+.002; }
   const jump=u=>{ const d=((u-G.ph+1.5)%1+1)%1-.5; if(G.A>.02) G.dl=(G.dl||0)+d; else G.dl=0; G.ph=(u%1+1)%1; };   // the clock may skip to the next step; the body runs after it
   if(G.go!==undefined){ jump(G.go); G.go=undefined; }
   if(m.up&&G.mv&&!(motHigh(p)>.02)){ const q=f=>f.x*vx+f.z*vz; jump(q(G.f[0])>q(G.f[1])?.02:.52); }   // he lands on the foot that is ahead
-  { let q=0; if(G.mv&&sp>.4) for(let i=0;i<2;i++){ const f=G.f[i], u=((G.ph-.5*i)%1+1)%1; if(!f.st||u>D) continue; const o=home(i,_gv,yaw,G.psi), r=((px+o.x-f.x)*vx+(pz+o.z-f.z)*vz)/sp; q=Math.max(q,clamp((r-(u-D/2)*T*sp-.05*h)/(.10*h),0,1)); } if(jam&&!G.fix&&(!G.f[0].st||!G.f[1].st)) q=1; if(G.hu===undefined) G.hu=0; motFollow(G,'hu',q,jam?22:26,dt); }   // he gains speed and the body gets ahead of the foot it stands on: the steps come quicker, so that he never has to sink to reach the floor behind him
+  { let q=0; if(G.mv&&sp>.4) for(let i=0;i<2;i++){ const f=G.f[i], u=((G.ph-.5*i)%1+1)%1; if(!f.st||u>D) continue; const o=home(i,_gv,yaw,G.psi), r=((px+o.x-f.x)*vx+(pz+o.z-f.z)*vz)/sp; q=Math.max(q,clamp((r-(u-D/2)*T*sp-.05*h)/(.10*h),0,1)); } if(jam&&!G.fix&&(!G.f[0].st||!G.f[1].st)) q=1; if(G.mv&&sp<1&&ws<1) q=Math.max(q,clamp((Math.max(err(0)+tw(0)*.17,err(1)+tw(1)*.17)-.10)/.10,0,1));   // turning on the spot, or standing badly: he sorts his feet out quickly
+   if(G.hu===undefined) G.hu=0; motFollow(G,'hu',q,jam?22:26,dt); }   // he gains speed and the body gets ahead of the foot it stands on: the steps come quicker, so that he never has to sink to reach the floor behind him
   if(G.mv) G.ph=(G.ph+dt/T*(1+(jam?.7:1.5)*clamp(G.hu,0,1)))%1; motFollow(G,'dl',0,13,dt); if(G.lw===undefined) G.lw=0; motFollow(G,'lw',G.lo||0,11,dt);
   for(let i=0;i<2;i++){ const f=G.f[i], u=((G.ph-.5*i)%1+1)%1; if(f.el&&(u>=D||!G.mv||f.st)) f.el=false; let st=!G.mv||u<D&&!f.el;
     if(f.st&&st&&G.mv){ const o=home(i,_gv,yaw,G.psi), e=Math.hypot(f.x-px-o.x,f.z-pz-o.z); if(m.nd&&m.nd[i]>.010*h&&sp>.8&&vx*(f.x-px)+vz*(f.z-pz)<0&&u>.1&&(G.f[1-i].st||G.f[1-i].w>(sp>2.2?.35:.6))){ f.el=true; f.d0=u; st=false; }   // the hips would have to sink for the foot behind him: it leaves the floor before its time, and has longer for its way
       else if(e>(.5*D*T*sp+.13*h)&&e>.24*h&&(G.f[1-i].st||G.v>2)&&(vx*(f.x-px)+vz*(f.z-pz)<0||sp<.5)){ jump(lift(i)); st=false; } }   // left too far behind: it has to come along now
     if(f.st&&!st){ f.st=false; if(!f.el) f.d0=undefined; f.lx=f.x; f.lz=f.z; f.lyaw=f.yaw; f.w=0; f.nw=true; f.hi=G.fix?.45:1; }
-    if(!f.st){ const d0=f.d0!==undefined&&f.d0<D?f.d0:D; f.md=f.nw?.13:clamp(Math.hypot(f.tx-f.lx,f.tz-f.lz)/5.5,.12,.22);   // a foot can only go so fast
-      const w=st?Math.min(1,f.w+Math.max(dt/f.md,f.w>.88?1:0)):Math.max(f.w,Math.min(f.w+dt/f.md,clamp((u-d0)/(1-d0),0,1))), left=st?(1-w)*.11:(1-w)*(1-d0)*T; f.w=w;
-      let ax=W.x-vx, az=W.z-vz; const l=Math.hypot(ax,az), mx=9*left; if(l>mx&&l>0){ ax*=mx/l; az*=mx/l; } const lx=vx+ax, lz=vz+az, yv=clamp((p.yawV||0)*left*.6,-.6,.6), o=home(i,_gv,yaw+yv,G.psi);   // his speed and heading when it comes down
-      let rx=o.x+lx*T*D*.5, rz=o.z+lz*T*D*.5; const r=Math.hypot(rx,rz), M=.28*h; if(r>M){ rx*=M/r; rz*=M/r; } let X=px+(vx+lx)*.5*left+rx, Z=pz+(vz+lz)*.5*left+rz;
+    if(!f.st){ const d0=f.d0!==undefined&&f.d0<D?f.d0:D; f.md=f.nw?.13:clamp(Math.hypot(f.tx-f.lx,f.tz-f.lz)/5.5,.12,lerp(.16,.22,smooth(sp/3)));   // a foot can only go so fast
+      const w=st?Math.min(1,f.w+Math.max(dt/f.md,f.w>.88?1:0)):Math.max(f.w,Math.min(f.w+dt/f.md,clamp((u-d0)/(1-d0),0,1))), left=st?(1-w)*.11:Math.max((1-w)*f.md,(1-w)*(1-d0)*T/(1+(jam?.7:1.5)*clamp(G.hu,0,1))); f.w=w;
+      let ax=W.x-vx, az=W.z-vz; const l=Math.hypot(ax,az), mx=(sp<2.5&&l>1?6:9)*left; if(l>mx&&l>0){ ax*=mx/l; az*=mx/l; } const lx=vx+ax, lz=vz+az, yv=clamp((p.yawV||0)*left*.6,-.6,.6), o=home(i,_gv,yaw+yv,G.psi);   // his speed and heading when it comes down
+      let rx=o.x+lx*T*D*.5, rz=o.z+lz*T*D*.5; if(sp>.8&&G.k!=='S'){ const b=clamp((sp-ws-.5)/2.5,0,1)*.11*h/sp; rx+=vx*b; rz+=vz*b; }   // he pulls up: the foot comes down in front of him and stops him
+      const r=Math.hypot(rx,rz), M=lerp(.17,.28,smooth(Math.max(sp-.5,0)/3))*h; if(r>M){ rx*=M/r; rz*=M/r; } let X=px+(vx+lx)*.5*left+rx, Z=pz+(vz+lz)*.5*left+rz;
       { const O=G.f[1-i], dx=X-O.x, dz=Z-O.z, l=Math.hypot(dx,dz), m=(.44+.05*sp)*h; if(O.st&&l>m){ X=O.x+dx*m/l; Z=O.z+dz*m/l; } }   // no step so long that he sinks into a split
       const w0=f.nw||f.dy===undefined; if(f.nw){ f.tx=X; f.tz=Z; f.nw=false; } else { const k=(1-Math.exp(-dt*26))*(1-smooth((w-.72)/.16)); f.tx+=(X-f.tx)*k; f.tz+=(Z-f.tz)*k; }
       const e=clamp((w-.05)/.87,0,1), q=   // it is up before it goes forward, and stands still over its place before it comes down
@@ -123,7 +127,7 @@ const FREE=.8;   // how much of the middle of a swing is the captured one
 function gaitFoot(p,m,i,L,F,rt,dy,kd,h){
   const f=gaitFeet(m)[i], A=m.ga&&m.ga.on?m.ga.A:0, k=kd>0?1/kd:0; let X=f.x, Z=f.z;
   if(!f.st&&m.ga&&m.ga.on&&A>.3){ const q=FREE*A*(smooth((f.w-.10)/.38)*smooth((.90-f.w)/.40)); X+=clamp(F.px-X,-.3*h,.3*h)*q; Z+=clamp(F.pz-Z,-.3*h,.3*h)*q; }   // half way he swings it as the captured man did: thigh and shin stay in time
-  F.vx=F.ox!==undefined?clamp((X-F.ox)*k,-14,14):0; F.vz=F.oz!==undefined?clamp((Z-F.oz)*k,-14,14):0; F.ox=X; F.oz=Z; F.lock=f.st; F.lx=X; F.lz=Z; F.ex=F.ez=F.ux=F.uz=0; F.k=1; F.up=0; F.ah=0; F.cool=false;
+  F.vx=F.ox!==undefined?clamp((X-F.ox)*k,-14,14):0; F.vz=F.oz!==undefined?clamp((Z-F.oz)*k,-14,14):0; F.ox=X; F.oz=Z; F.lock=f.st; F.yaw=f.yaw; F.lx=X; F.lz=Z; F.ex=F.ez=F.ux=F.uz=0; F.k=1; F.up=0; F.ah=0; F.cool=false;
   F.cl=0; if(f.st) return rt; const w=f.w; F.cl=f.hi>0&&f.hi<.1?0:CLEAR*h*smooth(Math.hypot(f.tx-f.lx,f.tz-f.lz)/(.45*h))*smooth(w/.26)*smooth((1-w)/.24); const e=f.up?smooth(w/.85):smooth(w/.22)*(f.hi>0&&f.hi<.1?1-smooth((w-.25)/.75):smooth((1-w)/.30)); return rt+Math.max(.26*h*(1-Math.exp(-Math.max(0,L.to.y+dy-rt)/(.26*h)))*e,(f.hi>0&&f.hi<.1?f.hi:A<.6?.030:.022)*h*Math.sin(Math.PI*w)**2,(m.ga&&m.ga.on?.016*clamp(m.ga.v/3.5,.3,1):.016)*h*smooth(Math.min(1,w/.13,(1-w)/.13)),F.cl,(f.h0||0)*(1-w)*(1-w)*(1+2*w));   // the longer the step, the clearer the foot comes off the floor: nobody skates
 }
 // ---------- a hard stop or a cut: he sits down into it over the braking leg and comes up again ----------
