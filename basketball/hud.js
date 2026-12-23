@@ -130,7 +130,7 @@ function drawContestPill(){
 // A slim glass tube beside the shooter. The green part is as wide as the defence leaves it right now; what the defender has taken from it glows in the colour of the contest.
 function drawMeter(u){
   const m=u.meter, mp=m&&project3(u.x,u.y+u.h*0.95,u.z); if(!mp) return; const g=ctx, bh=Math.max(108,H*.27), bw=15, good=m.res==='perfect', pop=good?1+.12*Math.max(0,1-m.t/.25):1; if(!m.side){ const o=nearestOpp(u).p, op=o&&project3(o.x,o.h*.6,o.z); m.side=op&&op.x>mp.x?-1:1; }   // on the side where the defender is not
-  const gap=Math.max(40,.5*mp.s), x=m.side>0?mp.x+gap:mp.x-gap-bw, y=mp.y-bh/2, scale=1.32, w=(m.win||.05)/m.span, z0=(1-w)/scale, z1=(1+w)/scale, Y=v=>y+bh*(1-clamp(v,0,1)), mid=(Y(z0)+Y(z1))/2, gh=Math.max(5,Y(z0)-Y(z1)), f=clamp(m.fill/scale,0,1), top=y+bh*(1-f);
+  const gap=Math.max(40,.5*mp.s), x=m.side>0?mp.x+gap:mp.x-gap-bw, y=Math.max(SAFE.t+HUD_H+HUD_TAB+18,mp.y-bh/2), scale=1.32, w=(m.win||.05)/m.span, z0=(1-w)/scale, z1=(1+w)/scale, Y=v=>y+bh*(1-clamp(v,0,1)), mid=(Y(z0)+Y(z1))/2, gh=Math.max(5,Y(z0)-Y(z1)), f=clamp(m.fill/scale,0,1), top=y+bh*(1-f);
   g.save(); if(pop>1){ g.translate(x+bw/2,y+bh/2); g.scale(pop,pop); g.translate(-x-bw/2,-y-bh/2); }
   g.fillStyle=`rgba(${HUD.ink},.80)`; rr(x-4,y-4,bw+8,bh+8,(bw+8)/2); g.fill(); g.lineWidth=1; g.strokeStyle='rgba(255,255,255,.30)'; g.stroke(); g.save(); rr(x,y,bw,bh,bw/2); g.clip(); g.fillStyle='rgba(255,255,255,.09)'; g.fillRect(x,y,bw,bh);
   const wide=greenFor(u,0)/m.span/scale, col=CONTEST[m.level||0].color; if(!u.ftShot&&m.level>0&&!m.res){ g.globalAlpha=.38; g.fillStyle=col; g.fillRect(x,Y(1/scale+wide),bw,Math.max(0,Y(z1)-Y(1/scale+wide))); g.fillRect(x,Y(z0),bw,Math.max(0,Y(1/scale-wide)-Y(z0))); g.globalAlpha=1; }
