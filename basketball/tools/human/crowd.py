@@ -10,7 +10,7 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from PIL import Image
-from scipy.ndimage import gaussian_filter, binary_dilation
+from scipy.ndimage import gaussian_filter, binary_dilation, distance_transform_edt
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as Rot
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -130,7 +130,7 @@ WHO = [
 # those who jump to their feet are dressed a second time, standing: cloth that was laid over a lap cannot be pulled straight again
 UP = [0, 1, 2, 3, *range(8, 20)]; WHO += [dict(WHO[i], pose='stand_clap', of=i) for i in UP]
 #            head  limbs  top  bottom shoes hair eyes cap
-LOD = [dict(head=760, limb=560, top=900, low=620, shoes=140, hair=380, eyes=28, cap=170), dict(head=190, limb=100, top=250, low=190, shoes=44, hair=110, eyes=0, cap=60), dict(head=44, limb=30, top=74, low=60, shoes=16, hair=40, eyes=0, cap=18)]
+LOD = [dict(head=760, limb=560, top=900, low=620, shoes=140, hair=380, eyes=28, cap=170), dict(head=44, limb=30, top=74, low=60, shoes=16, hair=40, eyes=0, cap=18)]          # the fine version and the far one
 NEAR = 1.7          # people close to the court get this much more
 
 def cref():
@@ -179,24 +179,41 @@ def hull(P, h, root, name):
     c = P.J['head'] if 'head' in P.J else v.mean(0); q = v-c; uv = np.stack([np.arctan2(q[:, 0], q[:, 2])/(2*np.pi)*3 % 1, np.clip((q[:, 1]+.35)/.55, 0, 1)], 1); k, w = cKDTree(P.bv).query(v, k=1)[1], None; w = np.zeros((len(v), 66)); w[:, DI['head']] = 1
     low = v[:, 1] < P.J['neck01'][1]+.03; w[low] = P.bw[k[low]]; w = smooth_weights(w, f, 12); return Part('hair', v, n, uv, w, f)
 
-def reduce(v, t, uvw, n):
-    """quadric edge collapse that keeps the texture; uvw (m,3,2) per corner -> split vertices, triangles, uv"""
-    import pymeshlab as ml, tempfile
-    k, inv = np.unique(np.round(v, 5), axis=0, return_inverse=True); inv = inv.ravel(); t2 = inv[t]; ok = (t2[:, 0] != t2[:, 1]) & (t2[:, 1] != t2[:, 2]) & (t2[:, 0] != t2[:, 2]); t2, uvw = t2[ok], uvw[ok]
-    with tempfile.TemporaryDirectory() as d:      # the filter wants a mesh with a texture, which only a file can give it
-        Image.new('RGB', (8, 8)).save(d+'/t.png'); open(d+'/m.mtl', 'w').write('newmtl a\nmap_Kd t.png\n'); i = np.arange(len(t2)*3).reshape(-1, 3)+1
-        with open(d+'/a.obj', 'w') as o: o.write('mtllib m.mtl\n'); np.savetxt(o, k, 'v %.6f %.6f %.6f'); np.savetxt(o, uvw.reshape(-1, 2), 'vt %.6f %.6f'); o.write('usemtl a\n'); np.savetxt(o, np.stack([t2[:, 0]+1, i[:, 0], t2[:, 1]+1, i[:, 1], t2[:, 2]+1, i[:, 2]], 1), 'f %d/%d %d/%d %d/%d')
-        ms = ml.MeshSet(verbose=False); ms.load_new_mesh(d+'/a.obj')
-        if len(t2) > n: ms.meshing_decimation_quadric_edge_collapse_with_texture(targetfacenum=int(n), qualitythr=.35, extratcoordw=.6, preserveboundary=True, boundaryweight=.6, optimalplacement=True, preservenormal=True)
-        m = ms.current_mesh(); V, F, W = m.vertex_matrix(), m.face_matrix(), m.wedge_tex_coord_matrix().reshape(-1, 3, 2)
-    key = np.concatenate([F.reshape(-1, 1).astype(np.float64), np.round(W.reshape(-1, 2), 4)], 1); _, ix, iv = np.unique(key, axis=0, return_index=True, return_inverse=True)
-    return V[F.ravel()[ix]], iv.reshape(-1, 3), W.reshape(-1, 2)[ix]
-
 def plain(v, t, n):
     """quadric edge collapse of the bare shape"""
     import pymeshlab as ml
     k, inv = np.unique(np.round(v, 4), axis=0, return_inverse=True); inv = inv.ravel(); t = inv[t]; t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]; ms = ml.MeshSet(verbose=False); ms.add_mesh(ml.Mesh(vertex_matrix=k, face_matrix=t))
     ms.meshing_decimation_quadric_edge_collapse(targetfacenum=int(n), qualitythr=.3, preserveboundary=False, optimalplacement=True, preservenormal=True, autoclean=True); m = ms.current_mesh(); return m.vertex_matrix(), m.face_matrix()
+
+def nearest(p, n, tri, m, ok=None):
+    """for points p with the directions n the best place on the triangles tri (k,3,3; m: their normals): which one, and its three weights"""
+    J = np.zeros(len(p), int); B = np.zeros((len(p), 3)); l = len(tri)
+    for s in range(0, len(p), 200):
+        q = p[s:s+200]; k = len(q); x, w = closest(np.repeat(q, l, 0), *[np.tile(tri[:, c], (k, 1)) for c in range(3)]); d = np.linalg.norm(x-np.repeat(q, l, 0), axis=1).reshape(k, l)+.02*(1-n[s:s+200]@m.T)
+        if ok is not None: d = np.where(ok[s:s+200], d, np.inf)
+        j = d.argmin(1); J[s:s+200] = j; B[s:s+200] = w.reshape(k, l, 3)[np.arange(k), j]
+    return J, B
+KEEP = {0: .36, 1: .33, 2: .44, 3: .34, 4: .35}          # how much of shoes, shirts, trousers, hair and skin is left in the middle distance
+def lighter(L, q, h):
+    """the version for the middle distance, made from the fine one. Shirt, trousers, each hand are reduced on their own, on somebody who holds his arms out and his legs apart, so that nothing touches anything;
+    normals and limbs come from the nearest place of the fine version, and so does the picture, every triangle from one island of it"""
+    V, N, X, I2, X2, FL, T = L; e = np.arange(len(V)); W = np.zeros((len(V), 22)); np.add.at(W, (e, I2[:, 0]), X2); np.add.at(W, (e, I2[:, 1]), 1-X2); q = np.array(q); q[6:14] = q[3]
+    for s, j in ((1, slice(14, 18)), (-1, slice(18, 22))): q[j] = (Rot.from_rotvec(np.array([0, .7, .7])*.32*s)*Rot.from_quat(q[j])).as_quat()
+    D = np.einsum('jab,jcb->jac', Rot.from_quat(q).as_matrix(), Rot.from_quat(BIND[0]).as_matrix()); joints = fk(q[None], h[None])[0]*REST_HL; t = joints-np.einsum('jab,jb->ja', D, fk(BIND[0][None], BIND[1][None])[0]*REST_HL); A = np.einsum('vj,jab->vab', W, D); P = np.einsum('vab,vb->va', A, V)+W@t; M = np.einsum('vab,vb->va', A, N)
+    link = lambda t, n: connected_components(coo_matrix((np.ones(len(t)*2), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), shape=(n, n)), directed=False)[1]; isl = link(T, len(V)); k = np.unique(np.c_[np.round(P, 4), FL], axis=0, return_inverse=True)[1].ravel(); piece = link(k[T], k.max()+1)[k[T[:, 0]]]; out = []; o = 0
+    for c in np.unique(piece):
+        tt = T[piece == c]; f = FL[tt[0, 0]]; u, i = np.unique(tt, return_inverse=True); i = i.reshape(-1, 3)
+        if f == 0 and np.linalg.norm(P[u].mean(0)-joints[5]) < .2: continue          # eyes are too small to be seen
+        v2, t2 = plain(P[u], i, max(12, len(tt)*KEEP[f])); n2 = cloth.vnormals(v2, t2); tri = P[tt]; m = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0]); m /= np.maximum(np.linalg.norm(m, axis=1), 1e-12)[:, None]
+        if not len(t2): continue
+        J, B = nearest(v2, n2, tri, m); w = (W[tt[J]]*B[:, :, None]).sum(1); nn = (M[tt[J]]*B[:, :, None]).sum(1); a = n2[t2].mean(1); mine = isl[tt[:, 0]]
+        near = np.c_[mine[J][t2], mine[nearest(v2[t2].mean(1), a/np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None], tri, m)[0]]]; far = np.full(near.shape, np.inf)          # the island that reaches furthest under the triangle: one of those under its corners and its middle
+        for z in range(4): at = t2.ravel(); J, B = nearest(v2[at], n2[at], tri, m, mine[None] == np.repeat(near[:, z], 3)[:, None]); far[:, z] = np.linalg.norm((tri[J]*B[:, :, None]).sum(1)-v2[at], axis=1).reshape(-1, 3).sum(1)
+        own = near[np.arange(len(near)), far.argmin(1)]
+        pair, i = np.unique(np.c_[t2.ravel(), np.repeat(own, 3)], axis=0, return_inverse=True); at = pair[:, 0]; J, B = nearest(v2[at], n2[at], tri, m, mine[None] == pair[:, 1:]); uv = (X[tt[J]]*B[:, :, None]).sum(1)
+        out.append((v2[at], nn[at], uv, w[at], np.full(len(at), f), i.reshape(-1, 3)+o)); o += len(at)
+    v, n, uv, w, fl, tt = (np.concatenate(a) for a in zip(*out)); i2 = np.argsort(-w, axis=1)[:, :2]; x2 = np.take_along_axis(w, i2, 1); x2 /= x2.sum(1)[:, None]; x2[:, 0] = np.round(x2[:, 0]*255)/255; x2[:, 1] = 1-x2[:, 0]
+    A = lambda: (D[i2]*x2[:, :, None, None]).sum(1); x2[np.linalg.det(A()) < .55] = [1, 0]; R = A(); n0 = np.einsum('nba,nb->na', R, n); return [np.einsum('nab,nb->na', np.linalg.inv(R), v-(t[i2]*x2[:, :, None]).sum(1)), n0/np.maximum(np.linalg.norm(n0, axis=1), 1e-9)[:, None], uv, i2, x2[:, 0], fl, tt]
 
 def brows(P, root, im, col, k):
     """eyebrows and lashes painted into the skin picture"""
@@ -228,6 +245,10 @@ def cap_of(P, f, turn):
     pv = np.stack([x*sg, y, z*sg], -1).reshape(-1, 3); pt = cloth.tri(q); n = cloth.vnormals(pv, pt); pt = pt if n[:, 1].mean() > 0 else pt[:, ::-1]; low = pv-[0, .004, 0]; V = np.concatenate([v, pv, low]); T = np.concatenate([t, pt+len(v), pt[:, ::-1]+len(v)+len(pv)]); w = np.zeros((len(V), 66)); w[:, DI['head']] = 1
     p = Part('cap', V, cloth.vnormals(V, T), np.zeros((len(V), 2)), w, T); lab = np.zeros(len(V)); lab[len(v):] = 1; p.tag['peak'] = lab; p.tag['v0'] = V; p.tag['front'] = zf*sg; return p
 
+def islands(b, u, anchor):
+    """the patches of the corners `u` without a connection to an anchor: bare skin that belongs to no arm, leg or head is a mistake in a fold"""
+    _, k = np.unique(np.round(b.v, 5), axis=0, return_inverse=True); k = k.ravel(); t = k[b.t]; U = np.zeros(k.max()+1, bool); U[k] = u; e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]); e = e[U[e].all(1)]
+    c = connected_components(coo_matrix((np.ones(len(e)), e.T), shape=(len(U),)*2), directed=False)[1]; good = np.zeros(len(U), bool); good[c[k[anchor & u]]] = True; return u & ~good[c[k]]
 def person(root, i, C):
     w = WHO[i]; g = w['sex']; m = load(root); T = m.macro(gender=g, age=w['age'], muscle=w['muscle'], weight=w['weight'], height=w['height'], proportions=.7 if w['near'] else .6, race=w['race']); r = np.random.default_rng(100+w.get('of', i))
     for n in ('head/head-oval', 'head/head-round', 'head/head-square', 'nose/nose-hump-incr', 'nose/nose-width2-incr', 'chin/chin-width-incr', 'chin/chin-prominent-incr', 'mouth/mouth-scale-horiz-incr'):
@@ -238,7 +259,7 @@ def person(root, i, C):
     for j in range(1, 22): pos[j] = pos[CPAR[j]]+R[CPAR[j]].apply(J[j]-J[CPAR[j]])
     Q, O = pose66(P, q0, pos); cp = fk(q0[None], h0[None])[0]*REST_HL
     def sit(v, n, ww): a, b = skin66(P, v, ww, Q, O, n); return a+ww@WC@(cp-pos), b
-    bw = P.bw; zone = lambda *a: bw[:, [k for k, n in enumerate(DEF) if n.startswith(a)]].sum(1); sb = sit(P.bv, cloth.vnormals(P.bv, P.bt), bw)[0]; arms = zone('lowerarm', 'wrist', 'finger', 'upperarm') > .5; hands = zone('wrist', 'finger') > .4
+    bw = P.bw; zone_of = lambda w, *a: w[:, [k for k, n in enumerate(DEF) if n.startswith(a)]].sum(1); zone = lambda *a: zone_of(bw, *a); sb = sit(P.bv, cloth.vnormals(P.bv, P.bt), bw)[0]; arms = zone('lowerarm', 'wrist', 'finger', 'upperarm') > .5; hands = zone('wrist', 'finger') > .4
     low = sb[(np.abs(sb[:, 0]) < .22) & (np.abs(sb[:, 2]) < .20) & (sb[:, 1] > .28)]; seat = min(.405, low[:, 1].min()-.012) if len(low) else .405; chair = [wardrobe.Box([-.25, .28, -.26], [.25, seat, .22]), wardrobe.Box([-.26, .40, -.36], [.26, .88, -.30], -.12)] if seated else []; parts, G = {}, []; body = P.body(); sh = P.wear(P.shoes); eyes = P.wear('eyes/low-poly')
     if w['upper'][0] != 'suit':
         kind, o = w['lower']; cut = dict(jeans=dict() if g == 'male' else dict(end=1.89, hemr=.056, ease=(.006, .012, .010)), chino=dict(hemr=.072), track=dict(ease=(.006, .018, .022), hemr=.066), tight=dict(ease=(.004, .004, .004), hemr=.030), shorts=dict(end=.93, ease=(.006, .024, .036), hemr=.120))[kind]; v, t = wardrobe.bottom(f, **dict(cut, **o.get('cut', {}))); ww = smooth_weights(P.skin_transfer(v, k=8, allow=~arms), t, 6)
@@ -250,11 +271,15 @@ def person(root, i, C):
     # ---- skin, hair, cap: the way they sit
     im = head_skin(P, root, w); hh = None; P.im = im
     def posed(p): p.v0 = p.v; p.v, p.n = sit(p.v, p.n, p.w); return p
-    hd = body.v[:, 1] > P.J['neck01'][1]-.10; hd &= np.abs(body.v[:, 0]) < .14; dl = Part('del', body.v, body.n, body.uv, body.w, body.t, **body.tag); gone = np.zeros(len(P.v), bool); gone[sh.tag['delete']] = True
+    gone = np.zeros(len(P.v), bool); gone[sh.tag['delete']] = True
     if not G: gone[s.tag['delete']] = True
-    keep = ~gone[body.tag['src']][body.t].any(1); body = posed(body.sub(keep)); hd = body.v0 if False else None
-    cloths = [(x.v, x.t) for x in G] if G else [(posed(s).v, s.t)]; cv = np.concatenate([c[0] for c in cloths]); ct = np.concatenate([c[1]+o for c, o in zip(cloths, np.cumsum([0]+[len(c[0]) for c in cloths])[:-1])]); cov, deep = covered(body, (cv, ct)); full = Part('body', body.v, body.n, body.uv, body.w, body.t); body.v = body.v-body.n*np.where(cov, .010, 0)[:, None]; body = body.sub(~deep)
-    top = body.w[:, [DI[x] for x in ('neck01', 'neck02', 'neck03', 'head')]].sum(1) > .35; ih = top[body.t].all(1); parts['head'], parts['limb'] = body.sub(ih), body.sub(~ih); sh = posed(sh); cov, deep = covered(sh, (cv, ct), .06); sh.v = sh.v-sh.n*np.where(cov, .012, 0)[:, None]; parts['shoes'] = sh.sub(~deep); parts['eyes'] = posed(eyes)
+    keep = ~gone[body.tag['src']][body.t].any(1); body = body.sub(keep); rest = Part('rest', body.v, body.n, body.uv, body.w, body.t); body = posed(body)
+    cloths = [(x.v, x.t) for x in G] if G else [(posed(s).v, s.t)]; cv = np.concatenate([c[0] for c in cloths]); ct = np.concatenate([c[1]+o for c, o in zip(cloths, np.cumsum([0]+[len(c[0]) for c in cloths])[:-1])]); cov, deep = covered(body, (cv, ct))
+    if G:          # in the folds of a bent body skin and cloth cross each other: what is dressed shows best on somebody who stands with his arms out. Three centimetres of skin stay inside every opening
+        c0 = covered(rest, (np.concatenate([x.v0 for x in G]), ct))[0]; c0 |= islands(rest, ~c0, zone_of(rest.w, 'wrist', 'finger', 'head', 'neck02', 'neck03', 'lowerleg', 'foot', 'toe') > .5); cov |= c0; deep |= (c0 & (cKDTree(rest.v[~c0]).query(rest.v)[0] > .028))[rest.t].all(1)
+    full = Part('body', body.v, body.n, body.uv, body.w, body.t); body.v = body.v-body.n*wardrobe.sink(body, cov, zone_of(body.w, 'lowerarm', 'wrist', 'finger') > .5); body = body.sub(~deep)
+    top = body.w[:, [DI[x] for x in ('neck01', 'neck02', 'neck03', 'head')]].sum(1) > .35; top |= (np.abs(body.v0[:, 0]) < .105) & (body.v0[:, 1] > P.J['neck01'][1]-.075); ih = top[body.t].all(1);          # the seam between head and body lies under the collar
+    parts['head'], parts['limb'] = body.sub(ih), body.sub(~ih); sh = posed(sh); cov, deep = covered(sh, (cv, ct), .06); sh.v = sh.v-sh.n*np.where(cov, .012, 0)[:, None]; parts['shoes'] = sh.sub(~deep); parts['eyes'] = posed(eyes)
     if w['hair'] != 'cut': card = P.wear('hair/'+w['hair']); hh = hull(P, card, root, w['hair']); posed(card); parts['hair'] = posed(hh)
     if w['cap']: parts['cap'] = posed(cap_of(P, f, w['cap']))
     # ---- colours
@@ -299,7 +324,7 @@ def person(root, i, C):
         ok = np.linalg.norm(r-R[:, None], axis=2) < .05; o2 = ok & ((p.n[j]*n2[:, None]).sum(2) > .1); ok = np.where(o2.any(1)[:, None], o2, ok); q = ok/np.maximum(d, 1e-4); q *= q >= np.sort(q, axis=1)[:, [-4]]; q /= q.sum(1)[:, None]; n = (p.n[j]*q[:, :, None]).sum(1)
         return (n/np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None])[back], (p.w[j]*q[:, :, None]).sum(1)[back]
     area = lambda p: np.linalg.norm(np.cross(p.v[p.t[:, 1]]-p.v[p.t[:, 0]], p.v[p.t[:, 2]]-p.v[p.t[:, 0]]), axis=1).sum()/2
-    def share(n, lv): return max(LOD[lv][n]+(LOD[lv]['low'] if n == 'top' and not G else 0), [1150, 430, 95][lv]*area(H[n]) if n == 'limb' else 0)          # bare arms and legs need more than two hands, a suit is top and bottom in one
+    def share(n, lv): return max(LOD[lv][n]+(LOD[lv]['low'] if n == 'top' and not G else 0), [1150, 95][lv]*area(H[n]) if n == 'limb' else 0)          # bare arms and legs need more than two hands, a suit is top and bottom in one
     k = NEAR if w['near'] else 1; low = {n: ((H[n].v, H[n].t) if n == 'eyes' else plain(H[n].v, H[n].t, share(n, 0)*k)) for n in names}; dens = dict(head=2.1, limb=1.25, top=1.0, low=.85, shoes=.8, hair=1.0, eyes=2.4, cap=1.3); U, used = bake.unwrap([(low[n][0], low[n][1], dens[n]) for n in names], CELL); L0, B = [], []
     for n, (ix, t, uv) in zip(names, U): v = low[n][0][ix]; nn, ww = nor(H[n], v, t); L0.append([v, nn, uv, t, ww]); B.append((v, nn, uv, t))
     A, tin = bake.bake(B, [(H[n].v, H[n].n, H[n].t, at[n], fn[n]) for n in names], bake.Rays(solid), CELL, dark=.06 if seated else .34)          # raised arms open the folds of an armpit: they must not be black
@@ -308,20 +333,18 @@ def person(root, i, C):
     def common(v, n, w2):
         i2 = np.argsort(-w2, axis=1)[:, :2]; x2 = np.take_along_axis(w2, i2, 1); x2 /= x2.sum(1)[:, None]; x2[:, 0] = np.round(x2[:, 0]*255)/255; x2[:, 1] = 1-x2[:, 0]; D = np.einsum('jab,jcb->jac', M1, M0); t = cp-np.einsum('jab,jb->ja', D, p0); A_ = (D[i2]*x2[:, :, None, None]).sum(1); flat = np.linalg.det(A_) < .55; x2[flat] = [1, 0]; A_ = (D[i2]*x2[:, :, None, None]).sum(1); b = (t[i2]*x2[:, :, None]).sum(1); I_ = np.linalg.inv(A_); v0 = np.einsum('nab,nb->na', I_, v-b); n0 = np.einsum('nba,nb->na', A_, n); return v0, n0/np.maximum(np.linalg.norm(n0, axis=1), 1e-9)[:, None], i2, x2[:, 0]
     flag = dict(top=1, low=2, hair=3, head=4, limb=4, cap=1); lods = []; soft = np.stack([gaussian_filter(A[..., c], 3) for c in range(3)]+[gaussian_filter(tin, 3)], 2)
-    for lv in range(3):
+    for lv in (0, 2):
         V, N, X, I2, X2, FL, TT = [], [], [], [], [], [], []; o = 0
         for n, (v, nn, uv, t, ww) in zip(names, L0):
             if lv:
-                want = share(n, lv)*(1.4 if w['near'] and lv == 1 else 1)
-                if not LOD[lv][n]: continue
-                if lv == 1: v2, t2, uv2 = reduce(v, t, uv[t], want)
-                else: v2, t2 = plain(v, t, want); _, j = cKDTree(v).query(v2, k=6); uv2 = None
-                n2, w2 = nor(H[n], v2, t2)
+                if not LOD[1][n]: continue
+                v2, t2 = plain(v, t, share(n, 1)); _, j = cKDTree(v).query(v2, k=6); uv2 = None; n2, w2 = nor(H[n], v2, t2)
             else: v2, t2, uv2, n2, w2 = v, t, uv, nn, ww
             if lv < 2: X.append(np.stack([(i % GRID+uv2[:, 0])/GRID, (i//GRID+1-uv2[:, 1])/ROWS], 1))
             else: y, x = np.clip((1-uv[:, 1])*CELL, 0, CELL-1).astype(int), np.clip(uv[:, 0]*CELL, 0, CELL-1).astype(int); X.append(soft[y, x][j].mean(1))
             v3, n3, i2, x2 = common(v2, n2, w2@WC); V.append(v3); N.append(n3); I2.append(i2); X2.append(x2); FL.append(np.full(len(v2), flag.get(n, 0))); TT.append(t2+o); o += len(v2)
         lods.append([np.concatenate(a) for a in (V, N, X, I2, X2, FL, TT)])
+    lods.insert(1, lighter(lods[0], q0, h0))
     print(i, w['upper'][0], w['lower'][0], w['pose'], 'filled %.2f' % used, [(len(l[0]), len(l[-1])) for l in lods], flush=True); return A, tin, lods
 
 def setup(root, src):
@@ -349,7 +372,8 @@ if __name__ == '__main__':
     P1 = fk(BIND[0][None], BIND[1][None])[0]*REST_HL; K.add('bq', np.round(BIND[0]*30000).astype(np.int16), 'i2'); K.add('bp', P1, 'f4'); q = np.concatenate([c[2] for c in C]); h = np.concatenate([c[3] for c in C])
     dl = lambda x: np.diff(x.reshape(len(x), -1), axis=0, prepend=np.zeros((1, x[0].size), x.dtype)).T.copy(); K.add('q', dl(np.round(q*5000).astype(np.int16)), 'i2'); K.add('hip', dl(np.round(h*8000).astype(np.int16)), 'i2')
     for i in range(len(WHO)):
-        f = f'{tmp}/{i}.pkl'; A, tin, L = pickle.load(open(f, 'rb')) if os.path.exists(f) else person(root, i, C); x, y = i % GRID*CELL, i//GRID*CELL; atlas[y:y+CELL, x:x+CELL, :3] = A; atlas[y:y+CELL, x:x+CELL, 3] = 1-tin*.5; b = bent(L[0], C, WHO[i]['pose']); fit = [n for n, k, q, h in C if k == (0 if i < 20 else 2) and (i > 19 or b[n][0] <= 16 and b[n][1] < .16)]
+        f = f'{tmp}/{i}.pkl'; A, tin, L = pickle.load(open(f, 'rb')) if os.path.exists(f) else person(root, i, C); x, y = i % GRID*CELL, i//GRID*CELL; k = distance_transform_edt(A.max(2) <= 0, return_distances=False, return_indices=True); A, tin = A[k[0], k[1]], tin[k[0], k[1]]          # no black between the islands
+        atlas[y:y+CELL, x:x+CELL, :3] = A; atlas[y:y+CELL, x:x+CELL, 3] = 1-tin*.5; b = bent(L[0], C, WHO[i]['pose']); fit = [n for n, k, q, h in C if k == (0 if i < 20 else 2) and (i > 19 or b[n][0] <= 16 and b[n][1] < .16)]
         K.h['meta']['people'].append([i, *[[len(l[0]), len(l[-1])] for l in L], WHO[i]['sex'], WHO[i]['near'], WHO[i]['pose'], 20+UP.index(i) if i in UP else 0, fit]); print(i, WHO[i]['pose'], 'fits', fit, 'worst clap', max((b[n] for n in ('clap0', 'clap1')), key=lambda x: x[0]), 'up' if i > 19 else '', [b[n] for n in ('stand_clap', 'arms_up', 'fists', 'joy')] if i > 19 else '')
         for k, (V, N, UV, WI, WX, FL, T) in enumerate(L):
             # no finer than anybody can see, corners in the order of their first use, every index as the distance to the next new corner: a third less to load

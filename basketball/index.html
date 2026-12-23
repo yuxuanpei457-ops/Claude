@@ -225,7 +225,7 @@ table.box th{color:var(--muted);font-weight:600}
   <div class="lbox">
     <div class="result small">球员正在入场</div>
     <div class="lbar"><i id="loadBar"></i></div>
-    <div class="tacdesc" id="loadMsg">第一次要下载真人模型和贴图，约 19 MB，之后打开就快了</div>
+    <div class="tacdesc" id="loadMsg">第一次要下载真人模型和贴图，约 24 MB，之后打开就快了</div>
   </div>
 </div>
 
@@ -925,7 +925,8 @@ function startLayup(p,side,kind){
   // three-step layup: gather the dribble, two steps (outside foot, then inside foot), take off from the inside foot.
   // Two steps and the flight end about a metre from the ring, never under it: from there the ball has a way in. Too close already: he steps away from it as he goes up.
   const L=LAYUPS[p.layK], jt=side?0.28:clamp((dh-L.d)/clamp(Math.hypot(p.vx,p.vz),2.6,4.4)-L.rel,0.36,0.6);   // he keeps the speed he came in with
-  const v=side?Math.min(clamp(Math.hypot(p.vx,p.vz),1.5,3.8),clamp((dh-L.d)/(jt+L.rel),-0.5,3.8)):clamp((dh-L.d)/(jt+L.rel),-0.9,4.6);
+  let v=(dh-L.d)/(jt+L.rel); if(side) v=Math.min(clamp(Math.hypot(p.vx,p.vz),1.5,3.8),clamp(v,-0.5,3.8));
+  else { for(let i=0;i<4;i++){ const k=Math.min(0.7,1.8/(Math.abs(v)||1)); v=(dh-L.d)/(jt*(1-0.105*(1-k))+L.rel*k); } v=clamp(v,-0.9,4.6); }   // the last step brakes and in the air he glides (see updatePlayer): with that counted in he gets as close as he should
   layupInit(p,jt,b0);
   p.lvF={x:ux*v,z:uz*v};
   p.euro=null;

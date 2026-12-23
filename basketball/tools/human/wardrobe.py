@@ -97,6 +97,9 @@ def covered(body, suit, far=.09):
         ok = deep[t].all(1); deep[:] = True
         for k in range(3): np.logical_and.at(deep, t[:, k], ok)
     return c, deep[t].all(1)
+def sink(body, c, thin):
+    """how far covered skin steps back: the further in under the cloth, the deeper (thin: less, there is only a wrist). A sleeve slides over the arm when it is raised, and nothing may show through"""
+    d = cKDTree(body.v[~c]).query(body.v)[0] if not c.all() else np.ones(len(body.v)); return np.where(c, np.clip(.010+.55*d, 0, np.where(thin, .013, .030)), 0)[:, None]
 
 class Garment:
     """a draped shell. v0, n0: standing; v: as it lies on the person; a: distances to its openings, place on arm or leg"""
@@ -163,8 +166,11 @@ def p_hoodie(f, p, n, d, o):
     if o.get('text'): rgb, t = _print(rgb, t, stamp(p, n, o['text'], (0, f.J['spine01'][1]-.02*k), .24*k)*.92)
     return rgb, t
 def _zip(p, n, y0, y1): return (n[:, 2] > .05)*line(p[:, 0], 0, .0045)*(p[:, 1] < y0)*(p[:, 1] > y1)
+def _sign(p, n, x, y):
+    """a small stitched mark on the chest: two slanting strokes"""
+    u, v = p[:, 0]-x, p[:, 1]-y; return (n[:, 2] > .2)*.5*sum(np.exp(-(((u-.35*v-o)/.0035)**4+(v/.0085)**4)) for o in (-.006, .006))
 def p_quarter(f, p, n, d, o):
-    b = B0*(1+.025*noise(p, .06, 1)); k = f.k; c = f.J['clavicle.L'][1]; z = _zip(p, n, 9, c-.15*k); b = b*(1-.55*z)*(1-.18*line(d['neck'], .040, .003))*(1-.2*line(d['hem'], .03, .002))*(1-.2*line(d['cuff'], .035, .002))*(1-.15*line(d['t'], .05, .02)*(d['r'] < .16)); rgb, t = _out(b); m = (n[:, 2] > .2)*np.exp(-(((p[:, 0]-.075*k)/.014)**2+((p[:, 1]-c+.075*k)/.010)**2)); return _print(rgb, t, np.clip(m*1.6, 0, .9))
+    b = B0*(1+.025*noise(p, .06, 1)); k = f.k; c = f.J['clavicle.L'][1]; z = _zip(p, n, 9, c-.15*k); b = b*(1-.55*z)*(1-.18*line(d['neck'], .040, .003))*(1-.2*line(d['hem'], .03, .002))*(1-.2*line(d['cuff'], .035, .002))*(1-.15*line(d['t'], .05, .02)*(d['r'] < .16)); rgb, t = _out(b); return _print(rgb, t, _sign(p, n, .075*k, c-.075*k))
 def p_warmup(f, p, n, d, o):
     """team jacket or shooting shirt: a light panel down the sleeve, side panels, a zip"""
     b = B0*(1+.02*noise(p, .06, 1)); k = f.k; J = f.J; on = (d['r'] < .13*k) & (d['t'] > .02); u = J['lowerarm01.L']-J['upperarm01.L']; u = u/np.linalg.norm(u); g = np.array([-u[1], u[0], 0]); q = p*[1, 1, 1]; m = np.stack([np.sign(p[:, 0])*n[:, 0], n[:, 1], n[:, 2]], 1)@g; pan = on*sm(.80, .90, m); s = (~on)*sm(.93, .98, np.abs(n[:, 0]))*(p[:, 1] < J['upperarm01.L'][1]-.08*k)
@@ -178,7 +184,7 @@ def p_flannel(f, p, n, d, o):
     a = np.arctan2(p[:, 0], p[:, 2])*.155; on = (d['r'] < .13) & (d['t'] > .1); u = np.where(on, d['t']*.25, a); v = np.where(on, np.arctan2(p[:, 2]-.02, p[:, 1])*.05, p[:, 1]); w = lambda x, s: (np.sin(x*2*np.pi/s) > .1)*1.; q = B0*(1.05-.38*w(u, .062)-.38*w(v, .062)); thin = np.maximum(line((u % .062), .047, .0022), line((v % .062), .047, .0022)); q = q*(1+.5*thin); k = f.k
     c = f.J['clavicle.L'][1]; gap = (n[:, 2] > .02)*(np.abs(p[:, 0]) < (.030+.020*np.clip((c-p[:, 1])/.4, 0, 1))*k)*(d['neck'] < 9); q = q*(1-.4*line(d['neck'], .035, .004))*(1-.5*(n[:, 2] > .02)*line(np.abs(p[:, 0]), (.034+.020*np.clip((c-p[:, 1])/.4, 0, 1))*k, .004)); rgb, t = _out(q); return _print(rgb, t, gap*1., (.66, .65, .62))
 def p_polo(f, p, n, d, o):
-    b = _knit(f, p, d, o); k = f.k; c = f.J['clavicle.L'][1]; fr = n[:, 2] > .05; col = d['neck'] < .042; b = b*(1-.35*line(d['neck'], .043, .0035))*(1-.35*fr*line(np.abs(p[:, 0]), .015*k, .0025)*(p[:, 1] > c-.14*k))*(1-.4*fr*line(p[:, 1], c-.14*k, .003)*(np.abs(p[:, 0]) < .016*k)); b = np.where(col, b*1.10, b); b = b*(1-.6*fr*col*np.clip(1-np.abs(p[:, 0])/(.004+.25*np.clip(.042-d['neck'], 0, 1)), 0, 1)); rgb, t = _out(b); m = fr*np.exp(-(((p[:, 0]-.075*k)/.014)**2+((p[:, 1]-c+.09*k)/.010)**2)); return _print(rgb, t, np.clip(m*1.6, 0, .9))
+    b = _knit(f, p, d, o); k = f.k; c = f.J['clavicle.L'][1]; fr = n[:, 2] > .05; col = d['neck'] < .042; b = b*(1-.35*line(d['neck'], .043, .0035))*(1-.35*fr*line(np.abs(p[:, 0]), .015*k, .0025)*(p[:, 1] > c-.14*k))*(1-.4*fr*line(p[:, 1], c-.14*k, .003)*(np.abs(p[:, 0]) < .016*k)); b = np.where(col, b*1.10, b); b = b*(1-.6*fr*col*np.clip(1-np.abs(p[:, 0])/(.004+.25*np.clip(.042-d['neck'], 0, 1)), 0, 1)); rgb, t = _out(b); return _print(rgb, t, _sign(p, n, .075*k, c-.09*k))
 def p_blouse(f, p, n, d, o):
     b = B0*(1+.03*noise(p, .05, 4)); k = f.k; fr = n[:, 2] > .02; c = f.J['clavicle.L'][1]; b = b*(1-.35*fr*line(p[:, 0], .012, .0025))*(1-.2*line(d['hem'], .015, .002))*(1-.3*line(d['neck'], .035, .003))
     for i in range(7): b = b*(1-.6*fr*np.exp(-((p[:, 0]/.0045)**2+((p[:, 1]-c+.04+i*.075)/.0045)**2)))
