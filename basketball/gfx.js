@@ -53,21 +53,13 @@ function woodTex(){   // 40 strips of maple, 5.76 cm wide, 4.6 m long; alpha: a 
   }
   const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=16; t.needsUpdate=true; return t;
 }
-function markTex(){   // left half: the emblem in the centre circle; right half: the words along the lines. R white, G gold
-  const c=document.createElement('canvas'); c.width=2048; c.height=1024; const g=c.getContext('2d'); g.fillStyle='#000'; g.fillRect(0,0,2048,1024); g.globalCompositeOperation='lighter'; g.textAlign='center'; g.textBaseline='middle';
-  const flame=(k,col)=>{ g.save(); g.translate(512,520); g.scale(k,k); g.fillStyle=col; g.beginPath(); g.moveTo(10,-330); g.bezierCurveTo(60,-210,215,-150,205,20); g.bezierCurveTo(200,150,110,215,0,215); g.bezierCurveTo(-120,215,-205,140,-205,10); g.bezierCurveTo(-205,-70,-160,-120,-130,-190); g.bezierCurveTo(-110,-140,-90,-110,-58,-95); g.bezierCurveTo(-70,-190,-45,-275,10,-330); g.fill(); g.restore(); };
-  flame(1.12,'#f00'); g.globalCompositeOperation='source-over'; flame(1.0,'#000'); g.globalCompositeOperation='lighter'; flame(.93,'#0f0');
-  g.globalCompositeOperation='source-over'; g.save(); g.translate(512,628); g.scale(.46,.52); g.translate(-512,-520); flame(1,'#000'); g.restore(); g.globalCompositeOperation='lighter'; g.fillStyle='#f00'; g.font='700 150px Oswald, Arial Narrow, sans-serif'; g.fillText('C3',512,648);
-  g.fillStyle='#f00'; g.font='700 200px Oswald, Arial Narrow, sans-serif'; const sp=(t,x,y,w)=>{ const n=t.length; for(let i=0;i<n;i++) g.fillText(t[i],x+(i-(n-1)/2)*w,y); }; sp('COURTSIDE',1536,190,104); g.font='900 150px "PingFang SC","Microsoft YaHei",sans-serif'; g.fillText('赤焰',1200,560); g.font='700 130px Oswald, Arial Narrow, sans-serif'; g.fillText('·',1395,560); g.fillText('COURTSIDE',1740,566,560);
-  const t=new THREE.CanvasTexture(c); t.anisotropy=8; return t;
-}
 function floorBuild(scene){
   WORDS.push(()=>{ const t=GFX.U.tMark.value; GFX.U.tMark.value=markTex(); t.dispose(); });
-  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},tRefl:{value:null},tReflB:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.412,.394,.380)},tStand:{value:null},tSoft:{value:null},uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uStand:{value:0},uLamp:{value:13},cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#4d121c').convertSRGBToLinear()}};
+  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},uFloorT:{value:0},tRefl:{value:null},tReflB:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.450,.440,.432)},tStand:{value:null},tSoft:{value:null},uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uStand:{value:0},uLamp:{value:13},cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#470f19').convertSRGBToLinear()}};
   const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0,envMapIntensity:.35}); m.extensions={derivatives:true};
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U);
     s.vertexShader='varying vec3 vWP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader=`varying vec3 vWP; uniform sampler2D tWood,tMark,tRefl,tReflB; uniform mat4 uReflM; uniform float uRefl; uniform vec3 cLane,cApron,uFloor; uniform sampler2D tStand,tSoft; uniform mat4 uVP; uniform float uStand,uLamp,uSoft; uniform vec4 uSoftBox;
+    s.fragmentShader=`varying vec3 vWP; uniform sampler2D tWood,tMark,tRefl,tReflB; uniform mat4 uReflM; uniform float uRefl; uniform vec3 cLane,cApron,uFloor; uniform float uFloorT; uniform sampler2D tStand,tSoft; uniform mat4 uVP; uniform float uStand,uLamp,uSoft; uniform vec4 uSoftBox;
       float ln(float d,float w){ float f=max(fwidth(d),1e-4); return clamp((w-d)/f+.5,0.,1.)*min(1.,2.*w/f+.15); }
       float inside(float d){ float f=max(fwidth(d),1e-4); return clamp(.5-d/f,0.,1.); }
       vec3 stands(vec3 P,vec3 R){   // rows rise by .588 per metre from 1 m, 10.6 m from the middle line and 17.6 m from mid-court
@@ -79,29 +71,8 @@ function floorBuild(scene){
         d=(vec2(abs(H.x)-17.5,abs(H.y-14.)-24.6))/vec2(bx,bz); d=exp(-d*d); float L=d.x*rowg(H.y+4.4,4.6,bz)*smoothstep(24.,20.,abs(H.y-14.))*.9+d.y*rowg(H.x,4.4,bx)*smoothstep(16.,13.,abs(H.x))*.9;
         H=P.xz+R.xz*(15.-P.y)*u; L+=rowg(H.x,5.5,bx)*rowg(H.y,7.,bz)*smoothstep(8.,6.,abs(H.x))*smoothstep(18.,15.,abs(H.y-14.))*1.1; return L*k; }
       float boxd(vec2 p,vec2 c,vec2 h){ vec2 d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
-      `+s.fragmentShader.replace('#include <map_fragment>',`
-      vec2 p=vWP.xz; vec2 q=vec2(p.x,14.-abs(p.y-14.)); float ax=abs(q.x); const float LW=.0254;
-      vec4 wd=texture2D(tWood,p/vec2(2.304,4.608)); vec3 wood=pow(wd.rgb,vec3(2.2)); wood=mix(vec3(dot(wood,vec3(.3,.6,.1))),wood,.90); float grain=dot(wood,vec3(.333))/.42; float big=texture2D(tWood,p/vec2(17.,41.)+.31,4.).g;
-      wood*=.80+.42*big; float tilt=wd.a-.5;
-      // areas
-      float rim=length(q-vec2(0.,1.6)), three=(q.y<${CORNER_Z.toFixed(4)})?ax-${CORNER_X.toFixed(3)}:rim-${THREE_R.toFixed(3)}; float inArc=inside(three);
-      vec3 al=wood*mix(vec3(.88,.83,.77),vec3(1.),inArc);
-      float lane=inside(boxd(q,vec2(0.,2.895),vec2(2.44,2.895))), mid=length(p-vec2(0.,14.)); float apron=1.-inside(boxd(p,vec2(0.,14.),vec2(7.5,14.))), outer=1.-inside(boxd(p,vec2(0.,14.),vec2(9.,16.2)));
-      vec3 paint=cLane*(.72+.30*grain); al=mix(al,paint,max(lane,inside(mid-1.83))*.94); al=mix(al,cApron*(.72+.30*grain),apron*.95); al=mix(al,vec3(.018,.019,.024),outer);
-      // emblem and words
-      vec2 lu=vec2(-(p.y-14.)/3.66*.92,-p.x/3.66*.92)+.5; vec2 lg=vec2(0.); vec2 gx=dFdx(p),gy=dFdy(p);
-      if(mid<1.80) lg=textureGrad(tMark,vec2(lu.x*.5,lu.y),vec2(-gx.y,-gx.x)*vec2(.1257,.2514),vec2(-gy.y,-gy.x)*vec2(.1257,.2514)).rg;
-      else if(apron>.5&&outer<.5){ float e=14.-abs(p.y-14.); if(e<0.){ float sg=p.y<14.?1.:-1.; vec2 t=vec2(.5+sg*p.x/7.2,.5+(-1.1-e)/1.76); if(all(greaterThan(t,vec2(0.)))&&all(lessThan(t,vec2(1.)))) lg=textureGrad(tMark,vec2(.5+t.x*.5,.60+t.y*.40),gx*vec2(.0694,.2273),gy*vec2(.0694,.2273)).rg; }
-        else { float sg=p.x>0.?-1.:1.; vec2 t=vec2(.5+sg*(14.-p.y)/7.2,.5+(abs(p.x)-8.25)/1.6); if(all(greaterThan(t,vec2(0.)))&&all(lessThan(t,vec2(1.)))) lg=textureGrad(tMark,vec2(.5+t.x*.5,.255+t.y*.36),gx.yx*vec2(.0694,.225),gy.yx*vec2(.0694,.225)).rg; } }
-      al=mix(al,vec3(.83,.55,.16)*.8,smoothstep(.3,.7,lg.g)); al=mix(al,vec3(.80),smoothstep(.3,.7,lg.r));
-      // lines
-      float w=ln(abs(boxd(p,vec2(0.,14.),vec2(7.5-LW,14.-LW))),LW); w=max(w,ln(abs(p.y-14.),LW)*(1.-apron)); w=max(w,ln(abs(mid-1.83),LW)); w=max(w,ln(abs(mid-.61),LW));
-      w=max(w,ln(abs(boxd(q,vec2(0.,2.895),vec2(2.44,2.895))),LW)*step(0.,q.y)); vec2 f=q-vec2(0.,5.79); float fr=ln(abs(length(f)-1.83),LW); w=max(w,fr*(f.y>0.?1.:step(.5,fract(atan(f.x,-f.y)*2.3873))));
-      w=max(w,ln(abs(rim-1.22),LW)*step(1.6,q.y)); w=max(w,ln(abs(ax-1.22),LW)*step(1.22,q.y)*step(q.y,1.6));
-      w=max(w,ln(abs(three),LW)*step(0.,q.y)*step(q.y,13.)); vec2 h=vec2(ax-2.56,0.); float hz=min(min(abs(q.y-2.1),abs(q.y-3.)),min(abs(q.y-3.9),abs(q.y-4.8))); w=max(w,ln(hz,LW)*step(abs(ax-2.56),.12));
-      w=max(w,ln(abs(q.y-8.53),LW)*step(6.6,ax)*step(ax,7.5));   // coach's box
-      al=mix(al,vec3(.86,.86,.84),w*.96*step(ax,7.51));
-      diffuseColor.rgb=al*uFloor*(1.-.50*smoothstep(7.4,11.,max(ax,-q.y+7.4)));`)
+      `+s.fragmentShader.replace('#include <map_fragment>',COURT_GLSL()).replace('#include <emissivemap_fragment>',COURT_GLOW)
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=max(metalness,outer);')   // carpet beside the hardwood: no shine
       .replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= all\( bvec2\( directLight\.visible, receiveShadow \) \) \? )(getShadow\( directionalShadowMap[^;]*?\)) : 1\.0;/,'$1mix( .42, 1., $2 ) : 1.0;'))   // one lamp of many
       .replace('#include <tonemapping_fragment>',`
       if(uSoft>.5){ vec4 so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw); gl_FragColor.rgb*=(1.-.24*so.r)*(1.-.21*so.g)*(1.-.18*so.b)*(1.-.86*min(1.,so.a)); }
