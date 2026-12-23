@@ -2113,6 +2113,7 @@ function updateYaw(p,dt){
   else if(p.state==='layup'&&p.jumped&&p.lay&&p.lay.turn) t=p.lay.yaw+p.lay.turn*smooth((p.t-p.lay.jt)/(p.lay.rel*1.05));
   else if(p.state==='layup'||p.state==='dunk') t=p.jumped?p.yaw:p.lvF&&p.state==='layup'?Math.atan2(p.lvF.x,p.lvF.z):toHoop;   // no more turning once he has left the floor
   else if(p.state==='shoot') t=toHoop;
+  else if(p.state==='oop') t=toHoop+clamp(angDiff(toHoop,Math.atan2(b.x-p.x,b.z-p.z)),-.7,.7)*(p.y>0?.45:1);   // he looks over his shoulder for the ball, his chest is already on its way to the ring
   else if(b.holder===p){ t=toHoop; let ux=p.vx, uz=p.vz, us=sp; if(isUser(p)&&p.desire.mag>0.3){ const w=(p.wantSp||4)*p.desire.mag*0.65; ux=ux*0.35+p.desire.x*w; uz=uz*0.35+p.desire.z*w; us=Math.hypot(ux,uz); }   // the body already turns where the thumb points
     if(us>1.7){ const mv=Math.atan2(ux,uz), k=smooth((us-1.7)/1.5); t=toHoop+angDiff(toHoop,mv)*k; } }   // on the move he faces where he runs, standing he squares up to the basket
   else if(game.mode==='practice') t=toHoop;
