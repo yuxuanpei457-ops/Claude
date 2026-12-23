@@ -69,6 +69,21 @@ function hdShot(p,m,h,B,Q,pos,has,dt){
     d.palm.x=C.x+x*h; d.palm.y=C.y+y*h; d.palm.z=C.z+z*h; D.w[i]=smooth(H.w[i]); }
   return D;
 }
+// The two steps before a lay-up or a dunk: he takes the ball in both hands, swings it low past the far hip, away from the man beside him, and brings it up on the side he finishes on.
+const HD_GA=[[-.085,-.27,.165],[.105,-.255,.175],[.060,-.02,.205]];
+function hdGather(p,m,h,B,Q,pos,has,dt){
+  const H=m.hg||(m.hg={w:0,on:false,b:new THREE.Vector3(),b1:new THREE.Vector3(),b0:[0,0,0],n:[new THREE.Vector3(),new THREE.Vector3()],e:null,D:_hdD()}), D=H.D, lay=p.state==='layup', jt=lay?(p.lay?p.lay.jt:.1):p.dkT||.08, live=(lay&&!p.floater||p.state==='dunk')&&!p.jumped&&has&&!p.released&&m.ball.ph!==2;
+  if(!D.w){ D.w=[0,0]; } D.two=D.lay=true; if(!live&&!(H.w>0)){ H.on=false; return null; } const C=hdMid(B,Q,pos,h,_hs1), o=_hsP;
+  if(live&&(H.on||jt-p.t>.13)){
+    const s=lay?(p.lay&&p.lay.hand>0?1:-1):p.dkHand===0?1:-1;
+    if(!H.on||p.t<H.t){ const q=m.ball; H.on=true; H.nb=true; H.t0=p.t; H.s=s; H.b0[0]=clamp((q.x-C.x)*s/h,-.2,.2); H.b0[1]=clamp((q.y-C.y)/h,-.45,.1); H.b0[2]=clamp((q.z-C.z)/h,.10,.30); } H.t=p.t;
+    const T=Math.max(.08,jt-H.t0), G=smooth((T-.16)/.18), k=clamp((p.t-H.t0)/T,0,1), mid=lerp(HD_GA[1][0],HD_GA[0][0],G);   // with no time for it the ball goes up the short way
+    motPath([hdKey(0,0,H.b0,0,0,0,.60,-.45,-.50),hdKey(1,.36,[mid,HD_GA[0][1],HD_GA[0][2]],0,0,0,.65,-.40,-.50),hdKey(2,.70,HD_GA[1],0,0,0,.65,-.40,-.50),hdKey(3,1,HD_GA[2],0,0,0,.60,-.55,-.10)],null,k,o);
+    H.b1.copy(H.b); H.b.set(C.x+H.s*o[0]*h,C.y+o[1]*h,C.z+o[2]*h); const tl=clamp(o[0]*3,-.4,.4)*H.s; H.w=dt>0?Math.min(1,H.w+dt/.10):1;
+    for(let i=0;i<2;i++){ const d=D[i], sd=i?-1:1, n=H.n[i].set(-sd*.92,.30-sd*tl*.6,.26).normalize(); d.n.x=n.x; d.n.y=n.y; d.n.z=n.z; d.palm.x=H.b.x-n.x*BALL_R*.985; d.palm.y=H.b.y-n.y*BALL_R*.985; d.palm.z=H.b.z-n.z*BALL_R*.985; d.pole.x=sd*o[6]; d.pole.y=o[7]; d.pole.z=o[8]; D.w[i]=smooth(H.w); }
+    H.e=[0,1].map(i=>[D[i].palm.x-C.x,D[i].palm.y-C.y,D[i].palm.z-C.z]); return D; }
+  H.on=false; if(!H.e||!(H.w>0)){ H.w=0; return null; } H.w=Math.max(0,H.w-dt/.14); for(let i=0;i<2;i++){ const d=D[i], e=H.e[i]; e[1]+=dt*1.6*h/2; d.palm.x=C.x+e[0]; d.palm.y=C.y+e[1]; d.palm.z=C.z+e[2]; D.w[i]=smooth(H.w); } return D;   // the captured arms, or the ones of the finish, take over on the way up
+}
 const hdLive=m=>!!(m.hs&&m.hs.on);   // the ball is on its way up in his hands
 function hdTrunk(p,m,Q,dt){   // the chest goes down with the ball and opens to the side of the other hand; each a little differently
   let ln=0, tw=0; if(p.state==='shoot'&&m.act==='shoot'){ const S=hdSig(p), g=p.gather||.3, u=clamp(p.t/g,0,1.6); if(p.pf) ln=.11*(1-hdFakeUp(p.pf.t)); else ln=p.released?-S.ln*.6:u<1?.13*Math.sin(Math.PI*clamp(u/.95,0,1)):-S.ln*smooth((u-1)/.5); tw=p.pf?S.tw*.4:S.tw*smooth(u); }
