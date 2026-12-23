@@ -42,16 +42,16 @@ void main(){
 }`;
 const FAN_VERT=`
 #include <common>
-attribute vec4 iP,iA,iT,iL; uniform float uTime,uLevel,uShowT,uWave; uniform vec2 uRow2; varying vec2 vUv; varying vec3 vT,vB; varying float vS,vL,vD;
+attribute vec4 iP,iA,iT,iL; uniform float uTime,uLevel,uShowT,uWave; uniform vec2 uRow2,uBeat; varying vec2 vUv; varying vec3 vT,vB; varying float vS,vL,vD;
 vec4 cell(float i,vec4 K){ float r=floor(i/K.z+.001); return vec4((i-r*K.z)*K.x,K.w+r*K.y,K.xy); }
 void main(){
   // iP: place, facing. iA: number of the person, his chance (0..1), size, how dark his row is
   float ph=iA.y, on=smoothstep(0.,.30,uLevel-(.45+ph*1.25)), cl=step(.10+fract(ph*7.3)*.55,uLevel), up=step(.02,on), t=uTime*(.85+.3*fract(ph*13.7))+ph*40.;
   vec2 d=cameraPosition.xz-iP.xz; float D=length(d), a=atan(d.x,d.y)-iP.w; a=mod(a+PI,PI2)-PI; float m=a<0.?-1.:1., b=abs(a)+(fract(ph*31.)-.5)*.30, v=b<.30?0.:b<.91?1.:2.;
-  float f=up>.5?mod(floor(t*6.5),float(CHEER*2-2)):mod(floor(t*7.5),float(CLAP)); if(up>.5&&f>float(CHEER)-.5) f=float(CHEER*2-2)-f;
+  float f=up>.5?mod(floor(t*6.5),float(CHEER*2-2)):mod(floor(t*7.5),float(CLAP)); float ch=step(.02,uBeat.y)*step(fract(ph*7.3),uBeat.y); if(ch>.5){ cl=1.; if(up<.5) f=min(floor(fract(uBeat.x+fract(ph*13.7)*.10)*float(CLAP)),float(CLAP)-1.); } if(up>.5&&f>float(CHEER)-.5) f=float(CHEER*2-2)-f;
   float i=up>.5?iA.x*float(NUP)+f*3.+v:iA.x*float(NSIT)+(cl>.5?2.+f:step(.5,fract(ph*5.1)))*3.+v; vec4 K=up>.5?vec4(KUP):vec4(KSIT), c=cell(i,K); float base=up>.5?BUP:BSIT;
   vec2 q=position.xy, w=c.zw/PXM; float s=iA.z*(D<2.4?0.:1.); vec3 R=vec3(d.y,0.,-d.x)/max(D,.01);
-  float dx=((q.x-.5)*w.x-(v<.5?0.:v<1.5?.10:.17))*m, y=q.y*w.y-base; dx+=sin(t*.7)*.022*max(y-.5,0.); y*=mix(1.,.86+.14*on,up); y+=up*abs(sin(t*4.2))*.05*fract(ph*3.7);
+  float dx=((q.x-.5)*w.x-(v<.5?0.:v<1.5?.10:.17))*m, y=q.y*w.y-base; dx+=sin(t*.7)*.022*max(y-.5,0.); y*=mix(1.,.86+.14*on,up); y+=ch*(1.-up)*.035*abs(sin(uBeat.x*PI))+up*abs(sin(t*4.2))*.05*fract(ph*3.7);
   vec3 P=iP.xyz+(R*dx+vec3(0.,y,0.))*s; vUv=vec2(c.x+q.x*c.z,float(SIZE)-c.y-(1.-q.y)*c.w)/float(SIZE);
   vT=iT.rgb; vB=iL.rgb; vS=iT.a; vec3 l=vec3(0.,13.,clamp(P.z,3.,25.))-P; vL=iA.w*(230./(100.+dot(l,l)))*mix(uRow2.x,uRow2.y,smoothstep(.5,6.,iP.y))*mix(.50,1.,smoothstep(.15,.85,y))*(1.+uWave*(1.1*smoothstep(.2,1.,sin((P.x+P.z)*.32-uShowT*5.))-.18)); vD=distance(P,cameraPosition);
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
@@ -69,7 +69,7 @@ void main(){
 }`;
 function fanSeat(){   // everybody in the stands, sorted into the four sides of the hall and two tiers, so that what is behind the camera costs nothing
   const F=FANS, U=CROWD.U, v4=K=>`${K.w}.,${K.h}.,${K.cols}.,${K.y}.`, G=new Map(), R=Math.random;
-  F.U={tA:{value:F.A},tB:{value:F.B},uTime:U.uTime,uLevel:{value:0},uWave:SHOW.uWave,uShowT:SHOW.uShowT,uRow2:{value:new THREE.Vector2(1.0,.64)},uSat:{value:.72},uFolk:{value:new THREE.Vector3(2.30,2.25,2.28)},fogColor:U.fogColor,fogNear:{value:45},fogFar:{value:170}};
+  F.U={tA:{value:F.A},tB:{value:F.B},uTime:U.uTime,uLevel:{value:0},uBeat:{value:new THREE.Vector2()},uWave:SHOW.uWave,uShowT:SHOW.uShowT,uRow2:{value:new THREE.Vector2(1.0,.64)},uSat:{value:.72},uFolk:{value:new THREE.Vector3(2.30,2.25,2.28)},fogColor:U.fogColor,fogNear:{value:45},fogFar:{value:170}};
   const mat=new THREE.ShaderMaterial({defines:{SIZE:F.size,PXM:F.px+'.',CHEER:F.cheer,CLAP:F.clap,NUP:F.nUp,NSIT:F.nSit,KUP:v4(F.up),KSIT:v4(F.sit),BUP:F.up.base,BSIT:F.sit.base},uniforms:F.U,vertexShader:FAN_VERT,fragmentShader:FAN_FRAG,side:THREE.DoubleSide});
   const add=(x,y,z,ry,dim,tier)=>{ const vip=dim>1.045, o=crowdLook(vip), k=tier+(Math.abs(x)/BOWL.X>Math.abs(z-BOWL.cz)/BOWL.Z?(x>0?'r':'l'):(z>BOWL.cz?'f':'b')); (G.get(k)||G.set(k,[]).get(k)).push([x,y,z,ry+(R()-.5)*.3,o.i,vip?R()*.42:R(),o.s,vip?1.12:dim,...o.a,...o.b]); };
   bowlSeats((x,y,z,ry,r)=>{ if(R()>.04+r*.005) add(x,y,z,ry,1.05-r*.012,0); }); TIERS.forEach((T,i)=>tierSeats(T,(x,y,z,ry,r)=>{ if(R()>.08) add(x,y,z,ry,(i?1.10:1.0)-r*.02,i+1); }));
@@ -139,15 +139,16 @@ const glowMat=(o,k=1)=>new THREE.MeshBasicMaterial(Object.assign({color:new THRE
 // When the home side scores, everything that shows a moving picture joins in: bars in the colour of the team run along the boards for two seconds, and a wave of light goes over the seats.
 const SHOW={uShow:{value:new THREE.Vector4(.86,.035,.05,0)},uShowT:{value:0},uWave:{value:0}}, SHOW_AT={at:0,to:0,left:0};
 function showMat(o,k,reps=2){   // reps: how often the words stand on one length of the picture
-  const m=glowMat(o,k); m.onBeforeCompile=s=>{ s.uniforms.uShow=SHOW.uShow; s.uniforms.uShowT=SHOW.uShowT; s.uniforms.uWord=WORD_U.uWord; s.uniforms.tWord=wordTex(); s.uniforms.uReps={value:reps}; s.fragmentShader='uniform sampler2D tWord; uniform vec2 uWord; uniform float uReps; uniform vec4 uShow; uniform float uShowT;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  const m=glowMat(o,k); m.onBeforeCompile=s=>{ s.uniforms.uShow=SHOW.uShow; s.uniforms.uShowT=SHOW.uShowT; s.uniforms.uWord=WORD_U.uWord; s.uniforms.tWord=wordTex(); s.uniforms.uReps={value:reps}; s.fragmentShader='uniform sampler2D tWord; uniform vec3 uWord; uniform float uReps; uniform vec4 uShow; uniform float uShowT;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   { float b=fract(vUv.x*6.-vUv.y*.35-uShowT*1.3), e=smoothstep(.0,.05,b)*smoothstep(.62,.30,b), w=smoothstep(.02,.06,b)*smoothstep(.12,.08,b); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.40,.40)+uShow.rgb*(.12+.80*e)+vec3(1.,.62,.26)*w*.8,uShow.a);
-    if(uWord.y>.003){ vec2 q=vec2(vUv.x*uReps,1.-(uWord.x+1.-clamp(vUv.y,.02,.98))*.125); float m=texture2D(tWord,q).r; vec3 c=uShow.rgb*(.16+.50*e)+mix(uShow.rgb,vec3(1.,.96,.88),.88)*m*uWord.y; diffuseColor.rgb=mix(diffuseColor.rgb,c,min(1.,uWord.y)*uShow.a); } }`); }; return m;
+    if(uWord.y>.003){ vec2 q=vec2(vUv.x*uReps,1.-(uWord.x+1.-clamp(vUv.y,.02,.98))*.125); float m=texture2D(tWord,q).r; vec3 c=uShow.rgb*(.16+.50*e)+mix(uShow.rgb,vec3(1.,.96,.88),.88)*m*uWord.z; diffuseColor.rgb=mix(diffuseColor.rgb,c,min(1.,uWord.y)*min(1.,uShow.a*1.1)); } }`); }; return m;
 }
 function showUpdate(){   // from cubeUpdate, once a picture. A basket of the home side: red, fast, with a wave over the seats; a free throw: a slow gold; a timeout or the end of a quarter: blue
   const S=SHOW_AT, on=game.mode==='game', t=performance.now()/1000, d=clamp(t-(S.at||t),0,.1); S.at=t; const left=on&&game.timeouts?game.timeouts[0]+game.timeouts[1]:0; if(!on) S.to=0; else if(left<S.left&&!game.qBreak&&!game.over) S.to=3.2; S.left=left; S.to=Math.max(0,S.to-d);
   stageUpdate(); const W=STAGE.word, home=on&&(game.cheerT||0)===0?clamp(((game.cheer||0)-.9)/.35,0,1):0, k=!on?(W===7?1:0):home>0||W>0&&W<4?1:game.qBreak||S.to>0?2:game.ft?3:W===7?1:W===0?4:W===4?3:0, v=SHOW.uShow.value, to=k===1?Math.max(home,W===7||W>0&&W<4?1:0):k===2?.95:k===3?.85:k===4?.92:0, U=WORD_U.uWord.value;
-  if(k&&k!==S.k&&(v.w<.04||k===1)){ S.k=k; const c=[[.86,.035,.05],[.03,.20,.85],[.62,.30,.03],[.80,.05,.06]][k-1]; v.x=c[0]; v.y=c[1]; v.z=c[2]; } v.w=clamp(k&&k!==S.k?0:to,v.w-d*2.5,v.w+d*(k===1?7:2.5)); if(!k&&v.w<=0) S.k=0; if(W>=0&&(v.w<.05||U.y<.01)) U.x=W; if(W>=0&&U.x!==W) U.y=Math.max(0,U.y-d*6); else { const beat=W===0?(game.chant?game.chant.beat%1:t*2.1%1):0; U.y=W<0?Math.max(0,U.y-d*4):v.w*(W===0?1-.55*beat:1); }
+  if(k&&k!==S.k&&(v.w<.04||k===1)){ S.k=k; const c=[[.86,.035,.05],[.03,.20,.85],[.62,.30,.03],[.80,.05,.06]][k-1]; v.x=c[0]; v.y=c[1]; v.z=c[2]; } v.w=clamp(k&&k!==S.k?0:to,v.w-d*2.5,v.w+d*(k===1?7:2.5)); if(!k&&v.w<=0) S.k=0; if(W>=0&&(v.w<.05||U.y<.01)) U.x=W; if(W>=0&&U.x!==W) U.y=Math.max(0,U.y-d*6); else { const beat=W===0?(game.chant?game.chant.beat%1:t*2.1%1):0; U.y=W<0?Math.max(0,U.y-d*4):Math.min(1,v.w*1.08); U.z=1-.6*beat; }
   SHOW.uShowT.value=(SHOW.uShowT.value+d*[1,1,.6,.3,.8][S.k||0])%1000; SHOW.uWave.value=S.k===1?v.w:0;
+  if(FANS.U){ const B=FANS.U.uBeat.value, C=game.chant; if(C) B.x=C.beat%16; B.y=clamp(B.y+(C?d*1.2:-d*2),0,.72); }   // the seats clap on the beat of the chant, more of them with every second
 }
 function hallBand(root,o0,y0,o1,y1,m,period=32,n=8){   // a strip all round the hall, between two heights and two distances from the inner edge of the stands
   const A=bowlSegs(o0), B=bowlSegs(o1), pos=[], nor=[], uv=[], idx=[]; let T=0; for(const s of A) T+=s[0]; const reps=Math.max(1,Math.round(T/period))/T; let u=0;
@@ -213,12 +214,12 @@ function arenaBuild(scene){
 // ---------- the scoreboard over mid-court ----------
 let boardLedMat=null; const CUBE={c:null,t:null,key:'',g:null};
 function cubeArt(){   // one side: the two teams, the score, the clock
-  const g=CUBE.c.getContext('2d'), W=768, H=384, live=game.mode==='game'; if(live&&STAGE.card){ stageCard(g,W,H); return; } g.fillStyle='#07080c'; g.fillRect(0,0,W,H);
+  const g=CUBE.c.getContext('2d'), W=768, H=384, live=game.mode==='game'; if(live&&STAGE.card&&!CLIP.on){ stageCard(g,W,H); return; } g.fillStyle='#07080c'; g.fillRect(0,0,W,H);
   const half=(x,a,b,T,sign,s,lead)=>{ const q=g.createLinearGradient(0,0,0,H); q.addColorStop(0,a); q.addColorStop(1,b); g.fillStyle=q; g.fillRect(x,0,232,H); g.fillStyle='rgba(255,255,255,.05)'; for(let i=0;i<5;i++){ g.beginPath(); g.moveTo(x+i*60,0); g.lineTo(x+i*60+24,0); g.lineTo(x+i*60-60,H); g.lineTo(x+i*60-84,H); g.fill(); } g.save(); g.beginPath(); g.rect(x,0,232,H); g.clip(); sign(g,x+116,78,118); g.restore(); if(live){ fitText(g,String(s),x+26,162,180,138,{wide:1.1}); } fitText(g,T.name,x+66,326,100,36,{han:1,col:'#f2e6cf'}); if(lead){ g.fillStyle='#e8b54a'; g.fillRect(x,H-8,232,8); } };
   const [a,b]=live?game.score:[0,0]; half(0,'#a01a2b','#4c0a14',TEAMS[0],flameSign,a,a>b); half(W-232,'#1c55b8','#08204d',TEAMS[1],wolfSign,b,b>a);
   if(live){ fitText(g,game.full?(game.quarter>4?'OT':'第'+game.quarter+'节'):'3 V 3',320,30,128,34,{col:'#c9ccd6'}); fitText(g,game.full?fmtClock(game.gameClock):String(Math.ceil(game.shotClock)),262,92,244,100,{col:'#ffffff',wide:1.1}); if(game.full){ const s=Math.ceil(game.shotClock); g.strokeStyle='#3a3d49'; g.lineWidth=3; g.strokeRect(318,226,132,92); fitText(g,String(s),334,240,100,64,{col:s<=5?'#ff4030':'#ffb02e'}); } fitText(g,'COURTSIDE',300,340,168,22,{col:'#8d919e',wide:1.8}); }
   else { fitText(g,'COURTSIDE',250,120,268,64); fitText(g,'3V3',300,210,168,84,{col:'#ffb02e'}); }
-  g.fillStyle='rgba(0,0,0,.14)'; for(let y=0;y<H;y+=4) g.fillRect(0,y,W,1); CUBE.t.needsUpdate=true;
+  if(CLIP.on) clipStrip(g,W,H); g.fillStyle='rgba(0,0,0,.14)'; for(let y=0;y<H;y+=4) g.fillRect(0,y,W,1); CUBE.t.needsUpdate=true;
 }
 function cubeBuild(scene){
   const jg=CUBE.g=new THREE.Group(); jg.position.set(0,14.6,14); jg.scale.setScalar(1.35); scene.add(jg); CUBE.c=document.createElement('canvas'); CUBE.c.width=768; CUBE.c.height=384; CUBE.t=canvasTex(CUBE.c); GFX.moving.push(CUBE.t); WORDS.push(()=>{ CUBE.key=''; });
@@ -228,7 +229,7 @@ function cubeBuild(scene){
   D.push(hoopBox(6.7,4.2,6.7,0,.3,0),hoopBox(7.6,.22,7.6,0,2.52,0),hoopBox(5.4,.5,5.4,0,2.9,0)); for(const x of [-2.5,2.5]) for(const z of [-2.5,2.5]) D.push(hoopTube([x,2,z],[x*1.3,7,z*1.3],.03,5));
   const ring=new THREE.CylinderGeometry(4.1,3.95,.62,40,1,true); { const u=ring.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,u.getX(i)*1); } ring.translate(0,-2.55,0); B.push(ring); const rim=new THREE.TorusGeometry(4.0,.045,6,40); rim.rotateX(Math.PI/2); for(const y of [-2.22,-2.88]){ const r=rim.clone(); r.translate(0,y,0); G.push(r); } rim.dispose();
   const inn=new THREE.CylinderGeometry(3.92,3.92,.66,40,1,true); inn.scale(-1,1,1); inn.translate(0,-2.55,0); D.push(inn); for(const x of [-2.6,0,2.6]) for(const z of [-2.6,0,2.6]) G.push(hoopBox(.5,.04,.5,x,-1.83,z));
-  put(hoopMerge(D),new THREE.MeshStandardMaterial({color:new THREE.Color('#0d0f14').convertSRGBToLinear(),roughness:.8,envMapIntensity:.25,side:THREE.DoubleSide})); put(hoopMerge(S),glowMat({map:CUBE.t},1.05)); put(hoopMerge(B),glowMat({map:t},1.0)); put(hoopMerge(G),glowMat({},1).clone()).material.color.setRGB(.55,.80,1.15);
+  put(hoopMerge(D),new THREE.MeshStandardMaterial({color:new THREE.Color('#0d0f14').convertSRGBToLinear(),roughness:.8,envMapIntensity:.25,side:THREE.DoubleSide})); put(hoopMerge(S),clipMat(glowMat({map:CUBE.t},1.05))); put(hoopMerge(B),glowMat({map:t},1.0)); put(hoopMerge(G),glowMat({},1).clone()).material.color.setRGB(.55,.80,1.15);
   jg.traverse(o=>{ if(o.isMesh) o.name='scoreboard'; });
   boardLedMat=new THREE.MeshBasicMaterial({color:0x1c1f27});   // the strip round the glass: red when the shot clock is out
   const bw=BOARD.x1-BOARD.x0, by=(BOARD.y0+BOARD.y1)/2, bh=BOARD.y1-BOARD.y0; for(const H of HOOPM) H.boardGroup.add(new THREE.Mesh(hoopMerge([hoopBox(bw+.02,.022,.04,0,BOARD.y1+.005,BOARD.z-.015),hoopBox(.022,bh,.04,BOARD.x0-.005,by,BOARD.z-.015),hoopBox(.022,bh,.04,BOARD.x1+.005,by,BOARD.z-.015)]),boardLedMat));
@@ -238,7 +239,7 @@ function cubeUpdate(){ showUpdate();
   if(!CUBE.g) return; GFX.U.uFloorT.value=performance.now()/1000%3600; if(!_cube.f){ _cube.f=new THREE.Frustum(); _cube.m=new THREE.Matrix4(); _cube.s=new THREE.Sphere(new THREE.Vector3(0,14.6,14),8); }
   const red=game.mode==='game'&&(game.shotClock<=.05||game.over&&game.dead>0); boardLedMat.color.set(red?0xff1a10:0x1c1f27);
   camera3.updateMatrixWorld(); if(!_cube.f.setFromProjectionMatrix(_cube.m.multiplyMatrices(camera3.projectionMatrix,camera3.matrixWorldInverse)).intersectsSphere(_cube.s)) return;   // painted only while somebody can see it
-  const key=game.mode==='game'?game.score.join(':')+'|'+Math.ceil(game.shotClock)+'|'+(game.full?Math.ceil(game.gameClock)+'q'+game.quarter:'')+'|'+STAGE.cardN:'p'; if(key!==CUBE.key){ CUBE.key=key; cubeArt(); }
+  const key=game.mode==='game'?game.score.join(':')+'|'+Math.ceil(game.shotClock)+'|'+(game.full?Math.ceil(game.gameClock)+'q'+game.quarter:'')+'|'+STAGE.cardN+CLIP.on:'p'+CLIP.on; if(key!==CUBE.key){ CUBE.key=key; cubeArt(); }
 }
 
 // ---------- what is painted on the floor ----------

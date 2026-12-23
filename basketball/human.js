@@ -2,16 +2,21 @@
 // Every character: skin, uniform, shoes and bands, hair, eyes, brows. 66 bones bend the mesh; the game animates 22 joints and
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
-const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:21,build:15,loaded:0,total:34.33e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:22,build:15,loaded:0,total:32.06e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   NEW:new Set('gaoxiang maxiao songyu heqing hanxiao luyuan baotie chengfeng ouyang jiangbei leiming'.split(' ')),   // made anew for version 17, under a new file name: who has the other files does not load them again
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
 
 // ---------- files ----------
+function humDense(b,o,n,kind){   // the numbers of dense() in tools/human/pack.py put back in order
+  const N=o.length, R=N/n, two=o.BYTES_PER_ELEMENT===2; for(let c=0,i=0;c<n;c++) for(let r=0,v=0,k=c;r<R;r++,k+=n,i++){ const z=two?b[i]|b[N+i]<<8:b[i], x=z&1?-(z+1>>1):z>>1; if(kind===1||kind===3&&c===0){ v+=x; o[k]=v; } else o[k]=kind===3?o[k-c]+x:x; }
+  return o;
+}
 function humUnpack(buf){
   const dv=new DataView(buf), n=dv.getUint32(0,true), h=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n))), base=4+n, T={Int8:Int8Array,Uint8:Uint8Array,Int16:Int16Array,Uint16:Uint16Array,Uint32:Uint32Array,Float32:Float32Array}, MX={Int8:127,Uint8:255,Int16:32767,Uint16:65535};
-  return {meta:h.meta,has:k=>k in h.a,n:k=>h.a[k].n,raw:k=>{ const a=h.a[k]; return new T[a.t](buf,base+a.o,a.c); },
-    num:k=>{ const a=h.a[k], r=new T[a.t](buf,base+a.o,a.c); if(a.s===undefined) return a.t==='Float32'?r:Float32Array.from(r); const o=new Float32Array(a.c), m=a.s/MX[a.t]; for(let i=0;i<o.length;i++) o[i]=r[i]*m; return o; }};
+  const raw=k=>{ const a=h.a[k]; return a.z?(a.v||(a.v=humDense(new Uint8Array(buf,base+a.o,a.c*T[a.t].BYTES_PER_ELEMENT),new T[a.t](a.c),a.z===3?3:a.n,a.z))):new T[a.t](buf,base+a.o,a.c); };
+  return {meta:h.meta,has:k=>k in h.a,n:k=>h.a[k].n,raw,
+    num:k=>{ const a=h.a[k], r=raw(k); if(a.s===undefined) return a.t==='Float32'?r:Float32Array.from(r); const o=new Float32Array(a.c), m=a.s/MX[a.t]; for(let i=0;i<o.length;i++) o[i]=r[i]*m; return o; }};
 }
 // Models and movement come as text, JSON with the packed bytes in base64: a page inside Claude can only load kinds of files that its host knows, and a bare binary is not one of them.
 function b64Bytes(s){ if(Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const t=atob(s), o=new Uint8Array(t.length); for(let i=0;i<o.length;i++) o[i]=t.charCodeAt(i); return o; }
@@ -272,7 +277,12 @@ function starMaterial(M){ const u={tHead:hU(null),uTint:hU(new THREE.Vector3(...
       normal=normalize(mix(normal,normalize(vFw),.34*fw*(1.-bk))); float curl=texture2D(tFur,hUv*34.).g*.6+texture2D(tFur,hUv*71.).r*.4; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(.20+.62*curl),bk);
       normal=humBump(normal,-vViewPosition,(pore*.00025+curl*.0016*bk)*smoothstep(2.2,.5,length(vViewPosition)*.25));`,after:' totalEmissiveRadiance+=diffuseColor.rgb*(.16*fw*uSelf);'}); }
 const _suitM={};
-function suitMaterial(M){ const n=M.key==='ref1'?1:0; if(_suitM[n]) return _suitM[n]; const m=new THREE.MeshStandardMaterial({roughness:.85,metalness:0,skinning:true,side:THREE.DoubleSide,map:humTex(n?'ref_suit1.jpg':'ref_suit.jpg'),normalMap:humTex('ref_suit_n.jpg',{linear:true})});
+function suitMaterial(M){ const n=M.key; if(_suitM[n]) return _suitM[n]; if(n.startsWith('coach')){   // wool: no shine, a soft light rim, a fine weave from close by and folds that are drawn, for the suit is a smooth shape
+    const m=new THREE.MeshStandardMaterial({roughness:.92,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.45,map:humTex('coach_suit'+n.slice(5)+'.jpg')});
+    return _suitM[n]=humPatch(m,'coach',{uSss:hU(new THREE.Vector3(.06,.05,.05)),tWeave:hU(weaveTex()),tFold:hU(foldTex())},'varying vec2 hUv;','hUv=uv;','varying vec2 hUv; uniform vec3 uSss; uniform sampler2D tWeave,tFold;'+HUM_BUMP,`#include <map_fragment>
+      float cl=smoothstep(.34,.20,dot(diffuseColor.rgb,vec3(.3,.6,.1))), nf=smoothstep(6.,1.2,length(vViewPosition)); vec3 wv=texture2D(tWeave,hUv*150.).rgb; float f0=texture2D(tFold,vec2(hUv.x*2.1+hUv.y*.5,hUv.y*1.5)).r, f1=texture2D(tFold,vec2(hUv.x*4.3-hUv.y*.9,hUv.y*2.7+.3)).r, fold=(f0-.35)*.0062+(f1-.35)*.0026; fold*=cl; diffuseColor.rgb*=(1.+clamp(fold*38.,-.20,.10))*mix(1.,.86+.26*wv.r,nf*cl);`,
+      {grey:true,light:HUM_SKIN_LIGHT,normal:'normal=humBump(normal,-vViewPosition,fold+wv.r*.00022*nf*cl);',after:' reflectedLight.directSpecular*=.5;'+HUM_FORM('vec3(.50)','vec3(.40)'),end:'{ float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.); gl_FragColor.rgb+=diffuseColor.rgb*fz*.30*hAO; }'}); }
+  const m=new THREE.MeshStandardMaterial({roughness:.85,metalness:0,skinning:true,side:THREE.DoubleSide,map:humTex(n==='ref1'?'ref_suit1.jpg':'ref_suit.jpg'),normalMap:humTex('ref_suit_n.jpg',{linear:true})});
   return _suitM[n]=humPatch(m,'suit',{uSss:hU(new THREE.Vector3(.06,.05,.05))},'','','uniform vec3 uSss;','#include <map_fragment>',{grey:true,light:HUM_SKIN_LIGHT}); }
 
 // ---------- textures of hair, made on the spot ----------
@@ -342,7 +352,7 @@ function humGeo(F,n,shared,idx){
   g.setAttribute('position',new THREE.BufferAttribute(F.num(n+'_p'),3)); const nn=new Int8Array(N*4), ao=new Uint8Array(N); nn.set(nor); for(let i=0;i<N;i++){ ao[i]=Math.max(0,nor[i*4+3])*2; nn[i*4+3]=0; }
   g.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(nn,4),3,0,true)); g.setAttribute('aAO',new THREE.BufferAttribute(ao,1,true));
   if(S.has(pre+'uv')) g.setAttribute('uv',new THREE.BufferAttribute(S.n(pre+'uv')===2&&S.raw(pre+'uv') instanceof Uint16Array?S.raw(pre+'uv'):S.num(pre+'uv'),2,S.raw(pre+'uv') instanceof Uint16Array));
-  g.setAttribute('skinIndex',new THREE.BufferAttribute(S.raw(pre+'si'),4)); g.setAttribute('skinWeight',new THREE.BufferAttribute(S.raw(pre+'sw'),4,true)); g.setIndex(new THREE.BufferAttribute(shared?shared.raw(idx):F.raw(n+'_i'),1));
+  g.setAttribute('skinIndex',new THREE.BufferAttribute(S.raw(pre+'si'),4)); g.setAttribute('skinWeight',new THREE.BufferAttribute(S.raw(pre+'sw'),4,true)); g.setIndex(new THREE.BufferAttribute(shared?(F.has('idx')?F:shared).raw(F.has('idx')?'idx':idx):F.raw(n+'_i'),1));
   if(F.has(n+'_x')) g.setAttribute('aFx',new THREE.BufferAttribute(new Float32Array(F.raw(n+'_x')),1)); g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.15,0),1.95); g.boundingBox=new THREE.Box3(new THREE.Vector3(-1.6,-.6,-1.6),new THREE.Vector3(1.6,3.1,1.6)); return g;
 }
 function humBody(F){   // rest skeleton of one character in the form the kinematics use (22 joints, unit height)
@@ -388,7 +398,7 @@ function fineBody(C){
   G.setIndex(new THREE.BufferAttribute(T.index,1)); G.boundingSphere=g.boundingSphere; G.boundingBox=g.boundingBox; FINE.live.push(C); return G;
 }
 // ---------- lighter from afar ----------
-// lod_22.json (tools/human/lod.mjs; a new name with every new build, so that nobody goes on using an old copy) holds two shorter lists of triangles for every part of every person, over the same corner points. 1: nowhere more than 1.6 mm from the full model, for the distance
+// lod_23.json (tools/human/lod.mjs; a new name with every new build, so that nobody goes on using an old copy) holds two shorter lists of triangles for every part of every person, over the same corner points. 1: nowhere more than 1.6 mm from the full model, for the distance
 // of a normal game. 2: 6.5 mm, for the far end of the court, the reflection and the shadows. A list that does not belong to its model any more is left out; without the file the full models are drawn.
 const LOD={full:330,far:90,cast:220};   // pixels per metre: above full the whole model, below far level 2; above cast the shadow comes from level 1 as well
 function humSum(a){ let s=a.length|0; for(let i=0;i<a.length;i++) s=Math.imul(s^a[i],16777619)+i|0; return s>>>0; }
@@ -406,7 +416,7 @@ function castGeo(C,l){
 function humNear(rn,cam){   // how near everybody is to this camera, and what that asks for. By the world matrix: in a full game the court is turned round for one side's attacks, and the plain position is then at the other end
   const f=rn.getDrawingBufferSize(_px||(_px=new THREE.Vector2())).y/(2*Math.tan(cam.fov*Math.PI/360)), e=cam.matrixWorld.elements, wide=Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect);
   for(const R of SOFT.rigs){ const b=R.meshes&&R.meshes.body; if(!b||!R.C||!R.g.visible) continue; const c=R.p66[4], w=R.g.matrixWorld.elements, x=w[0]*c.x+w[4]*c.y+w[8]*c.z+w[12]-e[12], h=w[1]*c.x+w[5]*c.y+w[9]*c.z+w[13]-e[13], z=w[2]*c.x+w[6]*c.y+w[10]*c.z+w[14]-e[14], d=-(x*e[8]+h*e[9]+z*e[10]), side=Math.hypot(x*e[0]+h*e[1]+z*e[2],x*e[4]+h*e[5]+z*e[6]);
-    const px=d>.2?f/d:d>-1.5?1e4:0, o=R.lv, u=o===0?.92:1.08, v=o===2?1.08:.92; R.px=px; R.lv=px>LOD.full*u?0:px>LOD.far*v?1:2; R.fine=d>.2&&side<d*wide+1.1&&px>(R.fine?540:640); }
+    const px=d>.2?f/d:d>-1.5?1e4:0, o=R.lv, u=o===0?.92:1.08, v=o===2?1.08:.92; R.px=px; R.lv=px>LOD.full*u?0:px>(R.who.coach?125:LOD.far)*v?1:2; R.fine=d>.2&&side<d*wide+1.1&&px>(R.fine?540:640); }
   while(FINE.live.length>6){ const i=FINE.live.findIndex(C=>![...SOFT.rigs].some(R=>R.C===C&&R.fine)); if(i<0) break; const C=FINE.live.splice(i,1)[0]; C.fine.dispose(); C.fine=null; }
   for(const R of SOFT.rigs) if(R.cast&&R.g.visible) R.cast.geometry=castGeo(R.C,R.px>LOD.cast?1:2);
 }
@@ -417,7 +427,7 @@ function humLevel(least){   // puts the lists in place for the next pass. least:
 
 function humLoadChar(key){
   const C=HUM.ch[key]||(HUM.ch[key]={}); if(C.p) return C.p;
-  return C.p=humGet(HUM.NEW.has(key)?key+'_21':key).then(F=>{ C.M=F.meta; C.key=key; C.sum={}; for(const n of ['body','kit','gear','suit','hair','crown','star','eyes','face','mouth']) if(F.has(n+'_p')) C.sum[n]=humSum(F.raw(n+'_p')); C.fx=faceTable(F); C.B=humBody(F); C.geo={body:humGeo(F,'body',HUM.S,F.meta.index)}; { const g=C.geo.body, n=g.attributes.position.count; g.setAttribute('aCut',new THREE.BufferAttribute(F.has('body_c')?F.raw('body_c'):new Uint8Array(n),1,true)); }   // under cloth the skin steps back a little from the eye
+  return C.p=humGet(HUM.NEW.has(key)?key+'_22':key).then(F=>{ C.M=F.meta; C.key=key; C.sum={}; for(const n of ['body','kit','gear','suit','hair','crown','star','eyes','face','mouth']) if(F.has(n+'_p')) C.sum[n]=humSum(F.raw(n+'_p')); C.fx=faceTable(F); C.B=humBody(F); C.geo={body:humGeo(F,'body',HUM.S,F.meta.index)}; { const g=C.geo.body, n=g.attributes.position.count; g.setAttribute('aCut',new THREE.BufferAttribute(F.has('body_c')?F.raw('body_c'):new Uint8Array(n),1,true)); }   // under cloth the skin steps back a little from the eye
     for(const n of ['kit','gear','suit','hair','crown','star','eyes','face','mouth']) if(F.has(n+'_p')){ const g=C.geo[n]=humGeo(F,n); if(n==='crown') g.setAttribute('aCut',new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count),1,true));
       if(n==='kit'){ g.setAttribute('aKit',new THREE.BufferAttribute(F.raw('kit_k'),4,true)); foldGeo(g); } if(n==='gear'||n==='mouth') g.setAttribute('aCol',new THREE.BufferAttribute(F.raw(n+'_c'),4,true));
       if(n==='hair'&&F.has('hair_f')){ g.setAttribute('aFur',new THREE.BufferAttribute(F.raw('hair_f'),4,true)); g.setAttribute('aHead',new THREE.BufferAttribute(F.raw('hair_h'),2,true)); } if(n==='star') g.setAttribute('aFade',new THREE.BufferAttribute(F.raw('star_f'),4,true)); }
@@ -425,11 +435,11 @@ function humLoadChar(key){
 }
 async function humLoad(){   // fails as a whole, and only where the real people cannot be used at all
   if(typeof DecompressionStream==='undefined') throw new Error('no gzip support');
-  const keys=Object.values(HUM.KEY).concat(['ref0','ref1']), mot=humGet('motion'), light=humGet('lod_22').catch(()=>null); mot.catch(()=>{}); HUM.S=await humGet('shared'); const folds=foldLoad(); await Promise.all(keys.map(humLoadChar)); humLighter(await light);
-  for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.star) starMaterial(M); else hairMaterial(M); if(M.strips) stripMaterial(M); } eyeMaterial(); suitMaterial(HUM.ch.ref0.M); suitMaterial(HUM.ch.ref1.M); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
+  const keys=Object.values(HUM.KEY).concat(['ref0','ref1','coach0','coach1']), mot=humGet('motion'), light=humGet('lod_23').catch(()=>null); mot.catch(()=>{}); HUM.S=await humGet('shared'); const folds=foldLoad(); await Promise.all(keys.map(humLoadChar)); humLighter(await light);
+  for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.star) starMaterial(M); else hairMaterial(M); if(M.strips) stripMaterial(M); } eyeMaterial(); suitMaterial(HUM.ch.ref0.M); suitMaterial(HUM.ch.ref1.M); suitMaterial(HUM.ch.coach0.M); suitMaterial(HUM.ch.coach1.M); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
   await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); motInit(await mot); await folds; await Promise.race([faceReady(),new Promise(f=>setTimeout(f,3000))]); HUM.ready=true;   // names and numbers are painted with the right typeface
 }
-function humKey(p){ return p.ref?(p.idx?'ref1':'ref0'):HUM.KEY[p.name]; }
+function humKey(p){ return p.coach?'coach'+p.team:p.ref?(p.idx?'ref1':'ref0'):HUM.KEY[p.name]; }
 function makeHumanRig(p){
   const key=humKey(p), C=HUM.ch[key]; if(!C||!C.ready) return null;
   const T=TEAMS[p.team], h=p.h, g=new THREE.Group(); (simRoot||scene).add(g);

@@ -72,6 +72,11 @@ add('ref0', '裁判', 1.84, (.58, .58, .5, .8), (1, 0, 0), ('mid1', 'light1', .3
     face={'head/head-square': .3, 'head/head-fat-incr': .4, 'chin/chin-width-incr': .3, 'neck/neck-double-incr': .3, 'nose/nose-hump-incr': .4, 'nose/nose-volume-incr': .3, 'nose/nose-point-down': .2}, sym={'eyes/eye-bag-incr': .6, 'cheek/cheek-volume-incr': .3})
 add('ref1', '裁判', 1.88, (.62, .56, .55, .8), (.15, .8, .05), ('dark', 'light1', .35, '#a06c4a'), ('fur', .0035), fade=.5, line='back', brow='bushy', beard=dict(must=.8, long=.0030, tip=1, shade=.4), age=.6, man=.6,
     face={'head/head-round': .5, 'nose/nose-width2-incr': .3, 'nose/nose-width3-incr': .4, 'forehead/forehead-scale-vert-incr': .2, 'mouth/mouth-lowerlip-volume-incr': .3}, sym={'eyes/eye-bag-incr': .6, 'cheek/cheek-volume-incr': .2})
+# ---- 主教练 ----  a former guard with grey hair and a long, lined face; a heavy man with a short grey beard and a shaved head
+add('coach0', '教练', 1.86, (.52, .60, .50, .75), (1, 0, 0), ('mid1', 'light1', .4, '#dba88a'), ('groom', 'neat', '#7f7a73'), fade=.6, line='back', brow='natural', iris='blue', beard=dict(shade=.35), age=.70, man=.8,
+    face={'head/head-oval': .3, 'nose/nose-hump-incr': .3, 'nose/nose-scale-vert-incr': .3, 'chin/chin-prominent-incr': .3, 'chin/chin-height-incr': .2}, sym={'eyes/eye-bag-incr': .5, 'cheek/cheek-bones-incr': .4})
+add('coach1', '教练', 1.90, (.62, .66, .55, .8), (.05, .95, 0), ('dark', 'light1', .25, '#8a5638'), ('fur', .0030), fade=.6, line='back', brow='bushy', beard=dict(side=.9, must=.9, chin=1, long=.0045, tip=1.3, shade=.6), age=.60, man=.8,
+    face={'head/head-square': .3, 'head/head-fat-incr': .3, 'nose/nose-width2-incr': .3, 'nose/nose-width3-incr': .3, 'chin/chin-width-incr': .2}, sym={'eyes/eye-bag-incr': .4, 'cheek/cheek-volume-incr': .2})
 def bearded(p): b = p['beard']; return max(b.get(k, 0) for k in ('side', 'must', 'chin', 'patch')) > 0
 SHOES = 'clothes/shoes06'                                    # only says how high the foot stands and which skin is out of sight; the shoes themselves are modelled in shoe.py
 TEAM = {**{k: 0 for k in ('curry', 'sga', 'wemby', 'gaoxiang', 'maxiao', 'songyu', 'heqing')}, **{k: 1 for k in ('hanxiao', 'luyuan', 'baotie', 'chengfeng', 'ouyang', 'jiangbei', 'leiming')}}
@@ -91,7 +96,8 @@ KICKS = dict(
     luyuan=('mid', 0, '#18243f', '#101a30', '#d9dbe0', '#e6e5e0', '#a9783f', '#0f1526', '#dcdde1'), baotie=('high', 1, '#e0e2e6', '#aab2c2', '#1c4fa0', '#e6e5e0', '#1c4fa0', '#20283c', '#e4e4e4'),
     chengfeng=('low', 2, '#8fa3b8', '#6d8299', '#17233d', '#e6e5e0', '#17233d', '#17233d', '#dfe3e8'), ouyang=('high', 2, '#1b1c20', '#2b2d34', '#2a66c4', '#1f2025', '#2a66c4', '#131418', '#26272c'),
     jiangbei=('mid', 1, '#e2e4e8', '#1d1e23', '#1c4fa0', '#e6e5e0', '#a9783f', '#1d1e23', '#e4e4e4'), leiming=('high', 0, '#1d4c9c', '#153a7a', '#dcdde1', '#e6e5e0', '#153a7a', '#101a30', '#dcdde1'),
-    ref0=('low', 1, '#17171a', '#1e1e22', '#1a1a1e', '#1b1b1e', '#141416', '#151518', '#1b1b1f'), ref1=('low', 1, '#17171a', '#1e1e22', '#1a1a1e', '#1b1b1e', '#141416', '#151518', '#1b1b1f'))
+    ref0=('low', 1, '#17171a', '#1e1e22', '#1a1a1e', '#1b1b1e', '#141416', '#151518', '#1b1b1f'), ref1=('low', 1, '#17171a', '#1e1e22', '#1a1a1e', '#1b1b1e', '#141416', '#151518', '#1b1b1f'),
+    coach0=('low', 1, '#141210', '#1a1714', '#141210', '#0c0b0a', '#0c0b0a', '#141210', '#141210'), coach1=('low', 1, '#2a1810', '#2a1810', '#2a1810', '#120c09', '#120c09', '#1a100b', '#2a1810'))
 # how strongly each player is built on top of the general sliders: upper arms, forearms and wrists, legs, trunk. Set so that the girths are those of professionals
 # (guard: upper arm 37 cm, forearm 30.5, wrist 17; centre: 43, 34, 19)
 FIT = dict(curry=(.62, .90, .55, .45), songyu=(.60, .85, .55, .5), hanxiao=(.62, .85, .55, .5), jiangbei=(.66, .9, .6, .5), chengfeng=(.70, .95, .6, .55), gaoxiang=(.80, 1.05, .7, .65), sga=(.70, 1.1, .7, .5), luyuan=(.85, 1.15, .75, .7), maxiao=(.80, 1.05, .8, .7),
@@ -113,7 +119,7 @@ def uneven(k):
     return {**out, 'nose/nose-trans-'+r.choice(('in', 'out')): .22*r.random(), 'mouth/mouth-trans-'+r.choice(('in', 'out')): .22*r.random()}
 def relief(k): return .95 if k in FIT and k != 'wemby' else .75 if k in FIT else .3
 def skull(k): import stars; return stars.skull(P[k]['head']) if 'head' in P[k] else shape.wished(P[k]['h'])
-def dome(k): return P[k].get('dome', 0 if 'head' in P[k] or k.startswith('ref') else .8)
+def dome(k): return P[k].get('dome', 0 if 'head' in P[k] or k.startswith(('ref', 'coach')) else .8)
 def targets(mh, k):
     p = P[k]; mu, we, he, pr = p['m']; t = mh.macro(age=p['age'], muscle=mu, weight=we, height=he, proportions=pr, race=p['race'])
     for d in (p['face'], p['sym'], p['body'], strong(k), man(k), uneven(k)):

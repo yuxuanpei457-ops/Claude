@@ -26,6 +26,7 @@ function faceShow(R){   // the numbers of this face go to the shader
 function faceNew(p){ const s=(p.num||p.idx||1)*7.31%1; return {w:new Float32Array(9),to:new Float32Array(7),tb:rand(.5,4),bl:-1,br:0,ph:s*6,sx:0,sy:0,ts:0,tk:rand(3,9),talk:0,hit:0,cool:s,yaw:0,roar:0}; }
 function faceMood(p,F,t){   // the expression he is on his way to
   const W=F.to.fill(0), st=p.state, e=p.re, b=game.ball, v=Math.hypot(p.vx||0,p.vz||0), has=b&&b.holder===p, live=b&&b.state!=='dead', add=(k,a)=>{ W[FX[k]]+=a; };
+  if(p.coach){ if(p.glad>0) add('smile',.75*p.glad); else { add('effort',.16); if(t>(F.cry||0)){ F.cry=t+rand(4,11); F.say=t+rand(.8,2.2); } if(t<F.say){ add('open',.30+.35*Math.abs(Math.sin(t*9.5+Math.sin(t*4.1)*2.))); add('effort',.20); } else add('press',.25); } return W; }   // he calls out to his men every few seconds
   if(p.ref){ if(F.wh>0) add('blow',.9); else if(p.gs) add('press',.25); return W; }
   if(p.fall>0||p.stumbleT>0){ add('effort',.55); add('brow',.35); add('open',.35); return W; }
   if(p.hang>0){ add('effort',.55); add('open',.85); F.roar=t+.5; return W; }
@@ -38,8 +39,8 @@ function faceMood(p,F,t){   // the expression he is on his way to
     const on=t-(RX.ev?RX.ev.t0:t)-(e.w||0), big=RX.ev?RX.ev.big||0:0;
     if(e.k==='hero'){ const g=e.g, r=g==='flex'||g==='wide'||g==='pump'||g==='leap'||g==='fists'||g==='chest'; if(r&&on<1.5){ add('effort',.62); add('open',g==='pump'?.45:g==='chest'?.25:.95); } else { add('smile',.55+.2*big); add('open',g==='crowd'||g==='leap'?.45:.12); } return W; }
     if(e.k==='mate'||e.k==='glad'||e.k==='mob'){ add('smile',e.k==='mob'?1:.60+.14*big); add('open',(e.k==='mob'?.50:.16+.16*big)*(.6+.4*Math.sin(t*5+F.cool*9))); return W; }
-    if(e.k==='beaten'||e.k==='lost'){ if(on<.7&&e.k==='beaten'){ add('effort',.5); add('press',.2); } else { add('press',.75); add('blink',.18); add('brow',.12); } return W; }
-    if(e.k==='fouler'&&e.g&&on<2.4){ const q=Math.max(0,Math.sin(t*9+F.cool*6))*Math.max(0,Math.sin(t*2.3+1)); add('brow',.85); add('open',.18+.42*q); return W; }
+    if(e.k==='beaten'||e.k==='lost'){ if(on<.7&&e.k==='beaten'){ add('effort',.5); add('press',.2); } else { add('press',.75); add('blink',.18); add('effort',.24); } return W; }
+    if(e.k==='fouler'&&e.g&&on<2.4){ const q=Math.max(0,Math.sin(t*9+F.cool*6))*Math.max(0,Math.sin(t*2.3+1)); add('brow',.85); add('open',.18+.42*q); return W; } if(e.k==='fouler'){ add('effort',.34); add('press',.6); return W; }   // first he protests, then he frowns
     if(e.k==='fouled'){ add(on<.8?'effort':'press',.45); }
   }
   if(p===game.user&&F.roar>t){ add('effort',.4); add('open',.7); }
@@ -63,7 +64,7 @@ function humFace(p,R,dt){
   const far=Math.hypot(gx-F.gx||0,gy-F.gy||0); if(far>.07||!(F.gx!==undefined)){ if(far>.42&&F.bl<0&&Math.random()<.5) F.bl=0; F.gx=gx; F.gy=gy; } else { F.gx+=(gx-F.gx)*ex(12); F.gy+=(gy-F.gy)*ex(12); } W[7]+=(F.gx-W[7])*ex(34); W[8]+=(F.gy-W[8])*ex(34);
   // lids: a blink every few seconds, never while he aims; they follow the eyes down. At rest they cover the upper edge of the iris: white all round it is a stare
   F.tb-=dt; if(F.tb<0){ F.tb=rand(1.4,5.2)*(1-.35*F.br); if(st!=='shoot'&&F.bl<0) F.bl=0; } let l=0; if(F.bl>=0){ F.bl+=dt; l=F.bl<.07?F.bl/.07:F.bl<.10?1:1-(F.bl-.10)/.11; if(F.bl>.21){ F.bl=-1; l=0; } }
-  W[0]=R.C.M.star?l:Math.max(l,to[0]+(p.ref?.08:.11+.09*F.cool)+.10*F.br+clamp(-W[8]*.62,0,.30)-clamp(W[8]*.4,0,.12));
+  W[0]=R.C.M.star?l:Math.max(l,to[0]+(p.coach?.17:p.ref?.08:.11+.09*F.cool)+.10*F.br+clamp(-W[8]*.62,0,.30)-clamp(W[8]*.4,0,.12));
   if(game.ball&&!p.ref&&t>F.tk){ F.tk=t+rand(3.5,11); if(Math.random()<.6&&F.br<.7) F.talk=t+rand(.5,1.5); }
   if(F.wh>0) F.wh-=dt; faceShow(R);
   if(R.C.M.sweat){ p.wet=clamp((p.wet??(p.ref?.16:.38))+dt*(p.ref?0:v>1.5?.0018*v:-.0010),p.ref?.16:.34,1); R.C.M.sweat.value=p.wet; }   // after two minutes of running he shines
