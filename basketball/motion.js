@@ -384,7 +384,8 @@ function poseHuman(p,dt,tp,P){
     if(o.w>.002&&o.k){ motSample(o.k,o.f,false,_ov,_ovh); const d=p.passDir||{x:0,z:1,y:0}, az=clamp(Math.atan2(d.x,Math.max(d.z,-.35)),-1.25,1.25), t=(f,l,k)=>{ _qa1.setFromAxisAngle(_up,az*f); if(k&&(d.y<0||o.low)) _qa1.multiply(_qa2.setFromAxisAngle(S.X,o.low?-.34:.38)); for(const i of l) Q[i].slerp(_qa2.copy(k&&o.one>=0?_qa3.setFromAxisAngle(_up,(o.one?-1:1)*Math.max((o.one?-1:1)*az,-.25)*f).multiply(_qa4.setFromAxisAngle(S.X,d.y<0||o.low?(o.low?-.34:.38):0)):_qa1).multiply(_ov[i]),o.w*(i<4?.75:o.one>=0&&(i<10?0:1)!==o.one?.3:1)); }; t(.25,[1]); t(.45,[2]); t(.6,[3,6,10]); t(1,[7,8,9,11,12,13],true); } }
   motGesture(p,m,Q,kd); motAirBend(p,m,Q,kd);
   // ---- other people are solid: he leans on them, gives way, never goes through them
-  touchUp(p,m,Q,kd); tcAround(p,c,s,px,py,pz); touchTrunk(p,m,Q,hip,B,h,kd);
+  const look=()=>{ const w=m.act&&wp<.1?(m.act==='shoot'?.25:m.act==='load'||m.act==='jump'?1:p.fall>0?.15:p.gs&&p.gs.k===m.act?(p.gs.look??.35):.45):.62; Q[5].slerp(qH,Math.max(w,wp)); const a=Q[3].angleTo(Q[5]); if(a>NECK_MAX) Q[5].copy(_qa1.copy(Q[3]).slerp(Q[5],NECK_MAX/a)); Q[4].copy(Q[3]).slerp(Q[5],.5); };
+  _qh5.copy(Q[3]).invert().multiply(Q[5]); look(); tcAround(p,c,s,px,py,pz); touchUp(p,m,Q,kd,hip,off,h); touchTrunk(p,m,Q,hip,B,h,kd);
   // ---- hips low enough for both feet to reach the floor
   pos[0].copy(_c3.addVectors(off[14],off[18]).multiplyScalar(-.5*h).applyQuaternion(Q[0])).add(hip);
   for(let i=0;i<2;i++){ const L=_f[i], th=i?18:14, mx=(B.len[th+1]+B.len[th+2])*h*.972; _c1.copy(off[th]).multiplyScalar(h).applyQuaternion(Q[0]).add(pos[0]); const dh2=(_c1.x-L.an.x)**2+(_c1.z-L.an.z)**2, lim=L.an.y+Math.sqrt(Math.max(.01,mx*mx-dh2)); if((m.feet[i].lock||wp>.5)&&_c1.y>lim) need=Math.max(need,_c1.y-lim); }
@@ -392,7 +393,7 @@ function poseHuman(p,dt,tp,P){
   const fk=i=>pos[i].copy(off[i]).multiplyScalar(h).applyQuaternion(Q[par[i]]).add(pos[par[i]]);
   fk(1); fk(2); fk(3); fk(4);
   // ---- head: the captured movement, with the eyes on the play
-  { const w=m.act&&wp<.1?(m.act==='shoot'?.25:m.act==='load'||m.act==='jump'?1:p.fall>0?.15:p.gs&&p.gs.k===m.act?(p.gs.look??.35):.45):.62; Q[5].slerp(qH,Math.max(w,wp)); const a=Q[3].angleTo(Q[5]); if(a>NECK_MAX) Q[5].copy(_qa1.copy(Q[3]).slerp(Q[5],NECK_MAX/a)); Q[4].copy(Q[3]).slerp(Q[5],.5); fk(5); if(window.__audit) p.audN=Q[3].angleTo(Q[5]); }
+  { Q[5].copy(Q[3]).multiply(_qh5); look(); touchNeck(m,Q,h); fk(5); if(window.__audit) p.audN=Q[3].angleTo(Q[5]); }
   // ---- arms
   motOwn(pos,Q,h);
   const lay=st==='layup'?motLay(p,m,h):null, dk=st==='dunk'?motDunk(p,m,h,c,s,px,py,pz,has):lay?lay:p.ref?motToss(p,m,h,c,s,px,py,pz,kd)||motReach(p,m,h,c,s,px,py,pz,kd):(game.jb||m.uh&&m.uh.w>0?motTip(p,m,h,c,s,px,py,pz,kd):null)||motReach(p,m,h,c,s,px,py,pz,kd); m.dk=dk; const TH=touchHands(p,m,h,pos,Q,kd,has); if(st!=='jump'&&st!=='oop') m.upS=0; else if(!m.upS){ const l=(b.x-px)*c-(b.z-pz)*s; m.upS=l>=0?1:-1; m.upX=clamp(l,-.3,.3); } const T=motArmsWanted(p,m,tp,P,has,h);
@@ -489,7 +490,7 @@ function motSoon(p,m,h){   // sets m.sn (seconds until he can have a loose ball,
   const dx=b.x-p.x, dz=b.z-p.z, d=Math.hypot(dx,dz)||1e-3; if(d>2.6) return 0; const cl=-(dx*(b.vx-p.vx)+dz*(b.vz-p.vz))/d; let t=d<.6?0:(d-.6)/Math.max(.6,cl); if(d>=.6&&cl<.3||t>.45) return 0;
   while(t<.45&&motFlyAt(b.y,b.vy,false,t)>1.12*h) t+=.03; if(t>=.45) return 0; m.sn=t; return t<.34?bend(motFlyAt(b.y,b.vy,false,t)):0;
 }
-const _mb=new THREE.Vector3();
+const _mb=new THREE.Vector3(), _qh5=new THREE.Quaternion();
 function motLane(p,m,h,c,s){   // a pass of the other team goes by within his reach: he sticks the nearer hand out for it. m.ln: which hand, and where
   const b=game.ball, L=m.ln||(m.ln={on:false,i:0,T:-1,x:0,y:0,z:0,nx:0,ny:0,nz:1}); if(b.state!=='pass'||!b.passFrom||b.passFrom.team===p.team||p.ref||p.state!=='idle'||p.fall>0||p.stumbleT>0||p.screenedT>0){ if(!(b.state==='loose'&&L.on&&game.time-L.t<.12)) L.on=false; return; }
   const dx=b.x-p.x, dz=b.z-p.z, vx=b.vx-p.vx, vz=b.vz-p.vz, y0=b.y-(p.y||0); if(dx*dx+dz*dz>42){ L.on=false; return; } let best=9, bt=0; for(let t=-.03;t<.36;t+=.03){ const d=Math.hypot(dx+vx*t,dz+vz*t); if(d<best){ best=d; bt=t; } }
