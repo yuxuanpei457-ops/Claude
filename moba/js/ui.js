@@ -40,9 +40,9 @@
       const b = $('#c-sw', r), s = this.app.save, C = this.app.coach; if (!b) return; const show = () => { if (!b.isConnected && r.isConnected) return; b.classList.toggle('on', !!s.coach); b.setAttribute('aria-checked', !!s.coach); $('small', b).textContent = !s.coach ? `每局最多问 ${M.Coach.MAX} 次，用你的 Claude 额度` : C.state === 'ask' ? '正在连接。弹出提示时请选允许' : C.state === 'no' ? C.why : C.state === 'ok' ? `已连上，每局最多问 ${M.Coach.MAX} 次，用你的额度` : `每局最多问 ${M.Coach.MAX} 次，用你的 Claude 额度`; };
       b.onclick = () => { s.coach = !s.coach; this.app.persist(); if (s.coach && C.state !== 'ok') C.wake(show); show(); }; show();
     }
-    // 对局里：右上角一枚小牌子，看得出教练在想还是已经安排好；他说话时弹出一句
-    coachChip() { const g = this.g; if (!g || !g.isConnected) return; const C = this.app.coach, on = this.app.save.coach && !this.sim.practice && (C.on || C.quit || C.state === 'no'); let e = $('#cch', g); if (!on) { if (e) e.remove(); return; } if (!e) $('#top', g).append((e = el('<div id="cch"><u></u><span></span></div>'))); const off = C.quit || (C.state === 'no' && C.why); e.className = off ? 'off' : C.busy ? 'th' : ''; $('span', e).textContent = off ? off + '，电脑自己打' : C.busy ? '对面教练在想' : '对面教练 Claude'; clearTimeout(this.ct); if (off) this.ct = setTimeout(() => e.remove(), 7000); }
-    coachSay(t) { const g = this.g; if (!g || !g.isConnected) return; const o = $('#csay', g); if (o) o.remove(); const e = el('<div id="csay"><b>对面教练</b><p></p></div>'); $('p', e).textContent = t; $('#top', g).append(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 400); }, 4600); }
+    // 对局里：小地图下面那一栏，教练在想的时候亮一行，安排好了说一句话；连不上时说明原因，过几秒自己收起
+    coachChip() { const f = this.g && $('#feed', this.g); if (!f) return; const C = this.app.coach, off = C.quit || (C.state === 'no' && C.why), on = this.app.save.coach && !this.sim.practice && (off || C.busy); let e = $('#cch', f); clearTimeout(this.ct); if (!on) { if (e) e.remove(); return; } if (!e) f.append((e = el('<div id="cch"><u></u><span></span></div>'))); e.className = off ? 'off' : 'th'; $('span', e).textContent = off ? off + '，电脑自己打' : '对面教练 Claude 在想'; if (off) this.ct = setTimeout(() => e.remove(), 7000); }
+    coachSay(t) { const f = this.g && $('#feed', this.g); if (!f) return; const o = $('#csay', f); if (o) o.remove(); const e = el('<div id="csay"><b>对面教练 Claude</b><p></p></div>'); $('p', e).textContent = t; f.append(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 400); }, 5200); }
 
     // —— 对局 HUD ——
     hud(me, sim) {
@@ -82,7 +82,7 @@
     // 普攻打中：攻击键外圈弹一下
     hitMark(lv) { const b = $('.ab.atk', this.root); if (!b) return; const n = b.dataset.h === '1' ? '2' : '1'; b.dataset.h = n; b.style.setProperty('--hk', lv > 1 ? 1.5 : 1.3); }
     ann(a) { if (this.annQ.length > 4) this.annQ.shift(); this.annQ.push(a); }
-    feed(k, u) { const f = $('#feed'); if (!f) return; const n = el(`<div>${k ? face(k.id, k.team ? 'r' : '') : ''}<i>${ic('pAtk')}</i>${face(u.id, u.team ? 'r' : '')}</div>`); f.append(n); this.faces(n); while (f.children.length > 3) f.firstChild.remove(); setTimeout(() => n.remove(), 6000); }
+    feed(k, u) { const f = $('#feed'); if (!f) return; const n = el(`<div class="fe">${k ? face(k.id, k.team ? 'r' : '') : ''}<i>${ic('pAtk')}</i>${face(u.id, u.team ? 'r' : '')}</div>`); f.append(n); this.faces(n); $$('.fe', f).slice(0, -3).forEach((q) => q.remove()); setTimeout(() => n.remove(), 6000); }
     toast(t) { const o = $('#toast'); if (o) o.remove(); const e = this.add(`<div id="toast">${t}</div>`); clearTimeout(this.tt); this.tt = setTimeout(() => e.remove(), 1500); }
 
     // —— 新手提示：条件满足才出现，做到就消失 ——
