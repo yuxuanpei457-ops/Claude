@@ -3,14 +3,14 @@
 'use strict';
 // highest level first. cost: how much longer the graphics chip works on it than on the highest one (a guess to start from, see gfxTick)
 const GFX_TIERS=[
-  {name:'极致',dpr:3,shadow:3072,refl:.42,bg:.50,bias:.80,cost:1},
-  {name:'超高',dpr:2.5,shadow:3072,refl:.40,bg:.50,bias:.74,cost:.74},
-  {name:'高',dpr:2,shadow:2048,refl:.38,bg:.50,bias:.68,cost:.52},
-  {name:'中',dpr:1.6,shadow:2048,refl:.33,bg:.50,bias:.60,cost:.38},
-  {name:'流畅',dpr:1.3,shadow:1536,refl:0,bg:.55,bias:.52,cost:.26},
-  {name:'省电',dpr:1,shadow:1024,refl:0,bg:0,bias:.42,cost:.17}];
+  {name:'极致',dpr:3,shadow:3072,post:1,bg:.56,bias:.80,cost:1,folds:true},
+  {name:'超高',dpr:2.5,shadow:3072,post:1,bg:.50,bias:.74,cost:.74,folds:true},
+  {name:'高',dpr:2,shadow:2048,post:1,bg:.50,bias:.68,cost:.52,folds:true},
+  {name:'中',dpr:1.6,shadow:2048,post:1,bg:.50,bias:.60,cost:.38,folds:true},
+  {name:'流畅',dpr:1.3,shadow:1536,post:0,bg:.55,bias:.52,cost:.26,folds:false},
+  {name:'省电',dpr:1,shadow:1024,post:0,bg:0,bias:.42,cost:.17,folds:false}];
 // tier, T: the level in use; want: the level the player asked for (-1: the game decides); fps: pictures a second he asked for (0: as many as there can be); moving: textures that change during the game
-const GFX={far:[],mid:[],moving:[],tier:0,T:GFX_TIERS[0],want:-1,fps:0,show:true,floor:0,rt:{},w:0,h:0,U:null,key:null,post:null};
+const GFX={near:.1,far:[],mid:[],moving:[],tier:0,T:GFX_TIERS[0],want:-1,fps:0,show:true,floor:0,rt:{},w:0,h:0,U:null,key:null,post:null};
 // far: what is always as soft as the stands, though the floor mirrors it; mid: boards round the court, soft only behind a face close by
 const L_BOTH=0, L_STANDS=1, L_MAIN=2, L_CAST=3;   // layers: seen in the floor too / the soft background / only in the main picture / what throws a shadow
 
@@ -18,14 +18,14 @@ const L_BOTH=0, L_STANDS=1, L_MAIN=2, L_CAST=3;   // layers: seen in the floor t
 // a small toe for deep blacks, straight in the middle so skin and jerseys keep their colour, a soft shoulder for lamps and white cloth
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 c ) {
   c*=toneMappingExposure; c=c*c/(c+.020)*1.02; vec3 s=.56+.44*(1.-exp(-(max(c,vec3(.56))-.56)/.44)); c=mix(c,s,step(.56,c)); float l=dot(c,vec3(.2126,.7152,.0722));
-  c=mix(vec3(l),c,1.08); c*=mix(vec3(.95,.985,1.07),vec3(1.02,1.,.975),smoothstep(.0,.40,l)); return clamp(c,0.,1.); }`);
+  c=mix(vec3(l),c,1.12); c=mix(c,c*c*(3.-2.*c),.16); c*=mix(vec3(.88,.97,1.12),vec3(1.01,1.,.985),smoothstep(.0,.36,l)); return clamp(c,0.,1.); }`);
 
 // ---------- lights ----------
 function gfxLights(scene){
   const col=(r,g,b)=>new THREE.Color(r,g,b), dir=(c,i,p,t)=>{ const l=new THREE.DirectionalLight(c,i); l.position.set(...p); l.target.position.set(...t); scene.add(l.target); scene.add(l); l.layers.enableAll(); return l; };
-  const hemi=new THREE.HemisphereLight(col(.80,.88,1),col(.50,.36,.25),.30); hemi.layers.enableAll(); scene.add(hemi);
-  const key=dir(col(1,.955,.89),1.28,[7,20,10],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=2.4;
-  dir(col(.80,.88,1),.20,[10,9,22],[0,1,7]); dir(col(.92,.95,1),.78,[-13,13,-4],[0,1,9]);   // from the camera side; from behind, for the edges
+  const hemi=new THREE.HemisphereLight(col(.80,.88,1),col(.54,.42,.32),.28); hemi.layers.enableAll(); scene.add(hemi);
+  const key=dir(col(1,.972,.935),1.62,[7,20,10],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=2.4;
+  dir(col(.80,.88,1),.15,[10,9,22],[0,1,7]); dir(col(.92,.95,1),1.12,[-13,12,-3],[0,1,9]);   // from the camera side; from behind, for the edges
   GFX.key=key; GFX.hemi=hemi; return key;
 }
 const _gl={r:null,u:null,f:null,m:null};
@@ -55,19 +55,19 @@ function woodTex(){   // 40 strips of maple, 5.76 cm wide, 4.6 m long; alpha: a 
 }
 function floorBuild(scene){
   WORDS.push(()=>{ const t=GFX.U.tMark.value; GFX.U.tMark.value=markTex(); t.dispose(); });
-  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},uFloorT:{value:0},tRefl:{value:null},tReflB:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.450,.440,.432)},tStand:{value:null},tSoft:{value:null},uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uStand:{value:0},uLamp:{value:13},cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#470f19').convertSRGBToLinear()}};
+  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},uFloorT:{value:0},tRefl:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.440,.440,.452)},tStand:{value:null},tSoft:{value:null},uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:6.6},cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#470f19').convertSRGBToLinear()}};
   const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0,envMapIntensity:.35}); m.extensions={derivatives:true};
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U);
     s.vertexShader='varying vec3 vWP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader=`varying vec3 vWP; uniform sampler2D tWood,tMark,tRefl,tReflB; uniform mat4 uReflM; uniform float uRefl; uniform vec3 cLane,cApron,uFloor; uniform float uFloorT; uniform sampler2D tStand,tSoft; uniform mat4 uVP; uniform float uStand,uLamp,uSoft; uniform vec4 uSoftBox;
+    s.fragmentShader=`varying vec3 vWP; uniform sampler2D tWood,tMark,tRefl; uniform mat4 uReflM; uniform float uRefl; uniform vec3 cLane,cApron,uFloor; uniform sampler2D tStand,tSoft; uniform mat4 uVP; uniform float uStand,uLamp,uSoft; uniform vec4 uSoftBox; uniform vec2 uPool; uniform float uFloorT;
       float ln(float d,float w){ float f=max(fwidth(d),1e-4); return clamp((w-d)/f+.5,0.,1.)*min(1.,2.*w/f+.15); }
       float inside(float d){ float f=max(fwidth(d),1e-4); return clamp(.5-d/f,0.,1.); }
       vec3 stands(vec3 P,vec3 R){   // rows rise by .588 per metre from 1 m, 10.6 m from the middle line and 17.6 m from mid-court
         vec3 o=vec3(P.x,P.y-1.15,P.z-14.); vec2 s=sign(R.xz); float tx=(.588*(o.x*s.x-10.6)-o.y)/(R.y-.588*abs(R.x)), tz=(.588*(o.z*s.y-17.6)-o.y)/(R.y-.588*abs(R.z)); if(tx<0.) tx=1e3; if(tz<0.) tz=1e3; float t=min(tx,tz);
-        vec3 H=P+R*t; if(t>90.||H.y>7.2) return vec3(.006,.007,.010); vec4 c=uVP*vec4(H,1.); vec2 u=c.xy/max(c.w,.01)*.5+.5; vec2 e=smoothstep(vec2(-.02),vec2(.06),u)*smoothstep(vec2(1.02),vec2(.94),u); vec3 g=texture2D(tStand,clamp(u,.005,.995),4.2).rgb; return mix(vec3(.030,.028,.034),g*g,e.x*e.y*step(0.,c.w)); }
+        vec3 H=P+R*t; if(t>90.||H.y>7.2) return vec3(.006,.007,.010); vec4 c=uVP*vec4(H,1.); vec2 u=c.xy/max(c.w,.01)*.5+.5; vec2 e=smoothstep(vec2(-.02),vec2(.06),u)*smoothstep(vec2(1.02),vec2(.94),u); vec3 g=texture2D(tStand,clamp(u,.005,.995),4.2).rgb; g=min(g*g,vec3(.22)); return mix(vec3(.030,.028,.034),g,e.x*e.y*step(0.,c.w)); }
       // the lamps as the lacquer shows them: drawn out along the line of sight, brighter than any picture could hold
       float rowg(float x,float s,float w){ float d=(fract(x/s+.5)-.5)*s; return exp(-d*d/(w*w)); }
-      float lamps(vec3 P,vec3 R){ vec2 a=abs(R.xz)/max(length(R.xz),1e-3); float u=1./max(R.y,.03),bx=mix(.85,4.2,a.x),bz=mix(.85,4.2,a.y),k=1./(bx*bz); vec2 H=P.xz+R.xz*(12.6-P.y)*u,d;
+      float lamps(vec3 P,vec3 R){ vec2 a=abs(R.xz)/max(length(R.xz),1e-3); float u=1./max(R.y,.03),bx=mix(1.15,7.5,a.x),bz=mix(1.15,7.5,a.y),k=1./(bx*bz); vec2 H=P.xz+R.xz*(12.6-P.y)*u,d;
         d=(vec2(abs(H.x)-17.5,abs(H.y-14.)-24.6))/vec2(bx,bz); d=exp(-d*d); float L=d.x*rowg(H.y+4.4,4.6,bz)*smoothstep(24.,20.,abs(H.y-14.))*.9+d.y*rowg(H.x,4.4,bx)*smoothstep(16.,13.,abs(H.x))*.9;
         H=P.xz+R.xz*(15.-P.y)*u; L+=rowg(H.x,5.5,bx)*rowg(H.y,7.,bz)*smoothstep(8.,6.,abs(H.x))*smoothstep(18.,15.,abs(H.y-14.))*1.1; return L*k; }
       float boxd(vec2 p,vec2 c,vec2 h){ vec2 d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
@@ -77,8 +77,8 @@ function floorBuild(scene){
       .replace('#include <tonemapping_fragment>',`
       if(uSoft>.5){ vec4 so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw); gl_FragColor.rgb*=(1.-.24*so.r)*(1.-.21*so.g)*(1.-.18*so.b)*(1.-.86*min(1.,so.a)); }
       { vec4 r=uReflM*vec4(vWP,1.); vec2 ru=r.xy/r.w; float nv=clamp(normalize(cameraPosition-vWP).y,0.,1.); float smudge=texture2D(tWood,p/vec2(5.3,9.7)+.13,3.5).g-.5; ru+=vec2(tilt*.0026,tilt*.004);
-        vec4 a=texture2D(tRefl,ru),b=texture2D(tReflB,ru); a.rgb*=a.rgb; b.rgb*=b.rgb; a.rgb+=a.rgb*4.*smoothstep(.72,1.,a.g); b.rgb+=b.rgb*5.*smoothstep(.50,1.,b.g); a=mix(b,a,.45); vec3 R=reflect(normalize(vWP-cameraPosition),normalize(vec3(tilt*.007,1.,tilt*.011))); a.rgb+=(stands(vWP,R)*uStand+vec3(1.,.95,.86)*lamps(vWP,R)*uLamp*(.7+.9*(smudge+.5)))*(1.-a.a); float F=.080+.85*pow(1.-nv,3.2); float gl=(1.-.92*outer)*(1.-.35*w)*(.92+.5*smudge);
-        gl_FragColor.rgb=gl_FragColor.rgb*(1.-F*.55*uRefl*gl)+a.rgb*F*gl*uRefl; }
+        vec4 a=texture2D(tRefl,clamp(ru,.002,.998)); a.rgb*=a.rgb/max(a.a,.02); vec3 R=reflect(normalize(vWP-cameraPosition),normalize(vec3(tilt*.007,1.,tilt*.011))); a.rgb+=(stands(vWP,R)*uStand+vec3(1.,.95,.86)*lamps(vWP,R)*uLamp*(.7+.9*(smudge+.5)))*(1.-a.a); float F=.075+.85*pow(1.-nv,3.); float pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80)))); float gl=(1.-.92*outer)*(1.-.35*w)*(.92+.5*smudge);
+        gl_FragColor.rgb=mix(vec3(dot(gl_FragColor.rgb,vec3(.3,.6,.1))),gl_FragColor.rgb,.88)*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl)+a.rgb*F*(1.+.9*a.a)*gl*uRefl; }
       #include <tonemapping_fragment>`); };
   const f=new THREE.Mesh(new THREE.PlaneGeometry(23.4,38),m); f.rotation.x=-Math.PI/2; f.position.set(0,0,14); f.receiveShadow=true; f.layers.set(L_MAIN); scene.add(f); GFX.ground=f;
 }
@@ -104,13 +104,14 @@ function softInit(){
   const o=new THREE.Mesh(g,m); o.frustumCulled=false; SOFT.scene=new THREE.Scene(); SOFT.scene.add(o); SOFT.cam=new THREE.Camera(); SOFT.geo=g; SOFT.rt=new THREE.WebGLRenderTarget(640,1152,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false}); SOFT.rt.texture.generateMipmaps=false;
 }
 function softRender(rn,ball){
-  if(!SOFT.geo) softInit(); const a=SOFT.a; let n=0; const put=(m,p,q,r0,r1,lo)=>{ if(n>=SOFT.N) return; const e=m.elements, o=n++*8; for(const [k,v,r] of [[0,p,r0],[4,q,r1]]){ a[o+k]=e[0]*v.x+e[4]*v.y+e[8]*v.z+e[12]; a[o+k+1]=Math.max(.004,e[1]*v.x+e[5]*v.y+e[9]*v.z+e[13]-lo); a[o+k+2]=e[2]*v.x+e[6]*v.y+e[10]*v.z+e[14]; a[o+k+3]=r; } };
-  for(const R of SOFT.rigs){ if(!R.g.parent){ SOFT.rigs.delete(R); continue; } if(!R.g.visible) continue; R.g.updateWorldMatrix(true,false); const P=R.p66, m=R.g.matrixWorld, k=R.h/2, v=SOFT.v||(SOFT.v=new THREE.Vector3());
-    SOFT_LIMBS.forEach(([i,j,r0,r1],l)=>{ if(j<0){ v.set(0,.10*R.h/2,.02).applyQuaternion(R.q66[i]).add(P[i]); put(m,P[i],v,r0*k,r1*k,0); return; }
-      if(j===59||j===65){ v.copy(P[j]).sub(P[i]).multiplyScalar(1.35).add(P[i]); put(m,P[i],v,r0*k,r1*k,0); const o=(n-1)*8; a[o+1]=Math.max(.004,a[o+1]-R.sole[0]); a[o+5]=Math.max(.004,a[o+5]-R.sole[1]); return; }   // the sole, not the bone inside the shoe
-      put(m,P[i],P[j],r0*k,r1*k,0); }); }
+  if(!SOFT.geo) softInit(); const a=SOFT.a; let n=0; const put=(m,p,q,r0,r1,lo,R,l)=>{ if(n>=SOFT.N) return; lookTag(n,R,l); const e=m.elements, o=n++*8; for(const [k,v,r] of [[0,p,r0],[4,q,r1]]){ a[o+k]=e[0]*v.x+e[4]*v.y+e[8]*v.z+e[12]; a[o+k+1]=Math.max(.004,e[1]*v.x+e[5]*v.y+e[9]*v.z+e[13]-lo); a[o+k+2]=e[2]*v.x+e[6]*v.y+e[10]*v.z+e[14]; a[o+k+3]=r; } };
+  const E=SOFT.eye, far=[...SOFT.rigs]; if(E) far.sort((p,q)=>q.g.position.distanceToSquared(E)-p.g.position.distanceToSquared(E));   // the farthest first: in the mirror the nearer man covers him
+  for(const R of far){ if(!R.g.parent){ SOFT.rigs.delete(R); continue; } if(!R.g.visible) continue; R.g.updateWorldMatrix(true,false); const P=R.p66, m=R.g.matrixWorld, k=R.h/2, v=SOFT.v||(SOFT.v=new THREE.Vector3());
+    SOFT_LIMBS.forEach(([i,j,r0,r1],l)=>{ if(j<0){ v.set(0,.10*R.h/2,.02).applyQuaternion(R.q66[i]).add(P[i]); put(m,P[i],v,r0*k,r1*k,0,R,l); return; }
+      if(j===59||j===65){ v.copy(P[j]).sub(P[i]).multiplyScalar(1.35).add(P[i]); put(m,P[i],v,r0*k,r1*k,0,R,l); const o=(n-1)*8; a[o+1]=Math.max(.004,a[o+1]-R.sole[0]); a[o+5]=Math.max(.004,a[o+5]-R.sole[1]); return; }   // the sole, not the bone inside the shoe
+      put(m,P[i],P[j],r0*k,r1*k,0,R,l); }); }
   if(ball&&ball.visible){ ball.updateWorldMatrix(true,false); const v=SOFT.v0||(SOFT.v0=new THREE.Vector3()); put(ball.matrixWorld,v,v,.12,.12,0); }
-  SOFT.geo.instanceCount=n; SOFT.buf.needsUpdate=true; rn.setRenderTarget(SOFT.rt); rn.render(SOFT.scene,SOFT.cam); GFX.U.tSoft.value=SOFT.rt.texture; GFX.U.uSoft.value=1;
+  SOFT.geo.instanceCount=SOFT.n=n; SOFT.buf.needsUpdate=true; rn.setRenderTarget(SOFT.rt); rn.render(SOFT.scene,SOFT.cam); GFX.U.tSoft.value=SOFT.rt.texture; GFX.U.uSoft.value=1;
 }
 
 // ---------- passes ----------
@@ -126,14 +127,8 @@ function gfxQuad(rn,tex,target,dx,dy,mode){
 }
 function gfxTargets(rn){
   const T=GFX.T, v=rn.getDrawingBufferSize(new THREE.Vector2()), key=[v.x,v.y,GFX.tier].join(); if(key===GFX.rtKey) return; GFX.rtKey=key; for(const k in GFX.rt) GFX.rt[k].dispose(); GFX.rt={};
-  const mk=(w,h,ms,depth)=>{ w=Math.max(8,Math.round(w)); h=Math.max(8,Math.round(h)); const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:depth,stencilBuffer:false}, r=ms&&rn.capabilities.isWebGL2?new THREE.WebGLMultisampleRenderTarget(w,h,o):new THREE.WebGLRenderTarget(w,h,o); r.texture.generateMipmaps=false; r.texture.encoding=depth?THREE.sRGBEncoding:THREE.LinearEncoding; return r; };
-  if(T.refl){ GFX.rt.r=mk(v.x*T.refl,v.y*T.refl,false,true); GFX.rt.a=mk(v.x*T.refl*.7,v.y*T.refl*.7,false,false); GFX.rt.b0=mk(v.x*T.refl*.35,v.y*T.refl*.35,false,false); GFX.rt.b=mk(v.x*T.refl*.35,v.y*T.refl*.35,false,false); GFX.rt.a0=mk(v.x*T.refl*.7,v.y*T.refl*.7,false,false); }
+  const mk=(w,h,ms,depth)=>{ w=Math.max(8,Math.round(w)); h=Math.max(8,Math.round(h)); const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:depth,stencilBuffer:false}, r=ms&&rn.capabilities.isWebGL2?new THREE.WebGLMultisampleRenderTarget(w,h,o):new THREE.WebGLRenderTarget(w,h,o); r.texture.generateMipmaps=false; r.texture.encoding=depth?THREE.sRGBEncoding:THREE.LinearEncoding; if(depth) gfxDepth(rn,r); return r; };
   GFX.rt.none=mk(8,8,false,false); if(T.bg){ GFX.rt.g=mk(v.x*T.bg,v.y*T.bg,true,true); GFX.rt.gb=mk(v.x*T.bg,v.y*T.bg,false,false); }
-}
-function gfxMirror(cam){   // the same camera under the floor
-  const c=GFX.rc||(GFX.rc=new THREE.PerspectiveCamera()), d=GFX.v||(GFX.v=new THREE.Vector3()), u=GFX.v2||(GFX.v2=new THREE.Vector3()); cam.updateMatrixWorld(); cam.getWorldDirection(d); u.set(0,1,0).applyQuaternion(cam.quaternion);
-  c.position.set(cam.position.x,-cam.position.y,cam.position.z); c.up.set(u.x,-u.y,u.z); c.lookAt(c.position.x+d.x,c.position.y-d.y,c.position.z+d.z); c.near=cam.near; c.far=cam.far; c.fov=cam.fov; c.aspect=cam.aspect; c.projectionMatrix.copy(cam.projectionMatrix); c.projectionMatrixInverse.copy(cam.projectionMatrixInverse); c.updateMatrixWorld(); c.layers.set(L_BOTH);
-  GFX.U.uReflM.value.set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); return c;
 }
 // Whatever changes from picture to picture goes to the graphics chip before the first pass. An upload between two draws makes a phone put the half-drawn picture aside and fetch it back.
 function gfxUploads(rn){
@@ -144,25 +139,39 @@ function gfxCasters(root){ root.traverse(o=>{ if(o.castShadow&&o.isMesh) o.layer
 function gfxDrop(rn,target){   // depth is only needed while a pass is drawn: the chip need not write it to memory
   const gl=rn.getContext(); if(!gl.invalidateFramebuffer||!target) return; const old=rn.getRenderTarget(); if(old!==target) rn.setRenderTarget(target); gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]); if(old!==target) rn.setRenderTarget(old);
 }
+// three.js gives a picture with four samples a point 16 bits of depth, too few for faces close by, and the picture the samples are brought to a depth buffer of its own that nothing ever reads.
+// So the depth is made anew: 24 bits, for the samples alone.
+function gfxDepth(rn,t){
+  if(!t.isWebGLMultisampleRenderTarget) return; const gl=rn.getContext(), old=rn.getRenderTarget(); rn.setRenderTarget(t); const q=rn.properties.get(t); if(!q.__webglDepthRenderbuffer) return;
+  gl.bindRenderbuffer(gl.RENDERBUFFER,q.__webglDepthRenderbuffer); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,Math.min(gl.getParameter(gl.MAX_SAMPLES),t.samples),gl.DEPTH_COMPONENT24,t.width,t.height); gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+  if(q.__webglDepthbuffer){ rn.state.bindFramebuffer(gl.FRAMEBUFFER,q.__webglFramebuffer); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,null); gl.deleteRenderbuffer(q.__webglDepthbuffer); q.__webglDepthbuffer=null; } rn.setRenderTarget(old);
+}
+function gfxLast(scene){   // drawn after everything else in a picture with samples: from here on its depth is of no use, and the chip need not write it to memory
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(9),3)); const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({transparent:true,colorWrite:false,depthWrite:false,depthTest:false}));
+  m.frustumCulled=false; m.renderOrder=1e9; m.layers.set(L_STANDS); m.layers.enable(L_MAIN); m.onAfterRender=rn=>{ const t=rn.getRenderTarget(); if(t&&t.isWebGLMultisampleRenderTarget&&!GFX.hold) gfxDrop(rn,t); }; scene.add(m);
+}
 function gfxShadows(rn,scene,cam,fx,fz){   // the shadow map in a pass of its own, seen by a camera that sees nothing else. From close by it covers less floor and shows more
   const w=2*Math.hypot(cam.position.x-fx,cam.position.y-1,cam.position.z-fz)*Math.tan(cam.fov*Math.PI/360)*cam.aspect; gfxShadowFollow(fx,fz,w<6?9:w<11?14:22);
   if(!GFX.sc){ const c=GFX.sc=new THREE.PerspectiveCamera(10,1,.1,1); c.position.y=-500; c.lookAt(0,-501,0); c.layers.set(L_CAST); c.updateMatrixWorld(); const f=rn.shadowMap.render; rn.shadowMap.render=(l,s,k)=>{ const on=rn.shadowMap.needsUpdate; f.call(rn.shadowMap,l,s,k); if(on&&GFX.key.shadow.map) gfxDrop(rn,GFX.key.shadow.map); }; }
   rn.shadowMap.autoUpdate=false; rn.shadowMap.needsUpdate=true; rn.setRenderTarget(GFX.rt.none); rn.render(scene,GFX.sc);
 }
-// The main picture goes to the screen, or, if there is something to be done with it afterwards, to GFX.post: target(rn,w,h) gives the place to draw to, finish(rn) brings it to the screen.
+// The television camera hangs over the near stands. What is closer than GFX.near is left out of the picture of the stands, or their steps and heads would cover the court.
+function gfxNear(cam,n){ if(cam.near!==n){ cam.near=n; cam.updateProjectionMatrix(); } }
+// The main picture is drawn beside the screen: GFX.post.target(rn) gives the place, GFX.post.finish(rn) brings it to the screen (look.js). Without WebGL 2 it goes to the screen directly.
 function gfxRender(rn,scene,cam,fx,fz){
-  if(!GFX.ready||GFX.plain){ cam.layers.enableAll(); rn.setRenderTarget(null); rn.render(scene,cam); return; }
-  scene.updateMatrixWorld(); scene.autoUpdate=false; cam.updateMatrixWorld(); gfxTargets(rn); humNear(rn,cam); gfxUploads(rn); const R=GFX.rt, bg=scene.background; scene.background=null; rn.setClearColor(0x000000,0);
-  gfxShadows(rn,scene,cam,fx,fz); softRender(rn,ballMesh); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH);
-  if(R.r){ humLevel(2); rn.setRenderTarget(R.r); rn.render(scene,gfxMirror(cam)); gfxDrop(rn,R.r); const w=1/R.a.width, h=1/R.a.height; gfxQuad(rn,R.r.texture,R.a0,w*.55,0,0); gfxQuad(rn,R.a0.texture,R.a,0,h*1.1,0); gfxQuad(rn,R.a.texture,R.b0,2.2/R.b.width,0,0); gfxQuad(rn,R.b0.texture,R.b,0,5.5/R.b.height,0); GFX.U.tRefl.value=R.a.texture; GFX.U.tReflB.value=R.b.texture; GFX.U.uRefl.value=1; }
-  else GFX.U.uRefl.value=0;
+  const P=rn.capabilities.isWebGL2?GFX.post:null, screen=()=>rn.setRenderTarget(P?P.target(rn):null);
+  if(!GFX.ready||GFX.plain){ cam.layers.enableAll(); screen(); rn.render(scene,cam); if(P) P.finish(rn); return; }
+  scene.updateMatrixWorld(); scene.autoUpdate=false; cam.updateMatrixWorld(); gfxTargets(rn); humNear(rn,cam); gfxUploads(rn); const R=GFX.rt, bg=scene.background; let over=false; scene.background=null; rn.setClearColor(0x000000,0);
+  foldRender(rn); gfxShadows(rn,scene,cam,fx,fz); GFX.U.uPool.value.set(fx,fz); SOFT.eye=cam.position; softRender(rn,ballMesh); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH);
+  lookMirror(rn,cam);   // what the floor shows (look.js)
   for(const o of GFX.far) o.layers.set(L_STANDS); if(near) for(const o of GFX.mid) o.layers.set(L_STANDS);
-  if(R.g&&!GFX.flat){ cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); rn.render(scene,cam); R.g.depthBuffer=false; const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; GFX.U.tStand.value=R.gb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }   // depthBuffer: only the colours are brought from the four samples to one
+  if(R.g&&!GFX.flat){ cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); R.g.depthBuffer=false; const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; GFX.U.tStand.value=R.gb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }   // depthBuffer: only the colours are brought from the four samples to one
+  else if(GFX.near>.1&&!GFX.flat){ cam.layers.set(L_STANDS); screen(); GFX.hold=true; gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); GFX.hold=false; cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; over=true; }   // into the same picture, the game over it
   else { cam.layers.set(L_BOTH); cam.layers.enable(L_STANDS); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; }
-  humLevel(0); const P=GFX.post, v=GFX.v4||(GFX.v4=new THREE.Vector2()); rn.getDrawingBufferSize(v); rn.setRenderTarget(P?P.target(rn,v.x,v.y):null); rn.render(scene,cam); if(P) P.finish(rn); scene.background=bg; GFX.back.visible=false; scene.autoUpdate=true;
+  humLevel(0); screen(); rn.autoClearColor=!over; rn.render(scene,cam); rn.autoClearColor=true; if(P) P.finish(rn); scene.background=bg; GFX.back.visible=false; scene.autoUpdate=true;
 }
 function gfxInit(rn,scene){
-  const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,vUv).rgb,1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=1.9; GFX.ready=true;
+  const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,vUv).rgb,1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=1.9; gfxLast(scene); GFX.ready=true;
 }
 
 // ---------- quality level ----------

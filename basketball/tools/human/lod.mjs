@@ -1,6 +1,6 @@
 // Lighter versions of the players: for every part of every person two shorter lists of triangles over the same corner points (read by humLighter in human.js).
 // What a triangle may lose is measured in several postures of the game at once, so that elbows, knees and shoulders keep what they need for bending.
-//   node lod.mjs <address of the game> <folder of the npm package meshoptimizer (MIT)> <file to write, assets/human/lod.json>
+//   node lod.mjs <address of the game> <folder of the npm package meshoptimizer (MIT)> <file to write, assets/human/lod_NN.json: a new name each time, see humLoad>
 // Run it again whenever a character file has been built anew: a list whose checksum does not fit its model is ignored by the game.
 import { createRequire } from 'module';
 import fs from 'fs';

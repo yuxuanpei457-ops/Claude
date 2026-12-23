@@ -45,10 +45,10 @@ def arm_band(P, S, a, b, colour, off=.0045, kind=252):
     def uv(p): l, an = f2(p); return np.stack([an*.04, l], 1)
     return shell(P, f, off, rgb(colour), 'band'+S, uv, kind=kind)
 
-def band_at(P, width=.047, tilt=-.20):
+def band_at(P, width=.040, tilt=-.20):
     """middle, axis and width of a headband"""
     L = skin.landmarks(P); k = L['k']; return np.array([0, L['eye'][1]+.064*k, L['eye'][2]-.062*k]), np.array([0, np.cos(tilt), np.sin(tilt)]), width
-def headband(P, pts, colour, press=(), share=92, width=.047, tilt=-.20, flare=.0035):
+def headband(P, pts, colour, press=(), share=92, width=.040, tilt=-.20, flare=.0035):
     """ring round the forehead that lies on `pts` (the skull); hair and head models in `press` are pressed flat underneath it.
     flare: how much wider than its middle an edge may be (the back of a bare skull bulges below the band)"""
     L = skin.landmarks(P); k = L['k']; c = np.array([0, L['eye'][1]+.064*k, L['eye'][2]-.062*k]); ct, st = np.cos(tilt), np.sin(tilt)
