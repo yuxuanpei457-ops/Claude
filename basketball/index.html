@@ -949,7 +949,7 @@ function startDunk(p){
   Object.assign(p,{state:'dunk',t:0,jumped:false,released:false});
   const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh;
   // he gathers and takes one or two steps to a take-off spot about 1.6 m from the ring
-  const v=clamp(Math.hypot(p.vx,p.vz),2.4,5.6); p.dkT=clamp((dh-1.6)/v,0.1,0.42); p.dkTwo=Math.random()<(p.a.reb>80?0.7:0.2);
+  const v=clamp(Math.hypot(p.vx,p.vz),2.4,5.6); p.dkT=clamp(Math.max((dh-1.6)/v,window.motBallLeft?motBallLeft(p)+0.1:0),0.1,0.42); p.dkTwo=Math.random()<(p.a.reb>80?0.7:0.2);
   const v1=clamp((dh-1.5)/p.dkT,0.8,5.6); p.lv={x:ux*v1,z:uz*v1};
 }
 function slam(p){
@@ -1187,7 +1187,7 @@ function doPass(p,t,type){
   if(type==='auto') type=smartType(p,t);
   type=type||'chest';
   if(type==='oop'||(game.inb&&game.inb.p===p)||(p.state!=='idle'&&p.state!=='move')){ doPassNow(p,t,type); return; }
-  passAim(p,t,type); { const a=ballLocal(p), q=passRelLocal(p), T=clamp(0.05+0.1*Math.hypot(a.x-q.x,a.y-q.y,a.z-q.z),PASS_WIND,0.15); p.passW={t,type,T,D:T,T0:game.time,low:a.y<0.62*p.h}; p.passAnim=T+0.01; }   // from the hands it goes at once; a low dribble has to come up first
+  passAim(p,t,type); { const a=ballLocal(p), q=passRelLocal(p), left=window.motBallLeft?motBallLeft(p):0, T=clamp(Math.max(0.05+0.1*Math.hypot(a.x-q.x,a.y-q.y,a.z-q.z),left>0?left+0.045:0),PASS_WIND,left>0?0.27:0.15); p.passW={t,type,T,D:T,T0:game.time,low:a.y<0.62*p.h}; p.passAnim=T+0.01; }   // from the hands it goes at once; a low dribble has to come up first
 }
 function passRelLocal(p){ const d=p.passDir, fz=Math.max(d.z,-0.2); return V(d.x*0.2*p.h,d.ry,0.12+fz*0.2*p.h); }
 function doPassNow(p,t,type){
