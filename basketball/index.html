@@ -300,13 +300,14 @@ table.box th{color:var(--muted);font-weight:600}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="human.js?v=11"></script>
-<script src="motion.js?v=11"></script>
-<script src="crowd.js?v=11"></script>
-<script src="gfx.js?v=11"></script>
-<script src="hoop.js?v=11"></script>
-<script src="replay.js?v=11"></script>
-<script src="react.js?v=11"></script>
+<script src="human.js?v=12"></script>
+<script src="face.js?v=12"></script>
+<script src="motion.js?v=12"></script>
+<script src="crowd.js?v=12"></script>
+<script src="gfx.js?v=12"></script>
+<script src="hoop.js?v=12"></script>
+<script src="replay.js?v=12"></script>
+<script src="react.js?v=12"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -1005,7 +1006,7 @@ function slam(p){
   b.slam=true; if(fail){ b.x=RIM.x+ux*(RIM.r+0.04); b.z=RIM.z+uz*(RIM.r+0.04); b.y=RIM.y+0.22; b.vx=-ux*0.6; b.vz=-uz*0.6; b.vy=-3.2; }
   else { b.x=RIM.x+ux*0.03; b.z=RIM.z+uz*0.03; }
   const K=DUNKS[p.dk]||DUNKS.one; p.hang=fail?0.05:K.hang; game.rimShake=1; sSlam();
-  if(!fail){ game.cheer=Math.max(game.cheer,1.4); rpNote('dunk',p,p.dk==='one'||p.dk==='two'?3:3.6,{text:K.n}); }
+  if(!fail){ game.cheer=Math.max(game.cheer,p.team===0?1.4:.8); game.cheerT=p.team; rpNote('dunk',p,p.dk==='one'||p.dk==='two'?3:3.6,{text:K.n}); }
 }
 function doJump(p,kind,lx=0,lz=0){
   if(p.state!=='idle'||p.y>0||p.stumbleT>0||p.fall>0) return;
@@ -1098,7 +1099,7 @@ function fireMove(p){
       else { bx=-m.lx*2.8; bz=-m.lz*2.8; }
       d.biteT=0.45+pr*0.45; d.biteV={x:bx,z:bz}; d.contestT=-1;
       const ankle=pr>0.5&&(p.a.handle-d.a.def)>-6&&Math.random()<0.12+Math.min(3,p.combo-1)*0.09;
-      if(ankle){ d.fall=2.1; d.biteT=0; d.vx=bx*0.5; d.vz=bz*0.5; floatText('晃倒!!',d.x,2.5,d.z,'#ffd34d',24); game.cheer=Math.max(game.cheer,2.4); sCrowd(0.5,1.8); banner(p.name+' 晃倒了 '+d.name,1.5); rpNote('ankle',p,3.3,{with:d}); }
+      if(ankle){ d.fall=2.1; d.biteT=0; d.vx=bx*0.5; d.vz=bz*0.5; floatText('晃倒!!',d.x,2.5,d.z,'#ffd34d',24); game.cheer=Math.max(game.cheer,2.4); game.cheerT=p.team; sCrowd(0.5,1.8); banner(p.name+' 晃倒了 '+d.name,1.5); rpNote('ankle',p,3.3,{with:d}); }
       else floatText(p.combo>1?'连招晃开':'晃开',d.x,2.3,d.z,'#7dffb0',16);
     } else if(dist<0.95&&M.steal>0&&Math.random()<M.steal*(1+(d.a.def-p.a.handle)*0.03)){ pokeSteal(d,p); return; }
   }
@@ -1272,7 +1273,7 @@ function doPassNow(p,t,type){
 }
 function oopFinish(r){
   const b=game.ball; b.holder=r; b.state='held'; b.passTo=null; r.oop=null; b.bouncePass=false;
-  game.cheer=Math.max(game.cheer,2.6); sCrowd(0.45,1.6); rpNote('oop',r,4);
+  game.cheer=Math.max(game.cheer,2.6); game.cheerT=r.team; sCrowd(0.45,1.6); rpNote('oop',r,4);
   if(r.a.dunk>=68){ r.state='dunk'; r.lvA=null; r.jumped=true; r.released=false; r.dk=r.a.reb>80||Math.random()<.4?'two':'one'; r.dkTwo=r.dk==='two'; r.dkHand=1; r.dkTurn=0; r.dkF=0.3; r.dkT=0.08; r.t=0.38; r.lv={x:0,z:0}; slam(r); floatText('空中接力暴扣!',r.x,r.h+1.0,r.z,'#ffd34d',22); }
   else { r.state='layup'; r.lvA=null; r.jumped=true; r.released=false; r.floater=false; r.euro=null; r.lay=null; r.t=0.5; releaseLayup(r); floatText('空中接力!',r.x,r.h+1.0,r.z,'#ffd34d',20); }
 }
@@ -1354,7 +1355,7 @@ function scoreFG(s,pts,text){
   game.score[s.team]+=pts; s.stats.pts+=pts; s.stats.fgm++; if(b.three)s.stats.tpm++;
   if(b.assistFrom&&b.assistFrom.team===s.team&&b.assistFrom!==s&&game.time-b.passT<4.5) b.assistFrom.stats.ast++;
   floatText('+'+pts,RIM.x,RIM.y+0.7,RIM.z,s.team===0?'#ff8a8a':'#8ab8ff',26);
-  game.cheer=Math.max(game.cheer,s.team===0?2.2:0.8); sCrowd(s.team===0?0.55:0.25,2.2);
+  game.cheer=Math.max(game.cheer,s.team===0?2.2:0.8); game.cheerT=s.team; sCrowd(s.team===0?0.55:0.25,2.2);
   b.state='dead'; game.dead=2.1; game.next=1-s.team; game.nextSpot=null; game.nextOpts=null;
   const slam_=s.state==='dunk'||s.hang>0, as=b.assistFrom&&b.assistFrom.team===s.team&&b.assistFrom!==s&&game.time-b.passT<4.5?b.assistFrom:null, inside=Math.hypot(s.x-RIM.x,s.z-RIM.z)<3.2, and1=game.shotFoul&&game.shotFoul.o===s?game.shotFoul.d:null; let big=slam_?2:0;
   if(text==null){ if(b.three){ s.row3=s.try3>1?1:(s.row3||0)+1; s.try3=0; } const near=Math.hypot(s.x-RIM.x,s.z-RIM.z)<3.2, ci=contestInfo(s,s.x,s.z).level, far=b.three&&Math.hypot((b.sx0??RIM.x)-RIM.x,(b.sz0??RIM.z)-RIM.z)>8.4;   // which baskets are worth a second look
@@ -2328,7 +2329,7 @@ function updateBall(dt){
           const ax=b.x-RIM.x, az=b.z-RIM.z, l=Math.hypot(ax,az)||1;
           b.vx=ax/l*rand(2.5,4.5)+rand(-1.5,1.5); b.vz=Math.abs(az/l*rand(2.5,4.5))+rand(-0.5,1.5); b.vy=rand(-1.5,1.5);
           b.state='loose'; b.lastTeam=d.team; d.stats.blk++;
-          floatText('盖帽!',d.x,top+0.3,d.z,'#ff5a5a',22); sBlock(); rpNote('block',d,3,{with:b.shooter}); game.cheer=Math.max(game.cheer,d.team===0?1.6:0.6);
+          floatText('盖帽!',d.x,top+0.3,d.z,'#ff5a5a',22); sBlock(); rpNote('block',d,3,{with:b.shooter}); game.cheer=Math.max(game.cheer,d.team===0?1.6:0.6); game.cheerT=d.team;
           break;
         }
       }
@@ -2549,13 +2550,13 @@ function buildArena(){
   for(const z of [-10.6,38.6]) for(let i=-3;i<=3;i++) lamp(1.1,0.55,i*4.4,12.6,z);
   hallBuild(CROWD.root,glow);
   const led=(...a)=>{ const t=canvasTex(ledCanvas(2048,64,...a)); t.wrapS=THREE.RepeatWrapping; ledTex.push(t); WORDS.push(()=>{ t.image=ledCanvas(2048,64,...a); t.needsUpdate=true; }); return t; };
-  const t1=led('COURTSIDE 3V3   ·   FIRST TO 21','#ff7a1a');
+  const t1=led('COURTSIDE 3V3   ·   MAKE SOME NOISE','#ff7a1a');
   const m1=new THREE.MeshBasicMaterial({map:t1}), ledBoard=(x,z)=>{ const o=box(8.15,0.9,0.15,x,0.45,z,m1), uv=o.geometry.attributes.uv; for(let i=0;i<uv.count;i++) uv.setX(i,uv.getX(i)*0.45+(x<0?0:0.5)); if(z>14) o.rotation.y=Math.PI; };
   for(const z of [-2.75,30.75]) for(const x of [-4.92,4.92]) ledBoard(x,z);   // left and right of the stand
   const t2=led('赤焰 VS 苍狼   ·   COURTSIDE','#36d27a'), m2=new THREE.MeshBasicMaterial({map:t2});
   box(0.15,0.9,26,9.6,0.45,14,m2); box(0.06,0.42,30,-BOWL.X-BOWL.d+0.43+0.03,0.72,14,m2);   // near side board; ribbon on the front of the far stands
   const m3=new THREE.MeshBasicMaterial({map:t2,color:0xcfd6e6}); for(const s of [-1,1]){ box(0.08,0.9,58,s*20.95,7.6,14,m3); box(42,0.9,0.08,0,7.6,14+s*28,m3); }
-  const table=box(0.7,0.76,7,-8.95,0.38,14,std('#14161d',0.6)); table.castShadow=true; box(0.05,0.62,7,-8.58,0.40,14,new THREE.MeshBasicMaterial({map:t1}));
+  box(0.6,0.68,6.9,-8.98,0.36,14,std('#0b0c10',0.9)).castShadow=true; courtBuild(new THREE.MeshBasicMaterial({map:t1}));   // scorer's table and benches (crowd.js)
 }
 function buildEnvScene(){
   // a small stand-in arena rendered once into a reflection map: bright light rigs overhead, dim warm stands, wood bounce light
@@ -4281,7 +4282,7 @@ function sPass(pos){ noise('bandpass',900,1.0,0.16,0.22,0.03,0,pos||ballPos(),0.
 // hands meeting leather: a short slap with a little body
 function sCatch(pos){ pos=pos||ballPos(); noise('bandpass',1900,0.9,0.03,0.6,0.001,0,pos,0.3); tone('sine',260,180,0.05,0.22,0,pos,0.3); }
 // pea whistle: a ~3 kHz tone trilled by the pea, with breath noise
-function sWhistle(long=false){ if(!AC.ctx) return; const c=AC.ctx, t=c.currentTime, dur=long?0.9:0.55;
+function sWhistle(long=false){ faceWhistle(); if(!AC.ctx) return; const c=AC.ctx, t=c.currentTime, dur=long?0.9:0.55;
   const o=c.createOscillator(), o2=c.createOscillator(), l=c.createOscillator(), lg=c.createGain(), g=c.createGain();
   o.frequency.value=3050; o2.frequency.value=3050*1.5; o2.type='sine'; l.frequency.value=42; lg.gain.value=180; l.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
   g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.14,t+0.02); g.gain.setValueAtTime(0.14,t+dur-0.12); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);

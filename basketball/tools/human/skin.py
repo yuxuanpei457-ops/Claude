@@ -3,7 +3,7 @@ import os
 import numpy as np
 from scipy.spatial import cKDTree
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, distance_transform_edt
 SK = dict(dark='young_darkskinned_male_diffuse', light1='young_lightskinned_male_diffuse', light2='young_lightskinned_male_diffuse2', light3='young_lightskinned_male_diffuse3', mid1='middleage_lightskinned_male_diffuse', mid3='middleage_lightskinned_male_diffuse2', middark='middleage_darkskinned_male_diffuse',
           fdark='young_darkskinned_female_diffuse', flight1='young_lightskinned_female_diffuse', flight2='young_lightskinned_female_diffuse2', flight3='young_lightskinned_female_diffuse3', fold='old_lightskinned_female_diffuse', old1='old_lightskinned_male_diffuse', olddark='old_darkskinned_male_diffuse')
 _c = {}
@@ -69,7 +69,8 @@ def beard_regions(p, L):
     s = np.clip((z+.075)/.105, 0, 1)                         # 0 in front of the ear .. 1 at the corner of the mouth
     top = .078*(1-s)**2.2-.004+.018*s*(1-s)
     low = np.where(z > -.03, -.082, -.082+(-.03-z)*1.15)
-    cheek = sm(-w, w, top-y)*sm(-w, w, y-low)*sm(-.082, -.072, z)
+    top = np.maximum(top, .070*sm(-.0415, -.0465, z))          # in front of the ear it runs on into the sideburn
+    cheek = sm(-w, w, top-y)*sm(-w, w, y-low)*sm(-.082, -.072, z-.0165*sm(.012, .026, y))          # it ends in front of the ear and goes further back below it
     lips = ((x/.030)**2+((y-.000)/.0125)**2); lip = sm(.8, 1.25, lips)
     must = sm(-w, w, .024-y)*sm(-w, w, y+.002)*sm(-.004, .004, .036+.012*np.clip(-y/.02+.6, 0, 1)-x)*sm(0.012, .024, z)
     bare = 1-.85*np.exp(-((x-.017)/.007)**2-((y+.022)/.007)**2)     # the two bare spots beside the soul patch
@@ -78,23 +79,33 @@ def beard_regions(p, L):
     goat = np.clip(np.maximum(ring*sm(-w, w, .024-y), must)*lip*bare, 0, 1)
     return full, goat
 
+# The edge of short hair on the average head, seen from the side: metres in front of the eye, metres above it. A line across the forehead, the corner at the temple,
+# its point, the sideburn, round the ear, down behind it and across the nape
+EDGE = np.array([(.060, .073), (.016, .073), (.000, .0755), (-.016, .0745), (-.027, .0690), (-.0305, .0600), (-.0280, .0480), (-.0235, .0380), (-.0270, .0280), (-.0400, .0130), (-.0510, .0010), (-.0550, -.0140), (-.0560, -.0330), (-.0738, -.0350), (-.0734, -.0180), (-.0726, -.0040),
+                 (-.0752, .0048), (-.0820, .0100), (-.0915, .0112), (-.1010, .0076), (-.1082, -.0006), (-.1116, -.0120), (-.1120, -.0260), (-.1092, -.0400), (-.1080, -.0520), (-.1130, -.0680), (-.1270, -.0800), (-.1500, -.0860), (-.2600, -.0860), (-.2600, .2200), (.0600, .2200)])
+def hairline(p, L):
+    """p (..., 3) on the head -> metres inside the edge of the hair (negative: bare skin) and how full the cut is there: 1 on top, faded towards ears and nape"""
+    k = L['k']; q = np.stack([(p[..., 2]-L['eye'][2])/k, (p[..., 1]-L['eye'][1])/k], -1).reshape(-1, 2); d = np.full(len(q), 9.); ins = np.zeros(len(q), bool)
+    for a, b in zip(EDGE, np.roll(EDGE, -1, 0)):
+        e = b-a; w = q-a; h = np.clip((w@e)/(e@e), 0, 1); d = np.minimum(d, np.hypot(*(w-h[:, None]*e).T)); c = (a[1] <= q[:, 1]) != (b[1] <= q[:, 1]); ins ^= c & (q[:, 0] < (b[0]-a[0])*(q[:, 1]-a[1])/np.where(b[1] == a[1], 1, b[1]-a[1])+a[0])
+    d = np.where(ins, d, -d)*k; low = -.044-.046*sm(-.118, -.165, q[:, 0]); return d.reshape(p.shape[:-1]), (.50+.50*sm(low, low+.066, q[:, 1])).reshape(p.shape[:-1])
+
+def average(root):
+    """the head on which the hair line and the beards are drawn; the picture then fits every head"""
+    from people import Person, load
+    return Person(root, load(root).macro(muscle=.7, weight=.5, height=.6, proportions=.8, race=(.34, .33, .33)), 2.0)
 def make_masks(root, P, size=2048):
     """R full beard, G goatee, B shaved hair (all with single hairs) for the head part of the skin texture; plus smooth versions for the fur"""
     m = P.m; t = np.concatenate([m.bq[:, [0, 1, 2]], m.bq[:, [0, 2, 3]]]); tu = np.concatenate([m.bquv[:, [0, 1, 2]], m.bquv[:, [0, 2, 3]]])
     pm, hit = posmap(m.base.uv, tu, P.v, t, size, HEAD_BOX); L = landmarks(P); full, goat = beard_regions(pm, L)
     x0, y0 = int(round(HEAD_BOX[0]*size)), int(round(HEAD_BOX[1]*size)); H, W = hit.shape
-    d = lin(raw(root, 'dark')/255); lum = (d*[.2126, .7152, .0722]).sum(2); ref = (cheek(raw(root, 'dark'))*[.2126, .7152, .0722]).sum()
-    sc = 1-sm(.42, .80, gaussian_filter(lum, 3)/ref); sc = sc[y0:y0+H, x0:x0+W]
-    ear = np.hypot((pm[..., 1]-L['eye'][1]+.004)/.040, (pm[..., 2]-.052)/.026) < 1
-    y = pm[..., 1]; face = (np.abs(pm[..., 0]) < .058) & (pm[..., 2] > .085) & (y < L['eye'][1]+.045); sc = sc*(1-face*1.0)*sm(L['mouth'][1]-.01, L['mouth'][1]+.012, y)*hit*(1-(ear & (np.abs(pm[..., 0]) > .066))*1.0)
-    # the picture ends in a seam down the back of the head and fades there: carry the hair on from beside it
-    k = L['k']; back = hit & (pm[..., 2] < L['eye'][2]-.075*k) & (y > L['mouth'][1]-.03*k); ax = np.abs(pm[..., 0]); a, b = back & (ax < .030*k), back & (ax >= .030*k) & (ax < .048*k)
-    sc = np.where(hit, sc, 0); w = gaussian_filter(hit.astype(float), 6); s6 = gaussian_filter(sc, 6)/np.maximum(w, 1e-3); tr = cKDTree(pm[b][:, 1:]); sc[a] = np.maximum(sc[a], s6[b][tr.query(pm[a][:, 1:])[1]])
+    line, full_ = hairline(pm, L); sc = np.where(hit, sm(-.0009, .0016, line)*full_, 0)          # the seam down the back of the head is no edge: the picture goes on beyond it
+    far = distance_transform_edt(~hit, return_distances=False, return_indices=True); sc = np.where(hit, sc, sc[far[0], far[1]]*(gaussian_filter(hit.astype(float), 6) > .001)); line = line[far[0], far[1]]
     rep = lambda tile: np.tile(tile, (H//tile.shape[0]+1, W//tile.shape[1]+1))[:H, :W]
     sb = rep(strokes(512, 15000, 15, 1.6, .75, 3)); ss = rep(strokes(512, 26000, 7, .8, 1.2, 5))
     q = lambda a: gaussian_filter(np.where(hit, a, 0), 1.2)
-    F, G = q(full), q(goat); fr = np.clip(F*1.25, 0, 1)*np.clip(sb*1.5+F*.35, 0, 1); gr = np.clip(G*1.25, 0, 1)*np.clip(sb*1.5+G*.35, 0, 1); br = sc*np.clip(ss*1.35+sc*.45, 0, 1)
-    return np.stack([fr, gr, br], 2), dict(full=F, goat=G, scalp=np.where(gaussian_filter(hit.astype(float), 4) > .02, gaussian_filter(sc, 4)/np.maximum(gaussian_filter(hit.astype(float), 4), .02), 0), hit=hit, size=size, pos=pm)
+    F, G = q(full), q(goat); fr = np.clip(F*1.25, 0, 1)*np.clip(sb*1.5+F*.35, 0, 1); gr = np.clip(G*1.25, 0, 1)*np.clip(sb*1.5+G*.35, 0, 1); br = sc*np.clip(ss*(.95-.35*sc)+.18+.62*sc, 0, 1)          # where the cut is short the skin shows through evenly
+    return np.stack([fr, gr, br], 2), dict(full=F, goat=G, scalp=np.where(gaussian_filter(hit.astype(float), 4) > .02, gaussian_filter(sc, 4)/np.maximum(gaussian_filter(hit.astype(float), 4), .02), 0), hit=hit, size=size, pos=pm, line=line, fade=full_[far[0], far[1]])
 def sample_mask(a, uv, size=2048):
     from scipy.ndimage import map_coordinates
     return map_coordinates(a, [(1-uv[:, 1]-HEAD_BOX[1])*size-.5, (uv[:, 0]-HEAD_BOX[0])*size-.5], order=1, mode='constant')

@@ -2,7 +2,7 @@
 // After a dunk, a block or a big shot the game stands still for a moment and those seconds come back slower, seen from cameras down on the floor.
 'use strict';
 const RP={on:0,use:true,N:720,n:0,i:-1,S:0,who:[],t:null,root:null,bone:null,ball:null,rim:null,ev:[],E:null,takes:[],k:0,u:0,clock:0,last:-60,foc:{x:0,z:8},cap:0};
-const RP_B=66*7+9, RP_P=8192, RP_Q=32767;   // numbers per person and picture: 66 places, 66 turns, three weights of the cloth
+const RP_B=66*7+9+9, RP_P=8192, RP_Q=32767;   // numbers per person and picture: 66 places, 66 turns, three weights of the cloth, nine of the face
 const RP_WIPE=.36;                          // s until the television wipe hides the picture
 
 // ---------- keeping the last seconds ----------
@@ -17,7 +17,7 @@ function rpRecord(){   // once per picture, 60 times a second at most
   for(let s=0;s<S;s++){ const R=RP.who[s].rig, g=R.g, o=(k*S+s)*4, p=R.p66, q=R.q66; let a=(k*S+s)*RP_B;
     RP.root[o]=f?-g.position.x:g.position.x; RP.root[o+1]=g.position.y; RP.root[o+2]=f?28-g.position.z:g.position.z; RP.root[o+3]=g.rotation.y+(f?Math.PI:0);
     for(let i=0;i<66;i++){ const v=p[i]; D[a++]=v.x*RP_P; D[a++]=v.y*RP_P; D[a++]=v.z*RP_P; } for(let i=0;i<66;i++){ const v=q[i]; D[a++]=v.x*RP_Q; D[a++]=v.y*RP_Q; D[a++]=v.z*RP_Q; D[a++]=v.w*RP_Q; }
-    const w=R.meshes.kit&&R.meshes.kit.material.userData.sway; for(let i=0;i<3;i++){ const v=w?w[i]:null; D[a++]=v?v.x*RP_P:0; D[a++]=v?v.y*RP_P:0; D[a++]=v?v.z*RP_P:0; } }
+    const w=R.meshes.kit&&R.meshes.kit.material.userData.sway; for(let i=0;i<3;i++){ const v=w?w[i]:null; D[a++]=v?v.x*RP_P:0; D[a++]=v?v.y*RP_P:0; D[a++]=v?v.z*RP_P:0; } const e=R.face; for(let i=0;i<9;i++) D[a++]=e?e.w[i]*RP_P:0; }
   const b=ballMesh.position, q=_rpr.copy(ballMesh.quaternion), o=k*7; if(f) q.premultiply(_rph); RP.ball[o]=f?-b.x:b.x; RP.ball[o+1]=b.y; RP.ball[o+2]=f?28-b.z:b.z; RP.ball[o+3]=q.x; RP.ball[o+4]=q.y; RP.ball[o+5]=q.z; RP.ball[o+6]=q.w;
 }
 const _rpr=new THREE.Quaternion(), _rph=new THREE.Quaternion(0,1,0,0), _rpv=new THREE.Vector3(), _rpf={a:0,b:0,w:0};
@@ -118,7 +118,8 @@ function rpPose(t,flip,dt){   // everybody, the ball, the ring and the net as th
     R.g.position.set(lerp(G[a],G[b],w),lerp(G[a+1],G[b+1],w),lerp(G[a+2],G[b+2],w)); R.g.rotation.y=G[a+3]+angDiff(G[a+3],G[b+3])*w;
     for(let i=0;i<66;i++,i0+=3,i1+=3) P[i].set((D[i0]+(D[i1]-D[i0])*w)/RP_P,(D[i0+1]+(D[i1+1]-D[i0+1])*w)/RP_P,(D[i0+2]+(D[i1+2]-D[i0+2])*w)/RP_P);
     for(let i=0;i<66;i++,i0+=4,i1+=4){ const c=D[i0]*D[i1]+D[i0+1]*D[i1+1]+D[i0+2]*D[i1+2]+D[i0+3]*D[i1+3]<0?-w:w, e=1-w, x=D[i0]*e+D[i1]*c, y=D[i0+1]*e+D[i1+1]*c, z=D[i0+2]*e+D[i1+2]*c, u=D[i0+3]*e+D[i1+3]*c, l=1/(Math.sqrt(x*x+y*y+z*z+u*u)||1); Q[i].set(x*l,y*l,z*l,u*l); }
-    const v=R.meshes.kit&&R.meshes.kit.material.userData.sway; if(v) for(let i=0;i<3;i++,i0+=3,i1+=3) v[i].set((D[i0]+(D[i1]-D[i0])*w)/RP_P,(D[i0+1]+(D[i1+1]-D[i0+1])*w)/RP_P,(D[i0+2]+(D[i1+2]-D[i0+2])*w)/RP_P);
+    const v=R.meshes.kit&&R.meshes.kit.material.userData.sway; if(v) for(let i=0;i<3;i++,i0+=3,i1+=3) v[i].set((D[i0]+(D[i1]-D[i0])*w)/RP_P,(D[i0+1]+(D[i1+1]-D[i0+1])*w)/RP_P,(D[i0+2]+(D[i1+2]-D[i0+2])*w)/RP_P); else { i0+=9; i1+=9; }
+    const e=R.face; if(e){ for(let i=0;i<9;i++) e.w[i]=(D[i0+i]+(D[i1+i]-D[i0+i])*w)/RP_P; faceShow(R); }
     humMatrices(R,p.h); R.head.position.copy(P[9]); R.head.quaternion.copy(Q[9]); }
   const B=RP.ball, a=ka*7, b=kb*7, m=ballMesh; m.position.set(lerp(B[a],B[b],w),lerp(B[a+1],B[b+1],w),lerp(B[a+2],B[b+2],w)); { const c=B[a+3]*B[b+3]+B[a+4]*B[b+4]+B[a+5]*B[b+5]+B[a+6]*B[b+6]<0?-w:w, e=1-w; m.quaternion.set(B[a+3]*e+B[b+3]*c,B[a+4]*e+B[b+4]*c,B[a+5]*e+B[b+5]*c,B[a+6]*e+B[b+6]*c).normalize(); }
   const d=Math.max(1e-3,RP.t[kb]-RP.t[ka]), sh=lerp(RP.rim[ka],RP.rim[kb],w), px=renderer.domElement.height||720;

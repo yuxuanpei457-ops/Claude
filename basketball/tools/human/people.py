@@ -25,7 +25,9 @@ class Part:
     def sub(self, keep):
         """keep the triangles flagged in `keep`"""
         t = self.t[keep]; u, inv = np.unique(t, return_inverse=True)
-        return Part(self.name, self.v[u], self.n[u], self.uv[u], self.w[u], inv.reshape(t.shape), **self.tag)
+        p = Part(self.name, self.v[u], self.n[u], self.uv[u], self.w[u], inv.reshape(t.shape), **self.tag)
+        if hasattr(self, 'v0'): p.v0 = self.v0[u]          # where the corners were before the body was bent
+        return p
 
 def relief(m, hv, k):
     """muscles stand out more: whatever rises above or falls below the average of its surroundings does so k times as much again
