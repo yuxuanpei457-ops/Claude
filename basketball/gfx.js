@@ -4,11 +4,11 @@
 // highest level first. cost: how much longer the graphics chip works on it than on the highest one (a guess to start from, see gfxTick)
 const GFX_TIERS=[
   {name:'极致',dpr:3,shadow:3072,post:1,bg:.56,bias:.80,cost:1,folds:true},
-  {name:'超高',dpr:2.5,shadow:3072,post:1,bg:.50,bias:.74,cost:.74,folds:true},
-  {name:'高',dpr:2,shadow:2048,post:1,bg:.50,bias:.68,cost:.52,folds:true},
-  {name:'中',dpr:1.6,shadow:2048,post:1,bg:.50,bias:.60,cost:.38,folds:true},
-  {name:'流畅',dpr:1.3,shadow:1536,post:0,bg:.55,bias:.52,cost:.26,folds:false},
-  {name:'省电',dpr:1,shadow:1024,post:0,bg:0,bias:.42,cost:.17,folds:false}];
+  {name:'超高',dpr:2.5,shadow:3072,post:1,bg:.50,bias:.74,cost:.75,folds:true},
+  {name:'高',dpr:2,shadow:2048,post:1,bg:.50,bias:.68,cost:.55,folds:true},
+  {name:'中',dpr:1.6,shadow:2048,post:1,bg:.50,bias:.60,cost:.40,folds:true},
+  {name:'流畅',dpr:1.3,shadow:1536,post:0,bg:.55,bias:.52,cost:.31,folds:false},
+  {name:'省电',dpr:1,shadow:1024,post:0,bg:0,bias:.42,cost:.20,folds:false}];
 // tier, T: the level in use; want: the level the player asked for (-1: the game decides); fps: pictures a second he asked for (0: as many as there can be); moving: textures that change during the game
 const GFX={clear:null,ratio:0,near:.1,far:[],mid:[],moving:[],tier:0,T:GFX_TIERS[0],want:-1,fps:0,show:true,floor:0,rt:{},w:0,h:0,U:null,key:null,post:null};
 // far: what is always as soft as the stands, though the floor mirrors it; mid: boards round the court, soft only behind a face close by
@@ -263,9 +263,9 @@ function gfxTick(rn,dt,js){   // after every picture of the game: dt seconds sin
   if(P.trial){ const t=P.trial; P.trial=null; if(avg>t.ms*.88){ P.sure=performance.now(); P.rest*=2; P.why=t.why; to(t.tier); return; } P.fell++; }   // much less to draw and still no faster: it was not the drawing
   P.why=!late?'':at(GFX.tier)>goal*.80?'chip':own>goal*.80?'code':'system'; if(!auto) return;
   if(P.screen<12&&!GFX.fps&&late&&GFX.tier>=2&&!P.slow120){ P.slow120=true; to(0); return; }   // 120 pictures a second only while they can be good ones
-  if(P.why==='chip'&&GFX.tier<last){ let i=GFX.tier+1; while(i<last&&at(i)>goal*.68) i++; P.fell++; to(i); return; }
+  if(P.why==='chip'&&GFX.tier<last){ let i=GFX.tier+1; while(i<last&&at(i)>goal*.74) i++; P.fell++; to(i); return; }
   if(late&&!(P.why==='system'&&avg>31&&avg<36)&&GFX.tier<last-1&&performance.now()-P.sure>P.rest){ P.trial={tier:GFX.tier,ms:avg,why:P.why}; gfxTier(rn,GFX.tier+2); return; }
-  if(GFX.tier>GFX.floor&&at(GFX.tier-1)<goal*.62){ if(++P.up>=Math.min(40,5*2**Math.max(0,P.fell-1))) to(GFX.tier-1); } else P.up=0;
+  if(GFX.tier>GFX.floor&&at(GFX.tier-1)<goal*.66){ if(++P.up>=Math.min(40,5*2**Math.max(0,P.fell-1))) to(GFX.tier-1); } else P.up=0;
 }
 function gfxInfo(){
   const P=PACE, f=GFX.ms?Math.round(1000/GFX.ms):0, g=paceMid(); if(!f) return '开始比赛后，这里会显示实际帧率';
