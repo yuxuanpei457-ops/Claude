@@ -1,7 +1,7 @@
 """Shared textures of the players: neutral skins, beard / hair-line masks, strands, brows and lashes, hair cards, eyes, shoes, cloth weave.
 
     python textures.py <makehuman data folder> <output folder>      (after build.py, which leaves the visible skin area in its cache)"""
-import os, sys, pickle
+import os, sys, pickle, multiprocessing as mp
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy.ndimage import gaussian_filter, binary_dilation, distance_transform_edt
@@ -38,14 +38,16 @@ def atlas(root):
         else: g, al = brows.cell(n, i); a = u8(np.stack([g, g, g, al], 2))
         A[(i//4)*CELL:(i//4+1)*CELL, (i % 4)*CELL:(i % 4+1)*CELL] = a
     return A
-def main(root, dst):
-    os.makedirs(dst, exist_ok=True); m = load(root); masks = pickle.load(open(CACHE+'/masks.pkl', 'rb')); chars = pickle.load(open(CACHE+'/chars.pkl', 'rb'))
+def one_skin(root, k, w, dst): im = skin.clean(root, k); Image.fromarray(u8(skin.srgb(im*w+skin.REF.astype(np.float32)*(1-w)))).save(f'{dst}/skin_{k}.jpg', quality=90, subsampling=0)
+def skins(root, dst, chars):
+    m = load(root); skin.places(root)
     # skin that can be seen on anybody; the rest is filled with one flat tone (nothing under the uniform is stored)
     vis = np.zeros((2048, 2048), bool); q, quv = m.bq, m.bquv; inv = -np.ones(len(m.base.v), int); inv[m.bodyv] = np.arange(len(m.bodyv)); hid = np.all([c['hid'] for c in chars.values()], 0)
     keep = ~hid[inv[q]].all(1); t = np.concatenate([q[keep][:, [0, 1, 2]], q[keep][:, [0, 2, 3]]]); tu = np.concatenate([quv[keep][:, [0, 1, 2]], quv[keep][:, [0, 2, 3]]]); _, vis = skin.posmap(m.base.uv, tu, np.ones((len(m.base.v), 1)), t, 2048); vis = binary_dilation(vis, iterations=14)
     w = gaussian_filter(vis.astype(np.float32), 4)[..., None]; need = sorted({s for p in roster.P.values() for s in p['skin'][:2]})
-    for k in need:
-        im = skin.neutral(root, k).copy(); im = im*w+skin.REF.astype(np.float32)*(1-w); Image.fromarray(u8(skin.srgb(im))).save(f'{dst}/skin_{k}.jpg', quality=90, subsampling=0)
+    with mp.get_context('fork').Pool(min(len(need), os.cpu_count())) as pool: pool.starmap(one_skin, [(root, k, w, dst) for k in need], 1)
+def main(root, dst):
+    os.makedirs(dst, exist_ok=True); load(root); masks = skin.make_masks(root); skins(root, dst, pickle.load(open(CACHE+'/chars.pkl', 'rb')))
     Image.fromarray(u8(masks[0])).save(dst+'/masks.jpg', quality=92, subsampling=0); Image.fromarray(hair.fur_tile()).save(dst+'/fur.png')
     Image.fromarray(atlas(root)).save(dst+'/face.webp', quality=88, alpha_quality=90, exact=True, method=6)
     im = np.asarray(Image.open(root+'/eyes/materials/brown_eye.png').convert('RGB').resize((512, 512), Image.LANCZOS)).astype(np.float32)/255; Image.fromarray(u8(im)).save(dst+'/eye.jpg', quality=92, subsampling=0); print('eye', im.mean((0, 1)))

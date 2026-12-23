@@ -52,9 +52,9 @@ def front(v, t, xy, z=1.5):
     """what is seen of a mesh from the front at the places xy: (found, triangle, its three weights)"""
     I = stars.caster(v, t); o = np.c_[xy, np.full(len(xy), z)]; loc, ir, it = I.intersects_location(o, np.tile([0, 0, -1.], (len(o), 1)), multiple_hits=False); ok = np.zeros(len(xy), bool); ok[ir] = True; T = np.zeros(len(xy), int); T[ir] = it; W = np.zeros((len(xy), 3)); W[ir] = bary(loc, *(v[t[it, j]] for j in range(3))); return ok, T, W
 
-def places(q, key, folder, L):
+def places(q, key, folder, P):
     """the marks as points of the finished head: by the place in its picture, which the fitting has not changed"""
-    d = json.load(open(os.path.join(folder, key+'_head.json'))); F = stars.FIT[key]; p = np.array(d['pos']).reshape(-1, 3); uv = np.array(d['uv']).reshape(-1, 2); t = np.array(d['idx']).reshape(-1, 3); s = (L['eye'][1]-L['chin'][1])/(F['eye']-F['chin'])*F['size']; off = np.array([0, L['eye'][1]-F['eye']*s, L['eye'][2]+.016*L['k']-F['ze']*s])
+    p, _, uv, t = stars.photo(key, folder); s, off, L = stars.seat(P, key, folder)
     c = q.v[q.t].mean(1); near = np.where((c[:, 2] > L['eye'][2]-.05) & (np.abs(c[:, 1]-(L['eye'][1]+L['chin'][1])/2) < .11))[0]; tu = q.uv[q.t[near]]
     def at(pts):
         pts = np.array(pts, float); ok, T, W = front(p, t, pts, 3.0); assert ok.all(); g = (uv[t[T]]*W[:, :, None]).sum(1); ex = (p[t[T]]*W[:, :, None]).sum(1)*s+off; out = []
@@ -77,7 +77,7 @@ class Donor:
 
 def rig(P, q, ao, key, folder):
     """-> (head with a finer face, cut lips and the inside of the mouth), its occlusion, teeth and tongue, offsets, {part: numbers in that table}"""
-    G = Donor(P); L = G.L; K = places(q, key, folder, L); A = dict(n=q.n, uv=q.uv, w=q.w, fade=q.tag['fade'], own=q.tag['own'], soft=q.tag['soft'], ao=ao); v, t = mean_by(joined(q.v), q.v), q.t; ln = K['line']; Lx = lambda x: np.interp(x, ln[:, 0], ln[:, 1]); xl, xr = ln[0, 0], ln[-1, 0]; xm, hw = (xl+xr)/2, (xr-xl)/2; zf = L['eye'][2]-.02
+    G = Donor(P); L = G.L; S = stars.seat(P, key, folder)[2]; K = places(q, key, folder, P); A = dict(n=q.n, uv=q.uv, w=q.w, fade=q.tag['fade'], own=q.tag['own'], soft=q.tag['soft'], ao=ao); v, t = mean_by(joined(q.v), q.v), q.t; ln = K['line']; Lx = lambda x: np.interp(x, ln[:, 0], ln[:, 1]); xl, xr = ln[0, 0], ln[-1, 0]; xm, hw = (xl+xr)/2, (xr-xl)/2; zf = S['eye'][2]-.02
     # ---- finer around the eyes and the mouth ----
     ec = [(a[[0, -1]].mean(0), abs(a[-1, 0]-a[0, 0])/2) for a, b in K['eyes']]
     def fine(x):          # wished length of an edge there
@@ -112,13 +112,13 @@ def rig(P, q, ao, key, folder):
     gl = G.line; u = np.linspace(0, 1, 7); x = xl+u*(xr-xl); a += np.c_[x, Lx(x)].tolist(); u = 2*u-1; u = .5+.5*np.sign(u)*(1-(1-np.abs(u))**1.45); x = gl[0, 0]+u*(gl[-1, 0]-gl[0, 0]);          # nearer to the corners there: the open mouth gets rounder
     b += np.c_[x, np.interp(x, gl[:, 0], gl[:, 1])].tolist(); k = L['k']; gy = np.interp(0, gl[:, 0], gl[:, 1]); mx = K['edge'][0, 0]
     for y, dy in ((K['edge'][0, 1], .0085*k), (K['edge'][1, 1], -.0105*k)): a.append((mx, y)); b.append((0, gy+dy))
-    fx = np.mean([c[0] for c, r in ec]); a += [(fx, L['chin'][1]-.004), (fx, L['chin'][1]+.016), (-.055, L['chin'][1]+.03), (.055, L['chin'][1]+.03), (-.066, L['eye'][1]), (.066, L['eye'][1])]; b += [(0, L['chin'][1]-.004), (0, L['chin'][1]+.016), (-.055, L['chin'][1]+.03), (.055, L['chin'][1]+.03), (-.066, L['eye'][1]), (.066, L['eye'][1])]
-    a, b = np.array(a, float), np.array(b, float); fr = (G.n[:, 2] > .25) & (G.p[:, 2] > L['eye'][2]-.06); hz = lambda p, xy: p[cKDTree(p[:, :2]).query(xy, k=6)[1], 2].max(1); mine = v[:base][(A['n'][:base, 2] > .25) & (v[:base, 2] > L['eye'][2]-.06)]
+    fx = np.mean([c[0] for c, r in ec]); a += [(fx, S['chin'][1]-.004), (fx, S['chin'][1]+.016), (-.055, S['chin'][1]+.03), (.055, S['chin'][1]+.03), (-.066, S['eye'][1]), (.066, S['eye'][1])]; b += [(0, L['chin'][1]-.004), (0, L['chin'][1]+.016), (-.055, L['chin'][1]+.03), (.055, L['chin'][1]+.03), (-.066, L['eye'][1]), (.066, L['eye'][1])]
+    a, b = np.array(a, float), np.array(b, float); fr = (G.n[:, 2] > .25) & (G.p[:, 2] > L['eye'][2]-.06); hz = lambda p, xy: p[cKDTree(p[:, :2]).query(xy, k=6)[1], 2].max(1); mine = v[:base][(A['n'][:base, 2] > .25) & (v[:base, 2] > S['eye'][2]-.06)]
     W = RBFInterpolator(a, np.c_[b-a, hz(G.p[fr], b)-hz(mine, a)], kernel='thin_plate_spline', smoothing=1e-9); to = v+W(np.clip(v[:, :2], a.min(0)-.01, a.max(0)+.01))
     gate = lambda x, x0, x1: np.clip(sm(-1.0, -.72, (x-(x0+x1)/2)/((x1-x0)/2))*sm(1.0, .72, (x-(x0+x1)/2)/((x1-x0)/2)), 0, 1); GL = lambda x: np.interp(x, gl[:, 0], gl[:, 1]); gs = np.where(np.abs(G.p[:, 1]-GL(G.p[:, 0])) < .03, np.sign(G.p[:, 1]-GL(G.p[:, 0])), 0)*gate(G.p[:, 0], gl[0, 0], gl[-1, 0]); ms = np.where(np.abs(f) < .03, side, 0)*gate(v[:, 0], xl, xr)
     nn = A['n'].copy(); nn[inner] = [0, 0, 1.]; pt = lambda p, n, s: np.c_[p[:, 0], p[:, 1], p[:, 2]*.35, n*.012, s*.012]
-    look = v[:, 2] > L['eye'][2]-.13; tr = cKDTree(pt(G.p, G.n, gs)); q6 = pt(to, nn, ms); q6[inner, 2] = np.repeat(to[loop][None, :, 2]*.35, len(bag), 0).ravel().tolist()+[to[loop][:, 2].mean()*.35] if inner.any() else q6[inner, 2]; dist, j = tr.query(q6, k=72, workers=-1); w = np.exp(-(dist**2-dist[:, :1]**2)/(.0042**2)); w /= w.sum(1)[:, None]; D = np.einsum('ij,ijkc->ikc', w, G.m[j]); D *= (look*np.where(dist[:, 0] < .02, 1, np.exp(-(dist[:, 0]-.02)/.01)))[:, None, None]
-    D[:, 2] *= (1-.45*sm(L['eye'][1]+.002, L['eye'][1]+.013, v[:, 1]))[:, None]          # these brows are lower and thicker: they would fold over the eyes
+    look = v[:, 2] > S['eye'][2]-.13; tr = cKDTree(pt(G.p, G.n, gs)); q6 = pt(to, nn, ms); q6[inner, 2] = np.repeat(to[loop][None, :, 2]*.35, len(bag), 0).ravel().tolist()+[to[loop][:, 2].mean()*.35] if inner.any() else q6[inner, 2]; dist, j = tr.query(q6, k=72, workers=-1); w = np.exp(-(dist**2-dist[:, :1]**2)/(.0042**2)); w /= w.sum(1)[:, None]; D = np.einsum('ij,ijkc->ikc', w, G.m[j]); D *= (look*np.where(dist[:, 0] < .02, 1, np.exp(-(dist[:, 0]-.02)/.01)))[:, None, None]
+    D[:, 2] *= (1-.45*sm(S['eye'][1]+.002, S['eye'][1]+.013, v[:, 1]))[:, None]          # these brows are lower and thicker: they would fold over the eyes
     # an open mouth is round: towards the corners the lips part less
     eu, el = up, dn; ux = (v[eu, 0]-xm)/hw; both = np.linspace(-1, 1, 41); ell = np.clip(1-np.abs(both)**2.2, 0, 1)**.62; ff = np.interp(v[:, 0], ln[:, 0], ln[:, 1]); near = (v[:, 2] > zf) & ~inner & (np.abs(v[:, 0]-xm) < hw); wf = np.where(near, 1-sm(.003, .017, np.abs(v[:, 1]-ff)), 0); us = np.clip((v[:, 0]-xm)/hw, -1, 1)
     for c in range(7):

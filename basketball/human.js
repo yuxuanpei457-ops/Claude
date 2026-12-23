@@ -2,7 +2,7 @@
 // Every character: skin, uniform, shoes and bands, hair, eyes, brows. 66 bones bend the mesh; the game animates 22 joints and
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
-const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',build:14,loaded:0,total:30.86e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',build:15,loaded:0,total:30.69e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
 
@@ -111,20 +111,20 @@ function humColor(hex){ return new THREE.Color(hex).convertSRGBToLinear(); }
 const hairPlace=()=>{ const S=HUM.S.meta, b=S.headbox, c=S.neckbox, [h,w,y0,nh,nw]=S.masks, H=y0+nh, f=x=>x.toFixed(6); return `
 vec3 hairPlace(vec2 u,out vec2 sc){ u.y=1.-u.y; vec2 n=(u-vec2(${f(c[0])},${f(c[1])}))/vec2(${f(c[2]-c[0])},${f(c[3]-c[1])}), h=(u-vec2(${f(b[0])},${f(b[1])}))/vec2(${f(b[2]-b[0])},${f(b[3]-b[1])}); if(n.x>0.&&n.x<1.&&n.y>0.&&n.y<1.){ sc=vec2(${f(nw/w/(c[2]-c[0]))},${f(nh/H/(c[3]-c[1]))}); return vec3(n.x*${f(nw/w)},1.-(${f(y0)}+n.y*${f(nh)})/${f(H)},1.); }
   sc=vec2(${f(1/(b[2]-b[0]))},${f(h/H/(b[3]-b[1]))}); return vec3(h.x,1.-h.y*${f(h/H)},step(0.,h.x)*step(h.x,1.)*step(0.,h.y)*step(h.y,1.)); }`; };
+const humMask=M=>humTex(M.mask?`mask_${M.key}.jpg`:'masks.jpg',{linear:true});   // where the hair and the beard of this man grow. R: his beard, G: where he shaves, B: hair of the head
 function skinMaterial(M){   // M: meta of the character
-  const box=HUM.S.meta.headbox, u={tA:hU(humTex(`skin_${M.skin[0]}.jpg`)),tB:hU(humTex(`skin_${M.skin[1]}.jpg`)),uMix:hU(M.skin[2]),uTint:hU(new THREE.Vector3(...M.tint)),tMask:hU(humTex('masks.jpg',{linear:true})),uBeard:hU(new THREE.Vector3(...M.beard)),uScalp:hU(M.scalp),uFade:hU(M.fade??1),tStub:hU(stubTex()),tPore:hU(poreTex()),uHair:hU(humColor(M.haircol)),uBox:hU(new THREE.Vector4(box[0],box[1],box[2],box[3])),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uSss:hU(new THREE.Vector3(.23,.12,.08)),uSweat:M.sweat||(M.sweat=hU(.2))};
+  const box=HUM.S.meta.headbox, u={tA:hU(humTex(`skin_${M.skin[0]}.jpg`)),tB:hU(humTex(`skin_${M.skin[1]}.jpg`)),uMix:hU(M.skin[2]),uTint:hU(new THREE.Vector3(...M.tint)),tMask:hU(humMask(M)),uBeard:hU(new THREE.Vector2(...M.beard)),uScalp:hU(M.scalp),uFade:hU(M.fade??1),tStub:hU(stubTex()),tPore:hU(poreTex()),uHair:hU(humColor(M.haircol)),uBox:hU(new THREE.Vector4(box[0],box[1],box[2],box[3])),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uSss:hU(new THREE.Vector3(.23,.12,.08)),uSweat:M.sweat||(M.sweat=hU(.2))};
   const m=new THREE.MeshStandardMaterial({roughness:.6,metalness:0,skinning:true,envMapIntensity:.50});
   return humPatch(m,'skin',u,'attribute float aCut; varying vec2 hUv;','hUv=uv;',`#define HUM_WET
- vec3 wetN; varying vec2 hUv; uniform sampler2D tA,tB,tMask,tFur; uniform float uMix,uScalp,uFade,uSweat,uOpen; uniform vec3 uTint,uBeard,uHair,uSss; uniform vec4 uBox; uniform sampler2D tStub,tPore;`+HAIR_LIFT+HUM_BUMP+hairPlace(),`
+ vec3 wetN; varying vec2 hUv; uniform sampler2D tA,tB,tMask,tFur; uniform float uMix,uScalp,uFade,uSweat,uOpen; uniform vec3 uTint,uHair,uSss; uniform vec2 uBeard; uniform vec4 uBox; uniform sampler2D tStub,tPore;`+HAIR_LIFT+HUM_BUMP+hairPlace(),`
     vec3 sa=pow(texture2D(tA,hUv).rgb,vec3(2.2)), sb=pow(texture2D(tB,hUv).rgb,vec3(2.2)), pal=mix(vec3(.37,.21,.135),vec3(.44,.235,.165)/max(uTint,vec3(.02)),.6); sa=mix(sa,pal*(.70+.30*sa.g),smoothstep(.42,.85,sa.b)); sb=mix(sb,pal*(.70+.30*sb.g),smoothstep(.42,.85,sb.b)); vec3 s0=mix(sa,sb,uMix), s5=mix(texture2D(tA,hUv,5.).rgb,texture2D(tB,hUv,5.).rgb,uMix); float hnd=smoothstep(.46,.62,s5.b);   // the palms are burnt out white in the dark picture: they get the paler, pinker colour of a palm
     float lip=smoothstep(2.15,3.0,s0.r/max(s0.g,.01)); s0=mix(s0,dot(s0,vec3(.3,.6,.1))*vec3(1.50,.86,.70),lip*.55); vec3 sk=s0*uTint; sk=mix(vec3(dot(sk,vec3(.3,.6,.1))),sk,.88); vec3 sm=pow(s5,vec3(2.2))*uTint; sk=mix(sm*pow(clamp(sk/max(sm,vec3(.004)),.2,3.),vec3(1.45)),sk,hnd);   // veins, folds and freckles a little clearer than in the picture
     vec2 hb=(vec2(hUv.x,1.-hUv.y)-uBox.xy)/(uBox.zw-uBox.xy); float inH=step(0.,hb.x)*step(hb.x,1.)*step(0.,hb.y)*step(hb.y,1.); vec2 hsc; vec3 hp=hairPlace(hUv,hsc), mk=textureGrad(tMask,hp.xy,dFdx(hUv)*hsc,dFdy(hUv)*hsc).rgb*hp.z;
     // hair on the skin: where it grows densely it closes, towards the edge single hairs are left, and shaved hair is seen as a shadow in the skin
-    float dB=clamp(max(mk.r*uBeard.x,mk.g*uBeard.y),0.,1.), dH=hairEdge(mk.b,uFade)*step(.5,uScalp), dS=max(mk.r*uBeard.z*(1.-dB),mk.b*uScalp*step(uScalp,.5)*2.2), dT=max(dB,dH); vec3 sb0=texture2D(tStub,hUv*vec2(30.)).rgb; float sp=max(length(dFdx(hUv)),length(dFdy(hUv)))*30.*512., nearS=smoothstep(3.2,.9,sp);
+    float dB=mk.r*uBeard.x, dH=hairEdge(mk.b,uFade)*step(.5,uScalp), dS=max(mk.g*uBeard.y*(1.-dB),mk.b*uScalp*step(uScalp,.5)*2.2), dT=max(dB,dH); vec3 sb0=texture2D(tStub,hUv*vec2(30.)).rgb; float sp=max(length(dFdx(hUv)),length(dFdy(hUv)))*30.*512., nearS=smoothstep(3.2,.9,sp);
     float hl=mix(dT,smoothstep(-.16,.16,sb0.r-(1.-dT)),nearS)*smoothstep(.0,.10,dT), st=dS*mix(.50,.30+.62*smoothstep(.0,.25,sb0.b-(1.-dS)),smoothstep(2.4,.8,sp));   // shaved: a shadow, and right in front of the eye a dot for every hair
     float hr=max(hl*.93,smoothstep(.55,.95,dT)*.97);
     float pore=texture2D(tFur,hUv*vec2(46.)).b, lum=dot(sk,vec3(.3,.6,.1)); sk*=mix(vec3(1.),vec3(.88,.80,.73),smoothstep(.26,.60,lum));   // fair skin under arena light is still skin, not paper
-    sk=mix(sk,vec3(.330,.186,.122)*uTint*(.93+.14*pore),smoothstep(.0,.9,textureLod(tMask,hp.xy,4.).b*hp.z)*.85*step(uScalp,.5)*step(.01,uScalp));   // a shaved head is even
     sk=mix(sk,sk*vec3(.50,.47,.48)+uHair*.10,clamp(st+dT*.55*(1.-hr),0.,1.)*.85); diffuseColor.rgb=mix(sk*(.95+.10*pore),(uHair+HAIR_LIFT)*(.42+.40*sb0.g),hr);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.085,.075)*mix(.25,1.,uOpen),step(.766,hUv.x)*step(hUv.y,.142));   // the inside of the cheeks
     float seam=smoothstep(.0048,.0012,abs(hUv.x-.9110))*smoothstep(.0195,.0145,abs(hUv.y-.4832))*(1.-uOpen); diffuseColor.rgb*=1.-.72*seam;   // where closed lips meet, the upper one keeps the light off
@@ -193,11 +193,11 @@ function hairMaterial(M){
   const m=new THREE.MeshStandardMaterial({roughness:.62,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.30,transparent:true});   // the edge of a beard is a soft one: real transparency, from the skin outwards
   // Tight curls (and, unseen in detail, the short hair under the strips) fill the room over the skin. A few layers of skin lifted off the head, and between one layer and the next the line of sight
   // is followed through the curls in a few steps: what it meets first is seen. All of it happens in the pose the body was made in
-  const u={tMask:hU(humTex('masks.jpg',{linear:true})),uHair:hU(humColor(M.haircol)),uGrow:hU(new THREE.Vector3(M.strips?1:0,M.fade??1,M.h)),uBase:hU(new THREE.Vector2(M.strips?M.strips.base:1,M.strips?M.strips.dark:1)),uBeard:hU(new THREE.Vector3(...M.beard)),tCurl:hU(curlTex())};
+  const u={tMask:hU(humMask(M)),uHair:hU(humColor(M.haircol)),uGrow:hU(new THREE.Vector3(M.strips?1:0,M.fade??1,M.h)),uBase:hU(new THREE.Vector2(M.strips?M.strips.base:1,M.strips?M.strips.dark:1)),tCurl:hU(curlTex())};
   return humPatch(m,'fur',u,'attribute vec4 aFur; attribute vec2 aHead; uniform vec3 uGrow; varying vec4 vFur; varying vec2 vHd; varying vec3 vP0,vN0,vE0;','vFur=aFur; vHd=aHead; vP0=position*uGrow.z; vN0=normal;',
-    'varying vec4 vFur; varying vec2 vHd; varying vec3 vP0,vN0,vE0; uniform sampler2D tMask; uniform vec3 uHair,uBeard,uGrow; uniform vec2 uBase; vec3 hT,hN; float hOcc; uniform mediump sampler3D tCurl;'+HAIR_LIFT+HUM_BUMP,`
+    'varying vec4 vFur; varying vec2 vHd; varying vec3 vP0,vN0,vE0; uniform sampler2D tMask; uniform vec3 uHair,uGrow; uniform vec2 uBase; vec3 hT,hN; float hOcc; uniform mediump sampler3D tCurl;'+HAIR_LIFT+HUM_BUMP,`
       vec3 n0=normalize(vNormal), eyeV=normalize(vViewPosition); if(dot(n0,eyeV)<0.) n0=-n0; float shade=1., tone=.5, bd=step(.15,vFur.w); hOcc=1.; diffuseColor.a=1.;
-      vec3 hm=texture2D(tMask,vHd).rgb; float den=mix(hairEdge(hm.b,uGrow.y),clamp(max(hm.r*uBeard.x,hm.g*uBeard.y),0.,1.),bd), T=vFur.y*.05, slab=vFur.z; if(vFur.w>.5) den=1.; if(den<.03) discard;
+      vec3 hm=texture2D(tMask,vHd).rgb; float den=mix(hairEdge(hm.b,uGrow.y),hm.r,bd), T=vFur.y*.05, slab=vFur.z; if(vFur.w>.5) den=1.; if(den<.03) discard;
       vec3 bn=normalize(vN0), be=normalize(vE0), gx=dFdx(vP0), gy=dFdy(vP0), at=vP0, ns, b2=normalize(be-bn*dot(be,bn)+1e-5), b3=cross(bn,b2), v2=normalize(eyeV-n0*dot(eyeV,n0)+1e-5), v3=cross(n0,v2);   // b.., v..: the same three directions in the pose of the model and in the eye of the camera
       float nv=abs(dot(bn,be)), l0=length(gx), l1=length(gy), fp=max(min(l0,l1),max(l0,l1)*.4)*1000., lod=log2(max(fp/.292,1.)), far=max(max(smoothstep(.45,1.5,fp),smoothstep(1.,.55,den)),uGrow.x*(1.-bd));   // fp: millimetres of hair in one pixel
       float tf=textureLod(tCurl,vP0*vec3(5.3)+.37,2.6).r, tg=textureLod(tCurl,vP0*vec3(13.)+.11,1.8).r, tuft=clamp((tf-.5)*1.5+(tg-.5)*1.5+.5,0.,1.);
@@ -232,25 +232,26 @@ const _hl=new THREE.Vector3(), _hm=new THREE.Vector3();
 function stripLod(R,rn,cam){   // far away fewer, wider strips are drawn: all of them only where one hair can be told from the next
   const g=R.C.geo.strips, t=rn.getRenderTarget(), d=Math.max(.3,_hl.setFromMatrixPosition(R.head.matrixWorld).distanceTo(_hm.setFromMatrixPosition(cam.matrixWorld))), px=(t?t.height:rn.domElement.height)/(2*Math.tan(cam.fov*Math.PI/360)*d), f=clamp(px/1500,.14,1); g.instanceCount=Math.max(1,Math.round(g.userData.n*f)); R.C.M.wide.value=Math.pow(f,-.62);
 }
+const IRIS={brown:[[.026,.010,.004],[.150,.066,.025]],hazel:[[.042,.026,.008],[.200,.128,.044]],grey:[[.046,.050,.050],[.240,.255,.250]],blue:[[.032,.050,.068],[.165,.245,.315]]};   // the dark and the bright fibres
 function eyeMaterial(M){   // both eyes of the picture have their middle at a known place: the iris is coloured from there, the lid shades the top, a lamp is reflected in it
   const X=faceUni(M), m=new THREE.MeshStandardMaterial({roughness:.22,metalness:0,skinning:true,envMapIntensity:.35});
-  return humPatch(m,'eye',{tEye:hU(humTex('eye.jpg')),uGaze:X.uGaze,uEye:X.uEye},'varying vec2 hUv; uniform vec2 uGaze; uniform vec3 uEye; vec3 gazeTurn(vec3 v){ float c=cos(uGaze.y),s=sin(uGaze.y); v=vec3(v.x,v.y*c+v.z*s,v.z*c-v.y*s); c=cos(uGaze.x); s=sin(uGaze.x); return vec3(v.x*c+v.z*s,v.y,v.z*c-v.x*s); }','hUv=uv; { vec3 ec=vec3(position.x>0.?uEye.x:-uEye.x,uEye.yz); transformed=ec+gazeTurn(transformed-ec); }','varying vec2 hUv; uniform sampler2D tEye;',`
+  const ir=(M&&IRIS[M.iris]||IRIS.brown).map(c=>hU(new THREE.Vector3(...c))); return humPatch(m,'eye',{uIris0:ir[0],uIris1:ir[1],tEye:hU(humTex('eye.jpg')),uGaze:X.uGaze,uEye:X.uEye},'varying vec2 hUv; uniform vec2 uGaze; uniform vec3 uEye; vec3 gazeTurn(vec3 v){ float c=cos(uGaze.y),s=sin(uGaze.y); v=vec3(v.x,v.y*c+v.z*s,v.z*c-v.y*s); c=cos(uGaze.x); s=sin(uGaze.x); return vec3(v.x*c+v.z*s,v.y,v.z*c-v.x*s); }','hUv=uv; { vec3 ec=vec3(position.x>0.?uEye.x:-uEye.x,uEye.yz); transformed=ec+gazeTurn(transformed-ec); }','varying vec2 hUv; uniform sampler2D tEye; uniform vec3 uIris0,uIris1;',`
     vec2 ec=hUv.x+hUv.y>1.?vec2(.705,.703):vec2(.291,.291), e=(hUv-ec)/.113; float e0=length(e); e*=(e0<.82?1.2195:e0<1.7?(1.+(e0-.82)*.7955)/e0:1.);   // a real iris is a little smaller than the one in the picture
     vec3 ey=pow(texture2D(tEye,ec+e*.113).rgb,vec3(2.2)); float er=length(e), fib=clamp(dot(ey,vec3(.55,.30,.15))*9.,0.,1.), lid=mix(.46,1.,smoothstep(1.15,-.10,e.y));
-    vec3 iris=mix(vec3(.026,.010,.004),vec3(.150,.066,.025),fib)*mix(1.25,.40,smoothstep(.45,1.,er)); iris*=smoothstep(.30,.40,er); vec3 white=mix(vec3(dot(ey,vec3(.3,.6,.1))),ey,.7)*vec3(.90,.88,.87)*(1.-.30*smoothstep(1.2,2.0,er));
+    vec3 iris=mix(uIris0,uIris1,fib)*mix(1.25,.40,smoothstep(.45,1.,er)); iris*=smoothstep(.30,.40,er); vec3 white=mix(vec3(dot(ey,vec3(.3,.6,.1))),ey,.7)*vec3(.90,.88,.87)*(1.-.30*smoothstep(1.2,2.0,er));
     diffuseColor.rgb=mix(iris,white,smoothstep(.95,1.06,er))*lid*mix(.55,1.,hAO); float glint=smoothstep(.20,.10,length((e-vec2(-.30,.30))*vec2(1.,1.15)))*smoothstep(.15,.5,hAO);`,{grey:true,end:'gl_FragColor.rgb+=vec3(.95,.93,.90)*glint;'}); }
 function faceMaterial(M){ const m=new THREE.MeshStandardMaterial({roughness:.8,metalness:0,skinning:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.3}); m.polygonOffset=true; m.polygonOffsetFactor=-1; m.polygonOffsetUnits=-2;
   return humPatch(m,'face',{tFace:hU(humTex('face.webp')),uHair:hU(humColor(M.haircol))},'varying vec2 hUv;','hUv=uv;','varying vec2 hUv; uniform sampler2D tFace; uniform vec3 uHair;',`vec4 fc=texture2D(tFace,hUv); diffuseColor.rgb=uHair*(.25+.95*fc.r)+.002; float la=step(.5,hUv.x)*step(hUv.x,.75)*step(hUv.y,.5), lo=step(hUv.y,.234)*(1.-step(hUv.x,.66)*step(.2,hUv.y));   // brows as they are, lashes of a man: short above, hardly any below
     diffuseColor.a=mix(pow(fc.a,.86)*.94,pow(fc.a,.72)*mix(.55,.16,lo),la);`,{fx:faceUni(M),grey:true,end:'gl_FragColor.rgb=min(gl_FragColor.rgb,diffuseColor.rgb*1.15);'}); }
 function mouthMaterial(M){ const m=new THREE.MeshStandardMaterial({roughness:.34,metalness:0,skinning:true,envMapIntensity:.40});   // teeth and tongue: wet, and the darker the further back
   const X=faceUni(M); return humPatch(m,'mouth',{uOpen:X.uOpen,uSss:hU(new THREE.Vector3(.44,.38,.33))},'attribute vec4 aCol; varying vec4 vCol; varying vec3 vFw;','vCol=aCol; vFw=normalMatrix*(boneMatX*vec4(0.,.12,1.,0.)).xyz;','varying vec4 vCol; varying vec3 vFw; uniform float uOpen; uniform vec3 uSss;','diffuseColor.rgb=pow(vCol.rgb,vec3(2.2))*pow(vec3(mix(.25,1.,smoothstep(0.,.8,hAO))),vec3(.75,1.08,1.16))*mix(.07,1.,uOpen);   // the light in there has bounced off red walls\n',{fx:X,grey:true,light:HUM_SKIN_LIGHT,normal:'normal=normalize(mix(normal,normalize(vFw),.62));',after:' reflectedLight.directDiffuse*=mix(.35,1.,hAO); reflectedLight.directSpecular*=uOpen; reflectedLight.indirectSpecular*=uOpen;'}); }
-function starMaterial(M){ const u={tHead:hU(null),uTint:hU(new THREE.Vector3(...M.tint.map((t,i)=>t*HUM.S.meta.ref[i]))),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uSss:hU(new THREE.Vector3(.27,.12,.075)),uSweat:M.sweat||(M.sweat=hU(.2)),tPore:hU(poreTex())};   // aFade: the colour of the body's own skin there, and how much of the photo is seen
-  u.tHead.value=humTex(`${M.star}_head.jpg`,{base:'assets/heads/'});
+function starMaterial(M){ const u={tHead:hU(null),uTint:hU(new THREE.Vector3(...M.tint.map((t,i)=>t*HUM.S.meta.ref[i]))),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uSss:hU(new THREE.Vector3(.27,.12,.075)),uSweat:M.sweat||(M.sweat=hU(.2)),uSelf:hU(1)};   // aFade: the colour of the body's own skin there, and how much of the photo is seen
+  u.tHead.value=humTex(`head_${M.star}.jpg`);
   const m=new THREE.MeshStandardMaterial({roughness:.6,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.50}); m.alphaToCoverage=true;   // both sides: the ears of these models have small holes, through which their own back shows, not the hair behind
-  return humPatch(m,'star',u,'attribute vec4 aFade; varying vec4 vFade; varying vec2 hUv;','hUv=uv; vFade=aFade;','varying vec2 hUv; varying vec4 vFade; uniform sampler2D tHead,tFur; uniform float uSweat; uniform vec3 uTint,uSss;'+HUM_BUMP,`
-    diffuseColor.a=smoothstep(.02,.20,vFade.a); if(diffuseColor.a<.02) discard; float fw=smoothstep(.16,.80,vFade.a), pore=texture2D(tFur,hUv*60.).b*.6+texture2D(tFur,hUv*190.).r*.4; vec3 hd=pow(texture2D(tHead,hUv).rgb,vec3(2.2)), sk=vFade.rgb*2.*uTint; float lum=dot(sk,vec3(.3,.6,.1)), hr=1.-smoothstep(.02,.10,dot(hd,vec3(.3,.6,.1))); vec3 fair=mix(vec3(1.),vec3(.88,.80,.73),smoothstep(.26,.60,lum));
-    vec3 fh=texture2D(tFur,hUv*22.).rgb; hd*=mix(1.,.45+.95*fh.r*fh.r+.25*fh.b,hr); diffuseColor.rgb=mix(sk*(.90+.20*pore),hd,fw)*fair;`,
-    {fx:faceUni(M),light:HUM_SKIN_LIGHT,rough:'roughnessFactor=mix(mix(.66-.10*uSweat,.58,fw),.96,hr*fw)+(pore-.5)*.24;',normal:'normal=humBump(normal,-vViewPosition,(pore*.00035+fh.r*hr*fw*.0012)*smoothstep(2.2,.5,length(vViewPosition)*.25));'}); }
+  return humPatch(m,'star',u,'attribute vec4 aFade; varying vec4 vFade; varying vec2 hUv; varying vec3 vFw;','hUv=uv; vFade=aFade; vFw=normalMatrix*(boneMatX*vec4(0.,.12,1.,0.)).xyz;','varying vec2 hUv; varying vec4 vFade; varying vec3 vFw; uniform sampler2D tHead,tFur; uniform float uSweat,uSelf; uniform vec3 uTint,uSss;'+HUM_BUMP,`
+    diffuseColor.a=smoothstep(.02,.20,vFade.a); if(diffuseColor.a<.02) discard; float fw=smoothstep(.16,.80,vFade.a), pore=texture2D(tFur,hUv*60.).b*.6+texture2D(tFur,hUv*190.).r*.4; vec3 hd=pow(texture2D(tHead,hUv).rgb,vec3(2.2)), sk=vFade.rgb*2.*uTint; float hr=1.-smoothstep(.02,.10,dot(hd,vec3(.3,.6,.1)));
+    hd=mix(vec3(dot(hd,vec3(.3,.6,.1))),hd,.95)*.90; hAO=mix(hAO,1.,.62*fw); diffuseColor.rgb=mix(sk*(.90+.20*pore),hd,fw);`,   // the picture as it is: its own soft shadows are in it already
+    {fx:faceUni(M),light:HUM_SKIN_LIGHT,rough:'roughnessFactor=mix(mix(.66-.10*uSweat,.58,fw),.96,hr*fw)+(pore-.5)*.24;',normal:'normal=normalize(mix(normal,normalize(vFw),.34*fw)); normal=humBump(normal,-vViewPosition,pore*.00025*smoothstep(2.2,.5,length(vViewPosition)*.25));',after:' totalEmissiveRadiance+=diffuseColor.rgb*(.16*fw*uSelf);'}); }
 const _suitM={};
 function suitMaterial(M){ const n=M.key==='ref1'?1:0; if(_suitM[n]) return _suitM[n]; const m=new THREE.MeshStandardMaterial({roughness:.85,metalness:0,skinning:true,side:THREE.DoubleSide,map:humTex(n?'ref_suit1.jpg':'ref_suit.jpg'),normalMap:humTex('ref_suit_n.jpg',{linear:true})});
   return _suitM[n]=humPatch(m,'suit',{uSss:hU(new THREE.Vector3(.06,.05,.05))},'','','uniform vec3 uSss;','#include <map_fragment>',{grey:true,light:HUM_SKIN_LIGHT}); }
@@ -339,6 +340,40 @@ function humBody(F){   // rest skeleton of one character in the form the kinemat
 class HumSkeleton{ constructor(){ this.bones=[]; this.boneInverses=[]; this.boneTextureSize=20; this.boneMatrices=new Float32Array(20*20*4); this.boneTexture=new THREE.DataTexture(this.boneMatrices,20,20,THREE.RGBAFormat,THREE.FloatType); this.frame=-1; this.dirty=true; }
   update(){ if(this.dirty){ this.boneTexture.needsUpdate=true; this.dirty=false; } } dispose(){ this.boneTexture.dispose(); } }
 
+// ---------- skin from close by ----------
+// A limb is round, but it is made of flat triangles: from close by the corners show at its outline. For the few men who fill the picture every triangle is parted into four, and the new corners lie on
+// the curve through the old ones (their normals say how it bends). The face stays as it is: it is fine enough, and it moves.
+const FINE={topo:{},live:[]};
+function fineTopo(g,key){   // which corners the new ones lie between; the same for all men who share the triangles
+  if(FINE.topo[key]) return FINE.topo[key]; const P=g.attributes.position.array, X=g.attributes.aFx&&g.attributes.aFx.array, N=P.length/3, I=g.index.array, at=new Map(), W=new Int32Array(N);   // where the skin picture is cut, a corner is stored twice: W is the same for both
+  for(let i=0;i<N;i++){ const k=(Math.round(P[i*3]*2e4)+4e4)*1e10+(Math.round(P[i*3+1]*2e4)+4e4)*1e5+Math.round(P[i*3+2]*2e4)+4e4; let w=at.get(k); if(w===undefined) at.set(k,w=i); W[i]=w; }
+  const edge=(a,b)=>a<b?a*N+b:b*N+a, used=new Map(), mine=new Uint8Array(I.length/3); let m=0;
+  for(let t=0;t<I.length;t+=3){ const a=I[t],b=I[t+1],c=I[t+2], f=!X||!(X[a]>.5||X[b]>.5||X[c]>.5); mine[t/3]=f?1:0; if(f) m++; for(const [p,q] of [[a,b],[b,c],[c,a]]){ const e=edge(W[p],W[q]); used.set(e,(used.get(e)||0)+(f?1:100)); } }
+  const mid=new Map(), A=[], B=[], C=[], O=new (N+I.length>65535?Uint32Array:Uint16Array)(I.length+m*9); let o=0;
+  const between=(p,q)=>{ const e=edge(p,q); let i=mid.get(e); if(i===undefined){ i=N+A.length; mid.set(e,i); A.push(p<q?p:q); B.push(p<q?q:p); C.push(used.get(edge(W[p],W[q]))===2?1:0); } return i; };   // straight where the finer skin ends: no gap opens there
+  for(let t=0;t<I.length;t+=3){ const a=I[t],b=I[t+1],c=I[t+2]; if(!mine[t/3]){ O[o++]=a; O[o++]=b; O[o++]=c; continue; } const d=between(a,b), e=between(b,c), f=between(c,a); for(const v of [a,d,f, d,b,e, f,e,c, d,e,f]) O[o++]=v; }
+  return FINE.topo[key]={N,A:Uint32Array.from(A),B:Uint32Array.from(B),C:Uint8Array.from(C),index:O};
+}
+function fineBody(C){
+  if(C.fine){ const l=FINE.live; l.push(l.splice(l.indexOf(C),1)[0]); return C.fine; }
+  const g=C.geo.body, a=g.attributes, T=fineTopo(g,C.M.index), N=T.N, M=T.A.length, L=N+M, P=a.position.array, H=a.normal.data.array, U=a.uv.array, J=a.skinIndex.array, V=a.skinWeight.array;
+  const p=new Float32Array(L*3), n=new Int8Array(L*4), u=new U.constructor(L*2), ao=new Uint8Array(L), cut=new Uint8Array(L), fx=new Float32Array(L), si=new J.constructor(L*4), sw=new V.constructor(L*4);
+  p.set(P); n.set(H); u.set(U); ao.set(a.aAO.array); cut.set(a.aCut.array); if(a.aFx) fx.set(a.aFx.array); si.set(J); sw.set(V); const full=V instanceof Uint16Array?65535:255, bi=new Int32Array(8), bw=new Float32Array(8);
+  for(let i=0;i<M;i++){ const A=T.A[i], B=T.B[i], o=N+i, x=P[B*3]-P[A*3], y=P[B*3+1]-P[A*3+1], z=P[B*3+2]-P[A*3+2], ax=H[A*4]/127, ay=H[A*4+1]/127, az=H[A*4+2]/127, bx=H[B*4]/127, by=H[B*4+1]/127, bz=H[B*4+2]/127, da=T.C[i]?(x*ax+y*ay+z*az)/8:0, db=T.C[i]?(x*bx+y*by+z*bz)/8:0;
+    p[o*3]=(P[A*3]+P[B*3])/2-da*ax+db*bx; p[o*3+1]=(P[A*3+1]+P[B*3+1])/2-da*ay+db*by; p[o*3+2]=(P[A*3+2]+P[B*3+2])/2-da*az+db*bz;
+    const nx=ax+bx, ny=ay+by, nz=az+bz, q=127/Math.max(1e-6,Math.hypot(nx,ny,nz)); n[o*4]=Math.round(nx*q); n[o*4+1]=Math.round(ny*q); n[o*4+2]=Math.round(nz*q); u[o*2]=(U[A*2]+U[B*2])/2; u[o*2+1]=(U[A*2+1]+U[B*2+1])/2; ao[o]=(ao[A]+ao[B])/2; cut[o]=(cut[A]+cut[B])/2;
+    let k=0; for(const e of [A,B]) for(let j=0;j<4;j++){ const w=V[e*4+j], b=J[e*4+j]; if(!w) continue; let s=0; while(s<k&&bi[s]!==b) s++; if(s===k){ bi[k]=b; bw[k++]=0; } bw[s]+=w; }
+    while(k>4){ let s=0; for(let j=1;j<k;j++) if(bw[j]<bw[s]) s=j; k--; bi[s]=bi[k]; bw[s]=bw[k]; } let sum=0; for(let j=0;j<k;j++) sum+=bw[j]; let left=full, big=0; for(let j=0;j<k;j++){ const w=Math.round(bw[j]/sum*full); si[o*4+j]=bi[j]; sw[o*4+j]=w; left-=w; if(bw[j]>bw[big]) big=j; } sw[o*4+big]+=left; }
+  const G=C.fine=new THREE.BufferGeometry(), put=(k,v,s,nm)=>G.setAttribute(k,new THREE.BufferAttribute(v,s,nm)); put('position',p,3); G.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(n,4),3,0,true)); put('uv',u,2,true); put('aAO',ao,1,true); put('aCut',cut,1,true); if(a.aFx) put('aFx',fx,1); put('skinIndex',si,4); put('skinWeight',sw,4,true);
+  G.setIndex(new THREE.BufferAttribute(T.index,1)); G.boundingSphere=g.boundingSphere; G.boundingBox=g.boundingBox; FINE.live.push(C); return G;
+}
+function humNear(rn,cam){   // who is so close that he needs it
+  const f=rn.domElement.height/(2*Math.tan(cam.fov*Math.PI/360)), e=cam.matrixWorld.elements, wide=Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect);
+  for(const R of SOFT.rigs){ const b=R.meshes&&R.meshes.body; if(!b||!R.C||!R.g.visible) continue; const c=R.p66[4], y=R.g.rotation.y, s=Math.sin(y), k=Math.cos(y), x=R.g.position.x+k*c.x+s*c.z-e[12], h=R.g.position.y+c.y-e[13], z=R.g.position.z-s*c.x+k*c.z-e[14], d=-(x*e[8]+h*e[9]+z*e[10]), side=Math.hypot(x*e[0]+h*e[1]+z*e[2],x*e[4]+h*e[5]+z*e[6]);
+    const on=d>.2&&side<d*wide+1.1&&f/d>(R.fine?540:640); if(on===!!R.fine) continue; R.fine=on; b.geometry=on?fineBody(R.C):R.C.geo.body; }
+  while(FINE.live.length>6){ const i=FINE.live.findIndex(C=>![...SOFT.rigs].some(R=>R.C===C&&R.fine)); if(i<0) break; const C=FINE.live.splice(i,1)[0]; C.fine.dispose(); C.fine=null; }
+}
+
 function humLoadChar(key){
   const C=HUM.ch[key]||(HUM.ch[key]={}); if(C.p) return C.p;
   return C.p=humGet(key).then(F=>{ C.M=F.meta; C.fx=faceTable(F); C.B=humBody(F); C.geo={body:humGeo(F,'body',HUM.S,F.meta.index)}; { const g=C.geo.body, n=g.attributes.position.count; g.setAttribute('aCut',new THREE.BufferAttribute(F.has('body_c')?F.raw('body_c'):new Uint8Array(n),1,true)); }   // under cloth the skin steps back a little from the eye
@@ -382,7 +417,7 @@ function humSolve(p,R,pos,Q){   // pos (metres, player frame) and Q (rotation aw
     q[b+2].copy(sw).multiply(t.copy(ID).slerp(tw,.40)).premultiply(cl); P[b+2].copy(pos[c+1]); q[b+3].copy(Q[c+1]); P[b+3].copy(off[b+3]).multiplyScalar(h).applyQuaternion(Q[c+1]).add(P[b+2]);
     rel.copy(Q[c+2]).invert().multiply(Q[c+3]); twist(tw,rel); q[b+4].copy(Q[c+2]).multiply(t.copy(ID).slerp(tw,.18)); P[b+4].copy(pos[c+2]); q[b+5].copy(Q[c+2]).multiply(t.copy(ID).slerp(tw,.72)); P[b+5].copy(off[b+5]).multiplyScalar(h).applyQuaternion(Q[c+2]).add(P[b+4]);
     q[b+6].copy(Q[c+3]); P[b+6].copy(pos[c+3]);
-    const F=R.fing[s], sd=s?-1:1; for(let f=0;f<5;f++) for(let j=0;j<3;j++){ const i=b+7+f*3+j, a=F[f*3+j]; q[i].setFromAxisAngle(B.fax[i],a); if(j===0&&f>0) q[i].premultiply(t.setFromAxisAngle(_up,sd*(f-2.4)*-.055*(R.spread?.[s]??1))); q[i].premultiply(q[par[i]]); chain(i); }
+    const F=R.fing[s], sd=s?-1:1; for(let f=0;f<5;f++) for(let j=0;j<3;j++){ const i=b+7+f*3+j, a=F[f*3+j]; q[i].setFromAxisAngle(B.fax[i],a); if(j===0&&f>0) q[i].premultiply(t.setFromAxisAngle(_up,sd*(f-2.4)*-.055*(R.close?.[s]??1))); q[i].premultiply(q[par[i]]); chain(i); }
     const l=s?18:14, d=s?60:54;   // leg: hip twist spreads down the thigh, foot twist up the shin
     rel.copy(Q[0]).invert().multiply(Q[l]); t.set(0,rel.y,0,rel.w); if(t.lengthSq()>1e-9) t.normalize(); else t.set(0,0,0,1); if(t.w<0) t.set(0,-t.y,0,-t.w); sw.copy(rel).multiply(_hq[4].copy(t).invert());
     q[d].copy(sw).multiply(_hq[4].copy(ID).slerp(t,.45)).premultiply(Q[0]); P[d].copy(pos[l]); q[d+1].copy(Q[l]); P[d+1].copy(off[d+1]).multiplyScalar(h).applyQuaternion(Q[l]).add(P[d]);
@@ -410,8 +445,13 @@ function humMatrices(R,h){
     for(let c=0;c<4;c++){ const a=e[c*4],b=e[c*4+1],d=e[c*4+2]; M[o+c*4]=r00*a+r01*b+r02*d+(c===3?P.x:0); M[o+c*4+1]=r10*a+r11*b+r12*d+(c===3?P.y:0); M[o+c*4+2]=r20*a+r21*b+r22*d+(c===3?P.z:0); M[o+c*4+3]=c===3?1:0; } }
   R.sk.dirty=true;
 }
-// finger curls (radians per joint, thumb first): relaxed, on the ball, open hand, loose fist while running, snapped follow-through
-const HAND_POSE={ relax:[.10,.18,.12, .22,.34,.20, .28,.42,.24, .34,.48,.28, .40,.52,.30], ball:[-.20,.12,.10, .06,.24,.16, .08,.26,.18, .10,.27,.18, .12,.28,.18], open:[-.12,.05,.04, .02,.08,.05, .03,.10,.06, .05,.12,.07, .08,.15,.08],
-  run:[.25,.40,.30, .62,.85,.45, .70,.92,.50, .76,.96,.52, .80,.98,.52], follow:[.05,.10,.06, .30,.28,.14, .36,.30,.15, .38,.32,.16, .36,.32,.16], reach:[-.10,.10,.08, .10,.20,.10, .14,.24,.12, .18,.28,.14, .22,.32,.16],
-  fist:[.42,.62,.55, 1.30,1.62,.95, 1.36,1.66,1.0, 1.36,1.66,1.0, 1.32,1.62,1.0], point:[.42,.62,.50, -.02,.06,.04, 1.30,1.60,.95, 1.34,1.62,.95, 1.32,1.60,.95], three:[.45,.70,.55, -.04,.05,.03, -.02,.05,.03, .02,.08,.04, 1.25,1.55,.90], flat:[-.05,.06,.04, .02,.07,.04, .02,.08,.05, .03,.09,.06, .05,.12,.07] };
-function humFingers(R,s,name,k){ const T=HAND_POSE[name]||HAND_POSE.relax, F=R.fing[s]; for(let i=0;i<15;i++) F[i]+=(T[i]-F[i])*k; }
+// finger curls (radians per joint, thumb first): relaxed, on the ball, open and ready, reaching, a loose fist while running, snapped follow-through, laid on somebody. A hand at rest is never flat: every
+// finger is bent a little more than the one before it. HAND_CLOSE: how near the fingers are to each other (0 as they grow, more = closer)
+const HAND_POSE={ relax:[.14,.24,.18, .30,.46,.24, .42,.58,.30, .50,.66,.32, .54,.64,.30], ball:[-.20,.12,.10, .06,.24,.16, .08,.26,.18, .10,.27,.18, .12,.28,.18], open:[-.04,.10,.08, .10,.22,.12, .14,.26,.14, .18,.28,.15, .20,.26,.14],
+  run:[.28,.42,.32, .64,.90,.46, .74,.98,.50, .80,1.02,.52, .82,1.0,.50], follow:[.05,.12,.08, .24,.30,.15, .32,.34,.17, .36,.36,.18, .36,.34,.17], snap:[.02,.16,.10, .18,.30,.16, .24,.36,.18, .30,.40,.20, .34,.42,.20], reach:[-.02,.12,.10, .16,.28,.15, .22,.33,.17, .27,.36,.18, .30,.34,.17],
+  fist:[.42,.62,.55, 1.30,1.62,.95, 1.36,1.66,1.0, 1.36,1.66,1.0, 1.32,1.62,1.0], point:[.42,.62,.50, .02,.08,.05, 1.24,1.52,.90, 1.30,1.56,.92, 1.30,1.56,.92], three:[.45,.70,.55, -.02,.07,.04, .00,.07,.04, .04,.10,.05, 1.25,1.55,.90], flat:[-.02,.10,.08, .10,.16,.10, .12,.18,.10, .15,.20,.11, .18,.20,.11] };
+const HAND_CLOSE={relax:1.7,run:1.6,follow:.8,snap:.9,reach:.5,flat:.6,open:-.2,ball:-.5,fist:1.2,point:1,three:0};
+function humFingers(R,s,name,k,lift,who){   // lift: how far the wrist is bent back; a hand that hangs from a bent wrist opens, one that is bent back closes by itself
+  const T=HAND_POSE[name]||HAND_POSE.relax, F=R.fing[s], C=R.close||(R.close=[1,1]), free=name==='relax'||name==='open'||name==='reach'||name==='run'||name==='follow', t=game.time*.9+(who||0)*1.7+s*2.6; C[s]+=((HAND_CLOSE[name]??1)-C[s])*k;
+  for(let i=0;i<15;i++){ const f=(i/3)|0, own=free&&f?1+.13*Math.sin((who||0)*2.3+f*1.9+s*4.1)+.10*Math.sin(t*(.7+.13*f)+f*2.2):1; F[i]+=(T[i]*own+(free&&f&&i%3<2?.30*clamp(lift||0,-.5,.7):0)-F[i])*k; }
+}
