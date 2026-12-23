@@ -122,6 +122,7 @@ void main(){
   // people: the soft shadows are in the picture, only the turn of the body towards the lamps is left to do
   L=(uFolk*(.70+.42*clamp(dot(n,l)*.7+.3,0.,1.))*(230./(100.+d))+uSky*rim*.35)*vAo;
 #endif
+  L*=1.25+2.2*smoothstep(6.,15.,vP.y);   // the upper tiers have lamps of their own
   gl_FragColor=vec4(a*L,1.);
   float fd=smoothstep(fogNear,fogFar,distance(cameraPosition,vP)); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fd);
   #include <tonemapping_fragment>
