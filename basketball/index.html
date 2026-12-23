@@ -303,6 +303,7 @@ table.box th{color:var(--muted);font-weight:600}
 <script src="human.js?v=12"></script>
 <script src="face.js?v=12"></script>
 <script src="motion.js?v=12"></script>
+<script src="touch.js?v=12"></script>
 <script src="crowd.js?v=12"></script>
 <script src="gfx.js?v=12"></script>
 <script src="hoop.js?v=12"></script>
@@ -1690,13 +1691,14 @@ function think(p,dt){
       return;
     }
   }
-  if(isUser(p)){ const auto=input.dHeld&&game.mode==='game'&&p.team!==game.off; game.autoDefOn=auto; if(!auto){ userControl(p,dt); if(b.state==='dead'&&game.mode==='game'&&input.mag<.12) deadAI(p,dt); return; } }
+  if(p.box&&b.state!=='shot') p.box=null;
+  if(isUser(p)){ const auto=input.dHeld&&game.mode==='game'&&p.team!==game.off; game.autoDefOn=auto; if(!auto){ userControl(p,dt); if(input.mag>.12) p.box=null; else if(b.state==='shot'&&game.mode==='game') boxOut(p); if(b.state==='dead'&&game.mode==='game'&&input.mag<.12) deadAI(p,dt); return; } }
   p.desire.mag=0;
   if(b.state==='dead'&&game.mode==='game'){ deadAI(p,dt); return; }
   if(p.state!=='idle'||p.stumbleT>0||p.fall>0||p.biteT>0) return;
   if(game.mode==='practice') return;
   if(b.state==='dead') return;
-  if(b.state==='shot'||b.state==='loose'){ reboundAI(p,dt); return; }
+  if(b.state==='shot'||b.state==='loose'){ if(!boxOut(p)) reboundAI(p,dt); return; }
   if(b.holder===p){ handlerAI(p,dt); return; }
   if(p.team===game.off) offBallAI(p,dt); else defenseAI(p,dt);
 }
@@ -1980,6 +1982,9 @@ function reboundAI(p,dt){
   const mates=game.teams[p.team].slice().sort((a,c)=>Math.hypot(a.x-lx,a.z-lz)-Math.hypot(c.x-lx,c.z-lz));
   const rank=mates.indexOf(p);
   const rising=b.state==='shot'&&!b.touched&&b.vy>0;
+  const bx=b.state==='shot'&&game.players.find(q=>q.box===p);   // somebody keeps him behind his back: he leans on him and tries to get round
+  if(bx&&(!b.touched||tcDown(b)>0.42)){ let ux=lx-p.x, uz=lz-p.z; const l=Math.hypot(ux,uz)||1; ux/=l; uz/=l; if(!(p.goT>game.time&&p.goT<game.time+1.2)){ const lat=(p.x-bx.x)*uz-(p.z-bx.z)*ux; p.goS=Math.abs(lat)>.08?Math.sign(lat):p.goS||1; if(Math.random()<.25) p.goS=-p.goS; p.goT=game.time+rand(.45,.95); }
+    setDesire(p,bx.x+uz*p.goS*.72+ux*.25,bx.z-ux*p.goS*.72+uz*.25,l>2); return; }
   if(rank<2||Math.hypot(p.x-lx,p.z-lz)<3){
     const off=(p.team===game.off)?0.35:-0.35;
     if(rising) setDesire(p,(p.x+lx)/2,(p.z+lz)/2+off,false); else setDesire(p,lx,lz,true);
@@ -2099,6 +2104,7 @@ function updateYaw(p,dt){
     if(us>1.7){ const mv=Math.atan2(ux,uz), k=smooth((us-1.7)/1.5); t=toHoop+angDiff(toHoop,mv)*k; } }   // on the move he faces where he runs, standing he squares up to the basket
   else if(game.mode==='practice') t=toHoop;
   else if(b.state==='dead'){ const F=p.face, mv=Math.atan2(p.vx,p.vz); t=F?Math.atan2(F.x-p.x,F.z-p.z):Math.atan2(b.x-p.x,b.z-p.z); if(!F||sp>2.9) t+=angDiff(t,mv)*smooth((sp-(F?2.9:.35))/.7); }
+  else if(p.box) t=p.boxYaw;   // his back to the man he keeps out
   else if(b.state==='shot'||b.state==='loose'||(b.state==='pass'&&b.passTo===p)) t=Math.atan2(b.x-p.x,b.z-p.z);
   else if(p.team!==game.off){
     const m=manOf(p); const tgt=m&&Math.hypot(m.x-p.x,m.z-p.z)<4?m:(b.holder||b);
@@ -2175,17 +2181,20 @@ function movePlayer(p,dt){
   const zMax=courtLen()-0.3; if(p.z<0.3){p.z=0.3;p.vz=Math.max(0,p.vz);} if(p.z>zMax){p.z=zMax;p.vz=Math.min(0,p.vz);}
   } else if(p.inbounder==='back'&&Math.abs(p.x)<7.2&&p.z>0.4&&p.z<courtLen()-0.4) p.inbounder=false;
 }
+function massOf(p){ return p.mass||(p.mass=Math.pow(p.h/1.98,2.4)*(0.72+p.a.inside/290)); }   // a big man moves a small one, not the other way round
+const TCH={}, TCV={};   // when two bodies last touched, how fast they were closing when they came near
 function resolveCollisions(dt){   // bodies give: they press harder the closer they get, so two players who meet slow each other down within a step instead of stopping dead
-  const P=game.players;
+  const P=game.players, now=game.time;
   for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
-    const a=P[i],c=P[j], dx=c.x-a.x,dz=c.z-a.z,d=Math.hypot(dx,dz), dn=a.fall>0||c.fall>0, R=dn?0.58:0.86; if(d>=R||d<1e-6||Math.abs(a.y-c.y)>1.0) continue;
-    const nx=dx/d,nz=dz/d,H=dn?0.40:0.56; let wa=a.hang>0?0:1, wc=c.hang>0?0:1;
-    if(a.team!==c.team&&d<(dn?0.45:0.7)){
-      contactFoul(a,c,nx,nz);
-      if(a.screenSet){ wa=0.1; wc=1.9; c.screenedT=Math.max(c.screenedT,0.5); onScreened(c,a); }
-      else if(c.screenSet){ wc=0.1; wa=1.9; a.screenedT=Math.max(a.screenedT,0.5); onScreened(a,c); }
-    }
-    const u=(R-d)/(R-H), rv=(c.vx-a.vx)*nx+(c.vz-a.vz)*nz, f=Math.min(62,30*u*u+(rv<0?-rv*22*Math.min(1,u):0))*dt;
+    const a=P[i],c=P[j], dx=c.x-a.x,dz=c.z-a.z,d=Math.hypot(dx,dz), key=i*16+j; if(d>1.0||d<1e-6||Math.abs(a.y-c.y)>1.0){ TCV[key]=0; continue; }
+    const nx=dx/d,nz=dz/d, dn=a.fall>0||c.fall>0, H=dn?0.40:bodyGirth(a,nx,nz)+bodyGirth(c,-nx,-nz), R=H+(dn?0.18:0.26); if(d>=R){ TCV[key]=Math.max(0,(a.vx-c.vx)*nx+(a.vz-c.vz)*nz); continue; }   // shoulders are wide, a chest or a back is not: chest to back they stand closer than side by side
+    const ma=massOf(a), mc=massOf(c); let wa=a.hang>0?0:2*mc/(ma+mc), wc=c.hang>0?0:2*ma/(ma+mc); const u=(R-d)/(R-H);
+    if(u>0.53){
+      if(!(now-TCH[key]<0.45&&now>=TCH[key])&&!dn) tcHit(a,c,nx,nz,Math.max((TCV[key]||0)*0.85,(a.vx-c.vx)*nx+(a.vz-c.vz)*nz)); TCH[key]=now;
+      if(a.team!==c.team){ contactFoul(a,c,nx,nz);
+        if(a.screenSet){ wa=0.1; wc=1.9; c.screenedT=Math.max(c.screenedT,0.5); onScreened(c,a); }
+        else if(c.screenSet){ wc=0.1; wa=1.9; a.screenedT=Math.max(a.screenedT,0.5); onScreened(a,c); } } }
+    const rv=(c.vx-a.vx)*nx+(c.vz-a.vz)*nz, f=Math.min(62,30*u*u+(rv<0?-rv*22*Math.min(1,u):0))*dt;
     a.vx-=nx*f*wa; a.vz-=nz*f*wa; c.vx+=nx*f*wc; c.vz+=nz*f*wc;
     if(d<H){ const push=Math.min((H-d)/2,1.6*dt), q=(c.vx-a.vx)*nx+(c.vz-a.vz)*nz; a.x-=nx*push*wa; a.z-=nz*push*wa; c.x+=nx*push*wc; c.z+=nz*push*wc;   // never into each other
       if(q<0){ const k=q*Math.min(0.5,14*dt); a.vx+=nx*k*Math.min(1,wa); a.vz+=nz*k*Math.min(1,wa); c.vx-=nx*k*Math.min(1,wc); c.vz-=nz*k*Math.min(1,wc); } }
@@ -2352,6 +2361,7 @@ function updateBall(dt){
       if(hd<(air?0.6:0.72)&&b.y<reach&&b.y>(air?p.y+0.66*p.h:0)){   // in the air he takes it with the hands he holds up, on the floor when it has come down to them
         let ch=b.y<1.4?0.55:0.22+p.a.reb/300;
         if(p.stumbleT>0) ch*=0.3;
+        if(p.sealT>game.time&&p.sealT<game.time+1.2&&p.sealBy&&!(p.sealBy.fall>0)&&Math.hypot(p.sealBy.x-b.x,p.sealBy.z-b.z)<hd+0.1) ch*=0.25;   // he was boxed out: the other one is between him and the ball
         if(Math.random()<1-Math.pow(1-ch,dt*60)){ gain(p,'reb'); return; }
       }
     }
@@ -3998,6 +4008,7 @@ function placeBall(dt){   // held: exactly in the drawn hand; let go: it carries
   bo.h=b.holder; const w=MOT.bw||(MOT.bw={x:0,y:0,z:0}); w.x=pm.x; w.y=pm.y; w.z=pm.z;
 }
 function syncScene(dt){
+  touchStep(dt);
   for(const p of game.players) poseRig(p,dt);
   for(const r of game.refs||[]) poseRig(r,dt);
   const b=game.ball;
@@ -4305,6 +4316,8 @@ function sSqueak(v=0.6,pos){ if(!AC.ctx) return; const c=AC.ctx, t=c.currentTime
   const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=f0*1.3; bp.Q.value=3;
   env(g,t,0.004,0.4*v,dur); o.connect(bp); bp.connect(g); out(g,pos,0.3); o.start(t); l.start(t); o.stop(t+dur+0.05); l.stop(t+dur+0.05); }
 function sTick(n){ const f=n===1?1318:988; tone('triangle',f,null,.07,n===1?.22:.15,0,null,.15,.002); }   // the last seconds a player may stay in the lane
+let lastBump=0;
+function sBump(v,pos){ const n=performance.now(); if(n-lastBump<120) return; lastBump=n; tone('sine',118,58,0.09,0.10+0.20*v,0,pos,0.25); noise('lowpass',520,0.7,0.07,0.10+0.22*v,0.002,0,pos,0.25); noise('bandpass',1500,0.8,0.05,0.03+0.05*v,0.004,0.01,pos,0.3); }   // a chest or a shoulder into another: dull, with a little cloth
 function sStep(v,pos){ tone('sine',95,60,0.05,0.03*v,0,pos,0.2); noise('lowpass',700,0.7,0.02,0.02*v,0.001,0,pos,0.15); }
 function sCrowd(v,dur){ game.cheer=Math.max(game.cheer||0,v*4.5); }   // the crowd bed swells (see audioTick)
 
