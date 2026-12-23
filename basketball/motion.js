@@ -172,12 +172,12 @@ function motTurn(C,u){ const g=C.g; if(!g) return smooth(u); const x=clamp(u,0,1
 function motUpdate(p,m,dt){
   const h=p.h, B=p.rig.B, HLm=B.rest[14].y*h, F=30, A=motAction(p,m);
   m.next-=dt; m.fr=(m.fr||0)+1;
-  if(A||p.state==='move'&&p.mv&&p.mv.cap||p.fall>0) gaitOff(m);
+  const mvc=p.state==='move'&&p.mv&&p.mv.cap; if(A||mvc&&p.mv.type==='spin'||p.fall>0) gaitOff(m); else if(mvc) gaitStep(p,m,dt,'D'); gaitShot(p,m,A,dt);
   if(A){ if(m.act!==A.k||m.T!==A.T||m.mir!==A.mir){ motJump(m,A.T,A.f,A.mir,A.k==='jump'?.075:p.gs&&A.k===p.gs.k?.17:A.k==='load'||A.k==='rise'?.13:.09,dt); m.act=A.k; } else m.f=Math.min(Math.max(m.f-.5,A.f),m.f+Math.max(.6,dt*F*3)); m.g=''; m.rate=1; m.next=0; motPose(m,dt); return; }
   if(p.state==='move'&&p.mv&&p.mv.cap){ const C=p.mv.cap, f=C.f0+(C.f1-C.f0)*clamp(p.mv.t/p.mv.dur,0,1); if(m.mv!==p.mv){ m.mv=p.mv; motJump(m,C.T,f,C.mir,.08,dt); } else m.f=Math.max(m.f,f); m.g='D'; m.act=null; m.rate=(C.f1-C.f0)/(p.mv.dur*F); m.next=.08; motPose(m,dt); return; }
   const w=motWant(p), v=Math.hypot(p.vx,p.vz), ws=Math.hypot(w.x,w.z);
   // after a shot or a landing the take runs on until he is asked to go somewhere
-  if(m.act&&p.state==='idle'&&!(p.fall>0)&&(p.y||0)<=.02&&ws<.6&&m.f<m.T.n-3&&game.ball.holder!==p){ gaitOff(m); m.f+=dt*F; motPose(m,dt); return; }
+  if(m.act&&p.state==='idle'&&!(p.fall>0)&&(p.y||0)<=.02&&ws<.6&&!(p.gr&&Math.hypot(p.gr.vx,p.gr.vz)>(m.act==='shoot'?1:.55))&&m.f<m.T.n-3&&game.ball.holder!==p){ gaitOff(m); m.f+=dt*F; motPose(m,dt); return; }
   m.act=null;
   const has=game.ball&&game.ball.holder===p&&!(p.fall>0), def=!has&&(p.state==='steal'||p.box||isDefStance(p)&&!(v>(m.g==='G'?4.4:3.9))&&(isUser(p)||v>1||Math.hypot(game.ball.x-p.x,game.ball.z-p.z)<7)), tip=!has&&!p.ref&&game.jb&&!game.jb.tipped&&v<.3, g=has?'D':def?'G':tip?'R':p.ref||!motLive()?'I':'N', nd=g==='D'?31:26, Q=m.Q, fresh=!(m.ga&&m.ga.on); gaitStep(p,m,dt,g);
   if(g!=='D'){   // the stride is laid over a man who stands and waits: ready for the ball, low in front of his man, or at ease
@@ -362,9 +362,9 @@ function poseHuman(p,dt,tp,P){
     if(wp){ const f=i?P.fR:P.fL; L.an.lerp(_c1.set(f.x,f.y+rest[th+2].y*h,f.z),wp); _qa1.setFromAxisAngle(_up,sd*.1).multiply(_qa2.setFromAxisAngle(S.X,p.fall>0?-.8:.6)); L.q.slerp(_qa1,wp); L.qt.slerp(_qa1,wp); L.pole.lerp(_c1.set(sd*.2,p.fall>0?1:.2,1),wp); }
     L.to.copy(off[th+3]).multiplyScalar(h).applyQuaternion(L.q).add(L.an);
     // the foot that carries him stays where it is on the floor; the rest of the time it follows the capture
-    const gt=!!(m.ga&&m.ga.on)&&!air&&wp<.5; const con=gt?m.ga.f[i].st:!air&&wp<.5&&(m.act||mm)&&motContact(m,i), wx=px+L.to.x*c+L.to.z*s, wz=pz-L.to.x*s+L.to.z*c, tele=F.ox!==undefined&&(put||Math.hypot(F.ox-wx,F.oz-wz)>1.1*h); if(tele||F.ox===undefined){ F.lock=false; F.ex=F.ez=0; F.k=1; F.ox=wx; F.oz=wz; F.cool=false; F.up=0; }
+    const gf=gaitFeet(m), gt=!!gf&&!air&&wp<.5; const con=gt?gf[i].st:!air&&wp<.5&&(m.act||mm)&&motContact(m,i), wx=px+L.to.x*c+L.to.z*s, wz=pz-L.to.x*s+L.to.z*c, tele=F.ox!==undefined&&(put||Math.hypot(F.ox-wx,F.oz-wz)>1.1*h); if(tele||F.ox===undefined){ F.lock=false; F.ex=F.ez=0; F.k=1; F.ox=wx; F.oz=wz; F.cool=false; F.up=0; }
     if(tele||F.vx===undefined){ F.vx=F.vz=F.ex=F.ez=F.ux=F.uz=0; }
-    if(!con) F.cool=false; const cvx=kd>0&&F.px!==undefined&&!tele?(wx-F.px)/kd:0, cvz=kd>0&&F.px!==undefined&&!tele?(wz-F.pz)/kd:0, face=_c1.set(0,0,1).applyQuaternion(L.q), fy=yaw+Math.atan2(face.x,face.z); F.px=wx; F.pz=wz; let gy=0; if(gt) gaitFlat(m.ga.f[i],L,off[th+3],fy-yaw,kd); if(gt) gy=gaitFoot(p,m,i,L,F,rest[th+3].y*h,m.hip.y*HL-hip.y,kd,h); else {
+    if(!con) F.cool=false; const cvx=kd>0&&F.px!==undefined&&!tele?(wx-F.px)/kd:0, cvz=kd>0&&F.px!==undefined&&!tele?(wz-F.pz)/kd:0, face=_c1.set(0,0,1).applyQuaternion(L.q), fy=yaw+Math.atan2(face.x,face.z); F.px=wx; F.pz=wz; let gy=0; if(gt) gaitFlat(gf[i],L,off[th+3],fy-yaw,kd); if(gt) gy=gaitFoot(p,m,i,L,F,rest[th+3].y*h,Math.max(m.hip.y,m.ga&&m.ga.on&&m.ga.hy||0)*HL-hip.y,kd,h); else {
     // it lands where its own speed takes it, and leaves with the speed it has: what differs from the capture fades out
     if(con&&!F.lock&&(!F.cool||F.k>=1)&&Math.hypot(F.vx,F.vz)<2.8){ F.lock=true; F.lx=F.ox+F.vx/FOOT.y1; F.lz=F.oz+F.vz/FOOT.y1; touchFoot(p,F); F.ex=F.ox-F.lx; F.ez=F.oz-F.lz; F.ux=F.vx; F.uz=F.vz; F.yaw=fy+(F.tw||0); if(p===game.user&&v>1.2&&kd>0) sStep(Math.min(1,v/6),{x:F.lx,y:0,z:F.lz}); }
     else if(F.lock&&(!con||(e=>{ F.y=FOOT.y2; if(e>.15*h) return true; if(e>.055*h&&m.st>.6&&m.feet[1-i].lock&&game.time-(m.stT||0)>.35){ m.stT=game.time; F.y=10; return true; } return false; })(Math.hypot(wx-F.lx,wz-F.lz)))){ F.lock=false; F.cool=con; F.ex=F.ox-wx+cvx*kd; F.ez=F.oz-wz+cvz*kd; F.ux=F.vx-cvx; F.uz=F.vz-cvz; F.k=0; F.kT=con?(F.y<12?.32:.22):.17; F.up=con?Math.min(1,Math.hypot(F.ex,F.ez)/(.10*h)):0; }
@@ -372,7 +372,7 @@ function poseHuman(p,dt,tp,P){
     if(!F.lock){ F.k=Math.min(1,(F.k??1)+kd/(F.kT||.17)); if(F.k>=1) F.up=0; }
     } const ox=gt?F.ox:(F.lock?F.lx:wx)+F.ex, oz=gt?F.oz:(F.lock?F.lz:wz)+F.ez; if(kd>0&&!gt){ F.vx=tele?0:(ox-F.ox)/kd; F.vz=tele?0:(oz-F.oz)/kd; const l=Math.hypot(F.vx,F.vz); if(!isFinite(l)) F.vx=F.vz=0; else if(l>14){ F.vx*=14/l; F.vz*=14/l; } } F.ox=ox; F.oz=oz;
     // a planted foot does not turn with the body until the body has turned a good way past it
-    { const t=gt?clamp(angDiff(fy,m.ga.f[i].yaw),-1.3,1.3):F.lock?clamp(angDiff(fy,F.yaw),-.55,.55):0; if(F.tw===undefined) F.tw=0; motFollow(F,'tw',t,gt?45:F.lock?60:15,kd); F.fy=fy+F.tw; if(Math.abs(F.tw)>.003){ _qa1.setFromAxisAngle(_up,F.tw); L.q.premultiply(_qa1); L.qt.premultiply(_qa1); _qa1.setFromAxisAngle(_up,F.tw*.45); L.pole.applyQuaternion(_qa1); } }
+    { const t=gt?clamp(angDiff(fy,gf[i].yaw),-1.3,1.3):F.lock?clamp(angDiff(fy,F.yaw),-.55,.55):0; if(F.tw===undefined) F.tw=0; motFollow(F,'tw',t,gt?45:F.lock?60:15,kd); F.fy=fy+F.tw; if(Math.abs(F.tw)>.003){ _qa1.setFromAxisAngle(_up,F.tw); L.q.premultiply(_qa1); L.qt.premultiply(_qa1); _qa1.setFromAxisAngle(_up,F.tw*.45); L.pole.applyQuaternion(_qa1); } }
     // height: the sole meets the floor
     const rt=rest[th+3].y*h; let ty=L.to.y; if(F.gm!==gt){ if(F.oy!==undefined){ m.yo[i]=F.oy-(gt?gy:ty); if(m.fv&&0) m.fv=null; } F.gm=gt; } if(gt){ ty=gy; motFollow(m.yo,i,0,30,kd); ty+=m.yo[i]; F.ah=0; } else { const w=con?rt-ty:Math.max(0,rt*.96-ty); if(F.ah&&F.lock){ m.yo[i]+=F.ah; F.ah=0; } motFollow(m.yo,i,air?Math.max(0,rt*.9-py-ty):w,con?FOOT.yc:25,kd); ty+=m.yo[i]; if(!F.lock&&F.up){ F.ah=.055*h*F.up*Math.sin(Math.PI*F.k)**2; ty+=F.ah; } else F.ah=0; }
     const dx=ox-px, dz=oz-pz; L.to.set(dx*c-dz*s,ty,dx*s+dz*c); F.oy=ty;
