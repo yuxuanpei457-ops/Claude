@@ -29,11 +29,11 @@ def fur_tile(size=256, seed=4):
 
 def edge(S, fade): return np.clip((S-.035)/.965, 0, 1)**fade          # the same as hairEdge in human.js: the soft rim of the mask far down the neck is not hair
 def grow_region(P, masks, grow):
-    """the part of the head and the throat where hair grows. grow(density of the head's hair, of the full beard, of the goatee, how far from the edge of the hair (0..1), points) -> (length, density).
+    """the part of the head and the throat where hair grows. grow(density of the head's hair, of the beard, how far from the edge of the hair (0..1), points) -> (length, density).
     -> points of the base mesh, triangles, length, density; and the same surface cut open where the skin picture is cut: point behind every corner, place in the skin picture, triangles"""
     m = P.m; vt = np.concatenate([m.bq[:, [0, 1, 2]], m.bq[:, [0, 2, 3]]]); tu = np.concatenate([m.bquv[:, [0, 1, 2]], m.bquv[:, [0, 2, 3]]])
-    n = len(P.v); acc = np.zeros((n, 4)); cnt = np.zeros(n); uv = m.base.uv
-    for k in range(3): u = uv[tu[:, k]]; np.add.at(acc, vt[:, k], np.stack([skin.sample_mask(masks[c], u) for c in ('scalp', 'full', 'goat', 'rise')], 1)); np.add.at(cnt, vt[:, k], 1)
+    n = len(P.v); acc = np.zeros((n, 3)); cnt = np.zeros(n); uv = m.base.uv
+    for k in range(3): u = uv[tu[:, k]]; np.add.at(acc, vt[:, k], np.stack([skin.sample_mask(masks[c], u) for c in ('scalp', 'beard', 'rise')], 1)); np.add.at(cnt, vt[:, k], 1)
     acc /= np.maximum(cnt, 1)[:, None]; T, dens = grow(*acc.T, P.v)
     keep = (dens[vt] > .03).any(1) & (T[vt] > 0).any(1); t = vt[keep]; u, inv = np.unique(t, return_inverse=True); inv = inv.reshape(t.shape)
     c, one = np.unique(np.stack([inv.ravel(), tu[keep].ravel()], 1), axis=0, return_inverse=True); return u, inv, T[u], dens[u], c[:, 0], uv[c[:, 1]], one.reshape(t.shape)
@@ -45,31 +45,31 @@ def finer(t, v, n, *more):
     mid = (v[a]+v[b])/2-(dot(d, n[a])*n[a]-dot(d, n[b])*n[b])/8; nn = n[a]+n[b]; nn /= np.linalg.norm(nn, axis=1)[:, None]; k = len(v); A, B, C = t.T; ab, bc, ca = k+inv.reshape(3, -1)
     T = np.concatenate([np.stack(x, 1) for x in ((A, ab, ca), (ab, B, bc), (ca, bc, C), (ab, bc, ca))]); i = np.arange(k); return (T, np.concatenate([v, mid]), np.concatenate([n, nn]), *[np.concatenate([q, (q[a]+q[b])/2]) for q in more], np.concatenate([np.stack([i, i], 1), u]))
 
-def fur(P, masks, scalp=0.0, beard=0.0, goatee=0.0, layers=None, name='fur', fade=1.0):
-    """hair of the head (scalp: length on top) or a beard. fade: 1 = shaved away towards the ears and the nape, less = fuller there"""
+def fur(P, masks, scalp=0.0, beard=0.0, tip=1.4, layers=None, name='fur', fade=1.0):
+    """hair of the head (scalp: length on top) or a beard (its length on the jaws; tip: how many times as long at the chin). fade: 1 = shaved away towards the ears and the nape, less = fuller there"""
     L = skin.landmarks(P); k = L['k']; ey = L['eye'][1]; W = P.m.W; full = P.m.bq
-    def grow(S, B, G, E, p):
+    def grow(S, B, E, p):
         if scalp:
             S = edge(S, fade); up = sm(ey-.01*k, ey+.075*k, p[:, 1]); sc = scalp*(.38+.62*up if scalp > .008 else .75+.25*up)
             if scalp > .02: sc = scalp*(.30+.70*sm(ey-.045*k, ey+.085*k, p[:, 1]))          # an afro is round: shorter towards the neck and the temples, long on top
             return sc*S**.7*(.30+.70*E**.7), S
-        D = np.maximum(B if beard else 0*B, G if goatee else 0*G); chin = sm(.055, .015, np.abs(p[:, 0])/k)*sm(.0, -.03, (p[:, 1]-L['mouth'][1])/k); return max(beard, goatee)*(.72+.28*chin)*np.clip(D*1.15, 0, 1)**.7, D          # a little longer at the chin
+        chin = sm(.055, .012, np.abs(p[:, 0])/k)*sm(-.010, -.040, (p[:, 1]-L['mouth'][1])/k)*sm(-.060, -.020, (p[:, 2]-L['chin'][2])/k); return beard*(1+(tip-1)*chin)*np.clip(B*1.15, 0, 1)**.7, B
     tri_all = np.concatenate([full[:, [0, 1, 2]], full[:, [0, 2, 3]]]); u, t, T, dens, src, uv, tt = grow_region(P, masks, grow); head = skin.mask_uv(uv); v = P.v[u]; n0 = P.nrm[u]; nr = cloth.smooth(cloth.vnormals(P.v, tri_all)[u], t, 3); nr /= np.linalg.norm(nr, axis=1)[:, None]
     if scalp > .02: c = (L['eye']*[0, 1, 0]+[0, .035*k, .045*k]); d = v-c; d /= np.linalg.norm(d, axis=1)[:, None]; nr = nr*.35+d*.65+[0, .12, 0]; nr /= np.linalg.norm(nr, axis=1)[:, None]
     par = np.stack([u, u], 1)[src]; v, n0, T, nr, w = v[src], n0[src], T[src, None], nr[src], W[u][src]
     if scalp: tt, v, n0, T, nr, head, w, ends = finer(tt, v, n0, T, nr, head, w); par = u[src][ends]
-    nr = nr/np.linalg.norm(nr, axis=1)[:, None]; T = T[:, 0]; n = len(v); N = layers or int(np.clip(np.ceil(max(scalp, beard, goatee)/.0040)+1.5, 3, 8)); s = (np.arange(N)+1)/N; rep = lambda x: np.tile(x, (N,)+(1,)*(x.ndim-1))
+    nr = nr/np.linalg.norm(nr, axis=1)[:, None]; T = T[:, 0]; n = len(v); N = layers or int(np.clip(np.ceil(max(scalp, beard*tip)/.0040)+1.5, 3, 8)); s = (np.arange(N)+1)/N; rep = lambda x: np.tile(x, (N,)+(1,)*(x.ndim-1))
     V = np.concatenate([v+nr*(T*x)[:, None]+n0*(.0003+.0001*i) for i, x in enumerate(s)]); TT = np.concatenate([tt+i*n for i in range(N)])          # drawn from the skin outwards
     return Part(name, V, rep(nr), np.zeros((n*N, 2)), rep(w), TT, fur=np.stack([np.repeat(s, n), rep(T/LONG), np.full(n*N, 1/N), np.full(n*N, 0 if scalp else .3)], 1), head=rep(head), par=rep(par))
 
 def crown(P, masks):
     """a shaved skull is seen against the light: the skin there once more, finer and round"""
-    u, t, T, dens, src, uv, tt = grow_region(P, masks, lambda S, B, G, E, p: (S, S)); v, n, w = P.v[u][src], P.nrm[u][src], P.m.W[u][src]; tt, v, n, uv, w, ends = finer(tt, v, n, uv, w)
+    u, t, T, dens, src, uv, tt = grow_region(P, masks, lambda S, B, E, p: (S, S)); v, n, w = P.v[u][src], P.nrm[u][src], P.m.W[u][src]; tt, v, n, uv, w, ends = finer(tt, v, n, uv, w)
     return Part('crown', v+n*.00015, n, uv, w, tt, par=u[src][ends])
 
 def scalp_of(P, masks, fade):
     """the skin of the head where hair can grow, fine and round: points, normals, density, triangles"""
-    u, t, T, dens = grow_region(P, masks, lambda S, B, G, E, p: (S, edge(S, fade)))[:4]; v, n = P.v[u], P.nrm[u]; t, v, n, d, _ = finer(t, v, n, dens[:, None]); t, v, n, d, _ = finer(t, v, n, d); return v, n, d[:, 0], t
+    u, t, T, dens = grow_region(P, masks, lambda S, B, E, p: (S, edge(S, fade)))[:4]; v, n = P.v[u], P.nrm[u]; t, v, n, d, _ = finer(t, v, n, dens[:, None]); t, v, n, d, _ = finer(t, v, n, d); return v, n, d[:, 0], t
 
 def groom(P, masks, style, fade=1.0, band=None, seed=5):
     """straight hair as a few thousand narrow strips with some hairs each. A strip is a bent line through three points: root, middle, tip (the game bends it).
@@ -121,7 +121,7 @@ STYLES = dict(buzz=dict(f=_buzz, base=.85, long=(11, .0024), short=(11, .0024), 
 
 def twists(P, masks, length=.034, spacing=.0098, radius=.0043, seed=2, band=None):
     """short two-strand twists standing off the scalp"""
-    L = skin.landmarks(P); k = L['k']; u, t, T, dens = grow_region(P, masks, lambda S, B, G, E, p: (S, S))[:4]; v = P.v[u]; nr = P.nrm[u]; r = np.random.default_rng(seed)
+    L = skin.landmarks(P); k = L['k']; u, t, T, dens = grow_region(P, masks, lambda S, B, E, p: (S, S))[:4]; v = P.v[u]; nr = P.nrm[u]; r = np.random.default_rng(seed)
     a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]; ar = np.linalg.norm(np.cross(b-a, c-a), axis=1); pick = r.choice(len(t), 9000, p=ar/ar.sum()); s1, s2 = r.random((2, 9000)); m = s1+s2 > 1; s1[m], s2[m] = 1-s1[m], 1-s2[m]
     f = lambda q: q[t[pick, 0]]*(1-s1-s2)[:, None]+q[t[pick, 1]]*s1[:, None]+q[t[pick, 2]]*s2[:, None]; p, n, d = f(v), f(nr), f(dens[:, None])[:, 0]; n /= np.linalg.norm(n, axis=1)[:, None]
     ok = (d > .75) & (p[:, 1] > L['eye'][1]+(.012 if not band else .066)*k+(p[:, 2]-L['eye'][2]+.062*k)*.2); p, n = p[ok], n[ok]; sel = []

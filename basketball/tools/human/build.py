@@ -29,7 +29,7 @@ def occlusion(pts, nrm, meshes, rays=64, far=.32, lift=.0016, seed=1):
     return 1-acc/rays
 
 def drape(key, P, L):
-    f = f'{CACHE}/{key}_kit.npz'; sig = json.dumps([roster.P[key]['m'], roster.P[key]['body'], roster.strong(key), roster.relief(key), P.H, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'garments.py')).read()], default=str)
+    f = f'{CACHE}/{key}_kit.npz'; sig = json.dumps([roster.P[key]['m'], roster.P[key]['body'], roster.strong(key), roster.relief(key), P.H, round(float(P.s), 6), open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'garments.py')).read()], default=str)
     if os.path.exists(f):
         z = np.load(f, allow_pickle=True)
         if str(z['sig']) == sig: return z['jx'], z['jt'], z['sx'], z['st']
@@ -42,14 +42,13 @@ def cell(q, i):
 def locks(P, p, masks, band=None):
     """hair and beard that grow out of the skin"""
     kind, a, fade = p['hair'][0], [], p.get('fade', 1.0)
-    if kind == 'groom': a.append(hair.fur(P, masks[1], scalp=hair.STYLES[p['hair'][1]]['under'], fade=fade))          # the short hair under the strips
-    elif kind == 'fur': a.append(hair.fur(P, masks[1], scalp=p['hair'][1], fade=fade))
-    elif kind == 'twists': a += [hair.fur(P, masks[1], scalp=.0036, fade=fade), hair.twists(P, masks[1], p['hair'][1], band=band)]          # cut short round the ears, long on top
-    b = p['beard']
-    if b[0] > .5 or b[1] > .5: a.append(hair.fur(P, masks[1], beard=p.get('long', .0062) if b[0] > .5 else 0, goatee=p.get('long', .0045) if b[1] > .5 else 0, name='beard'))
+    if kind == 'groom': a.append(hair.fur(P, masks, scalp=hair.STYLES[p['hair'][1]]['under'], fade=fade))          # the short hair under the strips
+    elif kind == 'fur': a.append(hair.fur(P, masks, scalp=p['hair'][1], fade=fade))
+    elif kind == 'twists': a += [hair.fur(P, masks, scalp=.0036, fade=fade), hair.twists(P, masks, p['hair'][1], band=band)]          # cut short round the ears, long on top
+    if roster.bearded(p): a.append(hair.fur(P, masks, beard=p['beard'].get('long', .0055), tip=p['beard'].get('tip', 1.4), name='beard'))
     return a
 
-def character(root, key, masks):
+def character(root, key):
     p = roster.P[key]; ref = key.startswith('ref'); T = roster.targets(load(root), key); P = Person(root, T, p['h'], 'clothes/shoes01' if ref else roster.SHOES, roster.relief(key)); k = P.H/1.98; out = dict(key=key, P=P); L = kit_levels(P.J, P.H); solid = []
     hid = np.zeros(len(P.bv), bool); team = roster.TEAM.get(key); C = roster.KIT[team] if team is not None else None
     if ref:
@@ -73,10 +72,10 @@ def character(root, key, masks):
     else:
         out['eyes'] = e = P.wear('eyes/high-poly'); e = out['eyes'] = e.sub(~(np.hypot(*(e.uv[e.t]-[.9355, .0664]).transpose(2, 0, 1)) < .075).all(1))       # without the clear front of the eye, which has no picture of its own
         b = P.wear('eyebrows/'+brows.CARD, .0004); l = P.wear('eyelashes/eyelashes01'); cell(b, brows.NAMES.index(p['brow'])); cell(l, len(brows.NAMES)); out['face'] = Part('face', *[np.concatenate([getattr(b, a), getattr(l, a)]) for a in ('v', 'n', 'uv', 'w')], np.concatenate([b.t, l.t+len(b.v)])); out['mouth'] = face.mouth(P); parts = []
-        parts = locks(P, p, masks, band)
+        M, masks = skin.make_masks(root, p['beard'], p.get('line', 'line')); out['mask'] = np.round(M*255).astype(np.uint8); parts = locks(P, p, masks, band)
         if parts: out['hair'] = parts[0] if len(parts) == 1 else hair.join('hair', *parts)
-        if hk == 'bald': out['crown'] = hair.crown(P, masks[1])
-    if hk == 'groom': out['strips'] = hair.groom(P, masks[1], hair.STYLES[p['hair'][1]], p.get('fade', 1.0), gear.band_at(P) if band else None)
+        if hk == 'bald': out['crown'] = hair.crown(P, masks)
+    if hk == 'groom': out['strips'] = hair.groom(P, masks, hair.STYLES[p['hair'][1]], p.get('fade', 1.0), gear.band_at(P) if band else None)
     if band: out['gear'].append(gear.headband(P, out['star'].v if 'star' in out else P.bv, band, press=[out[n] for n in ('star', 'hair') if n in out], share=45 if 'star' in out else 90, flare=.0035 if 'star' in out else .014))
     tight = [q for q in out['gear'] if 'depth' in q.tag] if isinstance(out['gear'], list) else []; wide = out['gear']
     if isinstance(out['gear'], list): wide = gear.merge('gear', [q for q in out['gear'] if q not in tight]); out['gear'] = gear.merge('gear', out['gear'])
@@ -94,9 +93,9 @@ def character(root, key, masks):
     if 'star' in out: q = out['star'].tag; bt, bb = q['base']; out['ao']['star'] = out['ao']['star']*(1-q['soft'])+(out['ao']['body'][bt]*bb).sum(1)*q['soft']
     out['body'] = B; return out
 
-def save_all(root, dst, keys, masks):
-    os.makedirs(dst, exist_ok=True); load(root); chars = {}; t0 = time.time(); import multiprocessing as mp
-    with mp.get_context('fork').Pool(min(len(keys), os.cpu_count())) as pool: done = pool.starmap(character, [(root, k, masks) for k in keys], 1)
+def save_all(root, dst, keys):
+    os.makedirs(dst, exist_ok=True); load(root); skin.places(root); chars = {}; t0 = time.time(); import multiprocessing as mp
+    with mp.get_context('fork').Pool(min(len(keys), os.cpu_count())) as pool: done = pool.starmap(character, [(root, k) for k in keys], 1)
     for key, c in zip(keys, done):
         chars[key] = c; print(key, {n: (len(c[n].v), len(c[n].t)) for n in ('kit', 'gear', 'suit', 'hair', 'star', 'eyes', 'body') if n in c}, c.get('rep'), round(time.time()-t0, 1), flush=True)
     every = set(keys) == set(roster.P)
@@ -133,7 +132,7 @@ def export(root, dst, chars, numbers=None):
     if numbers is None: [S.add('idx_'+k, mp[t], 'u2', 1) for k, t in idx.items()]; tot = [('shared', *S.save(dst+'/shared.json'))]; pickle.dump(dict(used=used, own=own), open(CACHE+'/numbers.pkl', 'wb'))
     for key, c in chars.items():
         P, p, H = c['P'], roster.P[key], roster.P[key]['h']; r = P.rig or P
-        K = Pack(key=key, name=p['name'], h=H, skin=[p['skin'][0], p['skin'][1], p['skin'][2]], tint=((c['tone'] if 'tone' in c else skin.lin(skin.hexc(p['skin'][3])))/skin.REF).round(4).tolist(), beard=p.get('beard', (0, 0, 0)), haircol=c['haircol'], hair=p['hair'][0], strips=dict(rows=hair.STYLES[p['hair'][1]]['rows'], base=hair.STYLES[p['hair'][1]]['under'], dark=hair.STYLES[p['hair'][1]].get('base', .5)) if 'strips' in c else None, scalp=dict(fur=1, twists=1, groom=1, bald=.18, photo=0)[p['hair'][0]], fade=p.get('fade', 1.0),
+        K = Pack(key=key, name=p['name'], h=H, skin=[p['skin'][0], p['skin'][1], p['skin'][2]], tint=((c['tone'] if 'tone' in c else skin.lin(skin.hexc(p['skin'][3])))/skin.REF).round(4).tolist(), beard=(int(roster.bearded(p)), p.get('beard', {}).get('shade', 0)), mask='mask' in c, iris=p.get('iris', 'brown'), haircol=c['haircol'], hair=p['hair'][0], strips=dict(rows=hair.STYLES[p['hair'][1]]['rows'], base=hair.STYLES[p['hair'][1]]['under'], dark=hair.STYLES[p['hair'][1]].get('base', .5)) if 'strips' in c else None, scalp=dict(fur=1, twists=1, groom=1, bald=.10, photo=0)[p['hair'][0]], fade=p.get('fade', 1.0),
                  star=p.get('head'), shoe=roster.KICKS[key][1:], index='idx_'+(key if key in own else 'ref' if 'suit' in c else 'player'), headtop=float(P.headtop[1]/H))
         K.add('bind', P.bind/H, 'f4', 3); K.add('rest', P.rest/H, 'f4', 3); K.add('tq', np.array([quat(R) for R in P.tR]), 'f4', 4); K.add('faxis', r.faxis, 'f4', 3); K.add('tip', np.stack([P.N(r.tip['.L'])/H, P.N(r.tip['.R'])/H]), 'f4', 3)
         def geo(n, v, nr, ao): K.add(n+'_p', v/H, 'i2', 3, 1.1); K.add(n+'_n', np.concatenate([nr, ao[:, None]], 1), 'i1', 4, 1.0)
@@ -159,9 +158,8 @@ def export(root, dst, chars, numbers=None):
             if n == 'star': K.add(n+'_f', np.clip(np.concatenate([q.tag['own']/2, q.tag['fade'][:, None]], 1), 0, 1), 'u1', 4, 1.0)
         if 'strips' in c: g = c['strips']; col = lambda q, x: np.concatenate([q/H, x[:, None]*1.1], 1); K.add('strips_a', col(g['p'][:, :3], g['w']/.005), 'i2', 4, 1.1); K.add('strips_b', col(g['p'][:, 3:6], g['seed']), 'i2', 4, 1.1); K.add('strips_c', col(g['p'][:, 6:], g['occ']), 'i2', 4, 1.1); K.add('strips_n', np.concatenate([g['n'], g['edge'][:, None]], 1), 'i1', 4, 1.0)
         tot.append((key, *K.save(f'{dst}/{key}.json')))
+        if 'mask' in c: h, w = c['mask'].shape[:2]; Image.fromarray(c['mask']).resize((w//2, h//2), Image.BOX).save(f'{dst}/mask_{key}.jpg', quality=90, subsampling=0)          # where his hair and his beard grow
     print('files', [(n, a//1024, b//1024) for n, a, b in tot], 'total KB', sum(b for _, _, b in tot)//1024); return tot
 
 if __name__ == '__main__':
-    root, dst = sys.argv[1:3]; keys = sys.argv[3].split(',') if len(sys.argv) > 3 else list(roster.P); os.makedirs(CACHE, exist_ok=True); mf = CACHE+'/masks.pkl'
-    if not os.path.exists(mf): pickle.dump(skin.make_masks(root, skin.average(root)), open(mf, 'wb'))
-    save_all(root, dst, keys, pickle.load(open(mf, 'rb')))
+    root, dst = sys.argv[1:3]; keys = sys.argv[3].split(',') if len(sys.argv) > 3 else list(roster.P); os.makedirs(CACHE, exist_ok=True); save_all(root, dst, keys)

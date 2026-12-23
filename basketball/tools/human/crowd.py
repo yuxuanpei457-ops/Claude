@@ -233,7 +233,7 @@ def look_up(im, uv):
 def head_skin(P, root, w):
     """the skin picture of this person with eyebrows, shaved hair and beard"""
     S = 1024; col = lambda h: skin.lin(skin.hexc(h)); im = skin.neutral(root, w['sk'], S)*(col(w['tone'])/skin.REF); im = brows(P, root, im, col(w['hcol']), .8 if w['sex'] == 'male' else .6); im = np.asarray(im, float).copy(); b = w['beard']; cut = w['hair'] == 'cut'
-    if cut or max(b): M = skin.single_hairs(skin.make_masks(root, skin.average(root), S*2)[0], S*2); M = M[:M.shape[0]//2*2, :M.shape[1]//2*2]; M = M.reshape(M.shape[0]//2, 2, M.shape[1]//2, 2, 3).mean((1, 3)); m = np.clip(M[..., 0]*b[0]+M[..., 1]*b[1]+gaussian_filter(M[..., 0], .8)*b[2]*.5, 0, 1); m = np.maximum(m, np.clip(M[..., 2]*1.15, 0, 1) if cut else 0)*.93; x0, y0 = int(round(skin.HEAD_BOX[0]*S)), int(round(skin.HEAD_BOX[1]*S)); r = im[y0:y0+m.shape[0], x0:x0+m.shape[1]]; r[:] = r*(1-m[:r.shape[0], :r.shape[1], None])+col(w['hcol'])*m[:r.shape[0], :r.shape[1], None]
+    if cut or max(b): M = skin.single_hairs(skin.make_masks(root, dict(side=b[0], must=max(b[0], b[1]), chin=max(b[0], b[1])), size=S*2)[0], S*2); M = M[:M.shape[0]//2*2, :M.shape[1]//2*2]; M = M.reshape(M.shape[0]//2, 2, M.shape[1]//2, 2, 3).mean((1, 3)); m = np.clip(M[..., 0]+gaussian_filter(M[..., 1], .8)*b[2]*.5, 0, 1); m = np.maximum(m, np.clip(M[..., 2]*1.15, 0, 1) if cut else 0)*.93; x0, y0 = int(round(skin.HEAD_BOX[0]*S)), int(round(skin.HEAD_BOX[1]*S)); r = im[y0:y0+m.shape[0], x0:x0+m.shape[1]]; r[:] = r*(1-m[:r.shape[0], :r.shape[1], None])+col(w['hcol'])*m[:r.shape[0], :r.shape[1], None]
     return im
 
 def cap_of(P, f, turn):
