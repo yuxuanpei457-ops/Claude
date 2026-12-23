@@ -59,7 +59,7 @@ function buildHoop(scene){
   put(white,hoopMerge([ln(bw-.06,.05,0,BOARD.y0+e),ln(bw-.06,.05,0,BOARD.y1-e),ln(.05,bh-.16,BOARD.x0+e,by),ln(.05,bh-.16,BOARD.x1-e,by),ln(.61,.05,0,3.505),ln(.61,.05,0,3.075),ln(.05,.38,-.28,3.29),ln(.05,.38,.28,3.29)]));
   put(red,hoopMerge([hoopPad(bw+.07,.075,.10,.03,0,BOARD.y0-.012,zb-.028,.02),hoopPad(.07,.40,.10,.03,BOARD.x0-.012,BOARD.y0+.17,zb-.028,.02),hoopPad(.07,.40,.10,.03,BOARD.x1+.012,BOARD.y0+.17,zb-.028,.02)]),true);
   // clock on top: shot clock and game clock on four sides
-  if(!clockCanvas){ clockCanvas=document.createElement('canvas'); clockCanvas.width=256; clockCanvas.height=192; clockTex=canvasTex(clockCanvas); }
+  if(!clockCanvas){ clockCanvas=document.createElement('canvas'); clockCanvas.width=256; clockCanvas.height=192; clockTex=canvasTex(clockCanvas); GFX.moving.push(clockTex); }
   { const y=BOARD.y1+.33, z=zb-.34; put(cover,hoopMerge([hoopBox(.68,.50,.50,0,y,z),hoopBox(.05,.16,.05,-.2,BOARD.y1+.02,z+.18),hoopBox(.05,.16,.05,.2,BOARD.y1+.02,z+.18)]),true);
     const F=(w,x,zz,ry)=>{ const g=new THREE.PlaneGeometry(w,.45); g.rotateY(ry); g.translate(x,y,zz); return g; }; put(new THREE.MeshBasicMaterial({map:clockTex}),hoopMerge([F(.62,0,z+.2515,0),F(.62,0,z-.2515,Math.PI),F(.46,.3415,z,Math.PI/2),F(.46,-.3415,z,-Math.PI/2)])); }
   // ring, mount, hooks for the net
