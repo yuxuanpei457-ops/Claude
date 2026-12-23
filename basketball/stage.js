@@ -69,7 +69,7 @@ function clipInit(){
 }
 function clipGrab(rn){
   const C=CLIP, src=LOOK.post&&LOOK.post.main; if(!src||!RP.takes.length) return; if(C.takes!==RP.takes){ clipDrop(); C.takes=RP.takes; C.at=-1; C.who=RP.E&&RP.E.who; } if(C.n>=C.N||C.at>=0&&RP.clock-C.at<1/C.fps) return; C.at=RP.clock;
-  if(!C.rt){ C.rt=new THREE.WebGLRenderTarget(C.cols*C.w,C.N/C.cols*C.h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false}); C.rt.texture.generateMipmaps=false; C.rt.scissorTest=true; C.U.tClip.value=C.rt.texture; }
+  if(!C.rt){ C.rt=new THREE.WebGLRenderTarget(C.cols*C.w,C.N/C.cols*C.h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:THREE.UnsignedShort5551Type,depthBuffer:false,stencilBuffer:false}); C.rt.texture.generateMipmaps=false; C.rt.scissorTest=true; C.U.tClip.value=C.rt.texture; }
   const x=C.n%C.cols*C.w, y=Math.floor(C.n/C.cols)*C.h; C.rt.viewport.set(x,y,C.w,C.h); C.rt.scissor.set(x,y,C.w,C.h); gfxQuad(rn,src.texture,C.rt,.5/C.w,.5/C.h,14); rn.setRenderTarget(null); C.n++; C.left=6.5; C.U.uClip.value.w=Math.min(1,src.width/src.height/2.41);
 }
 function clipUpdate(d){   // from stageUpdate

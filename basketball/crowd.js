@@ -157,7 +157,7 @@ function crowdClips(F,more){   // captured frames -> matrices relative to the po
   for(let j=0;j<22;j++) IB.push(new THREE.Quaternion(bq[j*4],bq[j*4+1],bq[j*4+2],bq[j*4+3]).normalize().invert());
   const chain=(from=1)=>{ for(let j=from;j<22;j++) P[j].copy(rest[j]).sub(rest[par[j]]).applyQuaternion(Q[par[j]]).add(P[par[j]]); };
   for(let g=0;g<N+more.length;g++){ const f=g<N?g:more[g-N].from; for(let j=0;j<22;j++){ const o=(f*22+j)*4; Q[j].set(q[o],q[o+1],q[o+2],q[o+3]).normalize(); }
-    P[0].copy(rest[0]).sub(mid).applyQuaternion(Q[0]).add(e.set(h[f*3],h[f*3+1],h[f*3+2]).multiplyScalar(hl/8000)); chain(); if(g>=N){ more[g-N].row=g; fanPose(more[g-N],Q,P,chain); }   // the frames after the captured ones are made from them (arena.js)
+    P[0].copy(rest[0]).sub(mid).applyQuaternion(Q[0]).add(e.set(h[f*3],h[f*3+1],h[f*3+2]).multiplyScalar(hl/8000)); chain(); if(g>=N){ more[g-N].row=g; (more[g-N].make||fanPose)(more[g-N],Q,P,chain); }   // the frames after the captured ones are made from them (arena.js)
    for(let j=0;j<22;j++){ r.copy(Q[j]).multiply(IB[j]); const x=r.x,y=r.y,z=r.z,w=r.w, bx=bp[j*3],by=bp[j*3+1],bz=bp[j*3+2], d=(g*22+j)*12;
     const m=[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)], t=[P[j].x,P[j].y,P[j].z];
     for(let i=0;i<3;i++){ D[d+i*4]=m[i*3]; D[d+i*4+1]=m[i*3+1]; D[d+i*4+2]=m[i*3+2]; D[d+i*4+3]=t[i]-m[i*3]*bx-m[i*3+1]*by-m[i*3+2]*bz; }
@@ -168,7 +168,7 @@ const CROWD_IN=['iPos','iClip','iCheer','iVar','iTint','iMisc','iLow'];
 function crowdSet(F,who,lod,floor){
   const n=who+'_'+lod+'_', g=new THREE.InstancedBufferGeometry(), M=F.meta;
   g.setAttribute('position',new THREE.BufferAttribute(F.num(n+'p'),3)); g.setAttribute('aN',new THREE.BufferAttribute(F.raw(n+'n'),4,true)); g.setAttribute('aW',new THREE.BufferAttribute(F.raw(n+'w'),4,false)); if(F.has(n+'uv')) g.setAttribute('uv',new THREE.BufferAttribute(F.raw(n+'uv'),2,true)); if(F.has(n+'c')) g.setAttribute('aC',new THREE.BufferAttribute(F.raw(n+'c'),4,true));
-  { const a=F.raw(n+'i'), t=new Uint16Array(a.length); for(let i=0,hi=0;i<a.length;i++){ t[i]=hi-a[i]; if(!a[i]) hi++; } g.setIndex(new THREE.BufferAttribute(t,1)); } const cap=64, S={g,cap,n:0,who,lod,floor}; crowdRoom(S,cap); S.mesh=new THREE.Mesh(g,lod===2?CROWD.matFar:lod?CROWD.mat:CROWD.mat); S.mesh.frustumCulled=false; S.mesh.visible=false; S.mesh.name='staff'; S.mesh.layers.set(L_MAIN); CROWD.root.add(S.mesh); return S;
+  { const a=F.raw(n+'i'), t=new Uint16Array(a.length); for(let i=0,hi=0;i<a.length;i++){ t[i]=hi-a[i]; if(!a[i]) hi++; } g.setIndex(new THREE.BufferAttribute(t,1)); } const cap=64, S={g,cap,n:0,who,lod,floor}; crowdRoom(S,cap); S.mesh=new THREE.Mesh(g,lod===2?CROWD.matFar:lod?CROWD.mat:CROWD.mat); S.mesh.frustumCulled=false; S.mesh.visible=false; S.mesh.name=floor?'staff':'fans'; S.mesh.layers.set(floor?L_MAIN:L_STANDS); CROWD.root.add(S.mesh); return S;
 }
 function crowdPick(who,lod,floor){ const k=(who*3+lod)*2+(floor?1:0); return CROWD.at[k]||(CROWD.sets.push(CROWD.at[k]=crowdSet(CROWD.F,who,lod,floor)),CROWD.at[k]); }
 function crowdRoom(S,cap){
@@ -177,7 +177,7 @@ function crowdRoom(S,cap){
 async function crowdLoad(){
   try{
     const F=await humGet('crowd'), map=humTex('crowd.webp',{flip:false,linear:true,aniso:4}); await map.ready; const M=F.meta; CROWD.F=F;
-    CROWD.U.map.value=map; CROWD.U.tBones.value=crowdClips(F,typeof fanPoses==='function'?fanPoses(F):[]); CROWD.U.uHead.value.fromArray(F.raw('bp'),15);
+    CROWD.U.map.value=map; CROWD.U.tBones.value=crowdClips(F,typeof fanPoses==='function'?fanPoses(F).concat(mediaPoses(F)):[]); CROWD.U.uHead.value.fromArray(F.raw('bp'),15);
     CROWD.C={}; for(const c of M.clips) CROWD.C[c[0]]=c; CROWD.kinds=[0,1,2,3].map(k=>M.clips.filter(c=>c[1]===k));
     crowdStaff(); for(const p of CROWD.all) for(const w of [p.who,p.twin]) if(w) for(let l=0;l<3;l++) crowdPick(w,l,true); fanMake(renderer); CROWD.ready=true;
   }catch(e){ CROWD.failed=true; console.warn('no spectators',e); }
@@ -202,8 +202,7 @@ function crowdStaff(){
       add(n<2?{x:X,y:0,z,ry:Math.PI/2,who:n?6:5,team:t,tint:t?'#1d2740':'#2a2c33',low:'#2e3138',clip:['sit5','sit0'][n]}:{x:X,y:0,z,ry:Math.PI/2+(r()-.5)*.24,who:[[0,1,2,3,0,2],[3,0,1,2,3,1]][t][n-2],team:t,tint:col,low:'#1b1d24',clip:[['sit12','sit3','sit9','sit6','sit8','sit5'],['sit8','sit5','sit3','sit2','sit11','sit6']][t][n-2],scale:[1.08,1.13,1.05,1.15,1.10,1.06][(n+t*2)%6],head:.55+r()*.4}); if(n===3||n===5) A[A.length-1].seat=n===3?0:1; }   // no two next to each other sit alike
     add({x:X+1.05,y:0,z:z0+(t?.6:6.6),ry:Math.PI/2+(t?-.2:.2),who:4,clip:'coach',stay:1,tint:t?'#22304e':'#34363e',low:'#3a3d46',mirror:t?1:-1,head:1}); const c=A[A.length-1], k=CROWD.C; c.coach={ry:c.v[3],a:0,s:t,w:0,to:0,at:3+r()*5}; c.team=t; c.v[6]=k.stand[2]; c.v[7]=k.stand[3]; c.v[8]=k.stand_clap[2]; c.v[9]=k.stand_clap[3]; });
   const S=[]; for(let i=0;i<6;i++){ const z=11.2+i*1.12; S.push([X+.12,0,z,Math.PI/2]); add({x:X+.12,y:0,z,ry:Math.PI/2,who:[13,6,5,11,6,5][i],clip:['sit11','sit11','sit0','sit11','sit0','sit11'][i],stay:1,tint:['#ffffff','#24262e','#30333c','#26324a','#3a2430','#24262e'][i],low:i?'#2e3138':'#ffffff',mirror:i%2?1:-1}); } crowdChairs(S,'#17181d');
-  for(const [x,z] of [[-9.55,-1.95],[-9.55,29.95]]) add({x,y:0,z,ry:Math.atan2(-x,14-z)+(x>0?.3:-.3),who:4,clip:'coach',stay:1,tint:'#c8b81e',low:'#2c3040',mirror:z>14?1:-1,head:.4,team:-1});   // stewards in the far corners
-  const P=[]; for(const [x,end] of [[-6.3,0],[-4.6,0],[4.7,0],[6.3,0],[-5.2,1],[-6.6,1],[5.6,1]]){ const o=crowdPerson({x,y:-.02,z:end?29.5:-1.5,ry:Math.atan2(-x*.35,5)*(end?-1:1)+(end?Math.PI:0),who:7,clip:'photo',stay:1,tint:['#e0702a','#2f7fd0','#d8bd35'][P.length%3],low:['#5b7ba5','#6a6f7c','#8a7a5c'][P.length%3],mirror:1,head:0,near}); A.push(o); P.push(o); } crowdCameras(P);
+  mediaStaff();   // photographers and stewards (courtside.js)
 }
 // The two head coaches stand where the camera goes when the ball is dead: they are full people like the referees (human.js), moved by the clips of the crowd
 const _ck={Q:Array.from({length:22},()=>new THREE.Quaternion()),P:Array.from({length:22},()=>new THREE.Vector3()),q:new THREE.Quaternion(),r:new THREE.Quaternion(),h:new THREE.Vector3(),v:new THREE.Vector3(),a:new THREE.Vector3()};
@@ -243,14 +242,6 @@ function coachStep(p,dt,ball){   // true: he is drawn as a full person
   { const e=_ck.v, s0=Math.sin(CROWD.t*.42+w.team*2)*.030, dx=s0-P[0].x, dz=.012*Math.sin(CROWD.t*.31)-P[0].z, dy=B.rest[0].y*h-.016-Math.abs(s0)*.25-P[0].y; for(let j=0;j<22;j++) P[j].set(P[j].x+dx,P[j].y+dy,P[j].z+dz);
     for(const [a,sd] of [[14,1],[18,-1]]){ _ck.a.set(sd*.125*h/1.86,B.rest[a+2].y*h,B.rest[a+2].z*h+(sd>0?.05:-.03)); crowdLeg(B,h,a,_ck.a,sd*.16,0); } }
   w.glad+=clamp((v[11]>.4?1:0)-w.glad,-dt*.7,dt*2); for(const s of [0,1]) humFingers(R,s,v[11]>.5?'flat':'relax',Math.min(1,dt*6),0,w.idx); humSolve(w,R,P,Q); humFace(w,R,dt); return true;
-}
-function crowdCameras(P){   // a camera body and a long lens that go with the head
-  const M=CROWD.F, bq=M.raw('bq'), bp=M.raw('bp'), q=new THREE.Quaternion(bq[20],bq[21],bq[22],bq[23]).normalize(), body=new THREE.BoxGeometry(.15,.10,.07), top=new THREE.BoxGeometry(.06,.04,.06), lens=new THREE.CylinderGeometry(.045,.036,.20,14), hood=new THREE.CylinderGeometry(.058,.048,.07,14); body.translate(0,.085,.185); top.translate(0,.15,.185); lens.rotateX(Math.PI/2); lens.translate(0,.085,.31); hood.rotateX(Math.PI/2); hood.translate(0,.085,.44);
-  const pos=[], nor=[], col=[], idx=[], v=new THREE.Vector3(); [[body,.22],[top,.22],[lens,.93],[hood,.30]].forEach(([g,c])=>{ const o=pos.length/3, p=g.attributes.position, n=g.attributes.normal; for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i).applyQuaternion(q); pos.push(v.x+bp[15],v.y+bp[16],v.z+bp[17]); v.fromBufferAttribute(n,i).applyQuaternion(q); nor.push(v.x,v.y,v.z,1); col.push(c,c,c,1); } for(const i of g.index.array) idx.push(o+i); });
-  const g=new THREE.InstancedBufferGeometry(), n=pos.length/3, w=new Uint8Array(n*4); for(let i=0;i<n;i++){ w[i*4]=w[i*4+1]=5; w[i*4+2]=255; } g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('aN',new THREE.Float32BufferAttribute(nor,4)); g.setAttribute('aC',new THREE.Float32BufferAttribute(col,4)); g.setAttribute('aW',new THREE.BufferAttribute(w,4,false)); g.setIndex(idx);
-  const b=new THREE.InstancedInterleavedBuffer(new Float32Array(P.length*28),28,1); P.forEach((p,i)=>b.array.set(p.v,i*28)); CROWD_IN.forEach((a,i)=>g.setAttribute(a,new THREE.InterleavedBufferAttribute(b,4,i*4))); g.instanceCount=P.length;
-  const m=new THREE.Mesh(g,crowdMaterial({VCOL:1})); m.frustumCulled=false; m.userData.person=true; CROWD.root.add(m);
-  const st=new THREE.InstancedMesh(new THREE.BoxGeometry(.40,.36,.36),standMaterial('#4c1822'),P.length), d=new THREE.Object3D(); P.forEach((p,i)=>{ d.position.set(p.x,.18,p.z); d.rotation.y=p.v[3]; d.updateMatrix(); st.setMatrixAt(i,d.matrix); }); st.userData.person=true; CROWD.root.add(st);
 }
 function crowdChairs(seats,color,k=1,layer=L_BOTH){
   // seat shell: a side profile drawn out over the width, on a dark foot
@@ -324,7 +315,7 @@ function crowdUpdate(dt,cam,ball,cheer){
     const d=Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z); if(d<1.6) continue; const h=k/d, a=p.lod===0?.24:.28, b=p.lod>=0&&p.lod<2?.062:.072; p.lod=h>a?0:h>b?1:2;
     const s=crowdPick(p.u>.5&&p.twin?p.twin:p.who,p.lod,p.near>1); if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(p.v,s.n*28); s.n++;   // the twin wears clothes that were draped on somebody who stands
   }
-  for(const s of S){ s.mesh.visible=s.n>0; s.g.instanceCount=s.n; if(s.n){ s.b.updateRange.offset=0; s.b.updateRange.count=s.n*28; s.b.needsUpdate=true; } }
+  frontStep(pl,e,k,dt); for(const s of S){ s.mesh.visible=s.n>0; s.g.instanceCount=s.n; if(s.n){ s.b.updateRange.offset=0; s.b.updateRange.count=s.n*28; s.b.needsUpdate=true; } }
 }
 function crowdShow(on){ CROWD.on=on; for(const p of CROWD.all) if(p.coach&&p.man) p.man.rig.g.visible=on&&p.man.rig.g.visible; if(CROWD.root) CROWD.root.traverse(o=>{ if(o.userData.person) o.visible=on; }); for(const s of CROWD.sets) if(!on) s.mesh.visible=false; for(const m of FANS.mesh) m.visible=on; }
 function crowdInit(scene){

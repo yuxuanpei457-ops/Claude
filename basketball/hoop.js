@@ -38,7 +38,8 @@ function buildHoop(scene){
   if(!hoopTex){ hoopTex=hoopPadTex(); WORDS.push(()=>{ hoopTex.image=hoopPadTex().image; hoopTex.needsUpdate=true; }); }
   // base: tall pad towards the court, low padded chassis behind it
   add(red,hoopMerge([hoopPad(1.06,1.98,.34,.07,0,1.03,-1.86,.045),hoopPad(1.24,.66,.30,.07,-0,.37,-1.95,.045),hoopPad(.24,.62,1.55,.06,-.55,.35,-2.82,.045),hoopPad(.24,.62,1.55,.06,.55,.35,-2.82,.045)]));
-  { const m=new THREE.MeshStandardMaterial({map:hoopTex,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2}), p=new THREE.PlaneGeometry(.95,1.87); p.translate(0,1.05,-1.86+.17+.0015); const o=add(m,p,false); o.renderOrder=1;
+  { const m=new THREE.MeshStandardMaterial({map:hoopTex,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2}), p=new THREE.PlaneGeometry(.95,1.87), S=[]; p.translate(0,1.05,-1.86+.17+.0015); for(const s of [-1,1]){ const q=new THREE.PlaneGeometry(.24,1.18), u=q.attributes.uv; for(let i=0;i<u.count;i++) u.setXY(i,.31+u.getX(i)*.38,.035+u.getY(i)*.71); q.rotateY(s*Math.PI/2); q.translate(s*.5317,1.34,-1.86); S.push(q); }   // the name on both sides as well
+    const o=add(m,hoopMerge([p,...S]),false); o.renderOrder=1;
      }
   add(cover,hoopMerge([hoopPad(1.0,.52,1.75,.05,0,.33,-2.95,.03),hoopPad(.62,.62,1.0,.05,0,.82,-2.95,.04)]));
   // mast, lifting arms (a parallelogram), hydraulic cylinder, frame behind the board
@@ -49,6 +50,9 @@ function buildHoop(scene){
   for(const [y,z] of [[2.17,-1.76],[2.45,-.86],[2.83,.35]]) G.push(hoopTube([-.19,y,z],[.19,y,z],.022,10));
   for(const [y,z] of [[2.72,-1.6],[3.08,-.42],[3.38,.5]]) G.push(hoopTube([-.19,y,z],[.19,y,z],.018,10));
   G.push(hoopBeam([-.18,3.0,zE],[.18,3.0,zE],.06,.06),hoopBeam([-.18,3.62,zE],[.18,3.62,zE],.05,.05),hoopBox(.26,.22,BOARD.z-zE-.03,0,3.06,(BOARD.z+zE)/2-.01));
+  // what holds the padding: straps with buckles across the low pads, seams, a kick plate along the floor, wheels under the chassis
+  for(const s of [-1,1]){ for(const z of [-2.30,-2.82,-3.34]) G.push(hoopBox(.252,.632,.032,s*.55,.35,z),hoopBox(.012,.075,.060,s*.678,.42,z)); G.push(hoopBox(.006,1.86,.010,s*.5305,1.03,-2.012),hoopBox(.246,.05,1.51,s*.55,.045,-2.82)); for(const z of [-2.2,-3.45]) G.push(hoopTube([s*.60,.035,z],[s*.68,.035,z],.034,14)); }
+  G.push(hoopBox(1.075,.055,.352,0,.062,-1.86),hoopBox(1.252,.05,.312,0,.045,-1.95),hoopBox(1.246,.008,.306,0,.52,-1.95));
   add(dark,hoopMerge(G)); add(alu,hoopMerge([hoopTube([0,1.96,-2.28],[0,2.24,-1.56],.045,16),hoopTube([0,2.24,-1.56],[0,2.50,-.90],.026,16),hoopTube([-.23,1.98,-2.36],[.23,1.98,-2.36],.035,14),hoopTube([-.23,2.36,-2.62],[.23,2.36,-2.62],.03,14)]));
   // the board
   const boardGroup=new THREE.Group(); scene.add(boardGroup); const put=(m,g,sh=false)=>{ const o=new THREE.Mesh(g,m); o.castShadow=sh; boardGroup.add(o); return o; };
