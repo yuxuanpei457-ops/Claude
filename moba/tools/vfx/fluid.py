@@ -187,24 +187,27 @@ BALL = np.clip((46 - np.sqrt((X - C) ** 2 + (Z - C) ** 2)) / 6, 0, 1).astype(np.
 
 
 def boom(size=256, frames=16):
-    """贴地的一团火：猛地撑开，翻卷，外皮先冷下来变成烟，裂缝里还透着火光。"""
+    """贴地的一团火：几股火舌猛地窜出去，翻卷，外皮先冷下来变成烟，裂缝里还透着火光，最后从薄处破开散掉。"""
     from scipy.ndimage import gaussian_filter as G
-    u, v, w = (np.zeros((N,) * 3, np.float32) for _ in range(3)); n1, n2 = noise(5, 4), noise(9, 8)
-    r = np.sqrt((X - C) ** 2 + ((Y - 7) * 1.1) ** 2 + (Z - C) ** 2) + 1e-3; core = np.clip((11.5 + 2.6 * n1 - r) / 3.0, 0, 1).astype(np.float32)
-    T = core.copy(); fuel = core * (1.05 + 0.45 * n2).clip(0.15, 2.2); s = core * 0.4; out = []; ang = np.stack([noise(21 + i, 4) for i in range(3)]); steps = 66
-    want = (np.linspace(0, 1, frames) ** 1.5 * (steps - 4) + 2).round().astype(int)
-    u += core * ((X - C) / r * 1.5 + ang[0] * 1.2); v += core * (1.1 + ang[1] * 1.0); w += core * ((Z - C) / r * 1.5 + ang[2] * 1.2)
+    u, v, w = (np.zeros((N,) * 3, np.float32) for _ in range(3)); n1, n2 = noise(5, 5), noise(9, 10); hole = noise(33, 7, 3)
+    dx, dy, dz = X - C, (Y - 6) * 1.1, Z - C; r = np.sqrt(dx ** 2 + dy ** 2 + dz ** 2) + 1e-3; core = np.clip((9.4 + 2.8 * n1 - r) / 2.6, 0, 1).astype(np.float32)
+    # 火舌：挑十来个方向，这些方向上冲得快、烧得旺
+    g = np.random.default_rng(11); D = g.standard_normal((13, 3)); D[:, 1] = np.abs(D[:, 1]) * .8 + .1; D /= np.linalg.norm(D, axis=1)[:, None]; jet = np.zeros_like(core)
+    for d in D: jet = np.maximum(jet, np.clip(((dx * d[0] + dy * d[1] + dz * d[2]) / r - 0.86) / 0.12, 0, 1) * g.uniform(0.6, 1.25))
+    T = core.copy(); fuel = core * (0.62 + 0.40 * n2 + 0.55 * jet).clip(0.1, 2.2); s = core * 0.3; out = []; ang = np.stack([noise(21 + i, 6) for i in range(3)]); steps = 66
+    want = (np.linspace(0, 1, frames) ** 1.45 * (steps - 4) + 2).round().astype(int); kick = 1.0 + 2.1 * jet
+    u += core * (dx / r * kick + ang[0] * 1.3); v += core * (0.7 + dy / r * kick * .8 + ang[1] * 1.0); w += core * (dz / r * kick + ang[2] * 1.3)
     for it in range(steps + 1):
-        burn = np.minimum(fuel, 0.20 * T * (fuel > 0.01)); fuel -= burn; T = np.minimum(T + burn * 1.1, 1.4); s += burn * 0.75
-        div = burn * (3.4 if it < 8 else 1.5 if it < 14 else 0.3); v += (0.120 * T - 0.010 * s) * (0.3 if it < 7 else 1.0)
-        confine(u, v, w, 0.42 if it < 34 else 0.2); u, v, w = project(u, v, w, div); drag = 0.945 if it > 7 else 0.99
+        burn = np.minimum(fuel, 0.22 * T * (fuel > 0.01)); fuel -= burn; T = np.minimum(T + burn * 1.25, 1.45); s += burn * 0.62
+        div = burn * (2.5 if it < 8 else 1.1 if it < 14 else 0.2); v += (0.115 * T - 0.008 * s) * (0.3 if it < 7 else 1.0)
+        confine(u, v, w, 0.60 if it < 34 else 0.26); u, v, w = project(u, v, w, div); drag = 0.935 if it > 7 else 0.985
         u, v, w = (carry(q, u, v, w, 1.0, False) * drag * (0.4 + 0.6 * EDGE) for q in (u, v, w))
-        T = carry(T, u, v, w, 1.0); s = carry(s, u, v, w, 1.0); fuel = carry(fuel, u, v, w, 1.0); hot = it / steps
+        T = carry(T, u, v, w, 1.0); s = carry(s, u, v, w, 1.0); fuel = carry(fuel, u, v, w, 1.0); hole = carry(hole, u, v, w, 1.0, False); hot = it / steps
         # 露在外面的先凉
-        deep = np.clip(G(s + T * .4, 2.6) / 0.62, 0, 1); T *= 0.975; T -= 0.010 + (0.075 if it > 6 else 0.02) * (1 - deep) ** 1.3 + 0.016 * hot; T = np.maximum(T, 0) * EDGE; s *= (0.996 if it < 36 else 0.962) * EDGE
+        deep = np.clip(G(s + T * .4, 2.2) / 0.50, 0, 1); T *= 0.972; T -= 0.010 + (0.070 if it > 6 else 0.02) * (1 - deep) ** 1.3 + 0.016 * hot; T = np.maximum(T, 0) * EDGE; s *= (0.994 if it < 30 else 0.966) * EDGE
         for f in np.where(want == it)[0]:
-            fade = np.clip((it / steps - 0.60) / 0.40, 0, 1); den = np.maximum(s * 1.05 + T * 0.45 - 0.06 - fade * 0.22, 0) * (1 - 0.7 * fade); den = G(den, 0.45) * BALL; lit = 0.20 + 0.80 * shade(den, *SUN, 0.17, 18)
-            out.append(shoot(den, np.minimum(T, 1.2) / 1.2, lit, size, C, 30, C, 72, 0.80, 0.36))
+            fade = np.clip((it / steps - 0.42) / 0.58, 0, 1); den = np.maximum(s * 1.05 + T * 0.45 - 0.06 - fade * (0.22 + 0.34 * np.clip(hole + .6 * fade, 0, 2)), 0) * (1 - 0.72 * fade); den = G(den, 0.4) * BALL; lit = 0.16 + 0.84 * shade(den, *SUN, 0.19, 18)
+            out.append(shoot(den, np.minimum(T, 1.2) / 1.2, lit, size, C, 25, C, 62, 0.80, 0.36))
         if it >= steps:
             break
     return np.array(out[:frames])

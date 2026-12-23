@@ -7,9 +7,9 @@
   const W = (AI.W = {
     os: 1.9, on: 0, tw: 1.2, mn: 0.05, ra: 11, upR: 0.564, upM: 0.393, hit: 1.6, cw: 0.47, // 估胜负，用一万两千场遭遇战的结果拟合出来的（tools/train/fit.py）
     hm: { taoyuan: 1.48, lingshuang: 0.63, tieyun: 1.3, zuichuan: 1.32, caiyue: 0.85, xiuli: 0.63, yanqiu: 1.23, dengye: 1, yuanfei: 1.05, yantang: 0.92 }, he: { taoyuan: 0.88, lingshuang: 1.87, tieyun: 0.92, zuichuan: 0.85, caiyue: 0.96, xiuli: 0.85, yanqiu: 0.65, dengye: 0.9, yuanfei: 1.41, yantang: 1.14 }, // 每个英雄实际打得出、扛得住多少
-    go: 0.57, stay: 0.43, leave: 0.34, low: 0.24, // 上、留、撤的界线
-    vd: 1, vk: 0.75, vc: 0.9, vs: 0.05, juke: 0.72, th: 0.07, thm: 0.14, thp: 0.05, thU: 0.42, gap: 0.5, risk: 0.5, // 放技能
-    fear: 1, fearC: 0.55, fearF: 1.4, gain: 1.1, pull: 0.055, dodge: 0.9, tfear: 0.45, side: 0.02, keep: 0.03, // 走位
+    go: 0.278, stay: 0.232, leave: 0.257, low: 0.237, // 上、留、撤的界线
+    vd: 1.07, vk: 0.761, vc: 1.3, vs: 0.0245, juke: 0.781, th: 0.0673, thm: 0.228, thp: 0.033, thU: 0.226, gap: 0.647, risk: 0.48, // 放技能
+    fear: 0.806, fearC: 0.599, fearF: 2.67, gain: 0.877, pull: 0.0568, dodge: 1.87, tfear: 0.45, side: 0.0132, keep: 0.0535, // 走位。这三行是自己跟自己打了三十一代留下来的（tools/train/evolve.js）
   });
   AI.tune = (j) => { for (const k in j) if (k in W) { if (W[k] && typeof W[k] === 'object') Object.assign(W[k], j[k]); else W[k] = j[k]; } };
 

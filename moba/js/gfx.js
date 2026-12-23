@@ -146,7 +146,7 @@
           #ifdef BLOOM
           c+=texture2D(b0,vU).rgb*.20+texture2D(b1,vU).rgb*.22+texture2D(b2,vU).rgb*.26;
           #endif
-          c*=uExp; c=aces(c*1.16); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.14); c=mix(c,c*vec3(.93,1.0,1.10),(1.-smoothstep(0.,.42,l))*.55); c=mix(c,c*vec3(1.05,1.01,.94),smoothstep(.45,1.,l)*.7);
+          c*=uExp*1.16; { float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)); vec3 a=aces(c); c=mix(a,c/max(mx,1e-4)*(mx*(2.2*mx+.09)/(mx*(2.1*mx+.62)+.12)),smoothstep(.70,2.4,mx)*(mx-mn)/max(mx,1e-4)*.46); c=clamp(c,0.,1.); } float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.14); c=mix(c,c*vec3(.93,1.0,1.10),(1.-smoothstep(0.,.42,l))*.55); c=mix(c,c*vec3(1.05,1.01,.94),smoothstep(.45,1.,l)*.7);
           vec2 q=vU-.5; float v=smoothstep(.32,.86,length(q*vec2(1.05,1.0))); c*=1.-v*uVig; c=mix(c,vec3(l)*vec3(.72,.80,.95)*.8,uGray); c=mix(c,vec3(.55,.02,.02),uHurt*smoothstep(.36,.75,length(q))*.75);
           c=pow(max(c,0.),vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/255.; gl_FragColor=vec4(c,1.); }`, this.U, Object.assign({}, this.bloomOn ? { BLOOM: 1 } : {}, q > 0 ? { SHARP: 1, SHOCK: 1 } : {}));
     }
