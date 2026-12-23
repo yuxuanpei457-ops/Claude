@@ -152,6 +152,7 @@ table.box th{color:var(--muted);font-weight:600}
       <button class="chip" id="openHelp" aria-expanded="false">操作说明</button>
       <span id="loadTx"></span><span id="ver"></span>
     </div>
+    <div class="tacdesc" id="brInfo"></div>
     <div class="err" id="glErr" hidden>这台设备或浏览器不支持 3D（WebGL），无法运行。</div>
   </div>
   <div class="sheet" id="setSheet">
@@ -160,6 +161,11 @@ table.box th{color:var(--muted);font-weight:600}
       <button class="chip" data-d="0">新秀</button>
       <button class="chip sel" data-d="1">职业</button>
       <button class="chip" data-d="2">全明星</button>
+    </div>
+    <div class="lbl">对手由谁指挥</div>
+    <div class="chips brChips">
+      <button class="chip sel" data-v="1">Claude 教练（会针对你）</button>
+      <button class="chip" data-v="0">普通电脑</button>
     </div>
     <div class="lbl">镜头</div>
     <div class="chips camChips">
@@ -211,6 +217,7 @@ table.box th{color:var(--muted);font-weight:600}
         <li><b>传球</b>：<b>点一下</b>=传球键周围弹出队友号码，点几号=精准传给几号（再点一下传球键=普通传球）；<b>长按</b>=号码弹出，手指不松开滑到几号再松手=传给几号；<b>快速上划</b>=高吊，队友切向篮下时自动变<b>空中接力</b>；<b>切换</b>（防守/无球时）：点一下=右上角弹出1-5号，点几号就换成控制几号；再点一次「切换」=换成离球最近的人；<b>自动防守</b>（防守时出现）：按住=电脑帮你防，松开=你自己防；<b>边线/底线发球</b>：你控制接球人，用摇杆跑位甩开防守，按「传球」（或「要球」）发球队员就把球传给你，传球路线上有人照样可能被断</li>
         <li><b>精彩回放</b>：扣篮、盖帽、关键球后自动放慢镜头，点一下屏幕就跳过；在“设置”里可以关掉</li>
         <li><b>身体对抗</b>：贴着防守人突破会互相顶住，个子大、内线强的人更顶得动对方；「叫掩护」后等队友站稳，贴着他的肩膀过去，防守人会被挡住；球投出去以后松开摇杆，你的人会自己转身卡位</li>
+        <li><b>对手教练</b>：在 Claude 里打开时，对手由 Claude 指挥：它看你从哪里投、往哪边突、爱用什么招，每隔几个回合换一次防守和战术（用的是你自己的 Claude 用量，第一次会问你是否允许）。同一招用多了会被看穿，多换花样。连不上时由内置教练代替；在“设置”里可以换回普通电脑</li>
         <li><b>战术板</b>：挡拆顺下/外弹、单打、无球掩护；防守可选换防、联防、包夹、紧逼、收缩内线</li>
         <li><b>规则：NBA 现行规则</b>（所有模式都是两分/三分制）。<b>进攻时间</b>：24秒；投篮碰到篮筐后抢到前场篮板重置为14秒；出手时球在空中进攻时间继续走，没碰到篮筐又被进攻方拿到且时间已到=24秒违例；前场被犯规不足14秒补到14秒，后场发球重置24秒；对方碰出界、叫暂停时进攻时间不变</li>
         <li><b>犯规</b>：6犯离场；每节全队第5次犯规起罚两球（加时第4次起），每节最后两分钟内第2次犯规也罚球；投篮犯规罚2/3球，打进加罚1球；进攻犯规不罚球、不计全队犯规；快攻中前方无人防守时被犯规=<b>进攻通畅犯规</b>（两罚一掷）；罚球要在10秒内出手</li>
@@ -301,16 +308,17 @@ table.box th{color:var(--muted);font-weight:600}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="human.js?v=15"></script>
-<script src="face.js?v=15"></script>
-<script src="motion.js?v=15"></script>
-<script src="touch.js?v=15"></script>
-<script src="team.js?v=15"></script>
-<script src="crowd.js?v=15"></script>
-<script src="gfx.js?v=15"></script>
-<script src="hoop.js?v=15"></script>
-<script src="replay.js?v=15"></script>
-<script src="react.js?v=15"></script>
+<script src="human.js?v=16"></script>
+<script src="face.js?v=16"></script>
+<script src="motion.js?v=16"></script>
+<script src="touch.js?v=16"></script>
+<script src="team.js?v=16"></script>
+<script src="coach.js?v=16"></script>
+<script src="crowd.js?v=16"></script>
+<script src="gfx.js?v=16"></script>
+<script src="hoop.js?v=16"></script>
+<script src="replay.js?v=16"></script>
+<script src="react.js?v=16"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -547,15 +555,15 @@ function newGame(mode){
   game.players.concat(game.refs||[],(game.bench&&game.bench[0])||[],(game.bench&&game.bench[1])||[]).forEach(p=>{ if(p.rig&&p.rig.g.parent) p.rig.g.parent.remove(p.rig.g); });
   game.refs=[];
   game.players=[]; game.teams=[[],[]]; game.prac={att:0,made:0,ta:0,tm:0}; game.play=null; game.pending=[null,null];
-  const d=DIFF[game.diff];
+  const d=DIFF[game.diff], cpu=BR.use&&game.diff?Math.max(0,d.cpu):d.cpu;   // with a coach they play at their real ratings
   const nT=game.mode==='practice'?1:2;
   for(let t=0;t<nT;t++) for(let i=0;i<game.size;i++){
-    const p=makePlayer(TEAMS[t].players[i],t,i,t===0?d.user:d.cpu);
+    const p=makePlayer(TEAMS[t].players[i],t,i,t===0?d.user:cpu);
     p.rig=makeRig(p); game.players.push(p); game.teams[t].push(p);
   }
   game.bench=[[],[]];
-  if(game.full) for(let t=0;t<2;t++) TEAMS[t].bench.forEach(def=>{ const p=makePlayer(def,t,-1,t===0?d.user:d.cpu); p.onCourt=false; p.rig=makeRig(p); p.rig.g.visible=false; game.bench[t].push(p); });
-  game.ball=makeGameBall();
+  if(game.full) for(let t=0;t<2;t++) TEAMS[t].bench.forEach(def=>{ const p=makePlayer(def,t,-1,t===0?d.user:cpu); p.onCourt=false; p.rig=makeRig(p); p.rig.g.visible=false; game.bench[t].push(p); });
+  game.ball=makeGameBall(); brNew();
   game.user=game.teams[0][0];
   if(game.mode==='game') for(let i=0;i<2;i++){ const r=makePlayer({name:'裁判',num:'',h:1.84+i*0.04,skin:i?'#c48b62':'#e2b48c',hair:'#151515',style:'buzz',a:{three:50,mid:50,inside:50,speed:70,handle:50,def:50,reb:50,pass:50,dunk:50,block:50}},2,i,0); r.x=i?-8.1:3; r.z=i?8:-0.9; r.ref=true; r.yaw=0; r.rig=makeRig(r); game.refs.push(r); }
   document.body.classList.toggle('solo',game.size===1);
@@ -572,7 +580,7 @@ function resetP(p,x,z){
   p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; rxClear(p);
 }
 function giveBall(p){ const b=game.ball; b.holder=p; b.state='held'; b.fromShot=false; b.scored=false; b.touched=false; b.passTo=null; b.lastTeam=p.team; p.holdT=0; }
-function resetAssign(){ for(const t of [0,1]) game.assign[t]=game.teams[t].map((p,i)=>game.teams[1-t][i]); }
+function resetAssign(){ for(const t of [0,1]) game.assign[t]=game.teams[t].map((p,i)=>game.teams[1-t][i]); brMatch(); }
 
 // ----- full court -----
 // The simulation always runs in the frame of the team with the ball: that team attacks the hoop at z=1.6 and its
@@ -628,8 +636,8 @@ function setupCheck(team,opts){
   const O=game.teams[team], D=game.teams[1-team];
   const opos=game.size===1?[[0,10.4]]:[[0,10.4],[-5.7,6.6],[5.7,6.6]];
   O.forEach((p,i)=>resetP(p,opos[i][0],opos[i][1]));
-  D.forEach((p,i)=>{const m=O[i];const hx=RIM.x-m.x,hz=RIM.z-m.z,l=Math.hypot(hx,hz);resetP(p,m.x+hx/l*1.4,m.z+hz/l*1.4);p.tx=p.x;p.tz=p.z;});
   resetAssign();
+  D.forEach(p=>{const m=manOf(p)||O[0];const hx=RIM.x-m.x,hz=RIM.z-m.z,l=Math.hypot(hx,hz);resetP(p,m.x+hx/l*1.4,m.z+hz/l*1.4);p.tx=p.x;p.tz=p.z;});
   giveBall(O[0]); O[0].decT=1.0;
   b.x=O[0].x; b.z=O[0].z; b.y=1;
   if(team===0){ game.user=O[0]; game.defScheme[1]=pickCpuScheme(); }
@@ -638,8 +646,10 @@ function setupCheck(team,opts){
   if(game.pending[team]){ const pt=game.pending[team]; game.pending[team]=null; startPlay(team,pt); }
   sWhistle();
 }
-function pickCpuPlay(){ const r=Math.random(); return r<0.38?'pnr':r<0.5?'pnp':r<0.66?'iso':r<0.78?'offscreen':'motion'; }
-function pickCpuScheme(){ if(game.size===1) return 'man'; const r=Math.random(); return r<0.36?'man':r<0.54?'switch':r<0.68?'drop':r<0.8?'press':r<0.92?'zone':'trap'; }
+function pickCpuPlay(){ return brTeam(1)&&BR.plan?brPlay():pickCpuPlay0(); }
+function pickCpuScheme(){ return brTeam(1)&&BR.plan?brScheme():pickCpuScheme0(); }
+function pickCpuPlay0(){ const r=Math.random(); return r<0.38?'pnr':r<0.5?'pnp':r<0.66?'iso':r<0.78?'offscreen':'motion'; }
+function pickCpuScheme0(){ if(game.size===1) return 'man'; const r=Math.random(); return r<0.36?'man':r<0.54?'switch':r<0.68?'drop':r<0.8?'press':r<0.92?'zone':'trap'; }
 
 // ===== input =====
 const joy={id:null,ox:0,oy:0,x:0,y:0,active:false};
@@ -1102,6 +1112,7 @@ function fireMove(p){
     if(m.type==='stepback'&&dist>1.9) pr-=0.2;
     if(d.state!=='idle'||d.y>0.05||d.biteT>0||d.screenedT>0) pr+=0.25;
     if(d.team===1) pr+=DIFF[game.diff].bite;
+    if(brTeam(d.team)) pr-=brRead(p,m.type);
     const sch=game.defScheme[d.team]; if(sch==='press')pr+=0.08; if(sch==='drop')pr-=0.08;
     if(isUser(d)) pr*=0.55;
     pr-=0.18*tiredK(p,0.55); pr+=0.12*tiredK(d,0.55);                 // a tired handler sells moves worse, a tired defender bites more
@@ -1531,8 +1542,8 @@ function sideInbound(team,spot,opts={}){
                       :[[ix*0.62,iz-2.6],[ix*0.42,iz+2.9],[0,clamp(iz-5,2.5,L-2.5)],[-ix*0.6,iz-1]];
   recv.forEach((q,i)=>{ const c=spots[i%spots.length]; resetP(q,clamp(c[0],-7.1,7.1),clamp(c[1],0.8,L-0.8)); q.inbSpot={x:q.x,z:q.z}; });
   resetP(inb,ix,iz); inb.inbounder=true; inb.yaw=Math.atan2(-ix,baseline?(L/2-iz):0); inb.syaw=inb.yaw;
-  D.forEach((q,i)=>{ const m=O[i]; const hx=RIM.x-m.x,hz=RIM.z-m.z,l=Math.hypot(hx,hz)||1; resetP(q,clamp(m.x+hx/l*1.3,-7.1,7.1),clamp(m.z+hz/l*1.3,0.6,L-0.6)); q.tx=q.x; q.tz=q.z; });
-  resetAssign(); giveBall(inb); b.x=inb.x; b.z=inb.z; b.y=1;
+  resetAssign(); D.forEach(q=>{ const m=manOf(q)||O[0]; const hx=RIM.x-m.x,hz=RIM.z-m.z,l=Math.hypot(hx,hz)||1; resetP(q,clamp(m.x+hx/l*1.3,-7.1,7.1),clamp(m.z+hz/l*1.3,0.6,L-0.6)); q.tx=q.x; q.tz=q.z; });
+  giveBall(inb); b.x=inb.x; b.z=inb.z; b.y=1;
   game.inb={p:inb,t:0,team,wait:rand(0.9,2.0),run:!!game.runDead}; game.runDead=false; game.transT=-99;
   game.crossed=iz<14; game.backT=game.crossed?-99:0;
   // you play a receiver: get open with the stick, then press pass and the inbounder throws it to you
@@ -1616,6 +1627,7 @@ function startPlay(team,type){
   endPlay();
   const h=game.ball.holder; if(!h||h.team!==team) return;
   if(team===0) banner('战术：'+PLAYS[type],1.2);
+  if(brTeam(team)&&brStart(type)) return;
   if(type==='motion'){ game.play=null; return; }
   const mates=game.teams[team].filter(p=>p!==h);
   const pl={type,team,t:0,stage:'go',st:0,wasNear:false};
@@ -1624,7 +1636,8 @@ function startPlay(team,type){
   if(Math.abs(h.x)>0.6){ if(sx*(-h.x)<0){sx=-sx;sz=-sz;} } else if(Math.random()<0.5){sx=-sx;sz=-sz;}
   pl.sx=sx; pl.sz=sz;
   if(type==='pnr'||type==='pnp') pl.screener=mates.slice().sort((a,c)=>type==='pnp'?(c.a.three+c.h*20)-(a.a.three+a.h*20):c.h-a.h)[0];
-  if(type==='offscreen'){ pl.shooter=mates.slice().sort((a,c)=>c.a.three-a.a.three)[0]; pl.screener=mates.find(m=>m!==pl.shooter); pl.side=Math.abs(h.x)>2?-Math.sign(h.x):pl.shooter.x>=0?1:-1; }
+  if(pl.screener&&brTeam(team)) pl.screener=brPartner(h,type,pl.screener);
+  if(type==='offscreen'){ pl.shooter=mates.slice().sort((a,c)=>c.a.three-a.a.three)[0]; if(brTeam(team)) pl.shooter=brPartner(h,type,pl.shooter); pl.screener=mates.find(m=>m!==pl.shooter); pl.side=Math.abs(h.x)>2?-Math.sign(h.x):pl.shooter.x>=0?1:-1; }
   game.play=pl;
 }
 function endPlay(){ const pl=game.play; if(!pl) return; if(pl.screener) pl.screener.screenSet=false; game.play=null; }
@@ -1820,7 +1833,7 @@ function handlerAI(p,dt){
     if(p.lane3>2.1){ tryShoot(p,false); return; } }
   const clockLow=game.shotClock<5;
   if(pl&&!clockLow){
-    if((pl.type==='pnr'||pl.type==='pnp')&&pl.stage==='go'){ setDesire(p,p.x+Math.sin(game.time*2.2)*0.5,p.z,false); return; }
+    if((pl.type==='pnr'||pl.type==='pnp')&&pl.stage==='go'){ if(brTeam(p.team)&&brShield(p)) return; setDesire(p,p.x+Math.sin(game.time*2.2)*0.5,p.z,false); return; }
     if((pl.type==='pnr'||pl.type==='pnp')&&pl.stage==='set'){
       const s=pl.screener, tx=s.x+pl.sx*1.4+(RIM.x-s.x)*0.12, tz=s.z+pl.sz*1.4+(RIM.z-s.z)*0.12;
       if(Math.hypot(tx-p.x,tz-p.z)>0.7&&!pl.wasNear){ setDesire(p,tx,tz,true); return; }
@@ -1828,7 +1841,8 @@ function handlerAI(p,dt){
     }
     if(pl.type==='offscreen'&&pl.stage!=='cut'){ const ox=-pl.side*2.7, oz=8.9, far=Math.hypot(ox-p.x,oz-p.z)>1.2; setDesire(p,far?ox:p.x+Math.sin(game.time*2)*0.4,far?oz:p.z,false); if(far) p.desire.mag=Math.min(p.desire.mag,.7); return; }
   }
-  if(p.decT<=0){
+  if(p.decT<=0&&brTeam(p.team)) brDecide(p,dh,pl);   // coach.js
+  else if(p.decT<=0){
     p.decT=rand(0.2,0.38);
     const clock=game.shotClock, n=nearestOpp(p);
     if(dh<3.4&&p.mode==='drive'&&game.size>1&&p.passCool<=0&&clock>1.2){   // the defence has closed in on him: out to the man who is free at the line
@@ -1888,7 +1902,7 @@ function handlerAI(p,dt){
     }
     const sl=Math.hypot(sx,sz)||1;
     p.desire.x=sx/sl; p.desire.z=sz/sl; p.desire.mag=1; p.desire.sprint=true;
-  } else if(p.mode==='probe') setDesire(p,p.tx,p.tz,false);
+  } else if(p.mode==='probe'){ if(!(brTeam(p.team)&&brShield(p))) setDesire(p,p.tx,p.tz,false); }
   else setDesire(p,p.x,p.z,false);
 }
 
@@ -1935,9 +1949,9 @@ function zoneMan(p,holder){
 }
 function defenseAI(p,dt){
   const b=game.ball, off=game.off, dd=DIFF[game.diff], sch=game.size>1?game.defScheme[p.team]:'man';
-  const holder=b.holder&&b.holder.team===off?b.holder:null;
+  const holder=b.holder&&b.holder.team===off?b.holder:brTeam(p.team)&&b.state==='pass'&&b.passTo&&b.passTo.team===off?b.passTo:null;   // a good defender is on his way while the pass is
   const man=sch==='zone'?zoneMan(p,holder):manOf(p);
-  const react=p.team===1?dd.react:0.2;
+  const brain=brTeam(p.team), react=p.team===1?dd.react*(brain?.7:1):0.2;
   p.reactT-=dt;
   if(p.reactT<=0){
     p.reactT=react*(1.25-p.a.def/200)*rand(0.7,1.3);
@@ -1949,7 +1963,7 @@ function defenseAI(p,dt){
       const onGap={man:1.05,switch:1.05,press:0.72,drop:1.65,zone:1.25,trap:1.0}[sch];
       // on the ball: crowd shooters, give drivers a cushion (step back from quick first steps)
       const threat=hd>6.4?man.a.three:man.a.mid;
-      let gap=hasBall?(hd>9.5?2.2:onGap*clamp(1.32-(threat-62)/75,0.72,1.3)+(man.a.speed>86?0.12:0)):clamp(1.4+(holder?Math.hypot(holder.x-man.x,holder.z-man.z)*0.17:0),1.4,3.2);
+      let gap=hasBall?(hd>9.5?2.2:onGap*clamp(1.32-(threat-62)/75,0.72,1.3)*(brain?brGap(man):1)+(man.a.speed>86?0.12:0)):clamp(1.4+(holder?Math.hypot(holder.x-man.x,holder.z-man.z)*0.17:0),1.4,3.2);
       if(!hasBall&&sch==='drop') gap+=0.8;
       gap=Math.min(gap,hd*0.8);
       tx=man.x+hx/hd*gap; tz=man.z+hz/hd*gap; p.defRole=hasBall?'ball':'help';
@@ -1969,8 +1983,9 @@ function defenseAI(p,dt){
         if(closest===p){ const ox=own?own.x-holder.x:0, oz=own?own.z-holder.z:1, ol=Math.hypot(ox,oz)||1; tx=holder.x-oz/ol*0.9; tz=holder.z+ox/ol*0.9; }
       }
       if(holder&&sch!=='press'&&sch!=='trap'){ const B=tmBack(p,holder,man,tx,tz); if(B){ tx=B.x; tz=B.z; p.defRole='help'; } }
-      if(holder&&!hasBall){ const H=tmHelp(p,holder); if(H){ tx=H.x; tz=H.z; p.defRole='ball'; p.reactT=Math.min(p.reactT,0.1); } }   // the guard is beaten: help in front of the ring
+      if(holder&&!hasBall){ const H=brain?brHelp(p,holder):tmHelp(p,holder); if(H){ tx=H.x; tz=H.z; p.defRole='ball'; p.reactT=Math.min(p.reactT,0.1); } }   // the guard is beaten: help in front of the ring
     }
+    if(brain&&man){ const q=p.defRole==='ball'&&holder!==man?null:brGuard(p,man,holder,tx,tz); if(q){ tx=q.x; tz=q.z; if(q.role) p.defRole=q.role; } }
     p.tx=tx; p.tz=tz;
   }
   if((p.lane3D||0)>1.7){ p.tx=(p.x>=0?1:-1)*3.1; p.tz=Math.max(p.tz,2); }   // step out: defensive three seconds
@@ -1981,19 +1996,20 @@ function defenseAI(p,dt){
   p.wasOn=onMan; if(p.closeT>0){ p.closeT-=dt; if(!onMan||md<1.35) p.closeT=0; }
   // beaten off the dribble: open the hips and run to recover instead of sliding
   const beaten=onMan&&distHoop(man)<distHoop(p)-0.25&&md<3;
-  setDesire(p,p.tx,p.tz,Math.hypot(p.tx-p.x,p.tz-p.z)>1.4||beaten||(p.closeT>0&&md>2.7));
-  if(p.closeT>0&&md<2.7){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); }
+  setDesire(p,p.tx,p.tz,Math.hypot(p.tx-p.x,p.tz-p.z)>1.4||beaten||(p.closeT>0&&md>(brain?1.9:2.7)));
+  if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); }
   roundScreen(p);
   let shooter=null;
   for(const o of opponents(p)) if((o.state==='shoot'||o.state==='layup'||o.state==='dunk')&&Math.hypot(o.x-p.x,o.z-p.z)<2.4) shooter=o;
-  if(shooter&&p.contestT<0&&p.y===0&&!(p.handUpT>0)){ const sd=Math.hypot(shooter.x-p.x,shooter.z-p.z);
+  if(shooter&&p.contestT<0&&p.y===0&&!(p.handUpT>0)&&!(brain&&brWait(p,shooter))){ const sd=Math.hypot(shooter.x-p.x,shooter.z-p.z);
     if(sd<1.5||(shooter.state!=='shoot'&&sd<2.0)){ p.contestT=rand(0.06,0.2)*(react/0.22)*(1.3-p.a.def/200); p.contestOn=shooter; }
     else { p.handUpT=0.9; p.contestOn=shooter; setDesire(p,shooter.x,shooter.z,false); p.desire.mag=Math.min(p.desire.mag,0.5); } }
   if(p.contestT>=0){
     p.contestT-=dt;
     if(p.contestT<0){ const s=p.contestOn; p.contestT=-1; if(s){ const dx=s.x-p.x,dz=s.z-p.z,l=Math.hypot(dx,dz)||1; doJump(p,'block',dx/l*Math.min(1.6,l),dz/l*Math.min(1.6,l)); } }
   }
-  if(holder&&p.stealCool<=0&&Math.hypot(holder.x-p.x,holder.z-p.z)<1.2){
+  if(brain){ if(holder&&!brFoul(p,holder)&&p.stealCool<=0&&brSteal(p,holder,dt)) attemptSteal(p,holder); }
+  else if(holder&&p.stealCool<=0&&Math.hypot(holder.x-p.x,holder.z-p.z)<1.2){
     const ag=(p.team===1?dd.aggr:0.8)*(sch==='press'?1.6:sch==='trap'?1.8:1);
     if(Math.random()<dt*0.3*(p.a.def/85)*ag) attemptSteal(p,holder);
   }
@@ -2507,7 +2523,7 @@ function update(dt){
   resolveCollisions(dt);
   updateBall(dt);
   rules(dt);
-  updateRefs(dt); rxTick(dt);
+  updateRefs(dt); rxTick(dt); brTick(dt);
   if(game.bench) for(const B of game.bench) for(const q of B){ q.sta=Math.min(q.staMax,q.sta+9*dt); q.fatigue=Math.max(0,q.fatigue-0.35*dt); q.staMax=100-q.fatigue; if(q.exh&&q.sta>28) q.exh=false; }
   game.cheer=Math.max(0,game.cheer-dt*0.7);
   game.rimShake=Math.max(0,game.rimShake-dt*3);
@@ -4198,7 +4214,7 @@ function drawStamina(){
   // team panel
   const T=game.teams[0], bench=(game.bench&&game.bench[0])||[];
   const rows=T.concat(bench), x0=SAFE.l+10, y0=SAFE.t+(game.size>1?94:56), rh=13;
-  ctx.fillStyle='rgba(12,14,20,.62)'; rr(x0,y0,124,rows.length*rh+8,8); ctx.fill();
+  ctx.fillStyle='rgba(12,14,20,.62)'; rr(x0,y0,124,rows.length*rh+8,8); ctx.fill(); brHUD(x0,y0+rows.length*rh+14);
   ctx.font=`600 10px ${FONT}`; ctx.textAlign='left'; ctx.textBaseline='middle';
   rows.forEach((p,i)=>{ const yy=y0+6+i*rh+rh/2, on=T.includes(p);
     ctx.fillStyle=p===u?'#ffd34d':on?'#d8dce6':'#7d8494'; ctx.fillText((on?'':'替 ')+'#'+p.num+' '+p.name+(p.pf?' '+p.pf+'犯':''),x0+6,yy);
@@ -4393,7 +4409,7 @@ function menuScene(dt){
   camera3.aspect=W/H; camera3.updateProjectionMatrix(); updateNet(dt); for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; updateCrowd(dt); updateExtras();
 }
 function loadTick(){   // how far the download is, and the start that was waiting for it
-  if(LOAD.done) return; const k=peopleReady()?1:Math.min(.99,HUM.loaded/HUM.total), pc=Math.floor(k*100); if(pc!==LOAD.pc){ LOAD.pc=pc; $('loadBar').style.width=pc+'%'; $('loadTx').textContent=k<1?'正在加载球员 '+pc+'%':''; $('ver').textContent=k<1?'':'第 '+HUM.build+' 版'+(HUM.failed?'（这台设备打不开真人模型，先用简化人物）':''); }
+  if(LOAD.done) return; const k=peopleReady()?1:Math.min(.99,HUM.loaded/HUM.total), pc=Math.floor(k*100); if(pc!==LOAD.pc){ LOAD.pc=pc; $('loadBar').style.width=pc+'%'; $('loadTx').textContent=k<1?'正在加载球员 '+pc+'%':''; $('ver').textContent=k<1?'':'第 '+HUM.rel+' 版'+(HUM.failed?'（这台设备打不开真人模型，先用简化人物）':''); }
   if(LOAD.bad!==(HUM.trouble>2)){ LOAD.bad=HUM.trouble>2; $('loadMsg').textContent=LOAD.bad?'网络不稳，正在接着下载，已经下好的不会重来':LOAD.msg; }
   if(k>=1){ LOAD.done=true; if(startWant) setTimeout(()=>{ if(startWant) start(startWant); },0); }
 }
@@ -4476,6 +4492,7 @@ function openTac(){
   game.paused=true; show('tacMenu',true);
   document.querySelectorAll('#defChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.s===game.defScheme[0]));
   $('tacOpp').textContent=game.off===0?'对手正在用「'+SCHEMES[game.defScheme[1]]+'」：'+SCHEME_DESC[game.defScheme[1]]:'对手进攻：'+(game.play&&game.play.team===1?PLAYS[game.play.type]:'自由进攻');
+  { const t=brBoard(); if(t) $('tacOpp').textContent+='　'+t; }
 }
 $('tacBtn').onclick=openTac;
 document.querySelectorAll('#playChips .chip').forEach(c=>c.onclick=()=>{ callPlay(0,c.dataset.p); closeTac(); });
@@ -4495,6 +4512,7 @@ function endGame(){
   }
   $('boxScore').innerHTML=html+'</tbody></table>'; show('endMenu',true);
 }
+brInit();
 window.__cs={game,newGame,update,start,input,camS,CAMCFG,fireGesture,callPlay,syncScene,updateCamera,startMove,sideInbound,giveBall,startDunk};
 </script>
 </body></html>
