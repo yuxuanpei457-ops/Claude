@@ -20,7 +20,7 @@ function tcAround(p,c,s,px,py,pz){   // fills _tcN: everybody within reach, in t
 function bodyGirth(p,nx,nz){ const c=Math.cos(p.yaw), s=Math.sin(p.yaw), f=nx*s+nz*c, l=nx*c-nz*s; return p.h/Math.sqrt((l/.152)**2+(f/(f>0?.134:.106))**2); }   // on the floor: he is wide, and not as deep
 
 // ---------- who has to do with whom ----------
-const TC={near:1.6,see:.10};
+const TC={near:1.6,see:.10,lead:.055};
 function touchStep(dt){   // once per picture, before anybody is drawn
   const P=game.players, F=game.refs||[], all=P.concat(F); for(const p of all){ (p.tl||(p.tl=[])).length=0; }
   for(let i=0;i<all.length;i++){ const a=all[i]; if(!a.rig||!a.rig.human) continue; const ax=a.rx??a.x, az=a.rz??a.z; for(let j=i+1;j<all.length;j++){ const o=all[j]; if(!o.rig||!o.rig.human) continue; const dx=(o.rx??o.x)-ax, dz=(o.rz??o.z)-az; if(dx*dx+dz*dz<TC.near*TC.near&&Math.abs((o.ry??o.y??0)-(a.ry??a.y??0))<1.4){ a.tl.push(o); o.tl.push(a); } } }
@@ -45,38 +45,42 @@ function tcRole(p){   // what he does with the man next to him: p.tk {k what, o 
 
 // ---------- the trunk ----------
 const TC_M=[0,1,1.9,3.1];   // how far a lean that moves the chest by 1 carries the hips, the chest, the shoulders, the head
-const _tcB=[0,1,2,3].map(()=>({v:0,x:0,z:0})), _tcS=[0,1,2,3].map(()=>({x:0,z:0})), _tcO={px:0,pz:0,ex:0,ez:0,nx:0,nz:0};
+const _tcB=[0,1,2,3].map(()=>({v:0,x:0,z:0,w:0})), _tcS=[0,1,2,3].map(()=>({x:0,z:0})), _tcO={px:0,pz:0,ex:0,ez:0,nx:0,nz:0};
 function tcShare(p,o){ const set=q=>q.screenSet||q.box||q.ref&&Math.hypot(q.vx,q.vz)<.3, a=set(p), b=set(o); return a===b?.9:a?.25:1; }   // the one who has his feet set hardly gives way
 function tcOwn(Q,hip,off,h,low){ const X=_tcP; X[0].addVectors(off[14],off[18]).multiplyScalar(-.5*h).applyQuaternion(Q[0]).add(hip); X[0].y-=low; for(let i=1;i<6;i++) X[i].copy(off[i]).multiplyScalar(h).applyQuaternion(Q[i-1]).add(X[i-1]); X[6].copy(off[6]).multiplyScalar(h).applyQuaternion(Q[3]).add(X[3]); X[7].copy(off[7]).multiplyScalar(h).applyQuaternion(Q[6]).add(X[6]); X[10].copy(off[10]).multiplyScalar(h).applyQuaternion(Q[3]).add(X[3]); X[11].copy(off[11]).multiplyScalar(h).applyQuaternion(Q[10]).add(X[10]); return tcSlices(X,Q,h,_tcOwn); }
 function tcOver(O,h,N,see){   // how deep the levels of his body are inside one other person (negative: how much room is left), and which way out
-  const A=N.s, ho=N.h; for(const q of _tcB){ q.v=-9; q.x=q.z=0; }
+  const A=N.s, ho=N.h; for(const q of _tcB){ q.v=-9; q.x=q.z=q.w=0; }
   for(let k=0;k<7;k++){ const a=k*5, B=_tcB[TC_L[k]]; for(let l=0;l<7;l++){ const e=l*5, dy=Math.abs(O[a+1]-A[e+1]), v=TC_S[k][5]*h+TC_S[l][5]*ho; if(dy>=v) continue; let x=O[a]-A[e], z=O[a+2]-A[e+2], D=Math.hypot(x,z); if(D<.02){ x=-A[0]; z=-A[2]; const q=Math.hypot(x,z)||1; x/=q; z/=q; } else { x/=D; z/=D; }
       if(see>0){ const c=N.vx*x+N.vz*z; if(c<0) D=Math.min(D,Math.hypot(Math.max(D*.35,D+c*see),(N.vx*z-N.vz*x)*see)); }   // where they will be in a moment: he braces before they meet
-      const ov=(tcRad(k,h,O[a+3],O[a+4],x,z)+tcRad(l,ho,A[e+3],A[e+4],x,z))*Math.sqrt(1-(dy/v)**2)-D; if(ov>B.v){ B.v=ov; B.x=x; B.z=z; } } }
+      const ov=(tcRad(k,h,O[a+3],O[a+4],x,z)+tcRad(l,ho,A[e+3],A[e+4],x,z))*Math.sqrt(1-(dy/v)**2)-D; if(ov>0){ const w=ov*ov; if(!(B.w>0)) B.x=B.z=0; B.x+=x*w; B.z+=z*w; B.w+=w; if(ov>B.v) B.v=ov; } else if(ov>B.v){ B.v=ov; B.x=x; B.z=z; } } }
+  for(const q of _tcB){ const l=Math.hypot(q.x,q.z); if(l>1e-12){ q.x/=l; q.z/=l; } }
 }
 function tcSolve(S,mp,me,mn){   // the same as a shift of the hips, a lean of the spine and a bend of the neck
   const o=_tcO, lim=(x,z,r)=>{ const l=Math.hypot(x,z); return l>r?r/l:1; }; let px=S[0].x*.5+S[1].x*.4+S[2].x*.15, pz=S[0].z*.5+S[1].z*.4+S[2].z*.15, ex=0, ez=0; { const f=lim(px,pz,mp); px*=f; pz*=f; }
-  for(let l=1;l<4;l++){ const q=S[l], M=TC_M[l]; if(!(q.x||q.z)) continue; const x=q.x-px-M*ex, z=q.z-pz-M*ez; if(x*q.x+z*q.z>0){ const f=l===3?.7/M:1/M; ex+=x*f; ez+=z*f; } } { const f=lim(ex,ez,me); ex*=f; ez*=f; }
-  const hx=S[3].x-px-3.1*ex, hz=S[3].z-pz-3.1*ez, f=hx*S[3].x+hz*S[3].z>0?lim(hx,hz,mn):0; o.px=px; o.pz=pz; o.ex=ex; o.ez=ez; o.nx=hx*f; o.nz=hz*f; return o;
+  const on=(x,z,q)=>{ const a=Math.hypot(x,z)*Math.hypot(q.x,q.z); return a>1e-9?clamp((x*q.x+z*q.z)/a*2.5,0,1):0; };   // only what still leads the same way out
+  for(let l=1;l<4;l++){ const q=S[l], M=TC_M[l]; if(!(q.x||q.z)) continue; const x=q.x-px-M*ex, z=q.z-pz-M*ez, f=on(x,z,q)*(l===3?.7:1)/M; ex+=x*f; ez+=z*f; } { const f=lim(ex,ez,me); ex*=f; ez*=f; }
+  const hx=S[3].x-px-3.1*ex, hz=S[3].z-pz-3.1*ez, f=on(hx,hz,S[3])*lim(hx,hz,mn); o.px=px; o.pz=pz; o.ex=ex; o.ez=ez; o.nx=hx*f; o.nz=hz*f; return o;
 }
 function tcBend(Q,hip,h,px,pz,x,z,nx,nz){ hip.x+=px; hip.z+=pz; const l=Math.hypot(x,z), n=Math.hypot(nx,nz);
   if(l>3e-4){ const a=Math.min(.5,l/(.0955*h)), ax=_tc1.set(z/l,0,-x/l); for(const [f,L] of _lean) for(const i of L) Q[i].premultiply(_tcq.setFromAxisAngle(ax,a*f)); }
   if(n>5e-4){ const a=Math.min(.55,n/(.16*h)), ax=_tc1.set(nz/n,0,-nx/n); Q[4].premultiply(_tcq.setFromAxisAngle(ax,a)); Q[5].premultiply(_tcq.setFromAxisAngle(ax,a*.8)); } }
 function touchTrunk(p,m,Q,hip,B,h,dt){   // bends the trunk (and shifts the hips a little) so that he neither goes into the others nor stays a hand's breadth away from the one he leans on
-  const K=m.tc||(m.tc={px:0,pz:0,ex:0,ez:0,nx:0,nz:0,jx:0,jz:0,jw:0,vx:0,vz:0,vw:0}), off=B.off, S=_tcS, on=_tcn&&!(p.fall>0)&&!(p.hang>0), R=p.tk; for(const q of S) q.x=q.z=0;
+  const K=m.tc||(m.tc={px:0,pz:0,ex:0,ez:0,nx:0,nz:0,jx:0,jz:0,jw:0,vx:0,vz:0,vw:0,fx:0,fz:0,fw:0,R:[0,1,2,3].map(()=>({x:0,z:0,X:0,Z:0}))}), off=B.off, S=_tcS, on=_tcn&&!(p.fall>0)&&!(p.hang>0), R=p.tk; for(const q of S) q.x=q.z=0;
   if(on){ const O=tcOwn(Q,hip,off,h,m.drop);
     for(let n=0;n<_tcn;n++){ const N=_tcN[n]; tcOver(O,h,N,TC.see); const f=tcShare(p,N.o); for(let l=0;l<4;l++) if(_tcB[l].v>0){ const v=Math.min(.24,_tcB[l].v)*f; S[l].x+=_tcB[l].x*v; S[l].z+=_tcB[l].z*v; }
       if(R&&R.w>.02&&R.o===N.o&&R.k!=='screen'&&R.k!=='held'){ const want=R.k==='box'?0:1, q=_tcB[want], gap=-Math.max(q.v,_tcB[2].v); if(gap>0&&gap<.5&&q.v>-8){ const v=Math.min(R.k==='box'?.07:.06,gap*.55)*R.w; S[want].x-=q.x*v; S[want].z-=q.z*v; if(want){ S[0].x-=q.x*v*.5; S[0].z-=q.z*v*.5; } } } } }   // the one he has to do with: he closes the last gap himself
   { const o=tcSolve(S,.085,.075,.10), w=22; for(const k of _tcK) motFollow(K,k,o[k],w,dt); }
   // a hit: the chest goes back and springs forward again, and turns away if it was taken on one shoulder
-  if(p.tj){ const J=p.tj, yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw); K.vx+=J.x*c-J.z*s; K.vz+=J.x*s+J.z*c; K.vw+=J.w; p.tj=null; const l=Math.hypot(K.vx,K.vz); if(l>1.9){ K.vx*=1.9/l; K.vz*=1.9/l; } K.vw=clamp(K.vw,-6,6); }
-  if(dt>0) for(let i=0;i<4;i++){ const q=dt/4, w0=12.5, d=2*.52*w0; for(const [a,v] of _tcJ){ K[v]+=(-w0*w0*K[a]-d*K[v])*q; K[a]+=K[v]*q; } }
+  if(p.tj){ const J=p.tj, yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw); K.fx+=J.x*c-J.z*s; K.fz+=J.x*s+J.z*c; K.fw+=J.w; p.tj=null; const l=Math.hypot(K.fx,K.fz); if(l>1.9){ K.fx*=1.9/l; K.fz*=1.9/l; } K.fw=clamp(K.fw,-6,6); }
+  if(dt>0) for(let i=0;i<4;i++){ const q=dt/4, w0=12.5, d=2*.52*w0; for(const [a,v,f] of _tcJ){ const g=K[f]*Math.min(1,24*q); K[f]-=g; K[v]+=g+(-w0*w0*K[a]-d*K[v])*q; K[a]+=K[v]*q; } }
   tcBend(Q,hip,h,K.px+K.jx*.35,K.pz+K.jz*.35,K.ex+K.jx*.65,K.ez+K.jz*.65,K.nx,K.nz);
   { const a=K.jw; if(Math.abs(a)>.002) for(const [f1,L] of _wind) for(const i of L) Q[i].premultiply(_tcq.setFromAxisAngle(_up,a*f1)); }
-  if(on){ for(const q of S) q.x=q.z=0; const O=tcOwn(Q,hip,off,h,m.drop); let any=false; for(let n=0;n<_tcn;n++){ tcOver(O,h,_tcN[n],0); for(let l=0;l<4;l++) if(_tcB[l].v>.004){ const v=Math.min(.2,_tcB[l].v-.004); S[l].x+=_tcB[l].x*v; S[l].z+=_tcB[l].z*v; any=true; } } if(any){ const o=tcSolve(S,.08,.07,.10); tcBend(Q,hip,h,o.px,o.pz,o.ex,o.ez,o.nx,o.nz); } }   // whatever is still inside somebody comes out at once
+  { let any=false; const T=K.R, g=1-Math.exp(-dt*17), e=Math.exp(-dt*5); for(const q of T){ q.X*=e; q.Z*=e; motFollow(q,'x',q.X,34,dt); motFollow(q,'z',q.Z,34,dt); if(Math.abs(q.x)+Math.abs(q.z)>3e-4) any=true; }   // whatever is still inside somebody comes out quickly
+    if(any){ const o=tcSolve(T,.08,.07,.10); tcBend(Q,hip,h,o.px,o.pz,o.ex,o.ez,o.nx,o.nz); }
+    if(on){ const O=tcOwn(Q,hip,off,h,m.drop); for(let n=0;n<_tcn;n++){ tcOver(O,h,_tcN[n],TC.lead*.8); for(let l=0;l<4;l++) if(_tcB[l].v>0){ const v=Math.min(.12,_tcB[l].v)*g, q=T[l]; q.X+=_tcB[l].x*v; q.Z+=_tcB[l].z*v; const r=Math.hypot(q.X,q.Z); if(r>.24){ q.X*=.24/r; q.Z*=.24/r; } } } } }
 }
 const _tcK=['px','pz','ex','ez','nx','nz'];
-const _tcJ=[['jx','vx'],['jz','vz'],['jw','vw']];
+const _tcJ=[['jx','vx','fx'],['jz','vz','fz'],['jw','vw','fw']];
 function tcHit(a,o,nx,nz,v){   // two bodies have just met: n points from a to o, v is how fast they closed. This is for the eye and the ear; what it does to their speed is the business of the rules
   if(!(v>.9)) return; const k=clamp((v-.7)*.42,0,1.5), hit=(p,x,z,q)=>{ const own=-(p.vx*x+p.vz*z), f=p.screenSet||p.box?.4:own>1.6?.45:1, side=clamp(((q.vx-p.vx)*z-(q.vz-p.vz)*x)/Math.max(1,v),-1,1), J=p.tj||(p.tj={x:0,z:0,w:0}); J.x+=x*k*f; J.z+=z*k*f; J.w+=side*k*f*1.7; }; hit(a,-nx,-nz,o); hit(o,nx,nz,a);   // x,z: the way he is pushed
   if(v>1.8) sBump(clamp((v-1.4)/3.6,0,1),{x:(a.x+o.x)/2,y:1.1,z:(a.z+o.z)/2});
@@ -85,14 +89,14 @@ function tcHit(a,o,nx,nz,v){   // two bodies have just met: n points from a to o
 // ---------- the arms ----------
 const _tcP2=[0,1,2,3].map(()=>new THREE.Vector3()), _tcV2=new THREE.Vector3(), _tcV3=new THREE.Vector3(), _tcV4=new THREE.Vector3(), TC_AR=[.026,.023,.022,.017];
 function tcOut(q,S,mg,o){   // the way a point of his arm has to go to be outside everybody else, on the side his shoulder (S) is on; returns how deep it was
-  o.set(0,0,0); let deep=0; for(let n=0;n<_tcn;n++){ const N=_tcN[n], A=N.s, ho=N.h; let bv=0, bx=0, bz=0; for(let l=0;l<7;l++){ const e=l*5, v=(TC_S[l][5]+.012)*ho, dy=Math.abs(q.y-A[e+1]); if(dy>=v) continue; let x=q.x-A[e], z=q.z-A[e+2], D=Math.hypot(x,z), ux=S.x-A[e], uz=S.z-A[e+2]; const U=Math.hypot(ux,uz)||1; ux/=U; uz/=U; if(D>.45*ho) continue; if(D<1e-3){ x=ux; z=uz; } else { x/=D; z/=D; }
-      const c=x*ux+z*uz; let px=x-c*ux, pz=z-c*uz; if(c<.3){ px+=.3*ux; pz+=.3*uz; } else { px=x; pz=z; } const pl=Math.hypot(px,pz)||1; px/=pl; pz/=pl; const t=dy/v, k=t>.8?Math.sqrt(1-((t-.8)/.2)**2):1, r0=(tcRad(l,ho,A[e+3],A[e+4],x,z)+mg)*k; if(D>=r0) continue; const r=(tcRad(l,ho,A[e+3],A[e+4],px,pz)+mg)*k, dx=A[e]+px*r-q.x, dz=A[e+2]+pz*r-q.z, w=Math.min(1,(r0-D)/(.02*ho)), ov=Math.hypot(dx,dz)*w; if(ov>bv){ bv=ov; bx=dx*w; bz=dz*w; } } o.x+=bx; o.z+=bz; if(bv>deep) deep=bv; } return deep;
+  o.set(0,0,0); let deep=0; for(let n=0;n<_tcn;n++){ const N=_tcN[n], A=N.s, ho=N.h, ax=-N.vx*TC.lead, az=-N.vz*TC.lead; let bv=0, bx=0, bz=0; for(let l=0;l<7;l++){ const e=l*5, v=(TC_S[l][5]+.012)*ho, dy=Math.abs(q.y-A[e+1]); if(dy>=v) continue; const cx=A[e]+ax, cz=A[e+2]+az; let x=q.x-cx, z=q.z-cz, D=Math.hypot(x,z), ux=S.x-A[e], uz=S.z-A[e+2]; const U=Math.hypot(ux,uz)||1; ux/=U; uz/=U; if(D>.45*ho) continue; if(D<1e-3){ x=ux; z=uz; } else { x/=D; z/=D; }
+      const c=x*ux+z*uz; let px=x-c*ux, pz=z-c*uz; if(c<.3){ px+=.3*ux; pz+=.3*uz; } else { px=x; pz=z; } const pl=Math.hypot(px,pz)||1; px/=pl; pz/=pl; const t=dy/v, k=t>.8?Math.sqrt(1-((t-.8)/.2)**2):1, r0=(tcRad(l,ho,A[e+3],A[e+4],x,z)+mg)*k; if(D>=r0) continue; const r=(tcRad(l,ho,A[e+3],A[e+4],px,pz)+mg)*k, dx=cx+px*r-q.x, dz=cz+pz*r-q.z, w=Math.min(1,(r0-D)/(.02*ho)), ov=Math.hypot(dx,dz)*w; if(ov>bv){ bv=ov; bx=dx*w; bz=dz*w; } } o.x+=bx; o.z+=bz; if(bv>deep) deep=bv; } return deep;
 }
 function tcSeg(a,b,A,e,f,o){ // nearest points of the piece a-b and of the piece e-f of the numbers A: how far along a-b in o.s, and the way from the other one to this one
   const ux=b.x-a.x, uy=b.y-a.y, uz=b.z-a.z, vx=A[f]-A[e], vy=A[f+1]-A[e+1], vz=A[f+2]-A[e+2], wx=a.x-A[e], wy=a.y-A[e+1], wz=a.z-A[e+2], aa=ux*ux+uy*uy+uz*uz, bb=ux*vx+uy*vy+uz*vz, cc=vx*vx+vy*vy+vz*vz, d=ux*wx+uy*wy+uz*wz, ee=vx*wx+vy*wy+vz*wz, D=aa*cc-bb*bb; let s=D>1e-9?clamp((bb*ee-cc*d)/D,0,1):0, t=cc>1e-9?(bb*s+ee)/cc:0; if(t<0||t>1){ t=clamp(t,0,1); s=aa>1e-9?clamp((bb*t-d)/aa,0,1):0; } o.s=s; o.x=wx+ux*s-vx*t; o.y=wy+uy*s-vy*t; o.z=wz+uz*s-vz*t; return Math.hypot(o.x,o.y,o.z); }
-const _tcG={s:0,x:0,y:0,z:0}, _tcV5=new THREE.Vector3();
+const _tcG={s:0,x:0,y:0,z:0}, _tcW1=new THREE.Vector3(), _tcPo=new THREE.Vector3();
 function touchArm(A,i,cl,B,h,pos,keep,on,m,dt){   // elbow, forearm, wrist and hand stay outside other bodies and arms; keep: this hand has the ball, on: it lies on somebody
-  const K=m.tcA||(m.tcA=[{x:0,y:0,z:0},{x:0,y:0,z:0}]), C=K[i]; if(!_tcn&&!C.x&&!C.y&&!C.z) return; const L1=B.len[cl+2]*h, L2=B.len[cl+3]*h, SA=pos[cl+1], P=_tcP2, d=_tcV2, W0=_tcV4.copy(A.W); let hit=false;
+  const K=m.tcA||(m.tcA=[{x:0,y:0,z:0},{x:0,y:0,z:0}]), C=K[i]; if(!_tcn&&!C.x&&!C.y&&!C.z) return; const L1=B.len[cl+2]*h, L2=B.len[cl+3]*h, SA=pos[cl+1], P=_tcP2, d=_tcV2, W0=_tcV4.copy(A.W); let hit=false; { const U=K.u||(K.u=[{x:0,y:0,z:0,ok:false},{x:0,y:0,z:0,ok:false}]), u=U[i]; if(u.ok&&dt>0&&!keep){ let x=(W0.x-u.x)/dt*.04, y=(W0.y-u.y)/dt*.04, z=(W0.z-u.z)/dt*.04; const l=Math.hypot(x,y,z), f=l>.13?.13/l:1; A.W.x+=x*f; A.W.y+=y*f; A.W.z+=z*f; _tcW1.set(x*f,y*f,z*f); } else _tcW1.set(0,0,0); u.x=W0.x; u.y=W0.y; u.z=W0.z; u.ok=true; } _tcPo.copy(A.pole).normalize();   // _tcW1: how far the hand is about to be
   { const e=Math.exp(-dt*11); C.x*=e; C.y*=e; C.z*=e; if(Math.abs(C.x)+Math.abs(C.y)+Math.abs(C.z)<2e-4) C.x=C.y=C.z=0; if(!keep){ A.W.x+=C.x; A.W.y+=C.y; A.W.z+=C.z; } }   // it starts from where the last picture left off: he stays on the side he is on
   for(let it=0;it<5;it++){ const k=ik(SA,A.W,L1,L2,A.pole); P[0].set(k.B.x,k.B.y,k.B.z); P[2].set(k.C.x,k.C.y,k.C.z); P[1].addVectors(P[0],P[2]).multiplyScalar(.5); P[3].subVectors(P[2],P[0]).multiplyScalar((on?.035:.055)*h/L2).add(P[2]); let mx=0, wx=0, wy=0, wz=0, ex=0, ey=0, ez=0;
     for(let j=0;j<4;j++){ const v=tcOut(P[j],SA,on?(j===3?.002:TC_AR[j]*.7)*h:TC_AR[j]*h,d); if(!(v>.003)) continue; if(v>mx) mx=v; if(j===0){ ex=d.x; ez=d.z; } else { const f=j===1?1.2:1; if(Math.abs(d.x)*f>Math.abs(wx)) wx=d.x*f; if(Math.abs(d.z)*f>Math.abs(wz)) wz=d.z*f; } }
@@ -100,8 +104,9 @@ function touchArm(A,i,cl,B,h,pos,keep,on,m,dt){   // elbow, forearm, wrist and h
     if(!(mx>.004)) break; hit=true; if(!keep){ A.W.x+=wx; A.W.y+=wy; A.W.z+=wz; }
     if(ex||ey||ez){ const E=_tcV3.copy(P[0]); E.x+=ex; E.y+=ey; E.z+=ez; if(motTrunkClear(E,pos[0],pos[3],h,.022*h)) E.z+=.055*h;   // no room between the two bodies: the elbow comes round to the front
       A.pole.copy(SA).add(A.W).multiplyScalar(-.5).add(E); if(A.pole.lengthSq()<1e-6) A.pole.set(i?-.3:.3,-.6,.4); A.pole.normalize(); if(!keep&&!(wx||wy||wz)){ A.W.x+=ex*.35; A.W.z+=ez*.35+(ez>=0?.01*h:0); } } }
+  if(hit){ const mx=keep?.60:1.05, a=Math.acos(clamp(_tcPo.dot(A.pole),-1,1)); if(a>mx) motSlerp(_tcPo,A.pole,mx/a,A.pole); }   // an elbow does not leave its natural course by more than this
   if(hit&&!keep) motTrunkClear(A.W,pos[0],pos[3],h,.020*h);
-  if(!keep){ let x=A.W.x-W0.x-C.x, y=A.W.y-W0.y-C.y, z=A.W.z-W0.z-C.z; const l=Math.hypot(x,y,z), v=dt>0?9*dt:9; if(l>v){ x*=v/l; y*=v/l; z*=v/l; } C.x+=x; C.y+=y; C.z+=z; A.W.set(W0.x+C.x,W0.y+C.y,W0.z+C.z); }   // an arm gives way fast, but it does not jump
+  if(!keep){ const N=K.n||(K.n=[{x:0,y:0,z:0},{x:0,y:0,z:0}]), c=N[i], w=hit?44:22; motFollow(c,'x',A.W.x-W0.x-_tcW1.x,w,dt); motFollow(c,'y',A.W.y-W0.y-_tcW1.y,w,dt); motFollow(c,'z',A.W.z-W0.z-_tcW1.z,w,dt); C.x=c.x; C.y=c.y; C.z=c.z; A.W.set(W0.x+c.x,W0.y+c.y,W0.z+c.z); }   // an arm gives way fast, but it does not jump
 }
 function touchLeg(L,i,H,L1,L2,h,m,dt){   // a knee goes round other knees and shins
   const K=m.tcL||(m.tcL=[{x:0,z:0},{x:0,z:0}]), C=K[i]; let x=0, z=0; if(_tcn){ const k=ik(H,L.an,L1,L2,L.pole), P=_tcP2; P[0].set(H.x*.7+k.B.x*.3,H.y*.7+k.B.y*.3,H.z*.7+k.B.z*.3); P[1].set(k.B.x,k.B.y,k.B.z); P[2].set(k.C.x,k.C.y,k.C.z);
@@ -113,7 +118,7 @@ function touchFoot(p,F){   // a foot is not put down on somebody else's: F.lx, F
 }
 const _tcD=[0,1].map(()=>({palm:{x:0,y:0,z:0},pole:{x:0,y:0,z:0},n:{x:0,y:0,z:0}})), _tcA=[0,1].map(()=>({w:0,x:0,y:0,z:0,ex:0,ey:0,ez:0,nx:0,ny:0,nz:0,up:14})); _tcD.w=[0,0]; _tcD.on=[false,false];
 function touchHands(p,m,h,pos,Q,dt,has){   // a forearm on the man he leans on, elbows out when he keeps somebody behind him, hands ready under a rebound
-  const M=m.th||(m.th=[0,1].map(()=>({w:0,x:0,y:0,z:0,ex:0,ey:0,ez:0,nx:0,ny:0,nz:0}))), R=p.tk, W=_tcA, b=game.ball, C=pos[3]; W[0].w=W[1].w=0; W[0].on=W[1].on=false; const put=(i,w,x,y,z,ex,ey,ez,nx,ny,nz,up,lay)=>{ const q=W[i]; q.w=w; q.on=!!lay; q.x=x; q.y=y; q.z=z; q.ex=ex; q.ey=ey; q.ez=ez; q.nx=nx; q.ny=ny; q.nz=nz; q.up=up||14; };
+  const M=m.th||(m.th=[0,1].map(()=>({w:0,x:0,y:0,z:0,ex:0,ey:0,ez:0,nx:0,ny:0,nz:0}))), R=p.tk, W=_tcA, b=game.ball, C=pos[3]; W[0].w=W[1].w=0; W[0].on=W[1].on=false; const put=(i,w,x,y,z,ex,ey,ez,nx,ny,nz,up,lay)=>{ const q=W[i]; q.w=w; q.on=!!lay; q.key=(R&&R.w>.02?R.k:'r')+(lay?1:0); q.x=x; q.y=y; q.z=z; q.ex=ex; q.ey=ey; q.ez=ez; q.nx=nx; q.ny=ny; q.nz=nz; q.up=up||14; };
   const free=p.state==='idle'&&!(p.fall>0)&&!p.passW&&!(p.catchT>0)&&!(p.passAnim>0&&!has)&&!(p.handUpT>0)&&!(m.sn<9)&&!(b.state==='pass'&&b.passTo===p)&&!(m.ct&&m.ct.s), air=(p.y||0)>.02; let N=null; if(R&&R.w>.02) for(let n=0;n<_tcn;n++) if(_tcN[n].o===R.o) N=_tcN[n];
   if(N&&(free||has&&p.state==='idle')&&!air){ const A=N.s, ho=N.h, w=R.w, k=R.k, x2=A[10], z2=A[12], l2=Math.hypot(x2,z2)||1, ux=-x2/l2, uz=-z2/l2, front=ux*A[13]+uz*A[14], on=(s,ax,az,o)=>{ const l=Math.hypot(ax,az)||1; ax/=l; az/=l; const e=s*5, r=tcRad(s,ho,A[e+3],A[e+4],ax,az)+.016*h; o.x=A[e]+ax*r; o.y=A[e+1]; o.z=A[e+2]+az*r; o.nx=-ax; o.nz=-az; return o; }, q=_tcV;
     if(k==='guard'){ if(front>.62){ for(let i=0;i<2;i++){ const sd=i?-1:1; put(i,w*.8,C.x+sd*.215*h,C.y+.075*h,C.z+.155*h,sd*.9,-.5,-.15,-sd*.25,.2,.95); } }   // chest to chest: hands out where the referee sees them
@@ -126,7 +131,7 @@ function touchHands(p,m,h,pos,Q,dt,has){   // a forearm on the man he leans on, 
     else if(k==='off'&&front<.75){ const i=M.near=Math.abs(x2)<.10&&M.near!==undefined?M.near:x2>=0?0:1, sd=i?-1:1; on(1,ux*.9-A[13]*.25,uz*.9-A[14]*.25,q); put(i,w*.85,q.x,q.y,q.z,sd*.55,-.6,-.45,q.nx,.05,q.nz,13,1); } }
   else if(free&&!air&&!has&&!p.ref){ const w=tcReady(p); if(w>.02) for(let i=0;i<2;i++){ const sd=i?-1:1; put(i,w*.85,C.x+sd*.135*h,C.y+.055*h,C.z+.175*h,sd*.75,-.7,-.12,-sd*.4,.35,.85,9); } }
   let any=false; for(let i=0;i<2;i++){ const q=W[i], K=M[i], D=_tcD[i]; motFollow(K,'w',q.w,q.w>K.w?q.up:9,dt); if(K.w<.004){ K.w=Math.max(0,K.w); _tcD.w[i]=0; if(!(q.w>0)) { K.on=false; continue; } }
-    if(q.w>0){ for(const [k,v] of [['x',q.x],['y',q.y],['z',q.z],['ex',q.ex],['ey',q.ey],['ez',q.ez],['nx',q.nx],['ny',q.ny],['nz',q.nz]]) if(K.on) motFollow(K,k,v,k.length<2?26:16,dt); else { K[k]=v; if(K.fv) K.fv[k]=0; } K.on=true; }
+    if(q.w>0){ { const key=q.key; if(K.key!==key){ K.key=key; K.tm=0; } K.tm=(K.tm||0)+dt; } const ww=lerp(9,24,smooth(K.tm/.4)); for(const [k,v] of [['x',q.x],['y',q.y],['z',q.z],['ex',q.ex],['ey',q.ey],['ez',q.ez],['nx',q.nx],['ny',q.ny],['nz',q.nz]]) if(K.on) motFollow(K,k,v,k.length<2?ww:ww*.65,dt); else { K[k]=v; if(K.fv) K.fv[k]=0; } K.on=true; }
     D.palm.x=K.x; D.palm.y=K.y; D.palm.z=K.z; D.pole.x=K.ex; D.pole.y=K.ey; D.pole.z=K.ez; D.n.x=K.nx; D.n.y=K.ny; D.n.z=K.nz; _tcD.w[i]=clamp(K.w,0,1); _tcD.on[i]=q.on; any=any||K.w>.004; }
   return any?_tcD:null;
 }
