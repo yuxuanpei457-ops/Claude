@@ -5,7 +5,7 @@
 
 // ---------- the dribble ----------
 // The captured men now and then keep the ball on the hand for half a second, which in a game looks as if it floated along with him. It stays there this long at most.
-const HD_DR={stand:.23,walk:.20,run:.165,lo:.27,hi:.40};   // lo, hi: how long it is away from the hand
+const HD_DR={stand:.105,walk:.10,run:.09,lo:.30,hi:.42};   // lo, hi: how long it is away from the hand
 function hdHold(p,sp){ const k=1+.10*Math.sin((p.num||0)*2.3); return k*(sp<1.6?lerp(HD_DR.stand,HD_DR.walk,sp/1.6):lerp(HD_DR.walk,HD_DR.run,clamp((sp-1.6)/2.6,0,1))); }
 
 // ---------- everybody's own jump shot ----------
@@ -36,7 +36,7 @@ function hdStyle(p,ss){ hdCome(p); const S=hdSig(p), o=p.hdS||(p.hdS={}); return
 function hdCome(p){ p.hdV=null; p.hdC=p.sbWindow>0?'back':p.catchT>0||p.grab&&game.time-p.grab.t<.6&&game.time>=p.grab.t&&!(p.mo&&p.mo.ball.ph)?'catch':Math.hypot(p.vx,p.vz)>1.7?'pull':'set'; p.hdL=p.vx*Math.cos(p.yaw)-p.vz*Math.sin(p.yaw); }   // how he came to this shot
 function hdVar(p){   // how this one shot looks
   if(p.hdV) return p.hdV; const S=hdSig(p), c=p.ftShot?'ft':p.hdC||'set', rn=k=>{ const x=Math.sin((p.shotX||0)*31.7+(p.shotZ||0)*17.3+(p.num||0)*7.1+(game.score[0]+game.score[1])*3.3+k*12.9)*43758.5; return (x-Math.floor(x))*2-1; }, n=c==='ft'?null:nearestOpp(p), hot=n&&n.p&&n.d<1.35, V={c,pk:S.pk.slice(),st:S.st.slice(),en:[.070,.352,.215],ts:S.ts,te:S.te,fol:S.fol*(1+.18*rn(1)),gh:S.gh,ln:S.ln,tw:S.tw};
-  if(c==='catch'){ V.pk[1]=Math.max(-.115,V.pk[1]+.14); V.pk[2]+=.025; V.ln-=.03; V.tw*=.3; } else if(c==='pull'){ V.pk[0]+=.070; V.pk[1]-=.060; V.pk[2]-=.015; V.ln+=.05; V.tw+=.14; } else if(c==='back'){ V.pk[0]+=.045; V.pk[1]-=.03; V.st[1]+=.020; V.st[2]-=.030; V.en[2]-=.040; V.ln+=.17; V.tw+=.08; V.fol*=1.25; }
+  if(c==='catch'){ V.pk[1]=Math.max(-.115,V.pk[1]+.14); V.pk[2]+=.025; V.ln-=.03; V.tw*=.3; } else if(c==='pull'){ V.pk[0]+=.070; V.pk[1]-=.060; V.pk[2]-=.015; V.ln+=.05; V.tw+=.14; } else if(c==='set') V.pk[1]=Math.max(V.pk[1],Math.min(-.17,V.pk[1]+.07)); else if(c==='back'){ V.pk[0]+=.045; V.pk[1]-=.03; V.st[1]+=.020; V.st[2]-=.030; V.en[2]-=.040; V.ln+=.17; V.tw+=.08; V.fol*=1.25; }
   if(p.fade){ V.st[0]+=.015; V.st[1]+=.030; V.st[2]-=.040; V.en[1]+=.004; V.en[2]-=.070; V.ln+=c==='back'?.10:.26; V.fol*=1.2; V.gh='off'; } if(hot&&c!=='ft'){ V.st[1]+=.035; V.st[2]-=.010; }
   { const x=p.hdL||0; V.r=c==='ft'||Math.abs(x)<.7?0:clamp(x*.035,-.10,.10); }   // drifting to one side: the shoulders go with it
   const j=c==='ft'?.3:1; V.pk[0]+=.016*rn(2)*j; V.pk[1]+=.026*rn(3)*j; V.st[0]+=.010*rn(4)*j; V.st[1]+=.012*rn(5)*j; V.st[2]+=.008*rn(6)*j; V.en[0]+=.022*rn(7)*j; V.en[2]+=.012*rn(8)*j; V.tw+=.05*rn(9)*j; V.st[1]=Math.min(V.st[1],.262); V.st[2]=Math.max(V.st[2],.075); if(rn(10)>.62&&!p.fade) V.gh=S.gh==='off'?'up':'off'; return p.hdV=V;
@@ -64,7 +64,7 @@ function hdShot(p,m,h,B,Q,pos,has,dt){
   if(sh&&!p.released&&!hdVar(p)) return null; const S=p.hdV||hdSig(p), ef=hdSig(p).ef; if(up){
     if(!H.on||p.t<H.t){ const o=m.ball; H.on=true; H.b0[0]=clamp((o.x-C.x)*s/h,-.2,.24); H.b0[1]=clamp((o.y-C.y)/h,-.45,.1); H.b0[2]=clamp((o.z-C.z)/h,.10,.32); H.nb=true; H.t0=Math.min(p.t,ts0); } H.t=p.t; const t0=H.t0; H.tr=0; H.fol=S.fol; H.s=si; H.gh=S.gh;
     const T=Math.max(.12,(p.pump?HD_FAKE.up:p.idealT-t0)), ga=clamp(((p.gather||.3)-t0)/T,.2,.9), q=S.pk, e=S.st, ex=.20+.30*ef;
-    const kp=p.pump?.001:Math.min(.40,ga*.62), ts=Math.max(kp+.14,S.ts), te=Math.max(ts+.04,S.te);
+    const kp=p.pump?.001:Math.min(.28,ga*.40), ts=Math.max(kp+.40,S.ts+.08), te=Math.max(ts+.05,S.te);   // down early, then one long even way up
     if(p.pump){ const u=hdFakeUp(p.pump.t), r=smooth(p.pump.t/.09); H.pfu=u; const o=_hsP; for(let i=0;i<3;i++){ const a=lerp(H.b0[i],q[i],r); o[i]=lerp(a,[e[0]*.8,.06,.20][i],u); }
       const v=[-.45,.45,.60], w=[-.12,.72,.62], a=[.55,-.45,-.45], b=[ex,-.75,.30]; for(let i=0;i<3;i++){ o[3+i]=lerp(v[i],w[i],u); o[6+i]=lerp(a[i],b[i],u); } }
     else { const K=[hdKey(0,0,H.b0,-.55,.30,.45,.60,-.40,-.50),hdKey(1,kp,q,-.45,.45,.60,.55,-.45,-.45),hdKey(2,ts,e,-.12,.80,.52,ex,-.70,.45),hdKey(3,te,[e[0],e[1]+.012,e[2]-.004],-.10,.84,.46,ex,-.62,.55),hdKey(4,1,S.en||[.070,.352,.215],-.03,.62,.76,ex*.8,-.40,.60)]; motPath(K,null,Math.max(0,(p.t-t0)/T),_hsP); }
