@@ -30,6 +30,13 @@ def suit(root, dst):
     ao = np.asarray(Image.open(d+'_ao.png').convert('L').resize((n, n), Image.LANCZOS)).astype(np.float32)/255; shirt = yy < .432; trou = np.clip(l*.10+.028, 0, 1); shc = np.clip(l*.62, 0, 1)*(.35+.65*ao); rgb = np.where(shirt[..., None], shc[..., None]*np.array([.98, 1, 1.04]), (trou*(.4+.6*ao))[..., None]*np.array([.98, 1, 1.08]))
     for i, num in enumerate(('27', '14')): Image.fromarray(u8(referee(rgb, num))).resize((1024, 1024), Image.LANCZOS).save(f'{dst}/ref_suit{i or ""}.jpg', quality=90)
     Image.open(d+'_normal.png').convert('RGB').resize((1024, 1024), Image.LANCZOS).save(dst+'/ref_suit_n.jpg', quality=90)
+def coaches(root, dst):
+    # head coaches: the grey wool of the suit in two colours, white shirt, a tie in the colour of the team
+    im = np.asarray(Image.open(f'{root}/clothes/male_elegantsuit01/male_elegantsuit01_diffuse.png').convert('RGB').resize((1024, 1024), Image.LANCZOS)).astype(np.float32)/255; l = (im*[.3, .59, .11]).sum(2); yy, xx = np.mgrid[0:1024, 0:1024]/1024
+    box = (xx > .345) & (xx < .49) & (yy < .19); cuff = (l > .30) & ~box; tie = box & (im[..., 2] > im[..., 0]*1.12) & (l > .10); stripe = np.clip((l-.35)/.35, 0, 1)[..., None]; tie = gaussian_filter(binary_dilation(tie, iterations=2).astype(np.float32), .6)[..., None]
+    wool = np.clip(1+(l/.165-1)*1.5, .25, 1.5)[..., None]; bright = np.clip(gaussian_filter((l > .30).astype(np.float32), .7), 0, 1)[..., None]
+    for i, (cloth, silk) in enumerate((((.150, .152, .165), (.52, .035, .06)), ((.085, .110, .190), (.06, .16, .46)))):
+        rgb = wool*np.array(cloth); rgb = rgb*(1-bright)+im*np.array([.93, .94, .96])*bright; zone = tie*(box[..., None]); rgb = rgb*(1-zone)+(np.array(silk)*(.55+1.1*l[..., None])*(1-stripe)+.80*stripe)*zone; Image.fromarray(u8(rgb)).save(f'{dst}/coach_suit{i}.jpg', quality=86)
 def atlas(root):
     """brows and lashes, 4 x 2 cells: brightness of the hair and alpha, coloured in the game. Cells 0..5 are the brows in the order of brows.NAMES, 6 the lashes"""
     A = np.zeros((CELL*2, CELL*4, 4), np.uint8)
