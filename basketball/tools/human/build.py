@@ -2,13 +2,13 @@
 
     python build.py <makehuman data folder> <output folder> [key,key,...]      (with keys: only these, on top of the last full build)
 Needs numpy, scipy, numba, pillow, scikit-image, pymeshlab, trimesh and embreex."""
-import sys, os, json, time, pickle
+import sys, os, json, time, pickle, hashlib
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from people import *
 from scipy.spatial import cKDTree
-import roster, skin, hair, stars, starface, gear, shoe, kit, cloth, settle, face
+import roster, skin, hair, stars, headfill, starface, gear, shoe, kit, cloth, settle, face
 from garments import *
 from pack import Pack, weights8
 import brows
@@ -29,7 +29,7 @@ def occlusion(pts, nrm, meshes, rays=64, far=.32, lift=.0016, seed=1):
     return 1-acc/rays
 
 def drape(key, P, L):
-    f = f'{CACHE}/{key}_kit.npz'; sig = json.dumps([roster.P[key]['m'], roster.P[key]['body'], roster.strong(key), roster.relief(key), P.H, round(float(P.s), 6), open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'garments.py')).read()], default=str)
+    f = f'{CACHE}/{key}_kit.npz'; sig = json.dumps([roster.P[key]['m'], roster.P[key]['body'], roster.strong(key), roster.relief(key), roster.skull(key), roster.P[key]['face'], P.H, round(float(P.s), 6), hashlib.sha1(P.bv.round(4).tobytes()).hexdigest(), open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'garments.py')).read()], default=str)
     if os.path.exists(f):
         z = np.load(f, allow_pickle=True)
         if str(z['sig']) == sig: return z['jx'], z['jt'], z['sx'], z['st']
@@ -49,7 +49,9 @@ def locks(P, p, masks, band=None):
     return a
 
 def character(root, key):
-    p = roster.P[key]; ref = key.startswith('ref'); T = roster.targets(load(root), key); P = Person(root, T, p['h'], 'clothes/shoes01' if ref else roster.SHOES, roster.relief(key)); k = P.H/1.98; out = dict(key=key, P=P); L = kit_levels(P.J, P.H); solid = []
+    p = roster.P[key]; ref = key.startswith('ref'); T = roster.targets(load(root), key); P = Person(root, T, p['h'], 'clothes/shoes01' if ref else roster.SHOES, roster.relief(key), roster.skull(key))
+    if 'head' in p: stars.meet(P, p['head'], HEADS)
+    k = P.H/1.98; out = dict(key=key, P=P); L = kit_levels(P.J, P.H); solid = []
     hid = np.zeros(len(P.bv), bool); team = roster.TEAM.get(key); C = roster.KIT[team] if team is not None else None
     if ref:
         c = P.wear('clothes/male_casualsuit06', .001); d = np.zeros(len(P.v), bool); d[c.tag['delete']] = True; hid |= d[P.m.bodyv]; sh = P.wear(P.shoes); d = np.zeros(len(P.v), bool); d[sh.tag['delete']] = True; hid |= d[P.m.bodyv]; hid |= P.bv[:, 1] < .05
@@ -145,7 +147,7 @@ def export(root, dst, chars, numbers=None):
         if 'star' in c: c = dict(c); c['star'], a, c['mouth'], D, X = starface.rig(P, c['star'], c['ao']['star'], p['head'], HEADS); c['ao'] = dict(c['ao'], star=a); names = starface.NAMES
         else: names = list(face.SHAPES); D, X = face.table(P, c, used, [('eyebrows/'+brows.CARD, split_of(root, 'eyebrows/'+brows.CARD)), ('eyelashes/eyelashes01', split_of(root, 'eyelashes/eyelashes01'))])
         if len(D):          # what the face can do
-            D[:, :, :3] /= H; far = np.abs(D[:, :, :3]).max((0, 2)); K.h['meta']['fx'] = dict(n=len(D), names=names, far=far.round(6).tolist(), eye=(P.N(P.m.joints(P.hv)['eye.L____head'])/H).round(6).tolist())
+            D[:, :, :3] /= H; far = np.abs(D[:, :, :3]).max((0, 2)); K.h['meta']['fx'] = dict(n=len(D), names=names, far=far.round(6).tolist(), eye=((P.seat[2]['eye'] if P.seat else P.N(P.m.joints(P.hv)['eye.L____head']))/H).round(6).tolist())
             q8 = np.round(np.concatenate([D[:, :, :3]/far[None, :, None]*127, np.round(D[:, :, 3:]/1.6*127/4)*4], 2)).clip(-127, 127).astype(np.int8).transpose(1, 2, 0); K.add('fx', np.diff(q8, axis=2, prepend=np.int8(0)), 'i1'); [K.add(n+'_x', x, 'u2', 1) for n, x in X.items()]          # each number as the step from the one before: neighbours move alike
         for n in ('kit', 'gear', 'suit', 'hair', 'crown', 'star', 'eyes', 'face', 'mouth'):
             if n not in c: continue
@@ -158,6 +160,7 @@ def export(root, dst, chars, numbers=None):
             if n == 'star': K.add(n+'_f', np.clip(np.concatenate([q.tag['own']/2, q.tag['fade'][:, None]], 1), 0, 1), 'u1', 4, 1.0)
         if 'strips' in c: g = c['strips']; col = lambda q, x: np.concatenate([q/H, x[:, None]*1.1], 1); K.add('strips_a', col(g['p'][:, :3], g['w']/.005), 'i2', 4, 1.1); K.add('strips_b', col(g['p'][:, 3:6], g['seed']), 'i2', 4, 1.1); K.add('strips_c', col(g['p'][:, 6:], g['occ']), 'i2', 4, 1.1); K.add('strips_n', np.concatenate([g['n'], g['edge'][:, None]], 1), 'i1', 4, 1.0)
         tot.append((key, *K.save(f'{dst}/{key}.json')))
+        if 'head' in p: headfill.write(os.path.join(HEADS, p['head']+'_head.jpg'), f'{dst}/head_{p["head"]}.jpg')
         if 'mask' in c: h, w = c['mask'].shape[:2]; Image.fromarray(c['mask']).resize((w//2, h//2), Image.BOX).save(f'{dst}/mask_{key}.jpg', quality=90, subsampling=0)          # where his hair and his beard grow
     print('files', [(n, a//1024, b//1024) for n, a, b in tot], 'total KB', sum(b for _, _, b in tot)//1024); return tot
 

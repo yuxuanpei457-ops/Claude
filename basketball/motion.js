@@ -16,9 +16,11 @@ function motInit(F){   // F: the unpacked motion.json; the characters must be he
 // The captured shooters put the ball up about 35 degrees to the left of where they faced when they began, and go on turning in the air until they stand sideways.
 // Here the ring is straight ahead: the whole body is turned back, by so many degrees at such a frame, until the shooting arm goes to the ring and the chest is only a little open to the side.
 const MOT_SQ={shot:[[20,0],[27,-8],[39,-33],[45,-38],[56,-47]],pull:[[14,-13],[34,-23],[41,-27],[48,-37]],set:[[14,-10],[27,-27],[40,-37],[62,-46]],free:[[0,-26],[51,-28],[60,-31]],power:[[18,0],[30,-3],[42,-34],[51,-58],[57,-64],[63,-84],[69,-94]]};
+const _shd0=new THREE.Vector3();
 function motSquare(){
   const q=new THREE.Quaternion(), r=new THREE.Quaternion();
   for(const k in MOT_SQ) for(const T of MOT.byTag[k]||[]){ const K=MOT_SQ[k]; let A=Array.from({length:T.n},(_,i)=>{ let j=0; while(j<K.length-2&&i>K[j+1][0]) j++; const a=K[j], b=K[j+1]; return a[1]+(b[1]-a[1])*clamp((i-a[0])/(b[0]-a[0]),0,1); });
+    if(k==='shot'||k==='pull'||k==='set'){ const o=T.o, rl=o.rel, yw=i=>{ const j=(T.at+i)*88; q.set(MOT.q[j],MOT.q[j+1],MOT.q[j+2],MOT.q[j+3]); _shd0.set(0,0,1).applyQuaternion(q); return Math.atan2(_shd0.x,_shd0.z)+A[i]*Math.PI/180; }, y0=yw(rl), D=A.map((_,i)=>-angDiff(y0,yw(i))*180/Math.PI*.88*smooth((i-rl+11)/8)); A=A.map((a,i)=>a+D[i]); }   // he goes up and comes down facing the same way
     for(let n=0;n<3;n++) A=A.map((_,i)=>{ let s=0; for(let d=-2;d<=2;d++) s+=A[clamp(i+d,0,T.n-1)]; return s/5; });
     for(let i=0;i<T.n;i++){ const w=A[i]*Math.PI/180, c=Math.cos(w), sn=Math.sin(w); r.setFromAxisAngle(_up,w); for(let b=0,o=(T.at+i)*88;b<22;b++,o+=4){ q.set(MOT.q[o],MOT.q[o+1],MOT.q[o+2],MOT.q[o+3]).premultiply(r); MOT.q[o]=q.x; MOT.q[o+1]=q.y; MOT.q[o+2]=q.z; MOT.q[o+3]=q.w; }
       for(const [D,o,z] of [[MOT.hip,(T.at+i)*3,2],[MOT.rv,(T.at+i)*3,1]]){ const x=D[o], y=D[o+z]; D[o]=x*c+y*sn; D[o+z]=y*c-x*sn; } } }
@@ -308,6 +310,20 @@ function motHigh(p){   // how high he is drawn: he leaves the floor when the leg
 function motFollow(o,k,to,w,dt){   // a value goes after its target without ever changing speed at once (critically damped, w: how eagerly)
   const V=o.fv||(o.fv={}), v=V[k]||0, q=o[k]-to, j=v+q*w, e=Math.exp(-w*dt); V[k]=e*(v-j*w*dt); return o[k]=to+e*(q+j*dt);
 }
+// ---------- balance ----------
+// A shooter stays over his feet. The captured ones bend back like a bow, with the hips in front and the feet behind them and out to the side; here the trunk comes up until it is as
+// upright as with a man who lands where he took off, and the legs hang below it. Falling back on purpose he leans, but no further than he can hold; on the run a little is natural.
+// least and most (radians): the trunk forward, to his left; the legs forward, to his left
+const UPR={shoot:[-.055,.10,-.035,.035,-.10,.07,-.045,.045],fade:[-.25,-.16,-.04,.04,-.02,.20,-.05,.05],layup:[-.05,.30,-.10,.10,-1,1,-.16,.16]};
+const uprSoft=(x,a,b,s=.03)=>x<a?a-s*(1-Math.exp(-(a-x)/s)):x>b?b+s*(1-Math.exp(-(x-b)/s)):x, _ur1=new THREE.Vector3(), _ur2=new THREE.Vector3(), _ur3=new THREE.Vector3();
+function motUpright(p,m,B,h,Q,dt){
+  const st=p.state, k=st==='shoot'||m.act==='shoot'?(p.ftShot||m.ft?null:p.fade&&st==='shoot'||m.ur&&m.ur.k==='fade'&&st!=='shoot'?'fade':'shoot'):st==='layup'||m.act==='layup'?'layup':null, o=m.ur||(m.ur={w:0,a:0,b:0,c:0,d:0,k:null}), off=B.off; if(k) o.k=k;
+  motFollow(o,'w',k?1:0,k?16:9,dt); if(o.w<.004||!o.k){ o.w=Math.max(0,o.w); o.a=o.b=o.c=o.d=0; if(o.fv) o.fv={w:o.fv.w}; return; }
+  const add=(v,i,q)=>v.add(_ur3.copy(off[i]).applyQuaternion(Q[q])), T=_ur1.set(0,0,0); add(T,1,0); add(T,2,1); add(T,3,2); add(T,4,3); const U=UPR[o.k], turn=(a,b,A,l)=>{ if(Math.abs(o[a])+Math.abs(o[b])<.001) return; _qa1.setFromAxisAngle(_ur3.set(o[a]*A,0,-o[b]*A).normalize(),Math.hypot(o[a],o[b])); for(let i=l;i<(l?22:14);i++) Q[i].premultiply(_qa1); };
+  let x=0, y=0, z=0; { let w=0; const L=[0,1].map(i=>{ const a=i?18:14, v=_ur2.set(0,0,0); add(v,a+1,a); add(v,a+2,a+1); return [v.x,v.y,v.z]; }); for(let i=0;i<2;i++){ const u=.02+smooth(.5+(L[1-i][1]-L[i][1])/.16); x+=L[i][0]*u; y+=L[i][1]*u; z+=L[i][2]*u; w+=u; } x/=w; y/=w; z/=w; }   // the leg that hangs lower counts more
+  const f=Math.atan2(T.z,Math.max(.1,T.y)), s=Math.atan2(T.x,Math.max(.1,T.y)), F=Math.atan2(z,Math.max(.2,-y)), S=Math.atan2(x,Math.max(.2,-y));
+  motFollow(o,'a',(uprSoft(f,U[0],U[1])-f)*o.w,24,dt); motFollow(o,'b',(uprSoft(s,U[2],U[3])-s)*o.w,24,dt); motFollow(o,'c',(uprSoft(F,U[4],U[5])-F)*o.w,20,dt); motFollow(o,'d',(uprSoft(S,U[6],U[7])-S)*o.w,20,dt); turn('a','b',1,0); turn('c','d',-1,14);
+}
 function poseHuman(p,dt,tp,P){
   const R=p.rig, h=p.h, B=_B=R.B, S=SK, pos=S.pos, Q=S.q, par=B.par, off=B.off, rest=B.rest, HL=rest[14].y*h, kd=clamp(dt,0,.05), m=p.mo||(p.mo=motState()), ex=k=>1-Math.exp(-kd*k);
   motUpdate(p,m,kd); if(p.state==='jump') R.g.position.y=motHigh(p);
@@ -319,6 +335,7 @@ function poseHuman(p,dt,tp,P){
   { let d=0, sc=1; if(mm){ const j=(m.T.at+Math.min(m.T.n-1,Math.round(m.f)))*3, cx=MOT.rv[j]*(m.mir?-1:1)*HL, cz=MOT.rv[j+1]*HL, a=Math.hypot(cx,cz); if(a>.45&&v>.45){ d=angDiff(Math.atan2(cx,cz),Math.atan2(lvx,lvz)); if(Math.abs(d)>2) d=0; d=clamp(d,-.8,.8)*smooth((v-.45)/.8); sc=clamp(v/(a*m.rate),.7,1.35); } }
     m.sc=m.sc||1; motFollow(m,'warp',d,12,kd); motFollow(m,'sc',sc,12,kd); }
   if(Math.abs(m.warp)>.002){ const w=m.warp, t=(f,l)=>{ _qa1.setFromAxisAngle(_up,w*f); for(const i of l) Q[i].premultiply(_qa1); }; t(1,[0,14,15,16,17,18,19,20,21]); t(.65,[1]); t(.45,[2]); t(.3,[3,6,7,8,9,10,11,12,13]); t(.12,[4]); const x=hip.x, z=hip.z; hip.x=x*Math.cos(w)+z*Math.sin(w); hip.z=-x*Math.sin(w)+z*Math.cos(w); }
+  motUpright(p,m,B,h,Q,kd);
   // ---- standing around in a live game he is ready to go: knees bent, feet apart, chest over the toes (the lower, the more he has to do with the ball)
   { const G=STANCE[p.ref||!motLive()?'I':p.box?'B':p.screenSet?'S':m.g==='G'?'G':m.g==='D'?'D':'N'], on=mm&&!air&&st==='idle'&&!(p.fall>0); motFollow(m,'st',on?1-smooth((v-.5)/1.9):0,on?8:13,kd); for(const k of ['y','a','w']) motFollow(m.sG,k,G[k],7,kd); const w=m.st, G2=m.sG;
     if(w>.004){ const u=_c1.set(0,1,0).applyQuaternion(Q[3]), a=clamp(G2.a-Math.atan2(u.z,u.y),0,G2.a)*w, y=Math.min(0,G2.y*HL-hip.y)*w; hip.y+=y; hip.z+=y*.42; if(a>.002) for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(S.X,a*f)); } else m.st=Math.max(0,w); }
