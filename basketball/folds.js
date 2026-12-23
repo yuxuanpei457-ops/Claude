@@ -66,7 +66,7 @@ function foldInit(rn){
   const q=new THREE.BufferGeometry(); q.setAttribute('position',g.attributes.position); q.setIndex(g.index); FOLD.geo=g; FOLD.s0=one(mix_,g); FOLD.s1=one(look,q); FOLD.r=[rt(true),rt(true)]; FOLD.r1=rt(false); FOLD.uo=mix_.uniforms.tOld; FOLD.ul=look.uniforms.t; FOLD.i=0; FOLD.slot=Array(C*R).fill(null); FOLD.cam=new THREE.Camera(); FOLD.U.tFd.value=FOLD.r1.texture;
 }
 function foldRender(rn){   // once per picture, before anybody is drawn
-  if(!FOLD.ready||!FOLD.on||GFX.tier>3){ FOLD.U.uFdOn.value=0; return; }   // the two lightest pictures do without
+  if(!FOLD.ready||!FOLD.on||!GFX.T.folds){ FOLD.U.uFdOn.value=0; return; }   // the two lightest pictures do without
   if(!FOLD.geo) foldInit(rn); const a=FOLD.a, C=FOLD.COLS, S=FOLD.slot; let n=0; for(let i=0;i<S.length;i++) if(S[i]&&!S[i].g.parent) S[i]=null;
   for(const R of SOFT.rigs){ const K=R.meshes&&R.meshes.kit; if(!K||!R.g.visible||!R.g.parent) continue; let s=S.indexOf(R), t=R.foldT||0; R.foldT=0; if(s<0){ s=S.indexOf(null); if(s<0) continue; S[s]=R; t=9; K.material.userData.tile.set((s%C)/C,((s/C)|0)/FOLD.ROWS,1/C,1/FOLD.ROWS); }
     const q=R.q66, f=R.fold||(R.fold=new Float32Array(45)), e=1-Math.exp(-t/.02), o=n++*44; foldRel(q[0],q[5],f,0,e); foldRel(q[5],q[13],f,9,e); foldRel(q[5],q[35],f,18,e); foldRel(q[0],q[55],f,27,e); foldRel(q[0],q[61],f,36,e);
