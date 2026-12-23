@@ -32,14 +32,16 @@ function tcRole(p){   // what he does with the man next to him: p.tk {k what, o 
   if(live&&!(p.fall>0)&&!(p.hang>0)){ const has=b.holder===p, near=(q,r)=>{ const g=tcGap(p,q); return 1-smooth((g-.08)/r); }; let best=null, bg=9; for(const q of p.tl) if(q.team<2&&q.team!==p.team&&!(q.fall>0)){ const g=tcGap(p,q); if(g<bg){ bg=g; best=q; } }
     const shot=b.state==='shot'||b.state==='loose'&&b.fromShot;
     if(p.box&&p.tl.includes(p.box)){ k='box'; o=p.box; w=near(o,.35); }
+    else if(p.screenSet){ k='screen'; o=best; w=1; }
+    else if(tcCalls(p)){ k='call'; o=best; w=1; }
     else if(shot&&(o=p.tl.find(q=>q.box===p))){ k='boxed'; w=near(o,.35); }
     else if(best&&has&&(p.state==='idle'||p.state==='move')){ k='drive'; o=best; w=near(o,.30); }
-    if(has&&best&&p.state==='idle'&&bg<.45&&!p.passW&&!(p.catchT>0)){ const x=((best.rx??best.x)-(p.rx??p.x))*Math.cos(p.yaw)-((best.rz??best.z)-(p.rz??p.z))*Math.sin(p.yaw), sd=p.ballSide>0?1:-1; if(x*sd>.16){ if(!(p.sideAt>now0-1.1&&p.sideAt<=now0)){ if(p.sideW===undefined||!(now0-p.sideW<.5&&now0>=p.sideW)) p.sideW=now0; if(now0-p.sideW>.14){ p.ballSide=p.ballSideCur=-sd; p.sideAt=now0; p.sideW=undefined; } } } else p.sideW=undefined; }   // he keeps his body between the man and the ball: the ball goes to the other hand
     else if(best&&best===b.holder&&(p.state==='idle'||p.state==='steal')){ k='guard'; o=best; w=near(o,.26); }
-    else if(p.screenSet&&best){ k='screen'; o=best; w=near(o,.25); }
     else if(best&&best.screenSet&&p.state==='idle'){ k='hit'; o=best; w=near(o,.28); }
     else if(best&&p.state==='idle'&&!shot&&Math.hypot(best.vx-p.vx,best.vz-p.vz)<2.6){ k=p.team===game.off?'held':'off'; o=best; w=near(o,.20); }
-    else if(best){ k=''; o=best; } }
+    else o=best;
+    if(has&&best&&p.state==='idle'&&bg<.45&&!p.passW&&!(p.catchT>0)){ const x=((best.rx??best.x)-(p.rx??p.x))*Math.cos(p.yaw)-((best.rz??best.z)-(p.rz??p.z))*Math.sin(p.yaw), sd=p.ballSide>0?1:-1; if(x*sd>.16){ if(!(p.sideAt>now0-1.1&&p.sideAt<=now0)){ if(p.sideW===undefined||!(now0-p.sideW<.5&&now0>=p.sideW)) p.sideW=now0; if(now0-p.sideW>.14){ p.ballSide=p.ballSideCur=-sd; p.sideAt=now0; p.sideW=undefined; } } } else p.sideW=undefined; }   // he keeps his body between the man and the ball: the ball goes to the other hand
+  }
   if(!k||!(w>.01)){ R.k=''; R.w=0; if(o) R.o=o; return; } if(R.k!==k||R.o!==o) R.t0=game.time; R.k=k; R.o=o; R.w=w;
 }
 
@@ -68,7 +70,7 @@ function touchTrunk(p,m,Q,hip,B,h,dt){   // bends the trunk (and shifts the hips
   const K=m.tc||(m.tc={px:0,pz:0,ex:0,ez:0,nx:0,nz:0,jx:0,jz:0,jw:0,vx:0,vz:0,vw:0,fx:0,fz:0,fw:0,R:[0,1,2,3].map(()=>({x:0,z:0,X:0,Z:0}))}), off=B.off, S=_tcS, on=_tcn&&!(p.fall>0)&&!(p.hang>0), R=p.tk; for(const q of S) q.x=q.z=0;
   if(on){ const O=tcOwn(Q,hip,off,h,m.drop);
     for(let n=0;n<_tcn;n++){ const N=_tcN[n]; tcOver(O,h,N,TC.see); const f=tcShare(p,N.o); for(let l=0;l<4;l++) if(_tcB[l].v>0){ const v=Math.min(.24,_tcB[l].v)*f; S[l].x+=_tcB[l].x*v; S[l].z+=_tcB[l].z*v; }
-      if(R&&R.w>.02&&R.o===N.o&&R.k!=='screen'&&R.k!=='held'){ const want=R.k==='box'?0:1, q=_tcB[want], gap=-Math.max(q.v,_tcB[2].v); if(gap>0&&gap<.5&&q.v>-8){ const v=Math.min(R.k==='box'?.07:.06,gap*.55)*R.w; S[want].x-=q.x*v; S[want].z-=q.z*v; if(want){ S[0].x-=q.x*v*.5; S[0].z-=q.z*v*.5; } } } } }   // the one he has to do with: he closes the last gap himself
+      if(R&&R.w>.02&&R.o===N.o&&R.k!=='screen'&&R.k!=='call'&&R.k!=='held'){ const want=R.k==='box'?0:1, q=_tcB[want], gap=-Math.max(q.v,_tcB[2].v); if(gap>0&&gap<.5&&q.v>-8){ const v=Math.min(R.k==='box'?.07:.06,gap*.55)*R.w; S[want].x-=q.x*v; S[want].z-=q.z*v; if(want){ S[0].x-=q.x*v*.5; S[0].z-=q.z*v*.5; } } } } }   // the one he has to do with: he closes the last gap himself
   { const o=tcSolve(S,.085,.075,.10), w=22; for(const k of _tcK) motFollow(K,k,o[k],w,dt); }
   // a hit: the chest goes back and springs forward again, and turns away if it was taken on one shoulder
   if(p.tj){ const J=p.tj, yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw); K.fx+=J.x*c-J.z*s; K.fz+=J.x*s+J.z*c; K.fw+=J.w; p.tj=null; const l=Math.hypot(K.fx,K.fz); if(l>1.9){ K.fx*=1.9/l; K.fz*=1.9/l; } K.fw=clamp(K.fw,-6,6); }
@@ -82,7 +84,7 @@ function touchTrunk(p,m,Q,hip,B,h,dt){   // bends the trunk (and shifts the hips
 const _tcK=['px','pz','ex','ez','nx','nz'];
 const _tcJ=[['jx','vx','fx'],['jz','vz','fz'],['jw','vw','fw']];
 function tcHit(a,o,nx,nz,v){   // two bodies have just met: n points from a to o, v is how fast they closed. This is for the eye and the ear; what it does to their speed is the business of the rules
-  if(!(v>.9)) return; const k=clamp((v-.7)*.42,0,1.5), hit=(p,x,z,q)=>{ const own=-(p.vx*x+p.vz*z), f=p.screenSet||p.box?.4:own>1.6?.45:1, side=clamp(((q.vx-p.vx)*z-(q.vz-p.vz)*x)/Math.max(1,v),-1,1), J=p.tj||(p.tj={x:0,z:0,w:0}); J.x+=x*k*f; J.z+=z*k*f; J.w+=side*k*f*1.7; }; hit(a,-nx,-nz,o); hit(o,nx,nz,a);   // x,z: the way he is pushed
+  if(!(v>.9)) return; const k=clamp((v-.7)*.42,0,1.5), hit=(p,x,z,q)=>{ const own=-(p.vx*x+p.vz*z), f=p.screenSet||p.box?.4:own>1.6&&!q.screenSet?.45:1, side=clamp(((q.vx-p.vx)*z-(q.vz-p.vz)*x)/Math.max(1,v),-1,1), J=p.tj||(p.tj={x:0,z:0,w:0}); J.x+=x*k*f; J.z+=z*k*f; J.w+=side*k*f*1.7; }; hit(a,-nx,-nz,o); hit(o,nx,nz,a);   // x,z: the way he is pushed
   if(v>1.8) sBump(clamp((v-1.4)/3.6,0,1),{x:(a.x+o.x)/2,y:1.1,z:(a.z+o.z)/2});
 }
 
@@ -120,7 +122,9 @@ const _tcD=[0,1].map(()=>({palm:{x:0,y:0,z:0},pole:{x:0,y:0,z:0},n:{x:0,y:0,z:0}
 function touchHands(p,m,h,pos,Q,dt,has){   // a forearm on the man he leans on, elbows out when he keeps somebody behind him, hands ready under a rebound
   const M=m.th||(m.th=[0,1].map(()=>({w:0,x:0,y:0,z:0,ex:0,ey:0,ez:0,nx:0,ny:0,nz:0}))), R=p.tk, W=_tcA, b=game.ball, C=pos[3]; W[0].w=W[1].w=0; W[0].on=W[1].on=false; const put=(i,w,x,y,z,ex,ey,ez,nx,ny,nz,up,lay)=>{ const q=W[i]; q.w=w; q.on=!!lay; q.key=(R&&R.w>.02?R.k:'r')+(lay?1:0); q.x=x; q.y=y; q.z=z; q.ex=ex; q.ey=ey; q.ez=ez; q.nx=nx; q.ny=ny; q.nz=nz; q.up=up||14; };
   const free=p.state==='idle'&&!(p.fall>0)&&!p.passW&&!(p.catchT>0)&&!(p.passAnim>0&&!has)&&!(p.handUpT>0)&&!(m.sn<9)&&!(b.state==='pass'&&b.passTo===p)&&!(m.ct&&m.ct.s), air=(p.y||0)>.02; let N=null; if(R&&R.w>.02) for(let n=0;n<_tcn;n++) if(_tcN[n].o===R.o) N=_tcN[n];
-  if(N&&(free||has&&p.state==='idle')&&!air){ const A=N.s, ho=N.h, w=R.w, k=R.k, x2=A[10], z2=A[12], l2=Math.hypot(x2,z2)||1, ux=-x2/l2, uz=-z2/l2, front=ux*A[13]+uz*A[14], on=(s,ax,az,o)=>{ const l=Math.hypot(ax,az)||1; ax/=l; az/=l; const e=s*5, r=tcRad(s,ho,A[e+3],A[e+4],ax,az)+.016*h; o.x=A[e]+ax*r; o.y=A[e+1]; o.z=A[e+2]+az*r; o.nx=-ax; o.nz=-az; return o; }, q=_tcV;
+  if(R&&R.w>.02&&!has&&free&&!air&&R.k==='screen'){ put(0,1,C.x-.050*h,C.y-.052*h,C.z+.150*h,.72,-.68,.12,.1,.05,-1,15); put(1,1,C.x+.052*h,C.y-.012*h,C.z+.122*h,-.72,-.68,.12,-.1,.05,-1,15); }   // forearms crossed in front of the chest
+  else if(R&&R.w>.02&&!has&&free&&!air&&R.k==='call'&&b.holder){ const dx=b.x-p.x, dz=b.z-p.z, yw=p.ryaw??p.yaw, l=Math.hypot(dx,dz)||1, x=(dx*Math.cos(yw)-dz*Math.sin(yw))/l, z=(dx*Math.sin(yw)+dz*Math.cos(yw))/l, i=M.call=Math.abs(x)<.35&&M.call!==undefined?M.call:x>=0?0:1, sd=i?-1:1; put(i,.95,C.x+sd*.175*h+x*.03*h,C.y+.285*h,C.z+.10*h+Math.max(0,z)*.05*h,sd*.8,-.45,-.1,x,.15,Math.max(.25,z),11); }   // one hand up: here, give it to me
+  else if(N&&(free||has&&p.state==='idle')&&!air){ const A=N.s, ho=N.h, w=R.w, k=R.k, x2=A[10], z2=A[12], l2=Math.hypot(x2,z2)||1, ux=-x2/l2, uz=-z2/l2, front=ux*A[13]+uz*A[14], on=(s,ax,az,o)=>{ const l=Math.hypot(ax,az)||1; ax/=l; az/=l; const e=s*5, r=tcRad(s,ho,A[e+3],A[e+4],ax,az)+.016*h; o.x=A[e]+ax*r; o.y=A[e+1]; o.z=A[e+2]+az*r; o.nx=-ax; o.nz=-az; return o; }, q=_tcV;
     if(k==='guard'){ if(front>.62){ for(let i=0;i<2;i++){ const sd=i?-1:1; put(i,w*.8,C.x+sd*.215*h,C.y+.075*h,C.z+.155*h,sd*.9,-.5,-.15,-sd*.25,.2,.95); } }   // chest to chest: hands out where the referee sees them
       else { const i=M.near=Math.abs(x2)<.10&&M.near!==undefined?M.near:x2>=0?0:1, sd=i?-1:1; on(1,ux*.9-A[13]*.35,uz*.9-A[14]*.35,q); put(i,w*.92,q.x,q.y-.012*h,q.z,sd*.55,-.55,-.5,q.nx,.05,q.nz,16,1); } }   // beside him: a hand on his hip
     else if(k==='drive'){ const B1=m.ball, busy=B1.ph===2?[B1.hd,B1.c1]:[B1.hd], i=busy.includes(0)?busy.includes(1)?-1:1:0; m.tc&&(m.tc.free=i<0?undefined:i); if(i>=0){ const sd=i?-1:1, x=-ux, z=-uz; if(x*sd>-.30||z>.55){ const a=Math.abs(Math.atan2(x,z)), t=smooth((a-.6)/.7)*.9, g=x>=0?1:-1; on(2,-x-z*g*t,-z+x*g*t,q); put(i,w*.95,q.x,Math.min(q.y-.01*h,C.y+.06*h),q.z,sd*.55,-.80,.10,q.nx,-.25,q.nz,16,1); } }
@@ -136,6 +140,7 @@ function touchHands(p,m,h,pos,Q,dt,has){   // a forearm on the man he leans on, 
   return any?_tcD:null;
 }
 const _tcV={x:0,y:0,z:0,nx:0,nz:0};
+function tcCalls(p){ const b=game.ball, h=b.holder, pl=game.play; if(!h||h===p||h.team!==p.team||p.state!=='idle') return false; const d=Math.hypot(h.x-p.x,h.z-p.z); if(d<1.6||d>9) return false; if(pl&&pl.screener===p&&pl.stage==='roll') return pl.st>.28&&pl.st<2.3; return !!(p.spot&&p.spot.cut)&&Math.hypot(p.vx,p.vz)>2.2; }   // he dives to the basket and wants the ball
 function tcReady(p){ const b=game.ball; if(!(b.state==='shot'||b.state==='loose'&&b.fromShot&&b.y>1.6)||b.scored||game.mode!=='game') return 0; const d=Math.min(Math.hypot(b.landX-p.x,b.landZ-p.z),distHoop(p)-.8), v=Math.hypot(p.vx,p.vz); return smooth((4.2-d)/1.6)*(1-smooth((v-2.6)/1.4))*(b.shooter===p?smooth((game.time-b.releaseT-.55)/.4):smooth((game.time-(b.releaseT||0)-.12)/.3)); }   // how much he gets ready for a rebound
 
 // ---------- boxing out ----------
