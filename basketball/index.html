@@ -1268,7 +1268,7 @@ function doPass(p,t,type){
   if(type==='auto') type=smartType(p,t);
   type=type||'chest';
   if(type==='oop'||(game.inb&&game.inb.p===p)||(p.state!=='idle'&&p.state!=='move')){ doPassNow(p,t,type); return; }
-  { const one=window.motBallHand?motBallHand(p):-1; passAim(p,t,type,one); const a=ballLocal(p), q=passRelLocal(p), left=window.motBallLeft?motBallLeft(p):0, T=clamp(Math.max(0.05+0.1*Math.hypot(a.x-q.x,a.y-q.y,a.z-q.z),left>0?left+0.045+0.12*Math.max(0,q.y-0.45*p.h-0.45):0),PASS_WIND,left>0?0.34:0.17); p.passW={t,type,T,D:T,T0:game.time,low:a.y<0.62*p.h,one}; p.passAnim=T+0.01; }   // from the hands it goes at once; a low dribble has to come up first
+  { let one=window.motBallHand?motBallHand(p):-1; passAim(p,t,type,one); if(one>=0&&(one?-1:1)*p.passDir.x<-.45){ one=-1; passAim(p,t,type,one); } const a=ballLocal(p), q=passRelLocal(p), left=window.motBallLeft?motBallLeft(p):0, hs=p.mo&&p.mo.ball&&p.mo.ball.c1?-1:1, L=HD_PS.push+0.15*Math.max(0,Math.hypot(q.x-hs*0.36,q.y-0.48*p.h,q.z-0.25)-0.25), T=clamp(Math.max(0.05+0.12*Math.hypot(a.x-q.x,a.y-q.y,a.z-q.z),left>0?left+0.045+L:0),PASS_WIND,left>0?0.42:0.20); p.passW={t,type,T,L,D:T,T0:game.time,low:a.y<0.62*p.h,one}; p.passAnim=T+0.01; }   // from the hands it goes at once; a low dribble has to come up first
 }
 function passRelLocal(p){ const d=p.passDir, fz=Math.max(d.z,-0.2); let x=d.x*0.2*p.h; if(d.one>=0){ const so=d.one?-1:1; x=so*Math.max(so*x,0.02*p.h); } return V(x,d.ry,0.12+fz*0.2*p.h); }
 function doPassNow(p,t,type){
@@ -2094,7 +2094,7 @@ function updatePlayer(p,dt){
     if(p.followT>0) p.followT-=dt; if(p.landT>0) p.landT-=dt;
     if(game.ball&&game.ball.holder===p){ const pr=clamp(1.9-nearestOpp(p).d,0,1); p.pressure=(p.pressure||0)+(pr-(p.pressure||0))*(1-Math.exp(-dt*5)); } else p.pressure=0; }
   p.passCool-=dt; p.stealCool-=dt; p.firstStep-=dt; p.moveCool-=dt; p.sbWindow-=dt; p.passAnim-=dt;
-  if(p.passW){ const w=p.passW; w.T-=dt; if(game.ball.holder!==p||(p.state!=='idle'&&p.state!=='move')||!w.t.onCourt) p.passW=null; else { passAim(p,w.t,w.type); if(w.T<=0){ p.passW=null; p.passWdone=game.time; doPassNow(p,w.t,w.type); } } }
+  if(p.passW){ const w=p.passW; w.T-=dt; if(game.ball.holder!==p||(p.state!=='idle'&&p.state!=='move')||!w.t.onCourt) p.passW=null; else { passAim(p,w.t,w.type,w.one); if(w.T<=0){ p.passW=null; p.passWdone=game.time; doPassNow(p,w.t,w.type); } } }
   if(p.comboT>0){ p.comboT-=dt; if(p.comboT<=0) p.combo=0; }
   if(p.stumbleT>0) p.stumbleT-=dt;
   if(p.biteT>0) p.biteT-=dt;
