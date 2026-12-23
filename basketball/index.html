@@ -2581,13 +2581,13 @@ function updateRefs(dt){
     if(!jb){ const by=Math.abs(r.x)>7.75||r.z<-.5||r.z>courtLen()+.5; if(!by){ tx=side; tz=clamp(r.z+(tz>r.z?2:-2),-.9,courtLen()+.9); }   // off the floor by the shortest way, then round it, never through the players
       else if(i===0&&r.z>-.5){ tx=r.x>0?8.1:-8.1; tz=-.9; } else if(i&&(r.z<-.5||r.z>courtLen()+.5)&&Math.abs(r.x-side)>.5){ tx=side; tz=r.z; } }
     const dx=tx-r.x, dz=tz-r.z, d=Math.hypot(dx,dz)||1e-6, on=d+Math.hypot(fx-tx,fz-tz);   // he waits until it is worth moving, then goes all the way: walking, jogging or running
-    if(r.go?on<(jb?.03:.28):on>(jb?.05:1.25)){ r.go=!r.go; r.vm=0; } if(r.go) r.vm=Math.max(r.vm||0,on>6.5?6.2:on>3?4.2:2.1);
+    if(r.go?on<(jb?.03:.28):on>(jb?.05:1.25)){ r.go=!r.go; r.vm=0; } if(r.go) r.vm=Math.max(r.vm||0,on>6.5?6.2:on>3?3.9:1.65);
     const vw=r.go?Math.min(r.vm,Math.sqrt(9*on),on>d+.1?Math.sqrt(9*d)+2.3:9):0, wd=r.desire||(r.desire={x:0,z:0,mag:0}); wd.x=dx/d; wd.z=dz/d; wd.mag=vw>0?1:0; r.wantSp=vw;
     const ex=wd.x*vw-r.vx, ez=wd.z*vw-r.vz, el=Math.hypot(ex,ez), mx=moveAcc(r,ex,ez)*dt, k=el>mx?mx/el:1;
     r.vx+=ex*k; r.vz+=ez*k; r.x+=r.vx*dt; r.z+=r.vz*dt;
     const sp=Math.hypot(r.vx,r.vz); r.animSp=(r.animSp||0)+(sp-(r.animSp||0))*(1-Math.exp(-dt*10));
     r.phase+=Math.PI*r.animSp/(2*strideAmp(r,r.animSp))*dt;
-    const tb=Math.atan2(b.x-r.x,b.z-r.z), ty=tb+angDiff(tb,Math.atan2(r.vx,r.vz))*smooth((sp-1.5)/1.8), dd=angDiff(r.yaw,ty); r.yawT=ty; r.yawV=clamp((r.yawV||0)+(100*dd-20*(r.yawV||0))*dt,-8,8); r.yaw+=r.yawV*dt;   // running he looks where he runs, with an eye on the ball; standing he faces it
+    const tb=Math.atan2(b.x-r.x,b.z-r.z), ty=tb+angDiff(tb,Math.atan2(r.vx,r.vz))*smooth((sp-.45)/.95), dd=angDiff(r.yaw,ty); r.yawT=ty; r.yawV=clamp((r.yawV||0)+(100*dd-20*(r.yawV||0))*dt,-8,8); r.yaw+=r.yawV*dt;   // walking and running he faces the way he goes, with an eye on the ball, and does not shuffle sideways; standing he faces it
   });
 }
 function update(dt){
