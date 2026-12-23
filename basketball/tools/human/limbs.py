@@ -15,10 +15,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import skin
 from people import *
 SCALE, OVER, RANGE = 2600, 2, 2.4
-# the picture holds three pieces cut from the skin's layout, SCALE pixels to its width; the other arm, leg and hand are the mirror image (about MID).
-# (x0, y0, x1, y1 in the layout with y down, place in the picture). The same numbers stand in limbPlace() of human.js
-SHEET, MID = (1024, 656), (.3805, .3805, .5622)
-BOXES = [((.010, .100, .218, .268), (0, 0)), ((.120, .625, .306, .875), (540, 0)), ((.436, .876, .500, .948), (8, 448))]
+# the picture holds four pieces cut from the skin's layout, SCALE pixels to its width; the other arm, leg and hand are the mirror image (about MID).
+# (x0, y0, x1, y1 in the layout with y down, place in the picture, scale: throat and shoulders have only broad shapes and are stored half as fine). The same numbers stand in limbPlace() of human.js
+SHEET, MID = (1024, 656), (.3805, .3805, .5622, .3805)
+BOXES = [((.010, .100, .218, .268), (0, 0), 1), ((.120, .625, .306, .875), (540, 0), 1), ((.436, .876, .500, .948), (8, 448), 1), ((.212, .040, .3805, .200), (170, 448), .5)]
 # limb: the two joints it runs between
 LIMBS = {'up': ('upperarm01', 'lowerarm01'), 'fore': ('lowerarm01', 'wrist'), 'thigh': ('upperleg01', 'lowerleg01'), 'shin': ('lowerleg01', 'foot')}
 # (limb, height in mm, half width in mm, places). Heights below zero are creases
@@ -41,6 +41,10 @@ FORMS = [
     ('shin', 1.8, 5, [(.14, 2), (.30, -6), (.50, -10), (.70, -14), (.86, -20)]), ('shin', 1.6, 11, [(.18, 24), (.34, 20), (.52, 14)]), ('shin', -1.7, 6, [(.14, 48), (.30, 46), (.50, 40), (.72, 32)]), ('shin', -1.6, 6, [(.12, 84), (.30, 82), (.50, 80), (.72, 84), (.88, 96)]),
     ('shin', -1.8, 6, [(.12, -58), (.28, -54), (.46, -50), (.64, -52)]), ('shin', 2.6, 19, [(.14, -140), (.26, -138), (.36, -138)]), ('shin', 2.4, 18, [(.14, 142), (.24, 140), (.33, 140)]), ('shin', -2.2, 7, [(.05, 180), (.16, 180), (.28, 180), (.40, 180)]),
     ('shin', -1.9, 9, [(.34, -80), (.43, -106), (.51, -128), (.52, -146), (.47, -162), (.40, -176)]), ('shin', -1.7, 9, [(.28, 94), (.37, 112), (.43, 130), (.445, 146), (.41, 162), (.35, 176)]), ('shin', -1.8, 9, [(.58, 142), (.74, 138), (.90, 132)]), ('shin', -1.8, 9, [(.60, -142), (.76, -138), (.92, -132)]), ('shin', 1.2, 6, [(.62, 180), (.78, 180), (.92, 180)])]
+# throat and shoulders: (height, half width, side: 1 front, -1 back, places). Places are metres sideways and up from the pit of the throat
+THROAT = [(2.4, 6, 1, [(.016, .002), (.045, .004), (.080, .014), (.115, .026), (.150, .030)]), (-3.0, 13, 1, [(.045, .030), (.072, .036), (.100, .046)]), (-1.8, 11, 1, [(.045, -.020), (.080, -.012), (.115, -.002), (.140, .000)]),
+    (2.2, 7, 1, [(.012, .006), (.022, .030), (.036, .056), (.050, .080)]), (-1.8, 8, 1, [(.004, .055), (.006, .030), (.004, .004), (.003, -.016)]), (-1.4, 9, 1, [(.001, -.020), (.001, -.060), (.001, -.110)]),
+    (-1.8, 11, -1, [(.001, .070), (.001, .030), (.001, -.040), (.001, -.110)]), (1.6, 13, -1, [(.022, .060), (.030, .020), (.040, -.030)]), (-1.6, 10, -1, [(.050, -.030), (.085, -.020), (.120, -.004), (.150, .010)])]
 VEINS = [
     ('fore', .95, 2.3, [(.98, 62), (.86, 48), (.72, 52), (.60, 38), (.46, 40), (.34, 26), (.22, 30), (.10, 22), (.0, 30)]), ('up', .85, 2.3, [(1.0, 32), (.90, 40), (.78, 36), (.66, 44), (.54, 40), (.42, 46), (.30, 34), (.18, 22)]),
     ('fore', .70, 2.0, [(.10, 22), (.05, 4), (.01, -16), (-.05, -40)]), ('up', .75, 2.2, [(.95, -40), (.84, -54), (.72, -58), (.60, -68), (.48, -72)]), ('fore', .65, 2.0, [(.0, -48), (.12, -58), (.26, -52), (.40, -66), (.55, -58), (.72, -70), (.86, -64)]),
@@ -59,9 +63,9 @@ def seat(P, tree, n, J, limb, S, places, step=.0012):
     r = gaussian_filter1d(r, .006/step, mode='nearest'); return c+d*r[:, None], u/s[-1]
 def paint(root):
     m = load(root); W = pickle.load(open(CACHE+'/chars.pkl', 'rb'))['maxiao']['P']; t, tu = tri(m.bq), tri(m.bquv); w = lambda a: sum(W.m.W[:, DI[x+s]] for x in a for s in ('.L', '.R'))
-    zone = np.clip(w(['shoulder01', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist', 'upperleg01', 'upperleg02', 'lowerleg01', 'lowerleg02', 'foot'] + [f'finger{f}-1' for f in range(2, 6)]), 0, 1)
-    at = np.concatenate([W.v, W.nrm, zone[:, None]], 1); cells = []; size = SCALE*OVER; grid = lambda q: round(q*SCALE)/SCALE
-    for (x0, y0, x1, y1), _ in BOXES: A, hit = skin.posmap(m.base.uv, tu, at, t, size, (grid(x0), grid(y0), grid(x1), grid(y1))); z = hit & (A[..., 6] > .02); cells.append((z, A[z]))
+    zone = np.clip(w(['shoulder01', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist', 'upperleg01', 'upperleg02', 'lowerleg01', 'lowerleg02', 'foot'] + [f'finger{f}-1' for f in range(2, 6)])+sum(W.m.W[:, DI[x]] for x in ('spine01', 'spine02', 'neck01', 'neck02'))+w(['clavicle']), 0, 1)
+    at = np.concatenate([W.v, W.nrm, zone[:, None]], 1); cells = []; size = SCALE*OVER; grid = lambda q: round(q*SCALE/2)/SCALE*2
+    for (x0, y0, x1, y1), _, k in BOXES: A, hit = skin.posmap(m.base.uv, tu, at, t, size*k, (grid(x0), grid(y0), grid(x1), grid(y1))); z = hit & (A[..., 6] > .02); cells.append((z, A[z]))
     a = np.concatenate([c[1] for c in cells]); P, n = a[:, :3], a[:, 3:6]; n = n/np.linalg.norm(n, axis=1)[:, None]; vt = cKDTree(W.bv); vn = W.nrm[m.bodyv]
     H = np.zeros(len(P)); V = np.zeros(len(P)); J = W.J; r = np.random.default_rng(4); waves = [(r.normal(0, 1, 3)*k, r.uniform(0, 6.28)) for k in (45, 45, 60, 80, 110, 150)]; wob = lambda q: sum(np.sin(q@k+f) for k, f in waves)/3
     def line(q, u, h, wd, F, ends=.16):
@@ -73,6 +77,10 @@ def paint(root):
         for limb, h, wd, pl in FORMS: line(*seat(W.bv, vt, vn, J, limb, S, pl), h*1.15e-3, wd*(1.5 if h < 0 else 1.15), H)
         for limb, h, wd, pl in VEINS:
             sh = 1 if S == '.L' else -1; pl = [(t+.012*np.sin(7*t+sh), a+sh*5*np.sin(9*t+2)) for t, a in pl]; line(*seat(W.bv, vt, vn, J, limb, S, pl), h*1e-3, wd, V, .10)
+        for h, wd, z, pl in THROAT:
+            o = J['clavicle'+S]*[0, 1, 0]+[0, -.012, 0]; q = np.array(pl); l = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; u = np.linspace(0, l[-1], int(l[-1]/.0012)+4); q = o+np.stack([(1 if S == '.L' else -1)*PchipInterpolator(l, q[:, 0])(u), PchipInterpolator(l, q[:, 1])(u), 0*u+z*.12], 1); d = np.array([0, 0, z])
+            for _ in range(12): k = vt.query(q)[1]; q = q-d*np.clip(((q-W.bv[k])*vn[k]).sum(1)/np.maximum(vn[k]@d, .3), -.04, .04)[:, None]
+            q[:, 2] = gaussian_filter1d(q[:, 2], 5, mode='nearest'); line(q, u/l[-1], h*1e-3, wd, H)
         # back of the hand: a tendon to every knuckle, veins between them
         wr = J['wrist'+S]; K = [J[f'finger{f}-1'+S] for f in range(2, 6)]; pa = np.cross(K[0]-wr, K[3]-wr); pa /= np.linalg.norm(pa); out = np.array([1. if S == '.L' else -1., 0, 0]); pa *= np.sign(pa@out)
         def back(pts):
@@ -83,9 +91,9 @@ def paint(root):
         for i in range(3):
             g = (K[i]+K[i+1])/2; b = wr+(K[min(i+1, 3)]-wr)*.45+(K[0]-K[3])*.04*(i-1); line(*back([g, wr+(g-wr)*.75+(K[0]-K[3])*.06*(-1)**i, b, wr+(K[1 if i < 2 else 3]-wr)*.10]), .9e-3, 2.0, V, .10)
     H *= np.clip(a[:, 6], 0, 1); V *= np.clip(a[:, 6], 0, 1); out = np.full((SHEET[1], SHEET[0], 3), .5); o = 0
-    for (z, c), (_, (px, py)) in zip(cells, BOXES):
+    for (z, c), (_, (px, py), k) in zip(cells, BOXES):
         h, v = np.zeros((2, *z.shape)); h[z] = H[o:o+len(c)]; v[z] = V[o:o+len(c)]; o += len(c); i = tuple(distance_transform_edt(~z, return_distances=False, return_indices=True)); h, v = gaussian_filter(h[i], 1), gaussian_filter(v[i], .8)
-        gy, gx = np.gradient(h+v, 1/size); h0, w0 = z.shape[0]//OVER, z.shape[1]//OVER; q = np.stack([gx, -gy, h, v], 2).reshape(h0, OVER, w0, OVER, 4).mean((1, 3)); print('slope 99%', np.percentile(np.abs(q[..., :2]), 99), q[..., :2].max())
+        gy, gx = np.gradient(h+v, 1/(size*k)); h0, w0 = z.shape[0]//OVER, z.shape[1]//OVER; q = np.stack([gx, -gy, h, v], 2).reshape(h0, OVER, w0, OVER, 4).mean((1, 3)); print('slope 99%', np.percentile(np.abs(q[..., :2]), 99), q[..., :2].max())
         out[py:py+h0, px:px+w0] = np.stack([.5+q[..., 0]/RANGE/2, .5+q[..., 1]/RANGE/2, .5+q[..., 3]/.0010*.5+np.minimum(q[..., 2], 0)/.0025*.5], 2)
     return out
 SIDES = ('.R',)          # the half of the layout that BOXES cut out
