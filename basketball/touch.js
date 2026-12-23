@@ -108,7 +108,7 @@ function touchUp(p,m,Q,dt,hip,off,h){   // chest up against another man: nobody 
 const _tcK=['px','pz','ex','ez','nx','nz'];
 const _tcJ=[['jx','vx','fx'],['jz','vz','fz'],['jw','vw','fw']];
 function tcHit(a,o,nx,nz,v){   // two bodies have just met: n points from a to o, v is how fast they closed. This is for the eye and the ear; what it does to their speed is the business of the rules
-  if(!(v>.9)) return; const k=clamp((v-.7)*.42,0,1.5), hit=(p,x,z,q)=>{ const own=-(p.vx*x+p.vz*z), f=p.screenSet||p.box?.4:own>1.6&&!q.screenSet?.45:1, side=clamp(((q.vx-p.vx)*z-(q.vz-p.vz)*x)/Math.max(1,v),-1,1), J=p.tj||(p.tj={x:0,z:0,w:0}); J.x+=x*k*f; J.z+=z*k*f; J.w+=side*k*f*1.7; }; hit(a,-nx,-nz,o); hit(o,nx,nz,a);   // x,z: the way he is pushed
+  if(!(v>.9)) return; const k=clamp((v-.7)*.42,0,1.5), hit=(p,x,z,q)=>{ const own=-(p.vx*x+p.vz*z), f=p.screenSet||p.box?.4:own>1.6&&!q.screenSet?.45:1, side=clamp(((q.vx-p.vx)*z-(q.vz-p.vz)*x)/Math.max(1,v),-1,1), J=p.tj||(p.tj={x:0,z:0,w:0}); J.x+=x*k*f; J.z+=z*k*f; J.w+=side*k*f*1.7; if(k*f>.12&&!p.screenSet) p.jam=game.time+.18+.24*Math.min(1,k*f); }; hit(a,-nx,-nz,o); hit(o,nx,nz,a);   // x,z: the way he is pushed
   if(v>1.8) sBump(clamp((v-1.4)/3.6,0,1),{x:(a.x+o.x)/2,y:1.1,z:(a.z+o.z)/2});
 }
 
