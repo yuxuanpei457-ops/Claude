@@ -45,8 +45,20 @@
   }
   const picture = (s) => new Promise((ok, no) => { const im = new Image(); im.onload = () => (im.decode ? im.decode().then(() => ok(im), () => ok(im)) : ok(im)); im.onerror = no; im.src = 'data:image/webp;base64,' + s; });
   const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => { s.remove(); ok(); }; s.onerror = () => { s.remove(); no(new Error('没能取到 ' + src)); }; document.head.append(s); });
+  // 素材大小（兆），只给加载条估进度用
+  const SIZE = { land: 5.4, beast: 3.4, tower: 2.04, props: 1.9, taoyuan: 1.33, lingshuang: 0.87, tieyun: 0.92, zuichuan: 1.01, caiyue: 0.91, xiuli: 0.99, yanqiu: 0.83, dengye: 0.98, yuanfei: 1, yantang: 0.93 }, NET = {}, SUM = Object.values(SIZE).reduce((a, b) => a + b, 0);
+  M.netDone = () => Object.keys(SIZE).reduce((a, k) => a + SIZE[k] * (NET[k] || 0), 0) / SUM;
+  // 边下边数字节，加载条才知道走到哪了。文件里只有几段字符串，直接切开用；本地打开或被拦住时退回普通脚本
+  let direct = typeof fetch === 'function' && typeof TextDecoder === 'function' && /^https?:/.test(location.protocol) && self.origin !== 'null';
+  async function stream(id) {
+    const r = await fetch(DIR + id + '.js'); if (!r.ok || !r.body) throw new Error('没能取到 ' + id); const rd = r.body.getReader(), L = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); n += value.length; NET[id] = Math.min(0.99, n / (SIZE[id] * 1e6)); }
+    const b = new Uint8Array(n); n = 0; for (const v of L) { b.set(v, n); n += v.length; } const q = new TextDecoder('latin1').decode(b).split("'"); if (q.length < 5) throw new Error('素材不完整 ' + id);
+    if (id !== 'land') { const [len, w] = q[2].split(',').filter(Boolean).map(Number); if (q.length !== 9 || q[1] !== id) throw new Error('素材不完整 ' + id); M.pack(id, len, w, q[3], q[5], q[7]); return; }
+    const o = {}; let k = ''; for (let i = 1; i < q.length; i += 2) { const m = /(\w+):\[$/.exec(q[i - 1]); if (m) o[(k = m[1])] = []; o[k].push(q[i]); } if (!/\}/.test(q[q.length - 1])) throw new Error('素材不完整 ' + id); M.LAND = o;
+  }
   // 网络断了会再试几次
-  const fetchJS = async (id, has) => { for (let i = 0; ; i++) { try { if (!has()) await script(DIR + id + '.js'); return; } catch (e) { if (i > 3) throw e; await new Promise((f) => setTimeout(f, 400 * 2 ** i)); } } };
+  const fetchJS = async (id, has) => { for (let i = 0; ; i++) { try { if (!has()) { if (direct) try { await stream(id); } catch (e) { direct = false; } if (!has()) await script(DIR + id + '.js'); } NET[id] = 1; return; } catch (e) { if (i > 3) throw e; await new Promise((f) => setTimeout(f, 400 * 2 ** i)); } } };
   // 地面贴图
   let land; M.loadLand = () => land || (land = (async () => { await fetchJS('land', () => M.LAND); const L = M.LAND, o = {}; await Promise.all(Object.keys(L).map(async (k) => { o[k] = await Promise.all(L[k].map(picture)); })); M.LAND = null; return o; })().catch((e) => { land = null; throw e; }));
   // 下载并还原一个英雄
