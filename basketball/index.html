@@ -2604,8 +2604,8 @@ function init3D(){
   dirLight=gfxLights(scene); gfxInit(renderer,scene); guardInit(glc);
   simRoot=new THREE.Group(); scene.add(simRoot);
   floorBuild(scene); arenaBuild(scene);
-  const hA=new THREE.Group(); scene.add(hA); HOOPM.push(buildHoop(hA));
-  const hB=new THREE.Group(); hB.rotation.y=Math.PI; hB.position.z=28; scene.add(hB); HOOPM.push(buildHoop(hB));
+  const hA=new THREE.Group(); scene.add(hA); HOOPM.push(buildHoop(hA)); HOOPM[0].root=hA;
+  const hB=new THREE.Group(); hB.rotation.y=Math.PI; hB.position.z=28; scene.add(hB); HOOPM.push(buildHoop(hB)); HOOPM[1].root=hB;
   buildBall(); lookBeams(); cubeBuild(scene); loadPeople();
   try{ const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(buildEnvScene(),0.035).texture; pm.dispose(); }catch(e){ console.warn(e); }
   const zm=()=>new THREE.MeshBasicMaterial({color:0x36d27a,transparent:true,opacity:0.3,depthWrite:false,side:THREE.DoubleSide});
@@ -3949,7 +3949,7 @@ function poseRig(p,dt){
   }
 }
 
-const CAMCFG={broadcast:{dist:20,h:6.6,hfov:42,zoom:.56,w:0.55,zmin:3.0,zmax:9.2,zoff:0.3},close:{dist:10.5,h:5.0,hfov:54,zoom:.74,w:0.6,zmin:3.0,zmax:10,zoff:0.3},behind:{h:6,back:14,ty:2,hw:0.25,zmin:2.5,zmax:11,hfov:66}};
+const CAMCFG={broadcast:{dist:20,h:6.6,hfov:42,zoom:.56,w:0.55,zmin:3.0,zmax:9.2,zoff:0.3},close:{dist:13,h:4.3,hfov:40,zoom:.95,zmaxout:1.42,w:0.6,zmin:3.0,zmax:10,zoff:0.3},behind:{h:4.4,back:11,ty:1.75,room:8.6,hw:0.25,zmin:2.5,zmax:11,hfov:68}};
 // The side cameras work like the operator of a television camera: they pan, tilt and zoom so that everybody who matters fills the picture. That is the ball (with the top of its
 // flight), the player you control and the basket under attack; then the others, nearest to the ball first, as long as they fit.
 const CAMFIT={l:.90,r:.86,t:.84,b:.80};
@@ -3965,11 +3965,11 @@ function camFrame(C,aspect){   // how far the picture has to move (side, up; in 
   else { see(e,b.x,b.y+top+.3,bz); see(e,b.x,b.y-.3,b.z); if(b.holder) man(e,b.holder); must=[...e]; if(!game.full||b.z<11.5) ring(e); }
   if(u&&!game.auto){ const o=[...e]; man(o,u); if(wide(o)<1.25) for(let i=0;i<4;i++) e[i]=o[i]; }
   for(const p of game.players.slice().sort((p,q)=>Math.hypot(p.x-b.x,p.z-b.z)-Math.hypot(q.x-b.x,q.z-b.z))){ if(p===u||p.onCourt===false) continue; const o=[...e]; man(o,p); if(wide(o)<=1) for(let i=0;i<4;i++) e[i]=o[i]; }
-  const z=clamp(wide(e),C.zoom,1.22); return {x:(e[0]+e[1])/2+(CAMFIT.l-CAMFIT.r)/2*T*z, y:(e[2]+e[3])/2+(CAMFIT.b-CAMFIT.t)/2*Tv*z, z, out:must?Math.max(0,-must[0]/(T*camS.zm)-.88,must[1]/(T*camS.zm)-.84,-must[2]/(Tv*camS.zm)-.84,must[3]/(Tv*camS.zm)-.88):0};
+  const z=clamp(wide(e),C.zoom,C.zmaxout||1.22); return {x:(e[0]+e[1])/2+(CAMFIT.l-CAMFIT.r)/2*T*z, y:(e[2]+e[3])/2+(CAMFIT.b-CAMFIT.t)/2*Tv*z, z, out:must?Math.max(0,-must[0]/(T*camS.zm)-.88,must[1]/(T*camS.zm)-.84,-must[2]/(Tv*camS.zm)-.84,must[3]/(Tv*camS.zm)-.88):0};
 }
 function camSpring(k,to,w,dt){ const V=camS.v||(camS.v={}); if(!(dt<.5)){ camS[k]=to; V[k]=0; return; } const v=V[k]||0, q=camS[k]-to, j=v+q*w, e=Math.exp(-w*dt); V[k]=e*(v-j*w*dt); camS[k]=to+e*(q+j*dt); }
 function updateCamera(dt){
-  if(!camera3||!game.ball) return; GFX.near=.1;
+  if(!camera3||!game.ball) return; GFX.near=.1; GFX.clear=null;
   if(window.__camOverride){ const o=window.__camOverride; camera3.position.set(o.p[0],o.p[1],o.p[2]); camera3.lookAt(o.t[0],o.t[1],o.t[2]); camera3.fov=o.fov||30; camera3.aspect=W/H; camera3.updateProjectionMatrix(); return; }
   const b=game.ball, X0=rxFocus(), f0=X0?X0.cam[0]:b.holder||b;
   const k=1-Math.exp(-dt*2.6), aspect=W/H;
@@ -3986,13 +3986,15 @@ function updateCamera(dt){
     const tx=clamp(f0.x*0.55,-3.2,3.2), tz=clamp(f0.z*(1-C.hw)+RIM.z*C.hw,C.zmin,game.full?24:C.zmax);
     if(game._bf!==flp){ game._bf=flp; camS.fx=tx; camS.fz=tz; }
     camS.fx+=(tx-camS.fx)*k; camS.fz+=(tz-camS.fz)*k;
-    const cp={x:camS.fx*0.72,z:camS.fz+C.back}, ct={x:camS.fx,z:camS.fz};
+    // never so near to the ball that the feet of the man who has it are cut off
+    const back=Math.max(C.back,f0.z+(b.holder?clamp(b.holder.vz*.35*(flp?-1:1),-2,3):0)+C.room-camS.fz); camS.bk=camS.bk===undefined||dt>=.5?back:camS.bk+(back-camS.bk)*(1-Math.exp(-dt*(back>camS.bk?6:1.6)));
+    const cp={x:camS.fx*0.72,z:camS.fz+camS.bk}, ct={x:camS.fx,z:camS.fz};
     if(flp){ cp.x=-cp.x; cp.z=28-cp.z; ct.x=-ct.x; ct.z=28-ct.z; }
     camera3.position.set(cp.x,C.h,cp.z);
-    camera3.lookAt(ct.x,C.ty,ct.z);
+    camera3.lookAt(ct.x,C.ty,ct.z); if(cp.z<1.5||cp.z>26.5) GFX.clear=HOOPM[cp.z>14?1:0].root;   // from behind a basket: its stand would be right in front of the play
     camS.bz=camS.bz===undefined||dt>=.5?1:camS.bz+((X0?.62:1)-camS.bz)*k; camera3.fov=2*Math.atan(Math.tan(C.hfov*Math.PI/360)*camS.bz/aspect)*180/Math.PI;
   }
-  GFX.near=game.camMode==='broadcast'?14.5:game.camMode==='close'?6:.1; introCam(camera3,dt); camera3.aspect=aspect; camera3.updateProjectionMatrix();
+  GFX.near=game.camMode==='broadcast'?14.5:game.camMode==='close'?5:Math.max(.1,Math.abs(camera3.position.z-14)-14); introCam(camera3,dt); camera3.aspect=aspect; camera3.updateProjectionMatrix();
   camera3.getWorldDirection(_v); const fl=Math.hypot(_v.x,_v.z)||1;
   camS.F={x:_v.x/fl,z:_v.z/fl}; camS.R={x:-camS.F.z,z:camS.F.x};
 }
@@ -4263,7 +4265,7 @@ function menuCast(){   // a fresh game that nobody plays yet
   game.teams.forEach((T,t)=>T.forEach((p,i)=>{ const q=MENU.spots[t][i]; resetP(p,q[0],q[1]); p.yaw=p.syaw=p.ryaw=q[2]; p.rx=p.x; p.ry=0; p.rz=p.z; })); MENU.on=true;
 }
 function menuScene(dt){
-  GFX.near=.1; const t=MENU.t+=dt; if(HUM.ready&&!MENU.on&&!startWant) menuCast();
+  GFX.near=.1; GFX.clear=null; const t=MENU.t+=dt; if(HUM.ready&&!MENU.on&&!startWant) menuCast();
   if(MENU.on){ const a=t*.16; camera3.fov=22; camera3.position.set(7.4+.5*Math.sin(a),1.62+.10*Math.sin(a*.7),12.9+.75*Math.sin(a*.53)); camera3.lookAt(0,1.22,13.85+.25*Math.sin(a*.53));
     const b=game.ball; b.x=b.rx=camera3.position.x; b.y=b.ry=1.8; b.z=b.rz=camera3.position.z-.5; ballMesh.position.set(b.x,b.y,b.z); ballMesh.visible=false; for(const p of game.players) poseRig(p,dt); for(const r of rings) r.visible=false; updateZone(); }
   else { camera3.fov=40; camera3.position.set(2+14*Math.cos(t*.12),6.5,7+9*Math.sin(t*.12)); camera3.lookAt(0,1.6,4); }
