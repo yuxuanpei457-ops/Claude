@@ -297,14 +297,14 @@ function markTex(){   // left half: the emblem in the centre circle; right half,
 // tilt (how the board lies), outer (1 beside the hardwood), w (white line).
 const COURT_GLSL=()=>`
   vec2 p=vWP.xz; vec2 q=vec2(p.x,14.-abs(p.y-14.)); float ax=abs(q.x); const float LW=.0254;
-  vec4 wd=texture2D(tWood,p/vec2(2.304,4.608)); vec3 wood=pow(wd.rgb,vec3(2.2)); float grain=dot(wood,vec3(.333))/.42, big=texture2D(tWood,p/vec2(17.,41.)+.31,4.).g, tilt=wd.a-.5;
+  vec4 wd=texture2D(tWood,p/vec2(2.304,4.608)); vec3 wood=pow(wd.rgb,vec3(2.2)); float grain=dot(wood,vec3(.333))/.42, big=texture2D(tWoodS,p/vec2(17.,41.)+.31).g, tilt=wd.a-.5;
   wood=pow(wood,vec3(1.08,1.16,1.27))*(.80+.42*big)*(1.+.20*tilt);   // oiled maple: warm, and no two boards alike
   float rim=length(q-vec2(0.,1.6)), three=(q.y<${CORNER_Z.toFixed(4)})?ax-${CORNER_X.toFixed(3)}:rim-${THREE_R.toFixed(3)}, inArc=inside(three);
   float lane=inside(boxd(q,vec2(0.,2.895),vec2(2.44,2.895))), mid=length(p-vec2(0.,14.)), apron=1.-inside(boxd(p,vec2(0.,14.),vec2(7.5,14.))), outer=1.-inside(boxd(p,vec2(0.,14.),vec2(9.,16.2)));
   vec3 al=wood*mix(vec3(.80,.70,.61),vec3(1.),inArc);
   // a very large emblem, stained into the wood round mid-court
   vec2 bu=vec2(-(p.y-14.),-p.x)/12.4+vec2(.5,.49); vec2 gx=dFdx(p),gy=dFdy(p);
-  if(max(abs(bu.x-.5),abs(bu.y-.5))<.49){ vec2 b=textureGrad(tMark,vec2(bu.x*.5,bu.y),vec2(-gx.y*.5,-gx.x)/12.4,vec2(-gy.y*.5,-gy.x)/12.4).rg; al*=mix(vec3(1.),vec3(.70,.60,.53),max(b.r*.55,b.g)*(1.-inArc)); }
+  if(inArc<1.&&max(abs(bu.x-.5),abs(bu.y-.5))<.49){ vec2 b=textureLod(tMark,vec2(bu.x*.5,bu.y),max(0.,6.37+.25*log2(dot(gx,gx)*dot(gy,gy)))).rg; al*=mix(vec3(1.),vec3(.70,.60,.53),max(b.r*.55,b.g)*(1.-inArc)); }
   // paint: the lane grows darker towards the free-throw line and carries slanted bands
   float band=smoothstep(.0,.06,abs(fract((p.x+q.y)*.55)-.5)-.25); vec3 paint=cLane*(.70+.32*grain)*mix(1.12,.74,smoothstep(0.,5.8,q.y))*mix(1.,.86,band*lane);
   al=mix(al,paint,max(lane,inside(mid-1.83))*.95); al=mix(al,cApron*(.70+.32*grain),apron*.96); al=mix(al,vec3(.022,.026,.038)*(.7+.6*grain),outer);

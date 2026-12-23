@@ -22,7 +22,16 @@ THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_f
 
 // Where something keeps the main light off a side that faces it (a raised arm over the chest, the chin over the neck, the jersey over the shorts), that thing also hides part of the hall: the other light gets weaker there too.
 THREE.ShaderChunk.lights_pars_begin='float gfxKey=1.;\n'+THREE.ShaderChunk.lights_pars_begin;
-THREE.ShaderChunk.lights_fragment_begin=THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (all\( bvec2\( directLight\.visible, receiveShadow \) \) \? getShadow\( directionalShadowMap[^;]*?\) : 1\.0);/,'gfxKey= $1; directLight.color *= gfxKey;');
+// Soft shadows look at sixteen places of the shadow map for every point of the picture. Nearly everywhere all of them agree: six are asked first, corners and middle, and only where those differ, at the edge of a shadow, the rest.
+THREE.ShaderChunk.shadowmap_pars_fragment=THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \(\s*(texture2DCompare\( shadowMap, uv, shadowCoord\.z \)[\s\S]*?\* \( 1\.0 \/ 9\.0 \);)/,`
+        float sA=texture2DCompare(shadowMap,uv-texelSize,shadowCoord.z), sB=texture2DCompare(shadowMap,uv+vec2(2.*dx,-dy),shadowCoord.z), sC=texture2DCompare(shadowMap,uv+vec2(-dx,2.*dy),shadowCoord.z), sD=texture2DCompare(shadowMap,uv+2.*texelSize,shadowCoord.z), sE=texture2DCompare(shadowMap,uv,shadowCoord.z), sF=texture2DCompare(shadowMap,uv+texelSize,shadowCoord.z), sN=sA+sB+sC+sD+sE+sF;
+        if(sN<.5||sN>5.5) shadow=step(3.,sN);
+        else shadow=(sE+sF+texture2DCompare(shadowMap,uv+vec2(dx,0.),shadowCoord.z)+texture2DCompare(shadowMap,uv+vec2(0.,dy),shadowCoord.z)
+          +mix(texture2DCompare(shadowMap,uv+vec2(-dx,0.),shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(2.*dx,0.),shadowCoord.z),f.x)+mix(texture2DCompare(shadowMap,uv+vec2(-dx,dy),shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(2.*dx,dy),shadowCoord.z),f.x)
+          +mix(texture2DCompare(shadowMap,uv+vec2(0.,-dy),shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(0.,2.*dy),shadowCoord.z),f.y)+mix(texture2DCompare(shadowMap,uv+vec2(dx,-dy),shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(dx,2.*dy),shadowCoord.z),f.y)
+          +mix(mix(sA,sB,f.x),mix(sC,sD,f.x),f.y))/9.;`);
+THREE.ShaderChunk.lights_fragment_begin=THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= all\( bvec2\( directLight\.visible, receiveShadow \) \) \? (getShadow\( directionalShadowMap[^;]*?\)) : 1\.0;/,'gfxKey=1.; if(directLight.visible&&receiveShadow){ if(dot(geometry.normal,directLight.direction)>GFX_BACK) gfxKey=$1; else gfxKey=0.; } directLight.color *= gfxKey;').replace('IncidentLight directLight;','IncidentLight directLight;\n#ifndef GFX_BACK\n#define GFX_BACK 0.\n#endif\n');   // a side that faces away from the lamp stands in its own shadow; under the skin and through hair light creeps a little further round (human.js)
+THREE.ShaderChunk.lights_physical_pars_fragment=THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometry.normal, directLight.direction ) );','float dotNL = saturate( dot( geometry.normal, directLight.direction ) );\n#ifndef CLEARCOAT\n if(dotNL<=0.) return;\n#endif\n');
 THREE.ShaderChunk.lights_fragment_end+=`
 #if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 0 )
   { float gk=mix(1.,mix(.36,1.,gfxKey),smoothstep(.0,.35,dot(geometry.normal,directionalLights[0].direction))); reflectedLight.directDiffuse*=gk; reflectedLight.indirectDiffuse*=gk; reflectedLight.indirectSpecular*=gk; reflectedLight.directSpecular*=gk; }
@@ -83,15 +92,21 @@ function woodTex(){   // 40 strips of maple, 5.76 cm wide, 4.6 m long; alpha: a 
       if(end>=H) break; end+=420+Math.floor(R()*900); if(end>H-260) { end=H; B=B0; } else B=board();
     }
   }
-  const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=16; t.needsUpdate=true; return t;
+  const mk=(d,W,H,a)=>{ const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=a; t.needsUpdate=true; return t; };
+  const n=8, w=W/n, h=H/n, q=new Uint8Array(w*h*4); for(let y=0;y<h;y++) for(let x=0;x<w;x++) for(let c=0;c<4;c++){ let v=0; for(let j=0;j<n;j++) for(let i=0;i<n;i++) v+=d[((y*n+j)*W+x*n+i)*4+c]; q[(y*w+x)*4+c]=Math.round(v/n/n); }
+  return [mk(d,W,H,16),mk(q,w,h,1)];   // the second one, small and blurred: slow changes over many boards, and smudges in the lacquer
 }
+// The floor fills half of the picture, so its light is worked out by hand: it is flat and quite rough, and for that the general formula of the library comes down to this. The hall above it is one colour.
+const FLOOR_LIGHT=`void floorLight(const in IncidentLight L,const in GeometricContext g,const in PhysicalMaterial m,inout ReflectedLight r){
+  float nl=saturate(dot(g.normal,L.direction)), nv=saturate(dot(g.normal,g.viewDir)), vh=saturate(dot(g.viewDir,normalize(L.direction+g.viewDir))), f=exp2((-5.55473*vh-6.98316)*vh);
+  vec3 c=nl*L.color; r.directDiffuse+=c*m.diffuseColor; r.directSpecular+=c*(m.specularColor*(1.-f)+f)*.5/max(nl+nv,EPSILON); }`;
 function floorBuild(scene){
   WORDS.push(()=>{ const t=GFX.U.tMark.value; GFX.U.tMark.value=markTex(); t.dispose(); });
-  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},uFloorT:{value:0},tRefl:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.440,.440,.452)},tStand:{value:null},tSoft:{value:null},uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:7.6},uHouse:SHOWUP.uHouse,uHalf:SHOWUP.uHalf,uSpot:SHOWUP.uSpot,uSpotC:SHOWUP.uSpotC,uLogo:SHOWUP.uLogo,tLogo:SHOWUP.tLogo,uOn:SHOWUP.uOn,cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#470f19').convertSRGBToLinear()}};
+  const W=woodTex(), U=GFX.U={tWood:{value:W[0]},tWoodS:{value:W[1]},tMark:{value:markTex()},uFloorT:{value:0},tRefl:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.440,.440,.452)},tStand:{value:null},tSoft:{value:null},uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:7.6},uHouse:SHOWUP.uHouse,uHalf:SHOWUP.uHalf,uSpot:SHOWUP.uSpot,uSpotC:SHOWUP.uSpotC,uLogo:SHOWUP.uLogo,tLogo:SHOWUP.tLogo,uOn:SHOWUP.uOn,cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#470f19').convertSRGBToLinear()}};
   const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0,envMapIntensity:.35}); m.extensions={derivatives:true};
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U);
     s.vertexShader='varying vec3 vWP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader=`varying vec3 vWP; uniform sampler2D tWood,tMark,tRefl; uniform mat4 uReflM; uniform float uRefl; uniform vec3 cLane,cApron,uFloor; uniform sampler2D tStand,tSoft; uniform mat4 uVP; uniform float uStand,uLamp,uSoft; uniform vec4 uSoftBox; uniform vec2 uPool; uniform float uFloorT;
+    s.fragmentShader=`varying vec3 vWP; uniform sampler2D tWood,tWoodS,tMark,tRefl; uniform mat4 uReflM; uniform float uRefl; uniform vec3 cLane,cApron,uFloor; uniform sampler2D tStand,tSoft; uniform mat4 uVP; uniform float uStand,uLamp,uSoft; uniform vec4 uSoftBox; uniform vec2 uPool; uniform float uFloorT;
       ${SHOWUP_GLSL}
       float ln(float d,float w){ float f=max(fwidth(d),1e-4); return clamp((w-d)/f+.5,0.,1.)*min(1.,2.*w/f+.15); }
       float inside(float d){ float f=max(fwidth(d),1e-4); return clamp(.5-d/f,0.,1.); }
@@ -106,11 +121,12 @@ function floorBuild(scene){
       float boxd(vec2 p,vec2 c,vec2 h){ vec2 d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
       `+s.fragmentShader.replace('#include <map_fragment>',COURT_GLSL()).replace('#include <emissivemap_fragment>',COURT_GLOW)
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=max(metalness,outer);')   // carpet beside the hardwood: no shine
-      .replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin.replace('directLight.color *= gfxKey;','directLight.color *= mix(.42,1.,gfxKey); gfxKey=1.;'))   // one lamp of many
+      .replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin.replace('directLight.color *= gfxKey;','directLight.color *= mix(.42,1.,gfxKey); gfxKey=1.;').replace('RE_Direct( directLight, geometry, material, reflectedLight );','floorLight(directLight,geometry,material,reflectedLight);'))   // one lamp of many
+      .replace('#include <lights_physical_pars_fragment>','#include <lights_physical_pars_fragment>\n'+FLOOR_LIGHT).replace('#include <lights_fragment_maps>','{ vec3 e=textureCubeUV(envMap,vec3(0.,1.,0.),1.).rgb*envMapIntensity; iblIrradiance+=PI*e; radiance+=e; }')
       .replace('#include <tonemapping_fragment>',`
       if(uOn>.5) gl_FragColor.rgb=showFloor(gl_FragColor.rgb,diffuseColor.rgb,totalEmissiveRadiance,p,outer);
       if(uSoft>.5){ vec4 so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw); gl_FragColor.rgb*=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(1.-.94*min(1.,so.a)); }
-      { vec4 r=uReflM*vec4(vWP,1.); vec2 ru=r.xy/r.w; float nv=clamp(normalize(cameraPosition-vWP).y,0.,1.); float smudge=texture2D(tWood,p/vec2(5.3,9.7)+.13,3.5).g-.5; ru+=vec2(tilt*.0016,tilt*.0030);
+      { vec4 r=uReflM*vec4(vWP,1.); vec2 ru=r.xy/r.w; float nv=clamp(normalize(cameraPosition-vWP).y,0.,1.); float smudge=textureLod(tWoodS,p/vec2(5.3,9.7)+.13,1.).g-.5; ru+=vec2(tilt*.0016,tilt*.0030);
         vec4 a=texture2D(tRefl,clamp(ru,.002,.998)); a.rgb*=a.rgb/max(a.a,.02); vec3 R=reflect(normalize(vWP-cameraPosition),normalize(vec3(tilt*.007,1.,tilt*.011))); a.rgb+=(stands(vWP,R)*uStand+vec3(1.,.95,.86)*lamps(vWP,R)*uLamp*(.7+.9*(smudge+.5)))*(1.-a.a); float F=.105+.88*pow(1.-nv,3.); float pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80)))); float gl=(1.-.92*outer)*(1.-.35*w)*(.92+.5*smudge);
         gl_FragColor.rgb=mix(vec3(dot(gl_FragColor.rgb,vec3(.3,.6,.1))),gl_FragColor.rgb,.68)*.925*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl)+a.rgb*F*(1.+.9*a.a)*gl*uRefl; }
       #include <tonemapping_fragment>`); };
@@ -149,15 +165,13 @@ function softRender(rn,ball){
 }
 
 // ---------- passes ----------
-const _gfxQ={s:null,c:null,m:null};
-const GFX_BLUR=`varying vec2 vUv; uniform sampler2D t; uniform vec2 d; uniform float mode;
-void main(){ vec4 c=vec4(0.); float w=0.;
-  if(mode<.5){ for(int i=-5;i<=5;i++){ float g=exp(-float(i*i)*.09); c+=texture2D(t,vUv+d*float(i))*g; w+=g; } }
-  else for(int i=0;i<40;i++){ if(float(i)>=mode) break; float a=float(i)*2.39996,r=sqrt((float(i)+.5)/mode); vec4 s=texture2D(t,vUv+vec2(cos(a),sin(a))*r*d); float g=1.+dot(s.rgb,s.rgb); c+=s*g; w+=g; }   // round, bright points stay discs
-  gl_FragColor=c/w; }`;
-function gfxQuad(rn,tex,target,dx,dy,mode){
-  const Q=_gfxQ; if(!Q.s){ Q.s=new THREE.Scene(); Q.c=new THREE.OrthographicCamera(-1,1,1,-1,0,1); Q.m=new THREE.ShaderMaterial({uniforms:{t:{value:null},d:{value:new THREE.Vector2()},mode:{value:0}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',fragmentShader:GFX_BLUR,depthTest:false,depthWrite:false,toneMapped:false}); const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),Q.m); q.frustumCulled=false; Q.s.add(q); }
-  Q.m.uniforms.t.value=tex; Q.m.uniforms.d.value.set(dx,dy); Q.m.uniforms.mode.value=mode; rn.setRenderTarget(target); rn.render(Q.s,Q.c);
+const _gfxQ={s:null,c:null,q:null,M:{}};
+// n places on a disc, worked out beforehand and written into the shader: round, and bright points stay discs. n = 1: a plain copy
+const gfxDisc=n=>{ let l=''; for(let i=0;i<n;i++){ const a=i*2.39996, r=n>1?Math.sqrt((i+.5)/n):0; l+=` s=texture2D(t,vUv+vec2(${(Math.cos(a)*r).toFixed(5)},${(Math.sin(a)*r).toFixed(5)})*d); g=1.+dot(s.rgb,s.rgb); c+=s*g; w+=g;`; } return `varying vec2 vUv; uniform sampler2D t; uniform vec2 d; void main(){ vec4 c=vec4(0.),s; float w=0.,g;${l} gl_FragColor=c/w; }`; };
+function gfxQuad(rn,tex,target,dx,dy,n){
+  const Q=_gfxQ; if(!Q.s){ Q.s=new THREE.Scene(); Q.c=new THREE.OrthographicCamera(-1,1,1,-1,0,1); Q.q=new THREE.Mesh(new THREE.PlaneGeometry(2,2)); Q.q.frustumCulled=false; Q.s.add(Q.q); }
+  const m=Q.q.material=Q.M[n]||(Q.M[n]=new THREE.ShaderMaterial({uniforms:{t:{value:null},d:{value:new THREE.Vector2()}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',fragmentShader:gfxDisc(n),depthTest:false,depthWrite:false,toneMapped:false}));
+  m.uniforms.t.value=tex; m.uniforms.d.value.set(dx,dy); rn.setRenderTarget(target); rn.render(Q.s,Q.c);
 }
 function gfxTargets(rn){
   const T=GFX.T, v=rn.getDrawingBufferSize(new THREE.Vector2()), key=[v.x,v.y,GFX.tier].join(); if(key===GFX.rtKey) return; GFX.rtKey=key; for(const k in GFX.rt) GFX.rt[k].dispose(); GFX.rt={};

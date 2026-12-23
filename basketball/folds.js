@@ -1,6 +1,6 @@
 // The folds of the uniforms. For a good hundred postures taken from play the cloth of one player was left to settle around his bent body (tools/human/folds). What it did there, how far it stands
 // off or sinks in, is kept as one small grey picture per posture, laid out like the uniform. In the game every part of a uniform (a trouser leg, the waist, a shoulder) looks for the four postures
-// nearest to its own, also in the mirror, and mixes them. The mixture is drawn once per picture, one tile for each player, and there it moves the cloth and turns its light.
+// nearest to its own, also in the mirror, and mixes them. The mixture is drawn thirty times a second, one tile for each player, and there it moves the cloth and turns its light.
 'use strict';
 const FOLD={ready:false,on:true,K:4,COLS:4,ROWS:3,U:{tFd:{value:null},uFdOn:{value:0}}};
 const FOLD_Z=[[3,-1],[4,-1],[0,-1],[1,0],[2,0]];   // left leg, right leg, waist, left shoulder, right shoulder: which joint counts, and whether the waist counts as well. Joints: chest on hips, left and right arm on the chest, left and right leg on the hips
@@ -65,11 +65,12 @@ function foldInit(rn){
   const one=(m,g)=>{ const s=new THREE.Scene(), o=new THREE.Mesh(g,m); o.frustumCulled=false; s.add(o); return s; }, rt=near=>{ const r=new THREE.WebGLRenderTarget(W*C,H*R,{minFilter:near?THREE.NearestFilter:THREE.LinearFilter,magFilter:near?THREE.NearestFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false}); r.texture.generateMipmaps=false; return r; };
   const q=new THREE.BufferGeometry(); q.setAttribute('position',g.attributes.position); q.setIndex(g.index); FOLD.geo=g; FOLD.s0=one(mix_,g); FOLD.s1=one(look,q); FOLD.r=[rt(true),rt(true)]; FOLD.r1=rt(false); FOLD.uo=mix_.uniforms.tOld; FOLD.ul=look.uniforms.t; FOLD.i=0; FOLD.slot=Array(C*R).fill(null); FOLD.cam=new THREE.Camera(); FOLD.U.tFd.value=FOLD.r1.texture;
 }
-function foldRender(rn){   // once per picture, before anybody is drawn
+function foldRender(rn){   // before anybody is drawn
   if(!FOLD.ready||!FOLD.on||!GFX.T.folds){ FOLD.U.uFdOn.value=0; return; }   // the two lightest pictures do without
   if(!FOLD.geo) foldInit(rn); const a=FOLD.a, C=FOLD.COLS, S=FOLD.slot; let n=0; for(let i=0;i<S.length;i++) if(S[i]&&!S[i].g.parent) S[i]=null;
+  if(FOLD.U.uFdOn.value>0){ let t=0; for(const R of SOFT.rigs) if(R.meshes&&R.meshes.kit&&R.g.visible&&R.g.parent) t=Math.max(t,S.includes(R)?R.foldT||0:9); if(t<.027) return; }   // cloth is slow: thirty times a second is enough
   for(const R of SOFT.rigs){ const K=R.meshes&&R.meshes.kit; if(!K||!R.g.visible||!R.g.parent) continue; let s=S.indexOf(R), t=R.foldT||0; R.foldT=0; if(s<0){ s=S.indexOf(null); if(s<0) continue; S[s]=R; t=9; K.material.userData.tile.set((s%C)/C,((s/C)|0)/FOLD.ROWS,1/C,1/FOLD.ROWS); }
     const q=R.q66, f=R.fold||(R.fold=new Float32Array(45)), e=1-Math.exp(-t/.02), o=n++*44; foldRel(q[0],q[5],f,0,e); foldRel(q[5],q[13],f,9,e); foldRel(q[5],q[35],f,18,e); foldRel(q[0],q[55],f,27,e); foldRel(q[0],q[61],f,36,e);
-    if(!R.foldA||t>1||(FOLD.i+s)%3===0){ foldPick(f,a,o); (R.foldA||(R.foldA=new Float32Array(40))).set(a.subarray(o,o+40)); } else a.set(R.foldA,o); a[o+40]=s%C; a[o+41]=(s/C)|0; a[o+42]=1-Math.exp(-t/.065); }   // every third picture is soon enough to look for other postures. Cloth needs a moment to follow, and a fold does not vanish at once
+    if(!R.foldA||t>1||(FOLD.i+s)%2===0){ foldPick(f,a,o); (R.foldA||(R.foldA=new Float32Array(40))).set(a.subarray(o,o+40)); } else a.set(R.foldA,o); a[o+40]=s%C; a[o+41]=(s/C)|0; a[o+42]=1-Math.exp(-t/.065); }   // every second time is soon enough to look for other postures. Cloth needs a moment to follow, and a fold does not vanish at once
   if(!n) return; const j=(FOLD.i=(FOLD.i+1)%6)&1, A=FOLD.r[j]; FOLD.uo.value=FOLD.r[j^1].texture; FOLD.ul.value=A.texture; FOLD.geo.instanceCount=n; FOLD.buf.needsUpdate=true; rn.setRenderTarget(A); rn.render(FOLD.s0,FOLD.cam); rn.setRenderTarget(FOLD.r1); rn.render(FOLD.s1,FOLD.cam); FOLD.U.uFdOn.value=1;
 }
