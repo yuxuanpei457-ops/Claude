@@ -80,7 +80,7 @@ function floorBuild(scene){
         vec4 a=texture2D(tRefl,clamp(ru,.002,.998)); a.rgb*=a.rgb/max(a.a,.02); vec3 R=reflect(normalize(vWP-cameraPosition),normalize(vec3(tilt*.007,1.,tilt*.011))); a.rgb+=(stands(vWP,R)*uStand+vec3(1.,.95,.86)*lamps(vWP,R)*uLamp*(.7+.9*(smudge+.5)))*(1.-a.a); float F=.075+.85*pow(1.-nv,3.); float pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80)))); float gl=(1.-.92*outer)*(1.-.35*w)*(.92+.5*smudge);
         gl_FragColor.rgb=mix(vec3(dot(gl_FragColor.rgb,vec3(.3,.6,.1))),gl_FragColor.rgb,.88)*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl)+a.rgb*F*(1.+.9*a.a)*gl*uRefl; }
       #include <tonemapping_fragment>`); };
-  const f=new THREE.Mesh(new THREE.PlaneGeometry(23.4,38),m); f.rotation.x=-Math.PI/2; f.position.set(0,0,14); f.receiveShadow=true; f.layers.set(L_MAIN); scene.add(f); GFX.ground=f;
+  const f=new THREE.Mesh(new THREE.PlaneGeometry(BOWL.X*2+.02,BOWL.Z*2-.80),m); f.rotation.x=-Math.PI/2; f.position.set(-.43,0,14);   /* as far as the front of the stands: it is drawn over their picture and would hide the first rows */ f.receiveShadow=true; f.layers.set(L_MAIN); scene.add(f); GFX.ground=f;
 }
 
 // ---------- the many soft shadows ----------
@@ -155,8 +155,14 @@ function gfxShadows(rn,scene,cam,fx,fz){   // the shadow map in a pass of its ow
   if(!GFX.sc){ const c=GFX.sc=new THREE.PerspectiveCamera(10,1,.1,1); c.position.y=-500; c.lookAt(0,-501,0); c.layers.set(L_CAST); c.updateMatrixWorld(); const f=rn.shadowMap.render; rn.shadowMap.render=(l,s,k)=>{ const on=rn.shadowMap.needsUpdate; f.call(rn.shadowMap,l,s,k); if(on&&GFX.key.shadow.map) gfxDrop(rn,GFX.key.shadow.map); }; }
   rn.shadowMap.autoUpdate=false; rn.shadowMap.needsUpdate=true; rn.setRenderTarget(GFX.rt.none); rn.render(scene,GFX.sc);
 }
-// The television camera hangs over the near stands. What is closer than GFX.near is left out of the picture of the stands, or their steps and heads would cover the court.
-function gfxNear(cam,n){ if(cam.near!==n){ cam.near=n; cam.updateProjectionMatrix(); } }
+// The television camera hangs over the near stands, and their steps and heads would cover the court. From the side the picture of the stands begins at a plane along their front edge
+// (the near plane of the lens is laid into it), so that the ends of the hall stay whole; GFX.near says how far that plane may be from the camera. From elsewhere whatever is closer than GFX.near is left out.
+const _near={};
+function gfxNear(cam,n){
+  const p=cam.position, x=Math.max(BOWL.X-.45,p.x-n), N=_near; if(n<=.1||p.x<BOWL.X-.3||p.x-x<.05||cam.matrixWorld.elements[8]<.2){ if(cam.near!==n||N.on){ N.on=false; cam.near=n; cam.updateProjectionMatrix(); } return; }
+  if(!N.p){ N.p=new THREE.Plane(); N.v=new THREE.Vector4(); N.q=new THREE.Vector4(); } N.on=true; N.p.normal.set(-1,0,0); N.p.constant=x; N.p.applyMatrix4(cam.matrixWorldInverse); const c=N.v.set(N.p.normal.x,N.p.normal.y,N.p.normal.z,N.p.constant), m=cam.projectionMatrix.elements;
+  N.q.set((Math.sign(c.x)+m[8])/m[0],(Math.sign(c.y)+m[9])/m[5],-1,(1+m[10])/m[14]); c.multiplyScalar(2/c.dot(N.q)); m[2]=c.x; m[6]=c.y; m[10]=c.z+1; m[14]=c.w;
+}
 // The main picture is drawn beside the screen: GFX.post.target(rn) gives the place, GFX.post.finish(rn) brings it to the screen (look.js). Without WebGL 2 it goes to the screen directly.
 function gfxRender(rn,scene,cam,fx,fz){
   if(GFX.ratio&&rn.getPixelRatio()!==GFX.ratio) rn.setPixelRatio(GFX.ratio);
