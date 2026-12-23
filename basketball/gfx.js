@@ -37,7 +37,7 @@ function gfxLights(scene){
   const col=(r,g,b)=>new THREE.Color(r,g,b), dir=(c,i,p,t)=>{ const l=new THREE.DirectionalLight(c,i); l.position.set(...p); l.target.position.set(...t); scene.add(l.target); scene.add(l); l.layers.enableAll(); return l; };
   const hemi=new THREE.HemisphereLight(col(.80,.88,1),col(.54,.42,.32),.28); hemi.layers.enableAll(); scene.add(hemi);
   const key=dir(col(1,.972,.935),1.62,[7,20,10],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=2.4;
-  dir(col(.80,.88,1),.15,[10,9,22],[0,1,7]); dir(col(.92,.95,1),1.12,[-13,12,-3],[0,1,9]);   // from the camera side; from behind, for the edges
+  dir(col(.80,.88,1),.15,[10,9,22],[0,1,7]); dir(col(.90,.95,1),2.1,[-13,12,-3],[0,1,9]);   // from the camera side; from behind, for the edges
   GFX.key=key; GFX.hemi=hemi; return key;
 }
 const _gl={r:null,u:null,f:null,m:null};
@@ -89,10 +89,10 @@ function floorBuild(scene){
       .replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= all\( bvec2\( directLight\.visible, receiveShadow \) \) \? )(getShadow\( directionalShadowMap[^;]*?\)) : 1\.0;/,'$1mix( .42, 1., $2 ) : 1.0;'))   // one lamp of many
       .replace('#include <tonemapping_fragment>',`
       if(uOn>.5) gl_FragColor.rgb=showFloor(gl_FragColor.rgb,diffuseColor.rgb,totalEmissiveRadiance,p,outer);
-      if(uSoft>.5){ vec4 so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw); gl_FragColor.rgb*=(1.-.24*so.r)*(1.-.21*so.g)*(1.-.18*so.b)*(1.-.86*min(1.,so.a)); }
+      if(uSoft>.5){ vec4 so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw); gl_FragColor.rgb*=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(1.-.94*min(1.,so.a)); }
       { vec4 r=uReflM*vec4(vWP,1.); vec2 ru=r.xy/r.w; float nv=clamp(normalize(cameraPosition-vWP).y,0.,1.); float smudge=texture2D(tWood,p/vec2(5.3,9.7)+.13,3.5).g-.5; ru+=vec2(tilt*.0026,tilt*.004);
         vec4 a=texture2D(tRefl,clamp(ru,.002,.998)); a.rgb*=a.rgb/max(a.a,.02); vec3 R=reflect(normalize(vWP-cameraPosition),normalize(vec3(tilt*.007,1.,tilt*.011))); a.rgb+=(stands(vWP,R)*uStand+vec3(1.,.95,.86)*lamps(vWP,R)*uLamp*(.7+.9*(smudge+.5)))*(1.-a.a); float F=.075+.85*pow(1.-nv,3.); float pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80)))); float gl=(1.-.92*outer)*(1.-.35*w)*(.92+.5*smudge);
-        gl_FragColor.rgb=mix(vec3(dot(gl_FragColor.rgb,vec3(.3,.6,.1))),gl_FragColor.rgb,.88)*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl)+a.rgb*F*(1.+.9*a.a)*gl*uRefl; }
+        gl_FragColor.rgb=mix(vec3(dot(gl_FragColor.rgb,vec3(.3,.6,.1))),gl_FragColor.rgb,.68)*.95*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl)+a.rgb*F*(1.+.9*a.a)*gl*uRefl; }
       #include <tonemapping_fragment>`); };
   const f=new THREE.Mesh(new THREE.PlaneGeometry(BOWL.X*2+.02,BOWL.Z*2-.80),m); f.rotation.x=-Math.PI/2; f.position.set(-.43,0,14);   /* as far as the front of the stands: it is drawn over their picture and would hide the first rows */ f.receiveShadow=true; f.layers.set(L_MAIN); scene.add(f); GFX.ground=f;
 }
