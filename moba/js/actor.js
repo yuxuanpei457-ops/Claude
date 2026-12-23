@@ -48,7 +48,7 @@
   // 下载并还原一个英雄；网络断了会再试几次
   async function load(id) { for (let i = 0; ; i++) { try { if (!PACK[id]) await script(DIR + id + '.js'); break; } catch (e) { if (i > 3) throw e; await new Promise((f) => setTimeout(f, 400 * 2 ** i)); } } const P = PACK[id], a = decode(P, id); [a.col, a.sheet] = await Promise.all([picture(P.col), picture(P.sheet)]); delete PACK[id]; return (ACT[id] = a); }
   const jobs = {}; M.loadActor = (id) => jobs[id] || (jobs[id] = load(id).catch((e) => { delete jobs[id]; throw e; }));
-  M.actor = (id) => ACT[id]; M.ACTORS = ['lingshuang', 'tieyun', 'yuanfei', 'caiyue'];
+  M.actor = (id) => ACT[id]; M.ACTORS = ['taoyuan', 'lingshuang', 'tieyun', 'zuichuan', 'caiyue', 'xiuli', 'yanqiu', 'dengye', 'yuanfei', 'yantang'];
 
   // —— 贴图：把颜色、法线、粗糙、金属、发光合成两张，按需要的大小出 ——
   let cA, cB; const src = (im) => { const t = new T.Texture(im); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = T.LinearFilter; t.colorSpace = T.NoColorSpace; t.needsUpdate = true; return t; };
@@ -80,9 +80,10 @@
           #endif` : ''}
           outgoingLight+=base*sk*vec3(.13,.045,.03)*(1.-nv); outgoingLight=mix(outgoingLight,base*vec3(1.12,.99,.94),sk*.22); outgoingLight+=base*cl*(1.-gB.a)*pow(1.-nv,2.2)*.42;
           outgoingLight+=uRim*pow(1.-nv,3.2)*${(o.rimK === undefined ? 0.55 : o.rimK).toFixed(2)}*(.35+.65*saturate(normal.y*.6+.5))*(1.-.45*sk);
+          ${war ? 'outgoingLight+=(base*(1.-.8*gB.a)*vec3(.40,.385,.37)+base*gB.a*vec3(.55,.5,.42))*pow(nv,1.5);' : ''}
           outgoingLight*=mix(.55,1.,step(0.,faceDirection));
           outgoingLight=mix(outgoingLight,base*(1.9+.35*sin(uTime*2.3+vOy*3.))+base*fr*1.2,gA.a);
-          outgoingLight*=uTint; outgoingLight=mix(outgoingLight,vec3(1.9,1.65,1.35),uFlash*.55); ${war ? 'outgoingLight=warMix(outgoingLight);' : ''} }
+          outgoingLight*=uTint; outgoingLight=mix(outgoingLight,vec3(1.7,1.5,1.25),uFlash*(.22+.5*fr)); ${war ? 'outgoingLight=warMix(outgoingLight);' : ''} }
         ${soft ? 'gl_FragColor=vec4(outgoingLight,uFade);' : '#include <opaque_fragment>'}`);
     };
     m.customProgramCacheKey = () => ['a', hi ? 'h' : '', war ? 'w' : '', soft ? 'm' : '', o.rimK].join('|'); return m;
@@ -93,6 +94,7 @@
     const a = ACT[id], D = DEF[id], big = !!o.big, geo = a.geo[big || a.geo.length < 2 ? 0 : 1], bones = a.bones.map((b) => { const n = new T.Bone(); n.name = b.name; n.position.set(b.t[0], b.t[1], b.t[2]); return n; }); a.bones.forEach((b, i) => { if (b.parent >= 0) bones[b.parent].add(bones[i]); });
     const group = new T.Group(), mat = M.actorMat({ rim: o.rim, rimK: o.rimK, war: o.war, cheap: o.cheap, tex: M.actorTex(r, id, o.size || (big ? 1024 : 512)) }), mesh = new T.SkinnedMesh(geo, mat); mesh.add(bones[0]); const sk = new T.Skeleton(bones, a.bones.map((b) => b.inv)); mesh.bind(sk, new T.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = o.shadow !== false; mesh.customDepthMaterial = M.depthMat('s'); mesh.receiveShadow = !!o.receive; group.add(mesh); const s = D.s * (o.scale || 1); group.scale.setScalar(s);
     const B = {}; bones.forEach((b, i) => { B[b.name] = b; b.userData = { o: b.position.clone(), v: [0, 0, 0], s: [0, 0, 0], down: a.bones[i].down }; });
+    if (!big) { B.head.scale.setScalar(D.heavy ? 1.05 : 1.13); B.handL.scale.setScalar(1.1); B.handR.scale.setScalar(1.1); }
     // 裙骨：每条的朝向，以及到膝盖的高度
     const sk_ = []; for (let k = 0; B[`sk${k}a`]; k++) sk_.push({ a: B[`sk${k}a`], b: B[`sk${k}b`] }); const n = sk_.length; sk_.forEach((c, k) => { const q = k / n * TAU; c.dx = sin(q); c.dz = cos(q); c.v = [0, 0, 0, 0]; c.p = [0, 0, 0, 0]; }); const L = (x) => abs(B[x].userData.o.y);
     return { group, mesh, mat, U: mat.userData.U, B, names: Object.keys(B), def: { ...D, y: a.y }, atk: D.atk, carry: D.carry, phase: Math.random() * 6, s, y: a.y * s, kind: 'h', actor: a, sk: sk_, l1: L('shinL'), l2: L('footL'), lx: B.legL.userData.o.x, yaw: 0, yr: 0 };
@@ -101,7 +103,16 @@
   // —— 动作：把通用姿势换算到这副骨架上，再算裙摆、长发、衣袖的跟随 ——
   const v1 = new T.Vector3(), v2 = new T.Vector3(), g0 = new T.Vector3(), g1 = new T.Vector3(), q1 = new T.Quaternion(), e1 = new T.Euler(), I = new T.Quaternion(); const lim = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = lim((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   const WEP = ['wep', 'off', 'back'], HANG = ['lamp', 'wep'];
+  // 受击动作叠加在其他动作上面：先撤掉上一帧加的量，末尾再加新的
+  const JOLT = ['spine', 'chest', 'neck', 'head', 'armL', 'armR', 'foreL', 'foreR'];
+  function jolt(rig, st, on) {
+    const B = rig.B; if (rig.jl) for (const n of JOLT) { const b = B[n], f = b.userData.f; if (f) { b.rotation.x -= f[0]; b.rotation.y -= f[1]; b.rotation.z -= f[2]; } } rig.jl = 0; if (!on || !st.hit) return; rig.jl = 1; const e = st.hit, d = st.hit2, x = st.hx, z = st.hz, w = st.hw;
+    const put = (n, a, b, c) => { const q = B[n], f = q.userData.f || (q.userData.f = [0, 0, 0]); f[0] = a; f[1] = b; f[2] = c; q.rotation.x += a; q.rotation.y += b; q.rotation.z += c; };
+    put('spine', z * e * 0.26, w * e * 0.12, -x * e * 0.24); put('chest', z * e * 0.30, w * e * 0.24, -x * e * 0.28); put('neck', z * (d * 0.42 - e * 0.30), w * d * 0.12, -x * (d * 0.36 - e * 0.26)); put('head', z * (d * 0.46 - e * 0.34), w * d * 0.20, -x * (d * 0.40 - e * 0.30));
+    const u = abs(e); put('armL', -z * e * 0.30 + u * 0.10, 0, u * 0.42 - x * e * 0.2); put('armR', -z * e * 0.30 + u * 0.10, 0, -u * 0.42 - x * e * 0.2); put('foreL', -u * 0.35, 0, 0); put('foreR', -u * 0.35, 0, 0);
+  }
   M.actorPose = function (rig, t, hx, hy, hz, slide, st, dt, time) {
+    jolt(rig, st, 0);
     const B = rig.B, kf = 1 - exp(-dt * (st.act ? 34 : 17)), sd = min(dt, 0.034), run = st.move || 0, dead = st.dead || 0; const rot = (n, x, y, z, k = kf) => { const b = B[n]; if (!b) return; const r = b.rotation; r.set(r.x + (x - r.x) * k, r.y + (y - r.y) * k, r.z + (z - r.z) * k); };
     const sp = t.spine, hd = t.head, H = t.hip; rot('hip', H[0], H[1], H[2]); rot('spine', sp[0] * 0.45, sp[1] * 0.4, sp[2] * 0.5); rot('chest', sp[0] * 0.55, sp[1] * 0.6, sp[2] * 0.5); rot('neck', hd[0] * 0.4, hd[1] * 0.4, hd[2] * 0.4); rot('head', hd[0] * 0.6, hd[1] * 0.6, hd[2] * 0.6);
     for (let i = 0; i < 2; i++) { const s = i ? 'R' : 'L', g = i ? -1 : 1, a = t['arm' + s], up = max(0, -a[0] - 1.3) * 0.22 + max(0, a[2] * g - 0.9) * 0.3; rot('clav' + s, 0, -g * lim(-a[0], -0.6, 1.6) * 0.10, g * up); rot('arm' + s, a[0], a[1], a[2] - g * up); const f = t['fore' + s], h = t['hand' + s]; rot('fore' + s, f[0], f[1], f[2]); rot('hand' + s, h[0], h[1], h[2]); }
@@ -135,6 +146,7 @@
     for (const n of HANG) { const b = B[n]; if (!b || (n === 'wep' && rig.atk !== 'punch')) continue; const e = b.parent.matrixWorld.elements, sc = rig.group.scale.y || 1; g1.set(-e[1] / sc, -e[5] / sc, -e[9] / sc); if (g1.lengthSq() < 0.2) continue; const v = b.userData.v, p = b.userData.s, sw = n === 'wep' ? (st.act ? 1 - ss(0.1, 0.3, st.k) + ss(0.75, 1, st.k) : 1) : 1; v[0] += ((sin(time * 2.0 + rig.s) * 0.05 + trail * 0.9 + (st.act ? sin(st.k * PI) * 0.4 : 0) - p[0]) * 42 - v[0] * 3.6) * sd; v[1] += ((yr * 2.2 + sin(time * 1.5) * 0.04 - p[1]) * 42 - v[1] * 3.6) * sd; p[0] = lim(p[0] + v[0] * sd, -0.9, 0.9); p[1] = lim(p[1] + v[1] * sd, -0.9, 0.9); g1.normalize(); g1.x += p[1] * 0.6; g1.y += p[0] * 0.6; if (sw < 1) { g1.multiplyScalar(sw); g1.y -= (1 - sw) * 1.5; } g1.normalize(); q1.setFromUnitVectors(g0.set(0, 0, -1), g1); b.quaternion.slerp(q1, 1 - exp(-dt * (sw < 1 ? 26 : 14))); }
     // 每位英雄自己的附件
     if (rig.extra) rig.extra(rig, st, dt, time);
+    jolt(rig, st, 1);
     const h = B.hip, o = h.userData.o; h.position.y += (o.y + Y - h.position.y) * min(1, kf * 1.15); h.position.z += (o.z + hz - h.position.z) * kf; h.position.x += (o.x + hx - h.position.x) * kf; const r = B.root, d = dead; r.rotation.x = -ss(0, 0.45, d) * 1.5; r.position.y = d > 0 ? 0.12 * min(1, d * 3) - max(0, d - 0.6) * 1.8 : 0;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

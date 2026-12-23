@@ -8,9 +8,11 @@
   const TC = ['#4fb4ff', '#ff5a40', '#ffd27a']; const cc = {}, col = (c) => cc[c] || (cc[c] = new T.Color(c)); const pick = (a) => (Array.isArray(a) ? a[(R() * a.length) | 0] : a);
   const PRE = { transparent: true, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor };
   // 粒子图案编号
-  const GLOW = 0, STREAK = 1, SMOKE = 2, FLAKE = 3, RING = 4, FLAME = 5, STAR = 6, INK = 7, PETAL = 8, ROCK = 9, DUST = 10, WISP = 11, LEAF = 12;
+  const GLOW = 0, STREAK = 1, SMOKE = 2, FLAKE = 3, RING = 4, FLAME = 5, STAR = 6, INK = 7, PETAL = 8, ROCK = 9, DUST = 10, WISP = 11, LEAF = 12, CUT = 13, CHIP = 14, SPIKE = 15;
   const HOT = ['#ff3c04', '#ff5a0a', '#ff8a18'];
-  const LIT = { 2: 1, 3: 1, 7: 1, 8: 1, 9: 1, 12: 1 };
+  const LIT = { 2: 1, 3: 1, 7: 1, 8: 1, 9: 1, 12: 1, 14: 1 };
+  // 打在什么上面就崩出什么：瓷土兵、野怪、石塔；脚下是石板、草地、泥土还是水
+  const CHIPS = [['#dce8f4', '#4a7fc0', '#8d7c68'], ['#d0704a', '#93402a', '#e6b088'], ['#7a6a58', '#54503c', '#a89878']], STONE = ['#cfc9bc', '#948d80', '#6f6a60'];
 
   // —— 图案集：一次性烘焙成 4×4 的贴图。r 覆盖 g 亮部 b 侵蚀噪声 ——
   function bakeAtlas(r) {
@@ -29,6 +31,9 @@
         else if(k<10.5){ vec3 q=cell(v,7.,.95); c=smoothstep(.26,.0,q.z)*step(.30,q.y)*smoothstep(1.,.45,r)*(.4+.6*q.y); s=c*c*1.4; }
         else if(k<11.5){ float a=sin(an*2.+r*7.)*.5+.5; c=pow(a,3.)*smoothstep(1.,.55,r)*smoothstep(.1,.45,r)*(.5+.5*n); s=c*c*.5; }
         else if(k<12.5){ float y=(p.y+.95)/1.9; float w=.40*sin(3.1416*clamp(y,0.,1.)); c=smoothstep(w,w-.06,abs(p.x)); s=.5+.3*y-.35*smoothstep(.05,.0,abs(p.x)); }
+        else if(k<13.5){ float w=.09*(1.-p.x*p.x)+.0015; c=exp(-pow(p.y/w,2.))*smoothstep(1.,.7,abs(p.x)); s=exp(-pow(p.y/(w*.42),2.))*smoothstep(1.,.5,abs(p.x)); }
+        else if(k<14.5){ float d=max(max(dot(p,vec2(.874,.486))/.50,dot(p,vec2(-.682,.731))/.40),max(dot(p,vec2(-.486,-.874))/.62,dot(p,vec2(.817,-.576))/.36)); c=smoothstep(1.,.93,d); s=.30+.42*step(0.,p.x*.55+p.y-.06)+.22*p.y; }
+        else { float q=0.; for(int i=0;i<13;i++){ float h0=h1(vec2(float(i),5.)), a=(float(i)+.8*h0)*.4833, l=.34+.64*h1(vec2(float(i),2.)); vec2 d=vec2(cos(a),sin(a)); float u=dot(p,d)/l, w=abs(dot(p,vec2(-d.y,d.x))); q=max(q,step(0.,u)*step(u,1.)*smoothstep(.085*(1.-u)+.006,.0,w)*pow(1.-u,.55)); } c=clamp(q*1.25+pow(gg,3.2)*1.3,0.,1.); s=clamp(q*q+pow(gg,5.)*1.6,0.,1.); }
         gl_FragColor=vec4(c*edge,clamp(s,0.,1.)*edge,n,1.); }`); M.fsPass(r, m, rt); r.setRenderTarget(null); m.dispose(); return rt.texture;
   }
 
@@ -39,7 +44,7 @@
       this.U = { uT: { value: 0 }, tA: { value: atlas } }; const m = new T.ShaderMaterial(Object.assign({ uniforms: this.U, vertexShader: `uniform float uT; attribute vec4 iA,iB,iC,iD,iE; varying vec2 vU; varying vec4 vC; varying vec3 vK;
         void main(){ float t=uT-iA.w,k=t/iB.w; if(t<0.||k>=1.){ gl_Position=vec4(2.,2.,2.,1.); vU=vec2(0.); vC=vec4(0.); vK=vec3(0.); return; }
           float dr=iE.w, ex=exp(-dr*t); vec3 v=iB.xyz, p=iA.xyz+(dr>.01?v*(1.-ex)/dr:v*t); p.y-=.5*iE.z*t*t*(dr>.01?.75:1.); if(iE.z>0.) p.y=max(p.y,.05+iD.x*.12); vec3 vel=v*ex; vel.y-=iE.z*t*.75; float kd=floor(iE.x*.5); float s=iD.x*(1.+iD.y*k)*smoothstep(0.,.07,k+.02); if(iD.y<=0.) s*=1.-k*k*.75;
-          vec4 mv=viewMatrix*vec4(p,1.); vec2 q=position.xy; if(iE.y>0.){ vec3 vv=mat3(viewMatrix)*vel; float l=length(vv.xy); vec2 d=l>.01?vv.xy/l:vec2(0.,1.); q=d*q.x*(s+l*iE.y)*1.6+vec2(-d.y,d.x)*q.y*s; } else { float a=iD.z+iD.w*t, c=cos(a), n=sin(a); vec2 z=q*s; if(kd>7.5&&kd<8.5||kd>2.5&&kd<3.5||kd>11.5) z.x*=.35+.65*abs(cos(t*abs(iD.w)*1.7+iD.z*3.)); q=vec2(z.x*c-z.y*n,z.x*n+z.y*c); }
+          vec4 mv=viewMatrix*vec4(p,1.); vec2 q=position.xy; if(iE.y>0.){ vec3 vv=mat3(viewMatrix)*vel; float l=length(vv.xy); vec2 d=l>.01?vv.xy/l:vec2(0.,1.); q=d*q.x*(s+l*iE.y)*1.6+vec2(-d.y,d.x)*q.y*s; } else { float a=iD.z+iD.w*t, c=cos(a), n=sin(a); vec2 z=q*s; if(kd>7.5&&kd<8.5||kd>2.5&&kd<3.5||kd>11.5&&kd<12.5||kd>13.5&&kd<14.5) z.x*=.35+.65*abs(cos(t*abs(iD.w)*1.7+iD.z*3.)); q=vec2(z.x*c-z.y*n,z.x*n+z.y*c); }
           mv.xy+=q; mv.z+=.2; gl_Position=projectionMatrix*mv; vU=(vec2(mod(kd,4.),floor(kd/4.))+position.xy+.5)*.25; vC=iC; vK=vec3(kd,k,mod(iE.x,2.)); }`,
         fragmentShader: `uniform sampler2D tA; varying vec2 vU; varying vec4 vC; varying vec3 vK; void main(){ vec4 t=texture2D(tA,vU); float kd=vK.x,k=vK.y,cov=t.r,s=t.g,add=vK.z; vec3 c=vC.rgb; if(cov<.004) discard; float a=vC.a*smoothstep(0.,.06,k); vec3 o;
           if(kd>4.5&&kd<5.5){ cov*=smoothstep(k*1.15-.32,k*1.15+.08,t.b); float h=s*(1.-k*.75); o=mix(c*c*.12,c,smoothstep(.02,.55,h))+vec3(1.,.70,.34)*h*h*dot(c,vec3(.45)); add=.62; a*=1.-k*k; }
@@ -186,7 +191,7 @@
 
     // —— 组合动作 ——
     boom(x, z, r, c1, c2, o) {
-      o = o || {}; const f = o.fire; this.decal(1, x, z, r * 1.35, r * 1.35, 0, c1, 0.5, { add: 1, h: 1.7 }); this.p(GLOW, x, 0.7, z, { s: r * 2.6, life: 0.2, c: c2, h: 2.2 }); this.p(STAR, x, 0.8, z, { s: r * 2.4, life: 0.22, c: c1, h: 2.6, r: R() }); if (r > 1.6) { this.dome(x, z, r * 1.05, c1, 0.32); this.shock(x, z, Math.min(0.03, r * 0.008)); }
+      o = o || {}; const f = o.fire; this.quake(x, z, r * 1.5 + 1.2, Math.min(1.25, 0.4 + r * 0.22)); if (!o.clean) this.kickUp(x, z, r, 1); this.decal(1, x, z, r * 1.35, r * 1.35, 0, c1, 0.5, { add: 1, h: 1.7 }); this.p(GLOW, x, 0.7, z, { s: r * 2.6, life: 0.2, c: c2, h: 2.2 }); this.p(STAR, x, 0.8, z, { s: r * 2.4, life: 0.22, c: c1, h: 2.6, r: R() }); if (r > 1.6) { this.dome(x, z, r * 1.05, c1, 0.32); this.shock(x, z, Math.min(0.03, r * 0.008)); }
       this.burst(STREAK, 12 + r * 5, { x, z, y: 0.5, sp0: r * 2.6, sp: r * 6.5, up0: r * 0.5, up: r * 4.4, g: 11, drag: 2.4, life: 0.5, s: 0.09 + r * 0.02, c: [c1, c2], h: 4 }); this.burst(DUST, 3 + r, { x, z, y: 0.5, rad: r * 0.4, sp: r * 1.2, up: 1.6, life: 0.7, s: r * 0.9, grow: 0.7, c: [c1, c2], h: 2 }); if (f) this.burst(FLAME, 6 + r * 5, { x, z, y: 0.35, rad: r * 0.6, sp: r * 1.0, up0: 0.6, up: 2.6, drag: 1.5, life: 0.5, s: r * 0.55 + 0.3, grow: 0.6, c: HOT, h: 2 }); if (!o.clean) { this.burst(SMOKE, 5 + r * 3, { x, z, y: 0.3, rad: r * 0.6, sp0: r * 0.4, sp: r * 1.4, up0: 0.3, up: 1.6, drag: 2, life: 1.0, s: r * 0.6 + 0.4, grow: 1.1, vr: 0.8, c: o.smoke || '#a89a88', a: 0.55 }); this.burst(ROCK, 4 + r * 2, { x, z, y: 0.3, rad: r * 0.4, sp0: r, sp: r * 2.6, up0: 3, up: 7.5, g: 17, life: 0.8, s: 0.16, vr: 9, c: o.rock || ['#8f8272', '#6a5c4c'] }); } this.light(x, 1.4, z, r * 2.6 + 1.5, c1, 2.4, 0.35);
     }
     cracks(x, z, r, c, dur) { this.decal(10, x, z, r, r, R() * TAU, c, dur || 1.8, { hold: 1 }); }
@@ -194,8 +199,35 @@
 
     // 起手光效：脚下法阵、聚气
     cast(u, i, c) { const x = u.rx === undefined ? u.x : u.rx, z = u.rz === undefined ? u.z : u.rz, ult = i === 2, r = ult ? 1.9 : 1.15; this.decal(6, x, z, r, r, 0, c, ult ? 0.8 : 0.45, { add: 1, h: ult ? 1.7 : 1.3, follow: u }); this.light(x, 1.5, z, ult ? 6 : 4, c, ult ? 1.8 : 1, 0.3); const n = ult ? 16 : 7; for (let j = 0; j < n * this.k; j++) { const a = R() * TAU, d = rr(0.8, ult ? 2.2 : 1.4); this.p(STREAK, x + sin(a) * d, rr(0.2, 1.8), z + cos(a) * d, { vx: -sin(a) * d * 4, vz: -cos(a) * d * 4, vy: rr(0, 1.5), life: 0.22, s: 0.07, st: 0.05, c, h: 3.4 }); } if (ult) { this.pillar(x, z, c, 1.3, 5, 0.55, 1.4); this.shock(x, z, 0.014, 0.35); this.burst(DUST, 5, { x, z, y: 0.3, rad: 0.8, up0: 0.8, up: 2.2, life: 0.8, s: 0.9, c, h: 2.4 }); } }
-    // 普攻命中：方向性火花
-    hit(u, src, c, crit) { const x = u.rx === undefined ? u.x : u.rx, z = u.rz === undefined ? u.z : u.rz, y = u.kind === 'minion' ? 0.75 : u.kind === 'tower' || u.kind === 'core' ? 1.4 : 1.1, dir = src ? Math.atan2(x - src.x, z - src.z) : 0; this.p(STAR, x, y, z, { s: crit ? 1.9 : 1.05, life: 0.13, c, h: 3, add: 1 }); this.p(GLOW, x, y, z, { s: crit ? 1.6 : 0.9, life: 0.12, c, h: 1.6 }); this.burst(STREAK, crit ? 14 : 7, { x, z, y, dir, fan: 0.9, sp0: 3, sp: crit ? 12 : 8, up0: -1.5, up: 3.5, g: 10, drag: 3, life: 0.28, s: 0.07, c: [c, '#ffffff'], h: 4 }); if (crit) { this.p(RING, x, y, z, { s: 0.7, grow: 2.2, life: 0.22, c, h: 2.4 }); this.light(x, y, z, 4, c, 1.6, 0.18); } }
+    // 场景跟着震：附近的草木向外弹开再晃回来，树上掉叶子，路边的坛坛罐罐会碎
+    quake(x, z, r, a) { let q = M.BL[0]; for (const b of M.BL) if (b.v < q.v) q = b; q.x = x; q.z = z; q.r = r; q.a = q.v = a; q.t = 0; if (this.world) this.world.jolt(x, z, r, a, this); }
+    // 脚下被掀起来的东西，看打在哪种地面上。k 力度，dir 有方向时顺着飞
+    kickUp(x, z, r, k, dir) {
+      const g0 = M.surf(x, z), o = { x, z, y: 0.12, dir, fan: 0.9, rad: r * 0.45 };
+      if (g0 === 'w') { this.burst(INK, 3 + r * 5, { ...o, sp0: 0.4, sp: 1.6 + r * 1.6, up0: 2, up: 4 + r * 2, g: 15, life: 0.55, s: 0.16 + r * 0.03, c: ['#cdeef8', '#8ed0e4'], a: 0.75 }); this.decal(1, x, z, 0.8 + r, 0.8 + r, 0, '#d4f0fa', 0.7, { a: 0.6, add: 1, h: 0.9 }); return; }
+      this.burst(SMOKE, 1 + r * 2.4, { ...o, sp0: 0.5, sp: 1.2 + r * 1.3, up0: 0.2, up: 0.9 + k * 0.4, drag: 2.4, life: 0.75, s: 0.34 + r * 0.24, grow: 1.5, vr: 0.7, c: g0 === 's' ? ['#c2baaa', '#a9a294'] : g0 === 'd' ? ['#a88c68', '#8f7554'] : ['#8f9670', '#a59a78'], a: 0.42 });
+      if (g0 === 's') this.burst(ROCK, 1 + r * 3, { ...o, sp0: 1, sp: 2.6 + r * 1.6, up0: 1.6, up: 3.6 + r * 1.6, g: 16, life: 0.7, s: 0.085 + r * 0.02, vr: 11, c: STONE }); else this.burst(LEAF, 3 + r * 5, { ...o, sp0: 0.8, sp: 2.4 + r * 1.4, up0: 1.6, up: 3.6 + r * 1.3, g: 7, drag: 1.4, life: 0.85, s: 0.1, vr: 8, c: g0 === 'd' ? ['#7a6040', '#5c8a34', '#9a7c50'] : ['#5f9a36', '#9ccb52', '#3f7a2c'] });
+    }
+    // 命中。lv 0 轻 1 普通 2 暴击或技能 3 重击；kind 打击方式，见 HITK
+    hit(u, src, c, lv = 1, kind = 'cut') {
+      const x0 = u.rx === undefined ? u.x : u.rx, z0 = u.rz === undefined ? u.z : u.rz, sm = u.kind === 'minion', st = u.kind === 'tower' || u.kind === 'core', dir = src ? Math.atan2(x0 - (src.rx === undefined ? src.x : src.rx), z0 - (src.rz === undefined ? src.z : src.rz)) : R() * TAU, fx = sin(dir), fz = cos(dir);
+      const back = st ? 1.1 : sm ? 0.15 : 0.35, x = x0 - fx * back, z = z0 - fz * back, y = (sm ? 0.75 : st ? 1.5 : 1.15) + rr(-0.12, 0.12), q = [0.7, 1, 1.4, 1.85][lv] * (sm ? 0.85 : 1);
+      // 白芯、主色光刺和一圈光晕，一闪就没
+      this.p(SPIKE, x, y, z, { s: 1.35 * q, life: 0.085 + lv * 0.012, c: '#fff4e0', h: 2.6, grow: 0.25 }); this.p(SPIKE, x, y, z, { s: 2.2 * q, life: 0.13 + lv * 0.012, c, h: 2, grow: 0.3 }); this.p(GLOW, x, y, z, { s: 1.9 * q, life: 0.16, c, h: 1.4 });
+      if (kind === 'cut') { const a = (R() < 0.5 ? 1 : -1) * rr(0.35, 0.95); this.p(CUT, x, y, z, { s: 2.7 * q, life: 0.15, c, h: 3.2, r: a, grow: 0.4 }); this.p(CUT, x, y, z, { s: 1.7 * q, life: 0.11, c: '#ffffff', h: 2.6, r: a, grow: 0.5 }); if (lv > 1) this.p(CUT, x, y, z, { s: 2.5 * q, life: 0.16, c, h: 3, r: a + 1.35, grow: 0.4, dl: 0.03 }); }
+      else if (kind === 'stab') { const a = Math.atan2(-fz * 0.79, fx); this.p(CUT, x + fx * 0.2, y, z + fz * 0.2, { s: 3.1 * q, life: 0.14, c, h: 3.4, r: a, grow: 0.5 }); this.p(RING, x, y, z, { s: 0.3 * q, grow: 2.4, life: 0.17, c, h: 1.9 }); }
+      else if (kind === 'smash' || kind === 'punch') { this.p(RING, x, y, z, { s: 0.55 * q, grow: 2.4, life: 0.19, c, h: 2.2 }); this.burst(DUST, 2 + lv, { x, z, y, dir, fan: 0.9, sp0: 1, sp: 4, up: 1.5, drag: 3, life: 0.4, s: 0.7 * q, grow: 0.8, c, h: 1.8 }); }
+      else if (kind === 'ink') this.burst(INK, 5 + lv * 3, { x, z, y, dir, fan: 1.1, sp0: 1, sp: 5 * q, up0: 0, up: 4, g: 13, life: 0.55, s: 0.2, c: ['#070b14', '#16243c'] });
+      else if (kind === 'orb') { this.p(RING, x, y, z, { s: 0.45 * q, grow: 2.8, life: 0.22, c, h: 2 }); this.burst(GLOW, 5 + lv * 3, { x, z, y, sp0: 1, sp: 4.5 * q, up0: -1, up: 3, drag: 3, life: 0.4, s: 0.12, c: [c, '#ffffff'], h: 4 }); }
+      // 顺着力道飞出去的火花和碎屑
+      this.burst(STREAK, (kind === 'spark' ? 9 : 5) + lv * 5, { x, z, y, dir, fan: kind === 'stab' ? 0.45 : 0.85, sp0: 3, sp: 9 * q, up0: -1.2, up: 5, g: 14, drag: 2.4, life: 0.38 + lv * 0.07, s: 0.07 + lv * 0.014, c: [c, '#fff0cc'], h: 5 });
+      if (sm || st || u.kind === 'monster') this.burst(CHIP, 2 + lv * 2.4, { x, z, y, dir, fan: 1.1, sp0: 1, sp: 4.6 * q, up0: 0.8, up: 5, g: 15, life: 0.75, s: st ? 0.15 : 0.1, vr: 13, c: st ? STONE : CHIPS[sm ? u.team : 2] }); else if (lv > 1) this.burst(FLAKE, lv * 3, { x, z, y, dir, fan: 1.2, sp0: 1, sp: 4.5, up0: 1, up: 4, g: 6, drag: 1.4, life: 0.8, s: 0.12, vr: 10, c: [c, '#f4ead8'] });
+      if (st) this.burst(SMOKE, 1 + lv, { x, z, y, dir, fan: 1.2, sp: 1.6, up: 0.6, drag: 2, life: 0.8, s: 0.6, grow: 1.2, c: '#b8ae9e', a: 0.4 }); else if (lv > 0) this.kickUp(x0 + fx * 0.25, z0 + fz * 0.25, 0.25 + lv * 0.22, 1, dir);
+      if (lv > 1) { this.light(x, y, z, 3.5 + lv, c, 1.1 + lv * 0.3, 0.2); this.decal(1, x0, z0, 1 + lv * 0.35, 1 + lv * 0.35, 0, c, 0.26, { add: 1, h: 1.6 }); this.quake(x0, z0, 1.6 + lv * 0.6, 0.35 + lv * 0.12); } else if (lv && !sm) this.quake(x0, z0, 1.7, 0.3);
+      if (lv > 2) { this.decal(10, x0, z0, 1.5, 1.5, R() * TAU, c, 1.5, { hold: 1 }); this.shock(x0, z0, 0.012, 0.26); }
+    }
+    // 小兵是陶土烧的，倒下时摔碎
+    shatter(u, dx, dz) { const x = u.x + dx * 1.15, z = u.z + dz * 1.15, dir = Math.atan2(dx, dz), C = CHIPS[u.team] || CHIPS[2], o = { x, z, y: 0.35, dir, fan: 2.2 }; this.burst(CHIP, 11, { ...o, rad: 0.2, sp0: 0.8, sp: 4, up0: 1.5, up: 5.5, g: 15, life: 0.95, s: 0.14, vr: 13, c: C }); this.burst(ROCK, 4, { ...o, sp0: 0.5, sp: 2.4, up0: 1, up: 4, g: 15, life: 0.9, s: 0.15, vr: 10, c: C }); this.burst(SMOKE, 3, { ...o, sp0: 0.3, sp: 1.6, up0: 0.2, up: 0.9, drag: 2, life: 0.7, s: 0.55, grow: 1.3, c: '#b09c84', a: 0.45 }); this.burst(GLOW, 5, { ...o, sp: 1.2, up0: 1, up: 3, drag: 1, life: 0.6, s: 0.1, c: TC[u.team], h: 4 }); }
     dustStep(x, z, wet) { if (wet) { this.decal(1, x, z, 0.75, 0.75, 0, '#c8ecff', 0.7, { a: 0.55, add: 1, h: 0.8 }); this.burst(DUST, 2, { x, z, y: 0.05, sp: 0.8, up0: 1, up: 2.2, g: 9, life: 0.4, s: 0.35, c: '#d0f0ff', h: 0.9 }); } else this.p(SMOKE, x + rr(-0.1, 0.1), 0.12, z + rr(-0.1, 0.1), { vx: rr(-0.3, 0.3), vz: rr(-0.3, 0.3), vy: 0.35, life: 0.55, s: 0.3, grow: 1.4, c: '#b8a890', a: 0.3 }); }
 
     // 技能表现。名字和 heroes.js / sim.js 里的 S.fx 对应
@@ -249,6 +281,7 @@
     endZone(z) { const o = this.zone.get(z); if (!o) return; if (o.L) for (const l of o.L) this.give(l.m); this.drop(o.d); this.drop(o.d2); this.zone.delete(z); }
 
     tick(dt, al, cam) {
+      for (const b of M.BL) { b.t += dt; b.v = b.a * Math.exp(-b.t * 4.4); b.u.set(b.x, b.z, b.r, b.v < 0.01 ? 0 : b.v * cos(b.t * 19)); }
       this.t += dt; for (let i = this.later.length - 1; i >= 0; i--) { const q = this.later[i]; q.t -= dt; if (q.t <= 0) { this.later.splice(i, 1); q.f(); } }
       for (const [p, q] of this.proj) { q.t += dt; const m = q.m, x = M.lerp(p.px, p.x, al), z = M.lerp(p.pz, p.z, al); let y = p.y; if (p.homing && p.tgt) { const d = hyp(p.tgt.x - x, p.tgt.z - z); if (p.y > 2) { if (!q.d0) q.d0 = d || 1; y = M.lerp(p.tgt.kind === 'minion' ? 0.6 : 1, p.y, Math.min(1, d / q.d0)); } } if (p.vis === 'crane') y = 0.9 + sin(q.t * 18) * 0.1; m.position.set(x, y, z); m.rotation.y = p.vis === 'spinner' ? q.t * 26 : Math.atan2(p.dx, p.dz); if (p.vis === 'needle' || p.vis === 'rocket' || p.vis === 'arrow' || p.vis === 'note') m.rotation.z = q.t * 14; if (q.tr) this.R.head(q.tr, x - p.dx * 0.15, y, z - p.dz * 0.15);
         q.acc = (q.acc || 0) + dt; const st = 0.045 / this.k; if (q.acc > st) { q.acc = q.acc > st * 3 ? 0 : q.acc - st; if (q.ink) this.p(INK, x + rr(-0.1, 0.1), y, z + rr(-0.1, 0.1), { vy: rr(-0.5, 1), g: 8, life: 0.4, s: q.w * 0.9, c: '#0a101c' }); else if (p.vis === 'flame' || p.vis === 'rocket' || p.vis === 'mon_kiln' || p.vis === 'guide') { this.p(FLAME, x, y, z, { vx: p.dx * 2, vz: p.dz * 2, vy: 0.6, life: 0.3, s: q.w * 2.2, c: q.c, h: 1.8, r: rr(-0.4, 0.4) }); if (p.vis === 'rocket') this.p(SMOKE, x - p.dx * 0.5, y, z - p.dz * 0.5, { vy: 0.4, life: 0.7, s: 0.4, grow: 1.4, c: '#8a7a78', a: 0.4 }); } else this.p(GLOW, x + rr(-0.08, 0.08), y + rr(-0.08, 0.08), z + rr(-0.08, 0.08), { vx: rr(-0.5, 0.5), vz: rr(-0.5, 0.5), vy: rr(-0.3, 0.6), life: 0.32, s: 0.08 + q.w * 0.22, c: q.c, h: 4 }); if (p.vis === 'bigkite') this.p(FLAKE, x, y, z, { vx: rr(-1, 1), vz: rr(-1, 1), vy: rr(0, 1), g: 3, life: 0.7, s: 0.16, vr: 8, c: ['#ffd060', '#ff6a50'] }); }
@@ -267,5 +300,7 @@
     // 预热：把每种模型、每个效果都摆到镜头里画一次，之后放技能不再有首次开销
     warm(x, z) { const L = []; for (const v of Object.keys(PM)) { const m = this.take(v); m.position.set(x, 1, z); L.push(m); } this.kilnMat = this.kilnMat || this.clearMat('#ff9a50', 0.4); this.bellMat = this.bellMat || this.clearMat('#fff0b0', 0.3); for (const [v, mt] of [['kiln', this.kilnMat], ['bell', this.bellMat]]) { const m = this.take(v, mt); m.position.set(x, 1, z); L.push(m); } for (const s of [...this.slash, ...this.domes]) { s.m.visible = true; s.m.position.set(x, 1, z); } this.p(GLOW, x, 1, z, { life: 9 }); this.beam(x, 1, z, x + 1, 1, z, '#ffffff', 0.1, 9); this.mark(0, x, z, 1, 1, 0, '#ffffff', 1); return () => { L.forEach((m) => this.give(m)); for (const s of [...this.slash, ...this.domes]) s.m.visible = false; this.P.clear(); for (let i = 0; i < this.B.max; i++) this.B.D[i * 16 + 3] = -99; this.B.B.needsUpdate = true; }; }
   }
-  M.FX = FX; M.shieldMat = shieldMat; M.projGeo = pgeo; M.TC = TC; M.PK = { GLOW, STREAK, SMOKE, FLAKE, RING, FLAME, STAR, INK, PETAL, ROCK, DUST, WISP, LEAF };
+  M.FX = FX; M.shieldMat = shieldMat; M.projGeo = pgeo; M.TC = TC; M.PK = { GLOW, STREAK, SMOKE, FLAKE, RING, FLAME, STAR, INK, PETAL, ROCK, DUST, WISP, LEAF, CUT, CHIP, SPIKE };
+  // 每位英雄的打击方式
+  M.HITK = { tieyun: 'smash', zuichuan: 'punch', taoyuan: 'punch', caiyue: 'cut', xiuli: 'stab', yanqiu: 'ink', dengye: 'orb', lingshuang: 'orb', yuanfei: 'stab', yantang: 'spark' };
 })(typeof window !== 'undefined' ? window : globalThis);

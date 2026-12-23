@@ -25,6 +25,8 @@
   const daisH = (x, z) => { const ax = Math.abs(x); if (ax < 72) return 0; const r = Math.hypot(ax - 79, z); return r > 6.1 ? 0 : r > 2.62 ? 0.142 : r > 2.42 ? lerp(0.3, 0.142, (r - 2.42) / 0.2) : r > 2.12 ? 0.33 : 0.275; };
   M.groundH = (x, z) => { const h = daisH(x, z); if (h) return h; const d = map.at(x, z); return d < 0 ? 0 : bedAt(x, z, d); };
   M.heightAt = height;
+  // 脚下是什么：w 水，s 石板，d 泥土，g 草
+  M.surf = (x, z) => { const r = Math.abs(x) < 14 ? sd(RS, x, z) : 9; if (r < 3.7 && Math.abs(z) < 40) return 'w'; if (Math.hypot(Math.abs(x) - 65, z) < 15 || Math.abs(x) > 72 || sd(LS, x, z) < 3.3) return 's'; return sd(PS, x, z) < 1.9 ? 'd' : 'g'; };
 
   // —— 遮罩贴图：道路、小径、河床、广场；到墙距离、左右主题、环境遮蔽 ——
   async function paintMasks(res, progress) {
@@ -53,8 +55,10 @@
   // —— 迷雾：所有场景材质共用 ——
   const war = new Uint8Array(WW * WH).fill(0), warT = new T.DataTexture(war, WW, WH, T.RedFormat); warT.minFilter = warT.magFilter = T.LinearFilter; warT.unpackAlignment = 1; warT.needsUpdate = true;
   const PUSH = Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0)); M.PUSH = PUSH;
+  // 爆炸和重击的震动：位置、半径、当前幅度
+  const BL = (M.BL = [0, 1, 2].map(() => ({ x: 0, z: 0, r: 1, t: 9, a: 0, v: 0, u: new T.Vector4(0, 0, 1, 0) })));
   const FL = (M.FL = [0, 1, 2].map(() => new T.Vector4(0, 0, 0, 1))), FC = (M.FC = [0, 1, 2].map(() => new T.Vector3()));
-  const WU = (M.WU = { uFL: { value: FL }, uFC: { value: FC }, uWar: { value: warT }, uWarOn: { value: 1 }, uTime: M.uTime, uPush: { value: PUSH }, uCur: { value: 0 } });
+  const WU = (M.WU = { uFL: { value: FL }, uFC: { value: FC }, uWar: { value: warT }, uWarOn: { value: 1 }, uTime: M.uTime, uPush: { value: PUSH }, uBl: { value: BL.map((b) => b.u) }, uCur: { value: 0 } });
   const WARF = (M.WARF = `uniform sampler2D uWar; uniform float uWarOn; uniform vec4 uFL[3]; uniform vec3 uFC[3]; varying vec3 vWP; vec3 warMix(vec3 c){ vec3 fl=vec3(0.); for(int i=0;i<3;i++){ vec3 d=vWP-uFL[i].xyz; float a=max(0.,1.-dot(d,d)*uFL[i].w); fl+=uFC[i]*a*a; } c+=(c*1.5+.015)*fl; float v=mix(1.0, texture2D(uWar, vec2(vWP.x/${WW}.0+0.5, vWP.z/${WH}.0+0.5)).r, uWarOn); float l=dot(c,vec3(.3,.5,.2)); c=mix(mix(c*.30,vec3(.22,.30,.46)*l*.62,.62), c, smoothstep(0.04,0.96,v)); float dp=smoothstep(-0.8,-11.0,vWP.y); return mix(c, vec3(.62,.74,.92), dp*.95); }\n`);
 
   // —— 地面材质：按遮罩混合草、土、石、岩，带法线、粗糙度和遮蔽 ——
@@ -115,7 +119,7 @@
   function leafMat(tex, o) {
     const m = new T.MeshLambertMaterial({ map: tex || null, alphaTest: tex ? 0.45 : 0, vertexColors: true, side: T.DoubleSide, alphaToCoverage: !!((tex && o.a2c) || (o.bush && M.msaa)) }), soft = o.bush && M.msaa;
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, WU); s.vertexShader = 'varying vec3 vWP; uniform float uTime; uniform vec4 uPush[8];\n' + (o.bush ? 'attribute float aBush; varying float vB; varying float vHt;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed=position;
+      Object.assign(s.uniforms, WU); s.vertexShader = 'varying vec3 vWP; uniform float uTime; uniform vec4 uPush[8]; uniform vec4 uBl[3];\n' + (o.bush ? 'attribute float aBush; varying float vB; varying float vHt;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed=position;
         #ifdef USE_INSTANCING
           vec3 ip=instanceMatrix[3].xyz; float sc=length(instanceMatrix[1].xyz);
         #else
@@ -128,6 +132,7 @@
         wp=modelMatrix*wp; float ht=${o.grass ? 'position.y*sc' : 'max(0.,position.y-1.)*.16*sc'}; float gust=.55+.45*sin(uTime*.5+wp.x*.11+wp.z*.07);
         wp.x+=(sin(uTime*1.7+ip.x*.9+ip.z*.6)*.10+sin(uTime*4.3+wp.x*3.+wp.z*2.)*.03)*ht*gust*1.3; wp.z+=cos(uTime*1.3+ip.z*1.1)*.06*ht*gust;
         ${o.grass ? 'for(int i=0;i<8;i++){ vec2 dv=wp.xz-uPush[i].xy; float L=length(dv), R=uPush[i].z; if(L<R){ float k=(1.-L/R); k=k*k*uPush[i].w*ht; wp.xz+=dv/max(L,.05)*k*1.1; wp.y-=k*.55; } }' : ''}
+        for(int i=0;i<3;i++){ vec2 dv=wp.xz-uBl[i].xy; float L=length(dv), R=uBl[i].z; if(L<R) wp.xz+=dv/max(L,.2)*(1.-L/R)*uBl[i].w*min(ht*1.5,.55); }
         vWP=wp.xyz; vec4 mvPosition=viewMatrix*wp; gl_Position=projectionMatrix*mvPosition;`);
       s.fragmentShader = WARF + 'uniform float uCur; ' + (o.bush ? 'varying float vB; varying float vHt;\n' : '\n') + s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
         .replace('#include <alphatest_fragment>', soft ? 'diffuseColor.a=abs(vB-uCur)<.5?.46:1.;' : o.bush ? 'if(abs(vB-uCur)<.5){ vec2 q=floor(mod(gl_FragCoord.xy,4.)); float b=mod(q.x*2.+q.y*3.+mod(q.x*q.y,2.)*5.,8.)/8.; if(b>.46) discard; }' : tex ? (o.a2c ? 'diffuseColor.a=clamp((diffuseColor.a-.45)/max(fwidth(diffuseColor.a),.0001)+.5,0.,1.); if(diffuseColor.a<.02) discard;' : '#include <alphatest_fragment>') : '')
@@ -208,9 +213,15 @@
       const q = this.q, R = M.rng(99), list = {}, put = (k, x, z, s, y, r) => (list[k] = list[k] || []).push([x, (y === undefined ? height(x, z) : y) - 0.06, z, s, r === undefined ? R() * TAU : r]); const sideAt = (x, z) => x + (noise(x * 0.12, z * 0.12) - 0.5) * 16 > 0, st = q > 0 ? 1.85 : 2.3;
       for (let z = -50; z < 51; z += st) for (let x = -87; x < 87; x += st) { const px = x + (R() - 0.5) * 1.6, pz = z + (R() - 0.5) * 1.6, d = map.at(px, pz); if (d > -1.0 || (isOuter(px, pz) && d < -4.4) || Math.hypot(Math.abs(px) - 86, pz) < 7.5) continue; const back = Math.min(map.at(px, pz - 2.0), map.at(px, pz - 3.6)), side = sideAt(px, pz), r = R(), sc = 0.72 + R() * 0.42; if (back < -0.7) { if (r < (q > 0 ? 0.74 : 0.6)) { const u = R(), gv = noise(px * 0.09 + 30, pz * 0.09); put(side ? (gv > 0.62 ? 'gold' : u < 0.84 ? 'maple' : 'gold') : gv > 0.66 ? 'blossom' : gv < 0.3 ? 'bamboo' : u < 0.55 ? 'pine' : 'broad', px, pz, sc); } else put(side ? 'shrubR' : 'shrub', px, pz, 0.8 + R() * 0.6); } else if (r < 0.5) put(side ? 'shrubR' : 'shrub', px, pz, 0.55 + R() * 0.4); }
       if (q > 0) for (let i = 0; i < 1500; i++) { const x = (R() - 0.5) * 172, z = (R() - 0.5) * 102, d = map.at(x, z); if (d > 0.12 && d < 0.75 && R() < 0.8) put('fern', x, z, 0.7 + R() * 0.55); else if (d < -0.9 && d > -2.2 && R() < 0.35) put(sideAt(x, z) ? 'shrubR' : 'fern', x, z, 0.6 + R() * 0.4); }
+      { const PKK = { blossom: [8, ['#f2b2c8', '#ffe2ea']], maple: [12, ['#dc5424', '#f89c40']], gold: [12, ['#f2b430', '#ffd860']], broad: [12, ['#5a9a40', '#8cc05a']], bamboo: [12, ['#5fa04a', '#9ccb5a']], pine: [12, ['#3f7d54', '#5a9a68']] }; this.trees = []; for (const k in list) if (PKK[k]) for (const e of list[k]) this.trees.push([e[0], e[2], e[1], Array.isArray(e[3]) ? e[3][1] : e[3], ...PKK[k]]); }
       const mat = (this.leafMat = leafMat(this.atlas, { a2c: M.msaa })); let sd2 = 5; for (const k in list) { const vs = [0, 1].map(() => TREES[k](M.rng(sd2++ * 131), q)), V = [[], []]; list[k].forEach((e, i) => V[i % 2].push(e)); V.forEach((L, i) => L.length && this.scatter(vs[i], mat, L, { shadow: !/fern/.test(k), receive: false, color: (e, c) => { const v = 0.8 + noise(e[0] * 3.1, e[2] * 3.1) * 0.42, h = noise(e[0] * 0.5 + 8, e[2] * 0.5) - 0.5; c.setRGB(v * (1 + h * 0.35), v, v * (1 - h * 0.3)); } })); }
       // 贴地草丛与小花
       if (q > 0) { const gm = (this.grassMat = leafMat(null, { grass: 1 })), RR = M.rng(7), A = bladeGeo(9, RR, { r: 0.2, h: 0.26, w: 0.026, lean: 0.75, c0: '#1f4a1c', c1: '#5a9634', c2: '#b8d868' }), A2 = bladeGeo(9, RR, { r: 0.2, h: 0.26, w: 0.026, lean: 0.75, c0: '#5a3a14', c1: '#b8842c', c2: '#ffd870' }), F = bladeGeo(6, RR, { r: 0.22, h: 0.2, w: 0.022, lean: 0.7, c0: '#1f4a1c', c1: '#5a9634', c2: '#a8d060', flower: 5, fc: ['#ffffff', '#8fd8ff', '#ffb8d8'] }), F2 = bladeGeo(6, RR, { r: 0.22, h: 0.2, w: 0.022, lean: 0.7, c0: '#5a3a14', c1: '#a8842c', c2: '#e8c860', flower: 5, fc: ['#ff7a3a', '#ffe070', '#ff4a4a'] }), L = [[], [], [], []], n = q > 1 ? 11000 : 7500; for (let i = 0; i < n; i++) { const x = (R() - 0.5) * 174, z = (R() - 0.5) * 102, d = map.at(x, z); if (d < -3.2 || Math.hypot(Math.abs(x) - 66, z) < 15.6 || Math.hypot(x + (z > 0 ? 6.8 : -6.8), Math.abs(z) - 22) < 6.6) continue; const ld = sd(LS, x, z); if (d > 0 && ld < 3.9 + noise(x, z)) continue; if (Math.abs(x) < 9 && sd(RS, x, z) < 4.9) continue; if (d < 0 && d > -1) continue; const pd = sd(PS, x, z); if (d > 0 && pd < 1.0 + noise(x * 0.8, z * 0.8) * 1.1) continue; const s = sideAt(x, z) ? 1 : 0, fl = noise(x * 0.35 + 70, z * 0.35) > 0.66 && R() < 0.55 ? 2 : 0; L[fl + s].push([x, d < 0 ? height(x, z) - 0.03 : 0, z, 0.75 + R() * 0.7, R() * TAU]); } [A, A2, F, F2].forEach((G0, i) => L[i].length && this.scatter(G0, gm, L[i], { receive: true, color: (e, c) => { const v = 0.75 + noise(e[0] * 0.7, e[2] * 0.7) * 0.5; c.setRGB(v, v, v); } })); }
+    }
+    // 附近有爆炸：树上落叶，路边的陶坛木箱会碎
+    jolt(x, z, r, a, F) {
+      const L = this.trees; if (L && a > 0.4) { let n = 0; for (const t of L) { const d = Math.hypot(t[0] - x, t[1] - z); if (d > r + 2.4 || n > 4) continue; n++; F.burst(t[4], 3 + a * 5, { x: t[0], z: t[1], y: t[2] + 1.6 * t[3], ry: 1.3 * t[3], rad: 0.9 * t[3], mix: 1, sp: 1.6, up0: -0.4, up: 1.2, g: 1.6, drag: 1.1, life: 1.9, s: 0.12, vr: 5, c: t[5] }); } }
+      if (this.brk) this.smash(x, z, r, a, F);
     }
     props() {
       const kit = (f) => { const k = new M.Kit(K.stone); k.bone('b', null, 0, 0, 0); f(k); return k.geometry(false); }, GD = '#dca545'; const mat = (this.propMat = M.unitMat({ war: 1, big: 1, fuv: 1, rimK: 0.25 })); const prism = M.prism = (k, P, o) => { const n = o.n || 8, sg = TAU / n; k.sheet({ nu: n * 3, nv: P.length - 1, closed: 1, at: 'b', b: 'b', c: (u, v) => { const i = Math.min(P.length - 2, Math.floor(v * (P.length - 1))); return (P[i][2] || o.c); }, m: (u, v) => { const i = Math.min(P.length - 2, Math.floor(v * (P.length - 1))), t = P[i][3]; return t === undefined ? (o.m === undefined ? K.stone : o.m) : t; }, gl: o.gl, f: (u, v) => { const i = Math.round(u * n * 3), s = Math.floor(i / 3), t = [0, 0.05, 0.95][i % 3], a = (s + t) * sg, w = t * sg - sg / 2, r0 = cos(sg / 2) / cos(w), row = P[Math.round(v * (P.length - 1))], r = row[1] * r0; return [(o.x || 0) + sin(a + sg / 2) * r, row[0], (o.z || 0) + cos(a + sg / 2) * r]; } }); };
