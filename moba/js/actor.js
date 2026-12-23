@@ -45,13 +45,17 @@
   }
   const picture = (s) => new Promise((ok, no) => { const im = new Image(); im.onload = () => (im.decode ? im.decode().then(() => ok(im), () => ok(im)) : ok(im)); im.onerror = no; im.src = 'data:image/webp;base64,' + s; });
   const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => { s.remove(); ok(); }; s.onerror = () => { s.remove(); no(new Error('没能取到 ' + src)); }; document.head.append(s); });
-  // 下载并还原一个英雄；网络断了会再试几次
-  async function load(id) { for (let i = 0; ; i++) { try { if (!PACK[id]) await script(DIR + id + '.js'); break; } catch (e) { if (i > 3) throw e; await new Promise((f) => setTimeout(f, 400 * 2 ** i)); } } const P = PACK[id], a = decode(P, id); [a.col, a.sheet] = await Promise.all([picture(P.col), picture(P.sheet)]); delete PACK[id]; return (ACT[id] = a); }
+  // 网络断了会再试几次
+  const fetchJS = async (id, has) => { for (let i = 0; ; i++) { try { if (!has()) await script(DIR + id + '.js'); return; } catch (e) { if (i > 3) throw e; await new Promise((f) => setTimeout(f, 400 * 2 ** i)); } } };
+  // 地面贴图
+  let land; M.loadLand = () => land || (land = (async () => { await fetchJS('land', () => M.LAND); const L = M.LAND, o = {}; await Promise.all(Object.keys(L).map(async (k) => { o[k] = await Promise.all(L[k].map(picture)); })); M.LAND = null; return o; })().catch((e) => { land = null; throw e; }));
+  // 下载并还原一个英雄
+  async function load(id) { await fetchJS(id, () => PACK[id]); const P = PACK[id], a = decode(P, id); [a.col, a.sheet] = await Promise.all([picture(P.col), picture(P.sheet)]); delete PACK[id]; return (ACT[id] = a); }
   const jobs = {}; M.loadActor = (id) => jobs[id] || (jobs[id] = load(id).catch((e) => { delete jobs[id]; throw e; }));
   M.actor = (id) => ACT[id]; M.ACTORS = ['taoyuan', 'lingshuang', 'tieyun', 'zuichuan', 'caiyue', 'xiuli', 'yanqiu', 'dengye', 'yuanfei', 'yantang'];
 
   // —— 贴图：把颜色、法线、粗糙、金属、发光合成两张，按需要的大小出 ——
-  let cA, cB; const src = (im) => { const t = new T.Texture(im); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = T.LinearFilter; t.colorSpace = T.NoColorSpace; t.needsUpdate = true; return t; };
+  let cA, cB; const src = (im) => { const t = new T.Texture(im); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = T.LinearFilter; t.colorSpace = T.NoColorSpace; t.needsUpdate = true; return t; }; M.io = { tex: src, picture, fetchJS, decode };
   M.actorTex = function (r, id, size) {
     const a = ACT[id]; if (a.r !== r) { a.r = r; a.tex = {}; } if (a.tex[size]) { a.tex[size].t = ++tick; return a.tex[size]; } const an = min(size > 512 ? 8 : 4, r.capabilities.getMaxAnisotropy());
     if (!cA) { const ME = 'vec2 e=vec2(.8+.2*vU.x,.5+.5*vU.y)*S; e=(floor(e)+.5)/S; float m=texture2D(s,e).r*255.;'; cA = M.fsMat(`precision highp float; varying vec2 vU; uniform sampler2D c,s; uniform vec2 S; void main(){ ${ME} gl_FragColor=vec4(texture2D(c,vU).rgb,m>128.?clamp((m-150.)/105.,0.,1.):0.); }`, { c: { value: null }, s: { value: null }, S: { value: new T.Vector2() } }); cB = M.fsMat(`precision highp float; varying vec2 vU; uniform sampler2D s; uniform vec2 S; void main(){ ${ME} vec2 h=.5/S; float x=clamp(vU.x*.4,h.x,.4-h.x); gl_FragColor=vec4(texture2D(s,vec2(x,vU.y)).r,texture2D(s,vec2(x+.4,vU.y)).r,texture2D(s,vec2(clamp(.8+.2*vU.x,.8+h.x,1.),min(vU.y*.5,.5-h.y))).r,m>128.?0.:clamp(m/110.,0.,1.)); }`, { s: { value: null }, S: { value: new T.Vector2() } }); }

@@ -16,7 +16,7 @@
     }
     // 建贴图、环境光和场景；分步进行，加载条能走
     async build(progress) {
-      const r = this.r, q = this.q, wait = () => new Promise((f) => setTimeout(f, 0)); M.bakeTextures(r, q); progress(0.04); await wait();
+      const r = this.r, q = this.q, wait = () => new Promise((f) => setTimeout(f, 0)); M.bakeTextures(r, q); progress(0.03); await wait(); M.bakeLand(r, q, await M.loadLand()); progress(0.06); await wait();
       this.env = M.makeEnv(r); this.envHall = M.makeEnv(r, 'hall'); this.post = new M.Post(r, q); M.msaa = this.post.main.samples > 0; this.over = new M.Hud(); const s = (this.scene = new T.Scene()); s.background = new T.Color('#20304a'); s.environment = this.env; s.add((this.hemi = new T.HemisphereLight('#a8c8ff', '#5a5a3a', q > 0 ? 0.34 : 1.25)));
       const d = (this.sun = new T.DirectionalLight('#ffe3b8', q > 0 ? 4.4 : 4.6)); d.castShadow = q > 0; d.shadow.mapSize.setScalar(q > 1 ? 2048 : 1536); Object.assign(d.shadow.camera, { near: 12, far: 66 }); d.shadow.bias = -0.0007; d.shadow.normalBias = 0.035; s.add(d, d.target); this.world = new M.World(s, q); await this.world.build((p) => progress(0.06 + p * 0.54));
       // 场景少吃一点天光，太阳照到和照不到的地方才分得开
