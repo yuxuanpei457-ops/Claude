@@ -2622,7 +2622,7 @@ function init3D(){
   floorBuild(scene); arenaBuild(scene);
   const hA=new THREE.Group(); scene.add(hA); HOOPM.push(buildHoop(hA)); HOOPM[0].root=hA;
   const hB=new THREE.Group(); hB.rotation.y=Math.PI; hB.position.z=28; scene.add(hB); HOOPM.push(buildHoop(hB)); HOOPM[1].root=hB;
-  buildBall(); lookBeams(); cubeBuild(scene); loadPeople();
+  buildBall(); lookBeams(); cubeBuild(scene); showInit(); loadPeople();
   try{ const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(buildEnvScene(),0.035).texture; pm.dispose(); }catch(e){ console.warn(e); }
   marksBuild(simRoot);
   gfxCasters(scene);
