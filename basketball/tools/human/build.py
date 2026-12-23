@@ -49,13 +49,13 @@ def locks(P, p, masks, band=None):
     return a
 
 def character(root, key):
-    p = roster.P[key]; ref = key.startswith('ref'); T = roster.targets(load(root), key); P = Person(root, T, p['h'], 'clothes/shoes01' if ref else roster.SHOES, roster.relief(key), roster.skull(key), roster.dome(key))
+    p = roster.P[key]; coach = key.startswith('coach'); ref = coach or key.startswith('ref'); T = roster.targets(load(root), key); P = Person(root, T, p['h'], 'clothes/shoes01' if ref else roster.SHOES, roster.relief(key), roster.skull(key), roster.dome(key))
     if 'head' in p: stars.meet(P, p['head'], HEADS)
     k = P.H/1.98; out = dict(key=key, P=P); L = kit_levels(P.J, P.H); solid = []
     hid = np.zeros(len(P.bv), bool); team = roster.TEAM.get(key); C = roster.KIT[team] if team is not None else None
     if ref:
-        c = P.wear('clothes/male_casualsuit06', .001); d = np.zeros(len(P.v), bool); d[c.tag['delete']] = True; hid |= d[P.m.bodyv]; sh = P.wear(P.shoes); d = np.zeros(len(P.v), bool); d[sh.tag['delete']] = True; hid |= d[P.m.bodyv]; hid |= P.bv[:, 1] < .05
-        out['suit'] = gear.weld_normals(c); out['gear'] = gear.merge('gear', shoe.pair(P, roster.KICKS[key][0]))
+        c = P.wear('clothes/male_elegantsuit01' if coach else 'clothes/male_casualsuit06', .001); d = np.zeros(len(P.v), bool); d[c.tag['delete']] = True; hid |= d[P.m.bodyv]; sh = P.wear(P.shoes); d = np.zeros(len(P.v), bool); d[sh.tag['delete']] = True; hid |= d[P.m.bodyv]; hid |= P.bv[:, 1] < .05
+        out['suit'] = gear.weld_normals(c); out['step'] = np.where(hid, .02, 0.) if coach else np.zeros(len(P.bv)); out['gear'] = gear.merge('gear', shoe.pair(P, roster.KICKS[key][0]))
     else:
         jx, jt, sx, st = drape(key, P, L); out['kit'], rep = kit.make(P, P.J, L, jx, jt, sx, st); out['rep'] = rep; hid |= kit.covered(P, P.J, L, jx, jt, sx, st); out['push'], out['step'], rep = settle.settle(P, out['kit'], L, hid); out['rep'] = rep; solid += [(jx, jt), (sx, st)]
         top = P.J['foot.L'][1]+.165*k; cl = roster.WEAR.get(key, {}); g = shoe.pair(P, roster.KICKS[key][0])
@@ -142,7 +142,10 @@ def export(root, dst, chars, numbers=None):
         if 'starcut' in c:                                      # under the photo head the body's own neck goes on for a little, always deeper than the head is there (small holes in the head show skin)
             bv -= c['body'].n[used]*under[key][used][:, None]
         if 'push' in c: bv -= c['body'].n[used]*c['push'][bi[used]][:, None]
-        geo('body', bv, c['body'].n[used], c['ao']['body'][used])
+        bn, ba = c['body'].n[used], c['ao']['body'][used]
+        if key.startswith('coach'):          # a list of his own: most of him is under the suit, and what nobody sees is not stored
+            t = full[~c['hid'][bi][full].all(1)]; t = t[(mp[t] >= 0).all(1)]; seen = np.zeros(len(used), bool); seen[mp[t]] = True; bv, bn, ba = bv*seen[:, None], bn*seen[:, None], ba*seen; K.add('idx', mp[t], 'u2', 1)
+        geo('body', bv, bn, ba)
         if 'step' in c: K.add('body_c', c['step'][bi[used]]/.03, 'u1', 1, 1.0)
         if 'star' in c: c = dict(c); c['star'], a, c['mouth'], D, X = starface.rig(P, c['star'], c['ao']['star'], p['head'], HEADS); c['ao'] = dict(c['ao'], star=a); names = starface.NAMES
         else: names = list(face.SHAPES); D, X = face.table(P, c, used, [('eyebrows/'+brows.CARD, split_of(root, 'eyebrows/'+brows.CARD)), ('eyelashes/eyelashes01', split_of(root, 'eyelashes/eyelashes01'))])
