@@ -38,12 +38,34 @@
     }
     r.setRenderTarget(null);
   };
-  // 草、泥、河滩、石地、石板路：离线画好的图（tools/atelier/land），在显卡上拼成 颜色+高度、法线+粗糙+遮蔽
+  // 草、泥、河滩、石地、石板路：离线画好的图（tools/atelier/land），在显卡上拼成 颜色+高度、法线+粗糙+遮蔽。
+  // 手机上一个着色器最多用 16 张贴图。地面要混五种地表，各带颜色和法线，一张张放会超，整块地就画不出来，所以叠成两张多层贴图；
+  // 万一多层贴图不能用（M.flat），退回到每种地表只用一张颜色图，地面总能看见
+  const SOIL = (M.SOIL = ['grass', 'stone', 'dirt', 'pebble', 'rock']);
+  const stack = (r, n, k, an) => {
+    const gl = r.getContext(), A = gl.TEXTURE_2D_ARRAY, h = gl.createTexture(), t = new T.DataArrayTexture(null, n, n, k), bind = () => r.state.bindTexture(A, h), set = (a, b) => gl.texParameteri(A, a, b), e = r.extensions.get('EXT_texture_filter_anisotropic');
+    bind(); gl.texStorage3D(A, Math.round(Math.log2(n)) + 1, gl.RGBA8, n, n, k); set(gl.TEXTURE_WRAP_S, gl.REPEAT); set(gl.TEXTURE_WRAP_T, gl.REPEAT); set(gl.TEXTURE_MAG_FILTER, gl.LINEAR); set(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (e && an > 1) gl.texParameterf(A, e.TEXTURE_MAX_ANISOTROPY_EXT, an);
+    Object.assign(r.properties.get(t), { __webglInit: true, __webglTexture: h }); return { t, put: (i) => { bind(); gl.copyTexSubImage3D(A, 0, 0, 0, i, 0, 0, n, n); }, done: () => { bind(); gl.generateMipmap(A); } };
+  };
+  // 读最小的那一级，每一层都该有内容
+  const filled = (r, C, D, k) => {
+    const rt = new T.WebGLRenderTarget(k, 2, { depthBuffer: false }), b = new Uint8Array(k * 8), m = fsMat(`precision highp float; precision highp sampler2DArray; varying vec2 vU; uniform sampler2DArray c,d; void main(){ vec3 p=vec3(.5,.5,floor(vU.x*${k}.)); gl_FragColor=vU.y<.5?textureLod(c,p,14.):textureLod(d,p,14.); }`, { c: { value: C }, d: { value: D } });
+    pass(r, m, rt); r.readRenderTargetPixels(rt, 0, 0, k, 2, b); r.setRenderTarget(null); m.dispose(); rt.dispose(); for (let i = 0; i < k * 2; i++) if (b[i * 4] + b[i * 4 + 1] + b[i * 4 + 2] < 24) return false; return true;
+  };
   M.bakeLand = function (r, q, L) {
     const an = Math.min(q > 0 ? 8 : 2, r.capabilities.getMaxAnisotropy()), U = { c: { value: null }, s: { value: null }, S: { value: new T.Vector2() } }, HD = 'precision highp float; varying vec2 vU; uniform sampler2D c,s; uniform vec2 S; float at(vec2 o,vec2 k){ vec2 h=.5/S; return texture2D(s,clamp(o+vU*k,o+h,o+k-h)).r; } const float A=1./3.,B=1./6.;';
     const mA = fsMat(`${HD} void main(){ gl_FragColor=vec4(texture2D(c,vU).rgb,at(vec2(A*2.,0.),vec2(B,.5))); }`, U), mL = fsMat(`${HD} void main(){ gl_FragColor=vec4(texture2D(c,vU).rgb,texture2D(s,vU).r); }`, U), mB = fsMat(`${HD} void main(){ gl_FragColor=vec4(at(vec2(0.),vec2(A,1.)),at(vec2(A,0.),vec2(A,1.)),at(vec2(A*2.+B,0.),vec2(B,.5)),at(vec2(A*2.,.5),vec2(B,.5))); }`, U);
-    for (const k in L) { const [c, n] = L[k].map(M.io.tex), lf = k === 'leaf', e = q > 0 || lf ? 1 : 0.5, w = c.image.width * e, h = c.image.height * e, mk = () => new T.WebGLRenderTarget(w, h, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: lf || k === 'road' ? T.ClampToEdgeWrapping : T.RepeatWrapping, wrapT: lf ? T.ClampToEdgeWrapping : T.RepeatWrapping, depthBuffer: false, anisotropy: an }), A = mk(); U.c.value = c; U.s.value = n; U.S.value.set(n.image.width, n.image.height); pass(r, lf ? mL : mA, A); M.TEX[k] = A.texture; if (!lf) { const N = mk(); pass(r, mB, N); M.TEX[k + 'N'] = N.texture; } c.dispose(); n.dispose(); }
-    U.c.value = U.s.value = null; mA.dispose(); mB.dispose(); mL.dispose(); r.setRenderTarget(null);
+    const open = (k, f) => { const [c, n] = L[k].map(M.io.tex); U.c.value = c; U.s.value = n; U.S.value.set(n.image.width, n.image.height); f(c.image.width, c.image.height); c.dispose(); n.dispose(); };
+    const mk = (w, h, ws, wt) => new T.WebGLRenderTarget(w, h, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: ws, wrapT: wt, depthBuffer: false, anisotropy: an }), RP = T.RepeatWrapping, CL = T.ClampToEdgeWrapping, X = M.TEX, e = q > 0 ? 1 : 0.5;
+    if (!X.leaf || X.owner !== r) {
+      open('leaf', (w, h) => { const A = mk(w, h, CL, CL); pass(r, mL, A); X.leaf = A.texture; });
+      open('road', (w, h) => { const A = mk(w * e, h * e, CL, RP), N = mk(w * e, h * e, CL, RP); pass(r, mA, A); pass(r, mB, N); X.road = A.texture; X.roadN = N.texture; }); X.owner = r;
+    }
+    const n = 1024 * e, k = SOIL.length, one = () => { X.soil = SOIL.map((id) => { let A; open(id, () => { A = mk(n, n, RP, RP); pass(r, mA, A); }); return A.texture; }); X.soilN = null; };
+    if (!M.flat) {
+      const C = stack(r, n, k, an), D = stack(r, n, k, an), t = new T.WebGLRenderTarget(n, n, { depthBuffer: false }); SOIL.forEach((id, i) => open(id, () => { pass(r, mA, t); C.put(i); pass(r, mB, t); D.put(i); })); C.done(); D.done(); t.dispose(); X.soil = C.t; X.soilN = D.t; if (!filled(r, C.t, D.t, k)) M.flat = 1;
+    }
+    if (M.flat) one(); U.c.value = U.s.value = null; mA.dispose(); mB.dispose(); mL.dispose(); r.setRenderTarget(null);
   };
 
   // —— 环境反射：晴空、暖阳、云带、地面反光 ——

@@ -12,6 +12,8 @@
   class View {
     constructor(gl, q, rs) {
       this.q = q; this.gl = gl; const r = (this.r = new T.WebGLRenderer({ canvas: gl, antialias: false, powerPreference: 'high-performance', stencil: false })); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NoToneMapping; r.shadowMap.enabled = q > 0; r.shadowMap.type = T.PCFSoftShadowMap; r.info.autoReset = false; r.setClearColor('#1a2738', 1);
+      // 哪个着色器在这台设备上建不起来，记下来；地面的话换成省贴图的版本，不会留一片空
+      this.bad = []; r.debug.onShaderError = (g, p, v, f) => { this.bad.push(/sampler2DArray tC/.test(g.getShaderSource(f) || '') ? 'land' : 'other'); console.error('着色器没有建成', (g.getProgramInfoLog(p) || '').slice(0, 300)); };
       this.cam = new T.PerspectiveCamera(32, 2, 1, 240); this.cp = { x: -70, z: 0 }; this.look = { x: 0, z: 0 }; this.pc = { x: 0, z: 0, k: 0, vx: 0, vz: 0, vk: 0, t: -9, d: 0 }; this.zoom = 1; this.shake = 0; this.units = new Map(); this.pool = {}; this.creeps = {}; this.texts = []; this.time = 0; this.faces = {}; this.cap = q > 1 ? 2.3 : q > 0 ? 2 : 1.1; this.low = q > 1 ? 0.45 : q > 0 ? 0.465 : 0.58; this.scale = rs && rs[0] === q ? clamp(rs[1], this.low, 1) : q ? 0.85 : 1; // 清晰度从上次停下的档位开始，不用每局重新试
       this.perf = { t: 0, n: 0, good: 0, max: 1, hold: 0, ref: 0, cap: 0, tries: 0 };
     }
@@ -28,8 +30,13 @@
     async warm(progress) {
       const r = this.r, s = this.scene, off = [], hid = []; const back = this.fx.warm(this.cp.x, this.cp.z); const rigs = M.ORDER.map((id) => this.getRig('h', id)).concat(Object.keys(M.MONSTER).map((k) => this.getRig('m', k))); for (const g of rigs) { g.group.position.set(this.cp.x, 0, this.cp.z); s.add(g.group); } const sh = new T.Mesh(this.shieldG, M.shieldMat('#ffffff')); this.shPool = [sh]; s.add(sh); for (const k in this.creeps) { const C = this.creeps[k]; C.im.visible = true; C.im.count = 1; C.im.setMatrixAt(0, new T.Matrix4().makeTranslation(this.cp.x, 0, this.cp.z)); }
       s.traverse((o) => { if (o.frustumCulled) { off.push(o); o.frustumCulled = false; } if (!o.visible && o.isMesh) { hid.push(o); o.visible = true; } }); this.camera(0.016); const S0 = this.post.scale; this.post.setScale(0.12); this.fx.tick(0.016, 1, this.cam.position); this.fx.flush(); r.setRenderTarget(this.post.main);
-      try { if (r.extensions.get('KHR_parallel_shader_compile')) await Promise.race([r.compileAsync(s, this.cam), new Promise((f) => setTimeout(f, 6000))]); } catch (e) { /* 不支持并行编译就在下面直接画 */ } progress(0.96); this.post.render(s, this.cam); this.over.begin(100, 100); this.over.word(M.HEROES[M.ORDER[0]].name, 50, 50, 10, '#ffffff'); this.over.draw(r); this.post.setScale(S0);
+      try { if (r.extensions.get('KHR_parallel_shader_compile')) await Promise.race([r.compileAsync(s, this.cam), new Promise((f) => setTimeout(f, 6000))]); } catch (e) { /* 不支持并行编译就在下面直接画 */ } progress(0.96); this.post.render(s, this.cam); if (!M.flat && (this.bad.includes('land') || !this.landSeen())) { M.flat = 1; M.bakeLand(r, this.q, await M.loadLand()); this.world.reland(); this.post.render(s, this.cam); } this.over.begin(100, 100); this.over.word(M.HEROES[M.ORDER[0]].name, 50, 50, 10, '#ffffff'); this.over.draw(r); this.post.setScale(S0);
       for (const o of off) o.frustumCulled = true; for (const o of hid) o.visible = false; back(); for (const g of rigs) this.putRig(g); s.remove(sh); for (const k in this.creeps) { this.creeps[k].im.count = 0; this.creeps[k].im.visible = false; } this.r.renderLists.dispose(); progress(1);
+    }
+    // 看一眼地面有没有真的画出来：天空藏起来、底色换成品红，画面里还剩一大片品红或纯黑就是没画出来
+    landSeen() {
+      const r = this.r, s = this.scene, n = 32, rt = new T.WebGLRenderTarget(n, n), b = new Uint8Array(n * n * 4), bg = s.background, sky = this.world.skyM; s.background = new T.Color('#ff00ff'); sky.visible = false; r.setRenderTarget(rt); r.clear(); r.render(s, this.cam); r.readRenderTargetPixels(rt, 0, 0, n, n, b); r.setRenderTarget(null); s.background = bg; sky.visible = true; rt.dispose();
+      let miss = 0; for (let i = 0; i < b.length; i += 4) if ((b[i] > 240 && b[i + 1] < 12 && b[i + 2] > 240) || b[i] + b[i + 1] + b[i + 2] < 5) miss++; return miss < n * n * 0.25;
     }
     resize(w, h) { this.w = w; this.h = h; const dev = window.devicePixelRatio || 1, hd = (this.hd = Math.min(dev, this.q > 0 ? 2 : 1.5)); this.r.setPixelRatio(hd); this.r.setSize(w, h, false); this.gl.style.width = w + 'px'; this.gl.style.height = h + 'px'; if (this.post) { const c = Math.min(dev, this.cap); this.post.size(w * c, h * c); this.post.setScale(this.scale); } for (const c of [this.cam, this.show && this.show.cam]) if (c) { c.aspect = w / h; c.updateProjectionMatrix(); } }
     // 模型池：单位消失后模型留着复用
