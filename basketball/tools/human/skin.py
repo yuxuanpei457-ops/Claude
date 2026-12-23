@@ -63,20 +63,25 @@ def landmarks(P):
     m = P.m; J = {k: P.N(v) for k, v in m.joints(P.hv).items()}; B = m.skel['bones']; h = lambda b: J[B[b]['head']]; t = lambda b: J[B[b]['tail']]
     return dict(eye=h('eye.L'), chin=t('jaw'), mouth=(h('oris01')*.45+h('oris04.L')*.55), nose=h('levator06.L'), top=P.headtop, k=(P.headtop[1]-t('jaw')[1])/.261)
 
+def ripple(p, a=1.0):
+    """hair never ends on a straight line: a wavy number (about -1..1) for every point, waves of 6 to 25 mm times a"""
+    x, y, z = p[..., 0]/a, p[..., 1]/a, p[..., 2]/a; return .45*np.sin(251*y+187*z+1.3+2*np.sin(97*x))+.35*np.sin(433*z-377*y+2.1*np.sin(143*x+1))+.35*np.sin(719*x+611*y+.7+1.7*np.sin(211*z))
 def beard_regions(p, L):
-    """p (...,3) points on the head -> soft masks: full beard, goatee + moustache"""
-    k = L['k']; x, y, z = np.abs(p[..., 0])/k, (p[..., 1]-L['mouth'][1])/k, (p[..., 2]-L['chin'][2])/k; w = .004   # metres on the average head, from the mouth line / chin
+    """p (...,3) points on the head and the neck -> how densely a beard grows there, 0..1: full beard, goatee with moustache"""
+    k = L['k']; x, y, z = np.abs(p[..., 0])/k, (p[..., 1]-L['mouth'][1])/k, (p[..., 2]-L['chin'][2])/k; n = ripple(p)   # metres on the average head, from the mouth line / chin
     s = np.clip((z+.075)/.105, 0, 1)                         # 0 in front of the ear .. 1 at the corner of the mouth
-    top = .078*(1-s)**2.2-.004+.018*s*(1-s)
-    low = np.where(z > -.03, -.082, -.082+(-.03-z)*1.15)
-    top = np.maximum(top, .070*sm(-.0415, -.0465, z))          # in front of the ear it runs on into the sideburn
-    cheek = sm(-w, w, top-y)*sm(-w, w, y-low)*sm(-.082, -.072, z-.0165*sm(.012, .026, y))          # it ends in front of the ear and goes further back below it
-    lips = ((x/.030)**2+((y-.000)/.0125)**2); lip = sm(.8, 1.25, lips)
-    must = sm(-w, w, .024-y)*sm(-w, w, y+.002)*sm(-.004, .004, .036+.012*np.clip(-y/.02+.6, 0, 1)-x)*sm(0.012, .024, z)
-    bare = 1-.85*np.exp(-((x-.017)/.007)**2-((y+.022)/.007)**2)     # the two bare spots beside the soul patch
-    full = np.clip(np.maximum(cheek, must)*lip*bare, 0, 1)
-    ring = sm(1.12, .92, np.hypot(x/.043, (y+.028)/.058))*sm(.0, .012, z+.03)
-    goat = np.clip(np.maximum(ring*sm(-w, w, .024-y), must)*lip*bare, 0, 1)
+    top = .078*(1-s)**2.2-.005+.018*s*(1-s); cheek = sm(-.0025, .0085, top-y+.0016*n)           # the line down the cheek, sparse at first
+    burn = sm(-.0405, -.0480, z+.0007*n)*sm(.066, .062, y); up = sm(.066, .008, y)               # in front of the ear it runs up into the sideburn, shorter and shorter
+    back = sm(-.085, -.071, z-.0165*sm(.010, .027, y))          # it ends in front of the ear and goes further back below it
+    low = -.089+.050*np.clip((-.043-z)/.036, 0, 1); neck = sm(-.003, .014, y-low+.0015*n)       # shaved from a line above the Adam's apple up to the corner of the jaw
+    side = np.maximum(cheek, burn)*up*back*neck
+    lip = sm(1.02, 1.38, (x/.0290)**2+((y+.0052)/.0118)**2+.05*n)
+    line = .0215-.0048*sm(.006, .013, x)-.0190*np.clip((x-.016)/.027, 0, 1.1)**1.5          # the moustache: under the nose, round its wings and down past the corners of the mouth
+    must = sm(-.0012, .0048, line-y+.0006*n)*sm(-.010, .000, y+.004)*sm(-.001, .007, .0470-x)*sm(.008, .020, z)*(1-.40*np.exp(-(x/.0032)**2)*sm(.008, .013, y))
+    ring = sm(1.14, .90, np.hypot(x/.0425, (y+.028)/.058)+.02*n)*sm(-.034, -.010, z+.018*sm(-.050, -.066, y))
+    thin = 1-.34*np.exp(-((x-.0160)/.0080)**2-((y+.0215)/.0060)**2)          # less grows beside the soul patch
+    full = np.clip(np.maximum(np.maximum(side, must), ring*sm(.004, -.004, y))*lip*thin, 0, 1)
+    goat = np.clip(np.maximum(ring*sm(-.001, .005, line-y)*neck, must)*lip*thin, 0, 1)
     return full, goat
 
 # The edge of short hair on the average head, seen from the side: metres in front of the eye, metres above it. A line across the forehead, the corner at the temple,
@@ -84,31 +89,42 @@ def beard_regions(p, L):
 EDGE = np.array([(.060, .073), (.016, .073), (.000, .0755), (-.016, .0745), (-.027, .0690), (-.0305, .0600), (-.0280, .0480), (-.0235, .0380), (-.0270, .0280), (-.0400, .0130), (-.0510, .0010), (-.0550, -.0140), (-.0560, -.0330), (-.0738, -.0350), (-.0734, -.0180), (-.0726, -.0040),
                  (-.0752, .0048), (-.0820, .0100), (-.0915, .0112), (-.1010, .0076), (-.1082, -.0006), (-.1116, -.0120), (-.1120, -.0260), (-.1092, -.0400), (-.1080, -.0520), (-.1130, -.0680), (-.1270, -.0800), (-.1500, -.0860), (-.2600, -.0860), (-.2600, .2200), (.0600, .2200)])
 def hairline(p, L):
-    """p (..., 3) on the head -> metres inside the edge of the hair (negative: bare skin) and how full the cut is there: 1 on top, faded towards ears and nape"""
+    """p (..., 3) on the head -> metres inside the edge of the hair (negative: bare skin) and how full the cut is there: 1 on top, faded out towards the ears and the nape"""
     k = L['k']; q = np.stack([(p[..., 2]-L['eye'][2])/k, (p[..., 1]-L['eye'][1])/k], -1).reshape(-1, 2); d = np.full(len(q), 9.); ins = np.zeros(len(q), bool)
     for a, b in zip(EDGE, np.roll(EDGE, -1, 0)):
         e = b-a; w = q-a; h = np.clip((w@e)/(e@e), 0, 1); d = np.minimum(d, np.hypot(*(w-h[:, None]*e).T)); c = (a[1] <= q[:, 1]) != (b[1] <= q[:, 1]); ins ^= c & (q[:, 0] < (b[0]-a[0])*(q[:, 1]-a[1])/np.where(b[1] == a[1], 1, b[1]-a[1])+a[0])
-    d = np.where(ins, d, -d)*k; low = -.044-.046*sm(-.118, -.165, q[:, 0]); return d.reshape(p.shape[:-1]), (.50+.50*sm(low, low+.066, q[:, 1])).reshape(p.shape[:-1])
+    d = np.where(ins, d, -d)*k; low = -.036-.052*sm(-.118, -.165, q[:, 0]); return d.reshape(p.shape[:-1]), sm(low, low+.060, q[:, 1]).reshape(p.shape[:-1])
 
 def average(root):
     """the head on which the hair line and the beards are drawn; the picture then fits every head"""
     from people import Person, load
     return Person(root, load(root).macro(muscle=.7, weight=.5, height=.6, proportions=.8, race=(.34, .33, .33)), 2.0)
+NECK_BOX = (.285, .040, .481, .150)                         # the throat, which lies in the middle of the skin picture: half as fine, in a strip below the head
+def layout(size=2048):
+    """size of the picture of the masks: rows and columns of the head, first row and size of the throat"""
+    h, w = int(round((HEAD_BOX[3]-HEAD_BOX[1])*size)), int(round((HEAD_BOX[2]-HEAD_BOX[0])*size)); return h, w, h+3, int(round((NECK_BOX[3]-NECK_BOX[1])*size/2)), int(round((NECK_BOX[2]-NECK_BOX[0])*size/2))
+def mask_uv(uv, size=2048):
+    """place in the skin picture -> place in the picture of the masks (both with v upwards)"""
+    h, w, y0, nh, nw = layout(size); H = y0+nh; u, v = uv[..., 0], 1-uv[..., 1]; b, c = HEAD_BOX, NECK_BOX; neck = (u < c[2]) & (v < c[3]) & (u > c[0])
+    x = np.where(neck, (u-c[0])/(c[2]-c[0])*nw/w, (u-b[0])/(b[2]-b[0])); y = np.where(neck, (y0+(v-c[1])/(c[3]-c[1])*nh)/H, (v-b[1])/(b[3]-b[1])*h/H); return np.stack([x, 1-y], -1)
 def make_masks(root, P, size=2048):
-    """R full beard, G goatee, B shaved hair (all with single hairs) for the head part of the skin texture; plus smooth versions for the fur"""
-    m = P.m; t = np.concatenate([m.bq[:, [0, 1, 2]], m.bq[:, [0, 2, 3]]]); tu = np.concatenate([m.bquv[:, [0, 1, 2]], m.bquv[:, [0, 2, 3]]])
-    pm, hit = posmap(m.base.uv, tu, P.v, t, size, HEAD_BOX); L = landmarks(P); full, goat = beard_regions(pm, L)
-    x0, y0 = int(round(HEAD_BOX[0]*size)), int(round(HEAD_BOX[1]*size)); H, W = hit.shape
-    line, full_ = hairline(pm, L); sc = np.where(hit, sm(-.0009, .0016, line)*full_, 0)          # the seam down the back of the head is no edge: the picture goes on beyond it
-    far = distance_transform_edt(~hit, return_distances=False, return_indices=True); sc = np.where(hit, sc, sc[far[0], far[1]]*(gaussian_filter(hit.astype(float), 6) > .001)); line = line[far[0], far[1]]
-    rep = lambda tile: np.tile(tile, (H//tile.shape[0]+1, W//tile.shape[1]+1))[:H, :W]
-    sb = rep(strokes(512, 15000, 15, 1.6, .75, 3)); ss = rep(strokes(512, 26000, 7, .8, 1.2, 5))
-    q = lambda a: gaussian_filter(np.where(hit, a, 0), 1.2)
-    F, G = q(full), q(goat); fr = np.clip(F*1.25, 0, 1)*np.clip(sb*1.5+F*.35, 0, 1); gr = np.clip(G*1.25, 0, 1)*np.clip(sb*1.5+G*.35, 0, 1); br = sc*np.clip(ss*(.95-.35*sc)+.18+.62*sc, 0, 1)          # where the cut is short the skin shows through evenly
-    return np.stack([fr, gr, br], 2), dict(full=F, goat=G, scalp=np.where(gaussian_filter(hit.astype(float), 4) > .02, gaussian_filter(sc, 4)/np.maximum(gaussian_filter(hit.astype(float), 4), .02), 0), hit=hit, size=size, pos=pm, line=line, fade=full_[far[0], far[1]])
+    """how densely hair grows on the head and the throat, smooth, without single hairs (those come from the shader). R full beard, G goatee, B hair of the head"""
+    m = P.m; t = np.concatenate([m.bq[:, [0, 1, 2]], m.bq[:, [0, 2, 3]]]); tu = np.concatenate([m.bquv[:, [0, 1, 2]], m.bquv[:, [0, 2, 3]]]); L = landmarks(P); h, w, y0, nh, nw = layout(size); out = np.zeros((y0+nh, w, 3)); hits = np.zeros((y0+nh, w), bool); rise = np.zeros((y0+nh, w))
+    for box, sc, r0 in ((HEAD_BOX, size, 0), (NECK_BOX, size/2, y0)):
+        pm, hit = posmap(m.base.uv, tu, P.v, t, sc, box); H, W = hit.shape; far = distance_transform_edt(~hit, return_distances=False, return_indices=True); pm = pm[far[0], far[1]]          # the seams between the pieces are no edges: the picture goes on beyond them
+        full, goat = beard_regions(pm, L); line, fade = hairline(pm, L); own = np.linalg.norm(np.stack(np.mgrid[0:H, 0:W])-far, axis=0) < 14; ear = np.abs(pm[..., 0])/L['k'] > .083
+        hairs = sm(-.0010, .0030, line+.0006*ripple(pm))*fade if r0 == 0 else 0*full; a = np.stack([full*~ear, goat, hairs], 2)*own[..., None]
+        rise[r0:r0+H, :W] = np.clip(gaussian_filter(a[..., 2], 13)*2-1, 0, 1)[:nh if r0 else h, :w]
+        for i in range(3): a[..., i] = gaussian_filter(a[..., i], 1.0)
+        out[r0:r0+H, :W] = a[:nh if r0 else h, :w]; hits[r0:r0+H, :W] = hit[:nh if r0 else h, :w]
+    return out, dict(full=out[..., 0], goat=out[..., 1], scalp=out[..., 2], rise=rise, hit=hits)
+def single_hairs(M, size=2048):
+    """the head part of the masks with single hairs painted into them, for pictures that are baked"""
+    h, w = layout(size)[:2]; H, W = h, w; F, G, S = [M[:h, :w, i] for i in range(3)]; rep = lambda tile: np.tile(tile, (H//tile.shape[0]+1, W//tile.shape[1]+1))[:H, :W]; sb = rep(strokes(512, 15000, 15, 1.6, .75, 3)); ss = rep(strokes(512, 26000, 7, .8, 1.2, 5))
+    return np.stack([np.clip(F*1.25, 0, 1)*np.clip(sb*1.5+F*.35, 0, 1), np.clip(G*1.25, 0, 1)*np.clip(sb*1.5+G*.35, 0, 1), S*np.clip(ss*(.95-.35*S)+.18+.62*S, 0, 1)], 2)
 def sample_mask(a, uv, size=2048):
     from scipy.ndimage import map_coordinates
-    return map_coordinates(a, [(1-uv[:, 1]-HEAD_BOX[1])*size-.5, (uv[:, 0]-HEAD_BOX[0])*size-.5], order=1, mode='constant')
+    q = mask_uv(uv, size); return map_coordinates(a, [(1-q[:, 1])*a.shape[0]-.5, q[:, 0]*a.shape[1]-.5], order=1, mode='constant')
 
 REF = np.array([.36, .205, .135])                            # every stored skin has cheeks of this colour (linear); the game multiplies by target / REF
 def neutral(root, key, size=2048):
@@ -118,7 +134,7 @@ def neutral(root, key, size=2048):
 def compose(root, look, masks, size=2048, tone=None):
     """what the shader does, on the CPU (for previews and for baked low-detail versions)"""
     a, b, k, c = look['skin']; A = neutral(root, a, size); B = neutral(root, b, size); t = lin(hexc(c)) if tone is None else tone; col = (A*(1-k)+B*k)*(t/REF)
-    M, S = masks; f = size/2048; H, W = M.shape[:2]; x0, y0 = int(round(HEAD_BOX[0]*2048)), int(round(HEAD_BOX[1]*2048)); q = look.get('beard', (0, 0, 0)); hc = lin(hexc(look.get('haircol', '#120d0a')))
+    M = single_hairs(masks[0]); f = size/2048; H, W = M.shape[:2]; x0, y0 = int(round(HEAD_BOX[0]*2048)), int(round(HEAD_BOX[1]*2048)); q = look.get('beard', (0, 0, 0)); hc = lin(hexc(look.get('haircol', '#120d0a')))
     m = np.clip(M[..., 0]*q[0]+M[..., 1]*q[1]+gaussian_filter(M[..., 0], .8)*q[2]*.55, 0, 1); h = look['hair'][0]; m = np.maximum(m, M[..., 2]*dict(fur=1, twists=1, card=.9, bald=.18, photo=0)[h])*.93
     if f != 1: m = np.asarray(Image.fromarray((m*255).astype(np.uint8)).resize((int(round(W*f)), int(round(H*f))), Image.LANCZOS))/255.
     x0, y0 = int(round(x0*f)), int(round(y0*f)); r = col[y0:y0+m.shape[0], x0:x0+m.shape[1]]; r[:] = r*(1-m[:r.shape[0], :r.shape[1], None])+hc*m[:r.shape[0], :r.shape[1], None]

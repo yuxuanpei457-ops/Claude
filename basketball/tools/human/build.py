@@ -1,6 +1,6 @@
 """Builds every player and referee and writes assets/human/*.json (see pack.py) and the shared textures.
 
-    python build.py <makehuman data folder> <output folder> [key,key,...]
+    python build.py <makehuman data folder> <output folder> [key,key,...]      (with keys: only these, on top of the last full build)
 Needs numpy, scipy, numba, pillow, scikit-image, pymeshlab, trimesh and embreex."""
 import sys, os, json, time, pickle
 import numpy as np
@@ -41,10 +41,12 @@ def cell(q, i):
 
 def locks(P, p, masks, band=None):
     """hair and beard that grow out of the skin"""
-    kind, a = p['hair'][0], []
-    if kind == 'fur': a.append(hair.fur(P, masks[1], scalp=p['hair'][1], beard=0, curl=1.0 if p['hair'][1] > .015 else 0.0))
-    elif kind == 'twists': a += [hair.fur(P, masks[1], scalp=.0034), hair.twists(P, masks[1], p['hair'][1], band=band)]          # cut short round the ears, long on top
-    if p['beard'][0] > .5: a.append(hair.fur(P, masks[1], scalp=0, beard=.0055, name='beard'))
+    kind, a, fade = p['hair'][0], [], p.get('fade', 1.0)
+    if kind == 'groom': a.append(hair.fur(P, masks[1], scalp=hair.STYLES[p['hair'][1]]['under'], fade=fade))          # the short hair under the strips
+    elif kind == 'fur': a.append(hair.fur(P, masks[1], scalp=p['hair'][1], fade=fade))
+    elif kind == 'twists': a += [hair.fur(P, masks[1], scalp=.0036, fade=fade), hair.twists(P, masks[1], p['hair'][1], band=band)]          # cut short round the ears, long on top
+    b = p['beard']
+    if b[0] > .5 or b[1] > .5: a.append(hair.fur(P, masks[1], beard=p.get('long', .0062) if b[0] > .5 else 0, goatee=p.get('long', .0045) if b[1] > .5 else 0, name='beard'))
     return a
 
 def character(root, key, masks):
@@ -71,9 +73,10 @@ def character(root, key, masks):
     else:
         out['eyes'] = e = P.wear('eyes/high-poly'); e = out['eyes'] = e.sub(~(np.hypot(*(e.uv[e.t]-[.9355, .0664]).transpose(2, 0, 1)) < .075).all(1))       # without the clear front of the eye, which has no picture of its own
         b = P.wear('eyebrows/'+p['brow'], .0004); l = P.wear('eyelashes/eyelashes01'); cell(b, BROWS.index(p['brow'])); cell(l, len(BROWS)); out['face'] = Part('face', *[np.concatenate([getattr(b, a), getattr(l, a)]) for a in ('v', 'n', 'uv', 'w')], np.concatenate([b.t, l.t+len(b.v)])); out['mouth'] = face.mouth(P); parts = []
-        if hk == 'card': h = P.wear('hair/'+p['hair'][1]); h.tag['card'] = p['hair'][1]; out['hair'] = gear.weld_normals(h)
-        else: parts = locks(P, p, masks, band)
+        parts = locks(P, p, masks, band)
         if parts: out['hair'] = parts[0] if len(parts) == 1 else hair.join('hair', *parts)
+        if hk == 'bald': out['crown'] = hair.crown(P, masks[1])
+    if hk == 'groom': out['strips'] = hair.groom(P, masks[1], hair.STYLES[p['hair'][1]], p.get('fade', 1.0), gear.band_at(P) if band else None)
     if band: out['gear'].append(gear.headband(P, out['star'].v if 'star' in out else P.bv, band, press=[out[n] for n in ('star', 'hair') if n in out], share=45 if 'star' in out else 90, flare=.0035 if 'star' in out else .014))
     tight = [q for q in out['gear'] if 'depth' in q.tag] if isinstance(out['gear'], list) else []; wide = out['gear']
     if isinstance(out['gear'], list): wide = gear.merge('gear', [q for q in out['gear'] if q not in tight]); out['gear'] = gear.merge('gear', out['gear'])
@@ -81,9 +84,9 @@ def character(root, key, masks):
     B = P.body(); vis = P.bt[~hid[P.bt].all(1)]; solid += [(P.bv, vis), (out['gear'].v, out['gear'].t)]
     if 'suit' in out: solid.append((out['suit'].v, out['suit'].t))
     if 'star' in out: solid = [(P.bv, vis[(out['starcut'][vis] < .05).all(1)])]+[s for s in solid if s[0] is not P.bv]+[(out['star'].v, out['star'].t)]
-    if hk in ('card', 'twists'): solid.append((out['hair'].v, out['hair'].t))
+    if hk == 'twists': h = out['hair']; solid.append((h.v, h.t[h.tag['fur'][h.t[:, 0], 3] == 1]))          # not the thin layers of the short hair
     out['ao'] = {}
-    for n in ('kit', 'gear', 'suit', 'star', 'eyes', 'hair'):
+    for n in ('kit', 'gear', 'suit', 'star', 'eyes', 'hair', 'crown'):
         if n in out: out['ao'][n] = occlusion(out[n].v, out[n].n, solid, rays=48 if n != 'hair' else 16)
     if 'star' in out: solid = [(P.bv, vis)]+solid[1:-1]          # the neck is lit as if the body had its own head: no dark line where the photo head begins
     solid = [(wide.v, wide.t) if s[0] is out['gear'].v else s for s in solid]          # tight knitwear does not darken the skin at its edge
@@ -96,7 +99,9 @@ def save_all(root, dst, keys, masks):
     with mp.get_context('fork').Pool(min(len(keys), os.cpu_count())) as pool: done = pool.starmap(character, [(root, k, masks) for k in keys], 1)
     for key, c in zip(keys, done):
         chars[key] = c; print(key, {n: (len(c[n].v), len(c[n].t)) for n in ('kit', 'gear', 'suit', 'hair', 'star', 'eyes', 'body') if n in c}, c.get('rep'), round(time.time()-t0, 1), flush=True)
-    pickle.dump(chars, open(CACHE+'/chars.pkl', 'wb')); export(root, dst, chars); return chars
+    every = set(keys) == set(roster.P)
+    if every: pickle.dump(chars, open(CACHE+'/chars.pkl', 'wb'))
+    export(root, dst, chars, None if every else pickle.load(open(CACHE+'/numbers.pkl', 'rb'))); return chars
 
 def beneath(c, h):
     """how far the body's own neck goes in under the photo head (it stays where the head is still see-through), and which of its corners can go"""
@@ -108,7 +113,8 @@ def split_of(root, rel):
     """which point of a fitted piece every one of its corners is"""
     M = Proxy(root, rel).mesh; return split(M.q, M.quv)[0]
 
-def export(root, dst, chars):
+def export(root, dst, chars, numbers=None):
+    """numbers: how the last full build numbered the skin points that all share; then only these characters are written, to go with its shared.json"""
     m = load(root); B = next(iter(chars.values()))['body']; src = B.tag['src']; inv = -np.ones(len(m.base.v), int); inv[m.bodyv] = np.arange(len(m.bodyv)); pl = [c for k, c in chars.items() if 'kit' in c]; rf = [c for k, c in chars.items() if 'suit' in c]
     idx = {}; full = B.t; bi = inv[src]
     if pl: h = np.all([c['hid'] for c in pl], 0)[bi]; idx['player'] = full[~h[full].all(1)]
@@ -120,15 +126,15 @@ def export(root, dst, chars):
         if 'starcut' in c: under[k], gone = beneath(c, c['starcut'][bi]); t = t[~(gone[t].all(1) | (c['starcut'][bi][t] > .6).any(1))]; t = t[(c['starcut'][bi][t] < -.4).any(1) | stars.outside(B, t)]          # nothing of the body's own mouth is left behind the photo
         if 'own' in c: h = c['own'][bi]; t = t[~h[t].all(1)]
         idx[k] = t
-    used = np.unique(np.concatenate([t.ravel() for t in idx.values()])); mp = -np.ones(len(src), int); mp[used] = np.arange(len(used)); wi, wx = weights8(B.w[used])
-    S = Pack(bones=DEF, parents=DPAR, ctrl=CTRL, cpar=CPAR, crep=[DI[CREP[c]] for c in CTRL], verts=len(used), ref=skin.REF.tolist(), headbox=skin.HEAD_BOX, atlas=kit.ATLAS, box=kit.BOX)
+    used = np.unique(np.concatenate([t.ravel() for t in idx.values()])) if numbers is None else numbers['used']; own = set(idx) if numbers is None else numbers['own']; mp = -np.ones(len(src), int); mp[used] = np.arange(len(used)); wi, wx = weights8(B.w[used])
+    S = Pack(bones=DEF, parents=DPAR, ctrl=CTRL, cpar=CPAR, crep=[DI[CREP[c]] for c in CTRL], verts=len(used), ref=skin.REF.tolist(), headbox=skin.HEAD_BOX, neckbox=skin.NECK_BOX, masks=skin.layout(), atlas=kit.ATLAS, box=kit.BOX)
     S.add('uv', B.uv[used], 'u2', 2, 1.0); S.add('si', wi, 'u1', 4); S.add('sw', wx, 'u1', 4)
-    for k, t in idx.items(): S.add('idx_'+k, mp[t], 'u2', 1)
-    tot = [('shared', *S.save(dst+'/shared.json'))]
+    tot = []
+    if numbers is None: [S.add('idx_'+k, mp[t], 'u2', 1) for k, t in idx.items()]; tot = [('shared', *S.save(dst+'/shared.json'))]; pickle.dump(dict(used=used, own=own), open(CACHE+'/numbers.pkl', 'wb'))
     for key, c in chars.items():
         P, p, H = c['P'], roster.P[key], roster.P[key]['h']; r = P.rig or P
-        K = Pack(key=key, name=p['name'], h=H, skin=[p['skin'][0], p['skin'][1], p['skin'][2]], tint=((c['tone'] if 'tone' in c else skin.lin(skin.hexc(p['skin'][3])))/skin.REF).round(4).tolist(), beard=p.get('beard', (0, 0, 0)), haircol=c['haircol'], hair=p['hair'][0], card=p['hair'][1] if p['hair'][0] == 'card' else None, scalp=dict(fur=1, twists=1, card=.9, bald=.18, photo=0)[p['hair'][0]],
-                 star=p.get('head'), shoe=roster.KICKS[key][1:], index='idx_'+(key if key in idx else 'ref' if 'suit' in c else 'player'), headtop=float(P.headtop[1]/H))
+        K = Pack(key=key, name=p['name'], h=H, skin=[p['skin'][0], p['skin'][1], p['skin'][2]], tint=((c['tone'] if 'tone' in c else skin.lin(skin.hexc(p['skin'][3])))/skin.REF).round(4).tolist(), beard=p.get('beard', (0, 0, 0)), haircol=c['haircol'], hair=p['hair'][0], strips=dict(rows=hair.STYLES[p['hair'][1]]['rows'], base=hair.STYLES[p['hair'][1]]['under'], dark=hair.STYLES[p['hair'][1]].get('base', .5)) if 'strips' in c else None, scalp=dict(fur=1, twists=1, groom=1, bald=.18, photo=0)[p['hair'][0]], fade=p.get('fade', 1.0),
+                 star=p.get('head'), shoe=roster.KICKS[key][1:], index='idx_'+(key if key in own else 'ref' if 'suit' in c else 'player'), headtop=float(P.headtop[1]/H))
         K.add('bind', P.bind/H, 'f4', 3); K.add('rest', P.rest/H, 'f4', 3); K.add('tq', np.array([quat(R) for R in P.tR]), 'f4', 4); K.add('faxis', r.faxis, 'f4', 3); K.add('tip', np.stack([P.N(r.tip['.L'])/H, P.N(r.tip['.R'])/H]), 'f4', 3)
         def geo(n, v, nr, ao): K.add(n+'_p', v/H, 'i2', 3, 1.1); K.add(n+'_n', np.concatenate([nr, ao[:, None]], 1), 'i1', 4, 1.0)
         bv = c['body'].v[used].copy()
@@ -142,15 +148,16 @@ def export(root, dst, chars):
         if len(D):          # what the face can do
             D[:, :, :3] /= H; far = np.abs(D[:, :, :3]).max((0, 2)); K.h['meta']['fx'] = dict(n=len(D), names=names, far=far.round(6).tolist(), eye=(P.N(P.m.joints(P.hv)['eye.L____head'])/H).round(6).tolist())
             q8 = np.round(np.concatenate([D[:, :, :3]/far[None, :, None]*127, np.round(D[:, :, 3:]/1.6*127/4)*4], 2)).clip(-127, 127).astype(np.int8).transpose(1, 2, 0); K.add('fx', np.diff(q8, axis=2, prepend=np.int8(0)), 'i1'); [K.add(n+'_x', x, 'u2', 1) for n, x in X.items()]          # each number as the step from the one before: neighbours move alike
-        for n in ('kit', 'gear', 'suit', 'hair', 'star', 'eyes', 'face', 'mouth'):
+        for n in ('kit', 'gear', 'suit', 'hair', 'crown', 'star', 'eyes', 'face', 'mouth'):
             if n not in c: continue
             q = c[n]; geo(n, q.v, q.n, c['ao'].get(n, q.tag.get('ao', np.ones(len(q.v))))); i, x = weights8(q.w); K.add(n+'_si', i, 'u1', 4); K.add(n+'_sw', x, 'u1', 4); K.add(n+'_i', q.t, 'u2' if len(q.v) < 65536 else 'u4', 1)
-            if n == 'hair' and 'fur' in q.tag: K.add(n+'_uv', q.uv, 'i2', 2, 12.0); K.add(n+'_f', q.tag['fur'], 'u1', 4, 1.0); K.add(n+'_h', q.tag['head'], 'u2', 2, 1.0)
+            if n == 'hair': K.add(n+'_f', q.tag['fur'], 'u1', 4, 1.0); K.add(n+'_h', q.tag['head'], 'u2', 2, 1.0)
             elif n == 'gear': K.add(n+'_uv', q.uv, 'i2', 2, 2.0); K.add(n+'_c', q.tag['col'], 'u1', 4)
             elif n == 'mouth': K.add(n+'_c', q.tag['col'], 'u1', 4, 1.0)
             else: K.add(n+'_uv', q.uv, 'u2', 2, 1.0)
             if n == 'kit': K.add(n+'_k', np.concatenate([np.clip(q.tag['k']/[.25, .25, 1], 0, 1), np.zeros((len(q.v), 1))], 1), 'u2', 4, 1.0)
             if n == 'star': K.add(n+'_f', np.clip(np.concatenate([q.tag['own']/2, q.tag['fade'][:, None]], 1), 0, 1), 'u1', 4, 1.0)
+        if 'strips' in c: g = c['strips']; col = lambda q, x: np.concatenate([q/H, x[:, None]*1.1], 1); K.add('strips_a', col(g['p'][:, :3], g['w']/.005), 'i2', 4, 1.1); K.add('strips_b', col(g['p'][:, 3:6], g['seed']), 'i2', 4, 1.1); K.add('strips_c', col(g['p'][:, 6:], g['occ']), 'i2', 4, 1.1); K.add('strips_n', np.concatenate([g['n'], g['edge'][:, None]], 1), 'i1', 4, 1.0)
         tot.append((key, *K.save(f'{dst}/{key}.json')))
     print('files', [(n, a//1024, b//1024) for n, a, b in tot], 'total KB', sum(b for _, _, b in tot)//1024); return tot
 

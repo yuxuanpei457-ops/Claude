@@ -38,7 +38,7 @@ class MH:
     def __init__(self, root):
         self.root = root
         self.base = Mesh(os.path.join(root, '3dobjs/base.npz'))
-        self._t = np.load(os.path.join(root, 'targets.npz'), allow_pickle=True)
+        self._t = np.load(os.path.join(root, 'targets.npz'), allow_pickle=True); self._pid = os.getpid()
         self.tnames = sorted({re.sub(r'\.(index|vector)$', '', n)[len('targets/'):] for n in self._t.files if not n.endswith('.license')})
         self.skel = json.load(open(os.path.join(root, 'rigs/default.mhskel')))
         self.weights = json.load(open(os.path.join(root, 'rigs/default_weights.mhw')))['weights']
@@ -49,6 +49,7 @@ class MH:
         """(vertex indices, offsets) of one shape target; offsets are stored in thousandths"""
         if name not in self._cache:
             k = 'targets/' + name
+            if self._pid != os.getpid(): self._t = np.load(os.path.join(self.root, 'targets.npz'), allow_pickle=True); self._pid = os.getpid()          # a worker needs its own place in the open file
             v = self._t[k + '.vector']
             self._cache[name] = (self._t[k + '.index'].astype(np.int64), v.astype(np.float64) * (1e-3 if v.dtype.kind == 'i' else 1.0))
         return self._cache[name]

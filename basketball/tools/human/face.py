@@ -126,11 +126,8 @@ def table(P, c, used, brow):
     if 'face' in c:          # eyebrows and lashes
         f = lambda h: np.concatenate([P.N(Proxy(P.root, r).fit(h))[s] for r, s in brow]); a = f(P.hv); e = np.stack([np.concatenate([f(h)-a, 0*a], 1) for h in F], 1); D.append(e); X['face'] = np.arange(len(a))+at+1; at += len(a)
     if 'mouth' in c: a = mouth_at(P, P.hv); e = np.stack([np.concatenate([mouth_at(P, h)-a, 0*a], 1) for h in F], 1); on = np.linalg.norm(e[:, :, :3], axis=2).max(1) > LEAST; x = np.zeros(len(a), int); x[on] = np.arange(on.sum())+at+1; D.append(e[on]); X['mouth'] = x; at += on.sum()
-    h = c.get('hair')
-    if h is not None and 'fur' in h.tag:          # every layer of a beard goes with the skin it grows on
-        s = h.tag['fur'][:, 0]; b = np.flatnonzero(np.r_[True, np.diff(s) != 0]); e = np.r_[b[1:], len(s)]; x = np.zeros(len(s), int); own = np.flatnonzero(X['body']); tr = cKDTree(P.v[src]); base = None; last = 9
-        for i, j in zip(b, e):
-            if s[i] < last or base is None or len(base) != j-i: q, k = tr.query(h.v[i:j]); base = np.where(q < .0035, X['body'][k], 0)          # the first layer of a piece lies on the skin
-            x[i:j] = base; last = s[i]
-        X['hair'] = x
+    first = np.zeros(len(P.hv), int); first[src[::-1]] = X['body'][::-1]
+    for n in ('hair', 'crown'):          # goes with the skin it grows on: with one point of it, or with the middle of two
+        if n not in c or 'par' not in c[n].tag: continue
+        q, inv = np.unique(c[n].tag['par'], axis=0, return_inverse=True); i, j = q.T; ok = (i >= 0) & (go[i] | go[j]); x = np.where(ok & (i == j), first[i], 0); new = ok & (x == 0); D.append((d[i[new]]+d[j[new]])/2); x[new] = np.arange(new.sum())+at+1; at += new.sum(); X[n] = x[inv.ravel()]
     return np.concatenate(D), X
