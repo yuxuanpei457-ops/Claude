@@ -83,7 +83,8 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
   if(cur){ const th=Math.atan2(cur[0]*c-cur[1]*s,cur[0]*s+cur[1]*c), a=Math.abs(th), fl=lerp(.80,1.65,smooth((hl-1.7)/1.4))+(G.k==='F'?.17:0), bl=2.25-(G.k==='B'?.2:0), k=a<fl?'F':a>bl?'B':'S'; if(k!==G.k&&(G.kt=(G.kt||0)+dt)>.05||!G.mv&&G.A<.3){ G.k=k; G.kt=0; } else if(k===G.k) G.kt=0;
     if(G.k==='S') G.sd=th>0?1:-1; const nom=G.k==='F'?0:G.k==='B'?Math.PI:G.sd*Math.PI/2; motFollow(G,'psi',clamp(angDiff(nom,th),-1.15,1.15),hl>.5?13:7,dt); G.th=th; } else motFollow(G,'psi',0,7,dt);
   { let n=0; const to=G.k==='S'?(G.sd>0?'SL':'SR'):G.k; for(const k in G.w){ G.w[k]=clamp(G.w[k]+(k===to?1:-1)*dt/.24,0,1); n+=G.w[k]; } for(const k in G.w) G.w[k]/=n||1; }
-  const tT=smooth(1), T0=gaitTab(GAIT_T[G.k],G.v)*Math.sqrt(h/1.98), D0=gaitTab(GAIT_D[G.k],G.v); G.T+=(T0-G.T)*(1-Math.exp(-dt*14)); G.D+=(D0-G.D)*(1-Math.exp(-dt*14)); const T=G.T, D=G.D, lift=i=>.5*i+D+.002;
+  const jam=p.jam>game.time&&!(p.fall>0);   // he has run into somebody: the foot that is in the air comes down now, and he catches himself with quick short steps
+  const tT=smooth(1), T0=gaitTab(GAIT_T[G.k],G.v)*Math.sqrt(h/1.98), D0=gaitTab(GAIT_D[G.k],G.v); G.T+=(T0*(jam?.92:1)-G.T)*(1-Math.exp(-dt*14)); G.D+=(D0-G.D)*(1-Math.exp(-dt*14)); const T=G.T, D=G.D, lift=i=>.5*i+D+.002;
   const err=i=>{ const o=home(i,_gv,yaw,0), f=G.f[i]; return Math.hypot(f.x-px-o.x,f.z-pz-o.z)/h; }, tw=i=>Math.abs(angDiff(yaw,G.f[i].yaw)-(i?-.1:.1));
   G.hold=Math.max(0,(G.hold||0)-dt);
   if(!G.mv){ G.t+=dt;
@@ -91,7 +92,7 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
     else { const e0=err(0)+tw(0)*.10, e1=err(1)+tw(1)*.10, i=e0>e1?0:1, e=Math.max(e0,e1); if(e>(G.t>.5?.075:.10)&&(G.t>.09||e>.2)){ G.mv=true; G.fix=true; G.go=lift(i); } } }
   const jump=u=>{ const d=((u-G.ph+1.5)%1+1)%1-.5; if(G.A>.02) G.dl=(G.dl||0)+d; else G.dl=0; G.ph=(u%1+1)%1; };   // the clock may skip to the next step; the body runs after it
   if(G.go!==undefined){ jump(G.go); G.go=undefined; }
-  { let q=0; if(G.mv&&sp>.4) for(let i=0;i<2;i++){ const f=G.f[i]; if(f.st&&!G.f[1-i].st) q=clamp((((px-f.x)*vx+(pz-f.z)*vz)/sp/h-.27)/.10,0,1); } if(G.hu===undefined) G.hu=0; motFollow(G,'hu',q,18,dt); }   // the body gets away from the foot it stands on: the other one has to hurry
+  { let q=0; if(G.mv&&sp>.4) for(let i=0;i<2;i++){ const f=G.f[i]; if(f.st&&!G.f[1-i].st) q=clamp((((px-f.x)*vx+(pz-f.z)*vz)/sp/h-.27)/.10,0,1); } if(jam&&!G.fix&&(!G.f[0].st||!G.f[1].st)) q=1; if(G.hu===undefined) G.hu=0; motFollow(G,'hu',q,jam?22:18,dt); }   // the body gets away from the foot it stands on: the other one has to hurry
   if(G.mv) G.ph=(G.ph+dt/T*(1+.7*clamp(G.hu,0,1)))%1; motFollow(G,'dl',0,13,dt); if(G.lw===undefined) G.lw=0; motFollow(G,'lw',G.lo||0,11,dt);
   for(let i=0;i<2;i++){ const f=G.f[i], u=((G.ph-.5*i)%1+1)%1; let st=!G.mv||u<D;
     if(f.st&&st&&G.mv){ const o=home(i,_gv,yaw,G.psi), e=Math.hypot(f.x-px-o.x,f.z-pz-o.z); if(e>(.5*D*T*sp+.13*h)&&e>.24*h&&(G.f[1-i].st||G.v>2)&&(vx*(f.x-px)+vz*(f.z-pz)<0||sp<.5)){ jump(lift(i)); st=false; } }   // left too far behind: it has to come along now
