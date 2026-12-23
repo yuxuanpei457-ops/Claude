@@ -1,0 +1,63 @@
+// The director. While the ball is dead a broadcast does not stay on the wide picture: it cuts to the man who scored, to the coach, the bench, the crowd, and back before play goes on.
+// It only uses time in which nobody can do anything. Whoever touches the screen is back in the game at once, and .4 s before the ball is his the game camera is there in any case.
+'use strict';
+const CUT={on:false,shots:[],k:0,u:0,wait:0,key:'',to:null,q:1,kind:'',skip:false,long:false,soft:null,S:null,fx:0,fz:14,use:true,n:0};
+const CUT_BACK=.40;
+const cutWorld=(x,z,o)=>{ o.x=game.flip?-x:x; o.z=game.flip?28-z:z; return o; };
+function cutOff(){ if(CUT.on){ CUT.on=false; CUT.S=null; if(CUT.soft!==null) GFX.soft=CUT.soft; CUT.soft=null; document.body.classList.remove('cut'); } }
+function cutSkip(){   // a touch: back to the game, and the time that was only added for the pictures is over too
+  if(!CUT.shots.length||CUT.skip||game.mode!=='game') return; if(!CUT.on&&!CUT.long) return; CUT.skip=true; cutOff(); if(CUT.long&&!game.over) game.dead=Math.min(game.dead,CUT_BACK);
+}
+addEventListener('pointerdown',cutSkip,true);
+
+// ---------- where the cameras stand ----------
+function cutFree(ax,az,p,all){   // how clear the line from a camera to a man is: 1 free, 0 somebody or the basket stand in between
+  const T=cutWorld(p.x,p.z,{}), dx=T.x-ax, dz=T.z-az, l2=dx*dx+dz*dz||1e-6; let v=1; const test=(x,z,r)=>{ const u=clamp(((x-ax)*dx+(z-az)*dz)/l2,0,1), d=Math.hypot(ax+dx*u-x,az+dz*u-z); if(u<.97) v=Math.min(v,clamp((d-r)/.45,0,1)); };
+  for(const q of all) if(q!==p&&q.onCourt!==false){ const w=cutWorld(q.x,q.z,{}); test(w.x,w.z,.34); } for(const z of [-2.2,30.2]) for(const k of [0,.8]) test(0,z+(z<0?k:-k),.5); return v;
+}
+function cutMan(p,o={}){   // from the side in front of him, or over the shoulder with the number: never straight into the face
+  const all=game.players.concat(game.refs||[]).filter(q=>q.onCourt!==false), sp=Math.hypot(p.vx||0,p.vz||0), spot=RX.ev&&RX.ev.spots&&RX.ev.spots.get(p); let y=p.yaw; if(sp>.8) y=Math.atan2(p.vx,p.vz); else if(spot&&Math.hypot(spot.x-p.x,spot.z-p.z)>1.5) y=Math.atan2(spot.x-p.x,spot.z-p.z);
+  if(game.flip) y+=Math.PI; const P=cutWorld(p.x,p.z,{}), D=o.d||4.3; let B=null;
+  for(const a of [-52,52,-66,66,-80,80,-128,128,-145,145]) for(const d of [D,D*.8]){ const w=y+a*Math.PI/180, x=P.x+Math.sin(w)*d, z=P.z+Math.cos(w)*d; if(Math.abs(x)>8.2||z<-1.4||z>29.4) continue; if(all.some(q=>{ const w=cutWorld(q.x,q.z,{}); return q!==p&&Math.hypot(w.x-x,w.z-z)<1.7; })) continue; const g=cutFree(x,z,p,all)*2-(Math.abs(a)>90?.55:Math.abs(a)>70?.12:0)-(d<D?.15:0)+(x>P.x?.15:0)+Math.random()*.1; if(!B||g>B.g) B={g,x,z,a}; }
+  if(!B||B.g<1.1) return null; const side=B.a>0?1:-1;
+  return {who:p,soft:6.4,fov:o.fov||16.5,x:B.x,z:B.z,y:o.y||1.5,at:()=>{ const q=cutWorld(p.rx??p.x,p.rz??p.z,{}); q.y=(p.ry??p.y??0)+p.h*.80; return q; },follow:.55,lead:.16*side,in:.05};
+}
+function cutSide(list){   // cameras on the floor that look at the people beside it: the first place from which no player is in the way
+  const all=game.players.concat(game.refs||[]); let B=null; for(const S of list){ const T=S.at(); let v=1; for(const q of all) if(q.onCourt!==false){ const w=cutWorld(q.x,q.z,{}), dx=T.x-S.x, dz=T.z-S.z, L=Math.hypot(dx,dz), u=((w.x-S.x)*dx+(w.z-S.z)*dz)/L, d=Math.abs((w.x-S.x)*dz-(w.z-S.z)*dx)/L; if(u>-.6&&u<L+.3) v=Math.min(v,clamp((d-.35-.30*Math.max(0,u))/.4,0,1)); } if(v>.6) return S; if(!B||v>B.v) B={v,S}; } return B&&B.v>.35?B.S:null;
+}
+const cutBench=t=>{ const z=t?22:6.2, s=t?-1:1; return cutSide([[-5.2,.9],[-6.4,1.6],[-6.4,-1.4],[-7.2,.4],[-7.4,3.2],[-7.4,-3]].map(([x,o])=>({soft:5,fov:Math.min(46,116/Math.abs(x+10.1)),x,y:1.55,z:z+s*o,mz:-s*.35,at:()=>({x:-10.1,y:1.15,z}),in:.03}))); };
+const cutCoach=t=>{ const z=t?19:9.2, s=t?1:-1; return cutSide([[-5,2.4],[-5.6,.6],[-6.4,2.6],[-6.6,-.6],[-7,3.4]].map(([x,o])=>({soft:5.6,fov:Math.min(36,102/Math.hypot(x+9.2,o)),x,y:1.6,z:z+s*o,mz:-s*.12,at:()=>({x:-9.4,y:1.28,z:z+s*.45}),in:.05}))); };
+const cutCrowd=()=>{ const z=9+Math.random()*10; return cutSide([0,3,-3].map(o=>({soft:2.2,fov:27,x:-3,y:2.5,z:z+o,mz:.5,at:()=>({x:-13.4,y:3.0,z:z+o+1.5}),in:.03}))); };
+const cutHall=()=>{ const s=Math.random()<.5?-1:1; return {soft:.4,fov:58,hall:s,at:()=>({x:0,y:9.4,z:14})}; };
+function cutMob(p){ const S=cutMan(p,{d:5.4,fov:25,y:1.15}); if(S){ S.soft=5; S.in=.16; S.follow=.8; } return S; }
+
+// ---------- what is shown when ----------
+function cutPlan(kind){
+  const E=RX.ev, L=[], left=game.dead-CUT_BACK, add=(mk,len)=>L.push([mk,len]), T=game.next; CUT.long=false; CUT.wait=.5; CUT.n++;
+  const longer=s=>{ if(game.dead<s){ game.dead=s; CUT.long=true; } };
+  if(kind==='end'){ const p=E&&E.s; CUT.wait=.55; if(p){ add(()=>cutMob(p),9); } }
+  else if(kind==='quarter'){ longer(5.6); CUT.wait=.7; add(cutHall,2.6); add(()=>cutBench(game.score[0]>=game.score[1]?0:1),9); }
+  else if(kind==='timeout'){ longer(4.6); const t=CUT.who; CUT.wait=.6; add(()=>cutCoach(t),1.9); add(()=>cutBench(t),9); }
+  else if(kind==='score'&&E.s){ const s=E.s, l=left-CUT.wait; if(l>1.05&&(E.big>=1||E.kind==='three'||E.kind==='dunk'||CUT.n%2)){ if(l>2.4){ add(()=>cutMan(s),1.5); add(s.team===0?cutCrowd:()=>cutCoach(1),9); } else add(()=>cutMan(s),9); } }
+  else if(kind==='foul'&&E&&E.cam&&E.cam.length&&game.pendingFT){ longer(2.7); const [d,q]=E.cam; CUT.wait=.45; if(q&&CUT.n%2) add(()=>cutMan(q)||cutMan(d),9); else add(()=>cutMan(d)||q&&cutMan(q),9); }
+  CUT.shots=L; CUT.k=-1; CUT.u=0; CUT.skip=false; CUT.kind=kind;
+}
+function cutNext(){   // the next picture that has a clear view
+  while(++CUT.k<CUT.shots.length){ const S=CUT.shots[CUT.k][0](); if(!S) continue; CUT.S=S; CUT.u=0; S.t=S.at(); if(!CUT.on){ CUT.on=true; CUT.soft=GFX.soft; document.body.classList.add('cut'); } return true; } return false;
+}
+function cutCam(cam,dt){   // after the game camera has found its place, which it goes on doing: it is where it should be when the picture comes back
+  const b=game.ball, over=game.over&&(game.mode==='game'||game.mode==='ended'), dead=b&&(game.mode==='game'&&b.state==='dead'&&game.dead>0||over), sum=game.timeouts?game.timeouts[0]*10+game.timeouts[1]:0;
+  if(!CUT.use||dt>=.5||!dead||RP.on||game.auto&&!CUT.test||INTRO.t<INTRO.T||!over&&game.dead<=CUT_BACK){ if(!dead){ CUT.key=''; CUT.to=sum; CUT.shots=[]; } cutOff(); return; }
+  if(CUT.to===null) CUT.to=sum; const took=CUT.to-sum, E=RX.ev, key=over?'end':game.qBreak?'q':took>0?'t'+sum:E?E.what+E.t0:'';
+  if(took>0) CUT.who=took>=10?0:1;
+  if(key&&key!==CUT.key){ CUT.key=key; cutOff(); cutPlan(over?'end':game.qBreak?'quarter':took>0?'timeout':E.what==='score'?'score':'foul'); }
+  if(CUT.skip||!CUT.shots.length) return; if(game.paused) dt=0; CUT.u+=dt; if(!CUT.on){ if(CUT.u<CUT.wait||CUT.k>=CUT.shots.length) return; if(!cutNext()) return; } else if(CUT.u>CUT.shots[CUT.k][1]&&(over||game.dead-CUT_BACK>.9)) { if(!cutNext()) { cutOff(); return; } }
+  const S=CUT.S, u=CUT.u, t=S.at(), k=1-Math.exp(-dt*7); if(S.follow&&u>0){ const dx=(t.x-S.t.x)*k, dz=(t.z-S.t.z)*k; S.x+=dx*S.follow; S.z+=dz*S.follow; } S.t.x+=(t.x-S.t.x)*k; S.t.y+=(t.y-S.t.y)*k*.6; S.t.z+=(t.z-S.t.z)*k;
+  const w=.004, wx=w*Math.sin(u*1.9), wy=w*.7*Math.sin(u*2.6+1); let x=S.x+(S.mx||0)*u, z=S.z+(S.mz||0)*u, y=S.y, tx=S.t.x, tz=S.t.z;
+  if(S.hall){ x=S.hall*(8-u*2.6); z=40.6-u*.7; y=16.6-u*.35; }   // under the roof, the big screen and the floor in one picture
+  const dx=tx-x, dz=tz-z, l=Math.hypot(dx,dz)||1, o=(S.lead||0); cam.position.set(x,y,z); cam.lookAt(tx+dz/l*o+wx*l*dz/l,S.t.y+wy*l,tz-dx/l*o-wx*l*dx/l); cam.fov=S.fov*(1-(S.in||0)*smooth(clamp(u/2.6,0,1))); cam.aspect=W/H; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  GFX.near=.1; GFX.clear=null; GFX.soft=S.soft; CUT.fx=S.hall?0:tx; CUT.fz=S.hall?14:tz;
+}
+function cutHUD(top){   // the score stays; who it is stands below
+  if(CUT.S&&CUT.S.hall){ const t=game.banner&&(game.banner.text||game.banner.t); if(typeof t==='string') hudPlate(t,W/2,H-SAFE.b-58,{size:16,h:36,edge:HUD.gold}); return; }   /* the score hangs in the picture itself */ drawScore(top); const S=CUT.S, p=S&&S.who; if(p&&CUT.u>.15&&(CUT.kind==='score'||CUT.kind==='foul'||CUT.kind==='end')){ const s=p.stats||{}; hudPlate((p.num?p.num+'号  ':'')+p.name+(CUT.kind==='foul'&&RX.ev&&RX.ev.cam&&RX.ev.cam[0]===p?`   犯规 ${p.pf||s.pf||1}`:`   本场 ${s.pts||0} 分`),W/2,H-SAFE.b-54,{size:14,h:32,edge:TEAMS[p.team].color}); }
+}

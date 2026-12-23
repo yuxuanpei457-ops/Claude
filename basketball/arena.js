@@ -71,14 +71,14 @@ function fanSeat(){   // everybody in the stands, sorted into the four sides of 
   const F=FANS, U=CROWD.U, v4=K=>`${K.w}.,${K.h}.,${K.cols}.,${K.y}.`, G=new Map(), R=Math.random;
   F.U={tA:{value:F.A},tB:{value:F.B},uTime:U.uTime,uLevel:{value:0},uWave:SHOW.uWave,uShowT:SHOW.uShowT,uRow2:{value:new THREE.Vector2(1.0,.64)},uSat:{value:.72},uFolk:{value:new THREE.Vector3(2.30,2.25,2.28)},fogColor:U.fogColor,fogNear:{value:45},fogFar:{value:170}};
   const mat=new THREE.ShaderMaterial({defines:{SIZE:F.size,PXM:F.px+'.',CHEER:F.cheer,CLAP:F.clap,NUP:F.nUp,NSIT:F.nSit,KUP:v4(F.up),KSIT:v4(F.sit),BUP:F.up.base,BSIT:F.sit.base},uniforms:F.U,vertexShader:FAN_VERT,fragmentShader:FAN_FRAG,side:THREE.DoubleSide});
-  const add=(x,y,z,ry,dim,tier)=>{ const o=crowdLook(), k=tier+(Math.abs(x)/BOWL.X>Math.abs(z-BOWL.cz)/BOWL.Z?(x>0?'r':'l'):(z>BOWL.cz?'f':'b')); (G.get(k)||G.set(k,[]).get(k)).push([x,y,z,ry+(R()-.5)*.3,o.i,R(),o.s,dim,...o.a,...o.b]); };
+  const add=(x,y,z,ry,dim,tier)=>{ const vip=dim>1.045, o=crowdLook(vip), k=tier+(Math.abs(x)/BOWL.X>Math.abs(z-BOWL.cz)/BOWL.Z?(x>0?'r':'l'):(z>BOWL.cz?'f':'b')); (G.get(k)||G.set(k,[]).get(k)).push([x,y,z,ry+(R()-.5)*.3,o.i,vip?R()*.42:R(),o.s,vip?1.12:dim,...o.a,...o.b]); };
   bowlSeats((x,y,z,ry,r)=>{ if(R()>.04+r*.005) add(x,y,z,ry,1.05-r*.012,0); }); TIERS.forEach((T,i)=>tierSeats(T,(x,y,z,ry,r)=>{ if(R()>.08) add(x,y,z,ry,(i?1.10:1.0)-r*.02,i+1); }));
   for(const L of G.values()){ const g=new THREE.InstancedBufferGeometry(), a=new Float32Array(L.length*16), box=new THREE.Box3(), p=new THREE.Vector3(); L.sort((p,q)=>p[1]-q[1]); L.forEach((l,i)=>{ a.set(l,i*16); box.expandByPoint(p.set(l[0],l[1]+1,l[2])); });
     g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,1,1,0,0,1,0],3)); g.setIndex([0,1,2,0,2,3]); const b=new THREE.InstancedInterleavedBuffer(a,16,1); ['iP','iA','iT','iL'].forEach((n,i)=>g.setAttribute(n,new THREE.InterleavedBufferAttribute(b,4,i*4))); g.instanceCount=L.length; g.boundingSphere=box.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius+=1.5;
     const o=new THREE.Mesh(g,mat); o.name='fans'; o.layers.set(L_STANDS); o.visible=CROWD.on; CROWD.root.add(o); F.mesh.push(o); }
 }
-function crowdLook(){   // a spectator: who it is and what he wears
-  const r=Math.random, F=CROWD.F.meta, pick=a=>a[(r()*a.length)|0], lin=(h,k)=>new THREE.Color(h).convertSRGBToLinear().multiplyScalar(k); let who=8, t=r()*FANS.odds; for(const k of FANS.who){ who=k; if((t-=FOLK[k][2])<0) break; }
+function crowdLook(vip){   // a spectator: who it is and what he wears
+  const r=Math.random, F=CROWD.F.meta, pick=a=>a[(r()*a.length)|0], lin=(h,k)=>new THREE.Color(h).convertSRGBToLinear().multiplyScalar(k); let who=8, t=r()*FANS.odds; for(const k of FANS.who){ who=k; if((t-=FOLK[k][2])<0) break; } if(vip) who=[9,11,15,17,15,17,11][(r()*7)|0];
   const W=FOLK[who], k=.82+r()*.26, c=lin(pick(W[0]),1.3*k), d=lin(pick(W[1]),1.4*k); return {i:FANS.who.indexOf(who),s:(.95+r()*.09)*(who===18?.82:who===19?.86:1),a:[c.r,c.g,c.b,.80+r()*.4],b:[d.r,d.g,d.b,1]};
 }
 function fanMake(rn){
@@ -101,7 +101,7 @@ function seatRows(root){   // folding seats of the lower stands, as far as one s
   const pos=[], nor=[], idx=[], face=(a,b,c,d,n)=>{ const o=pos.length/3; pos.push(...a,...b,...c,...d); for(let i=0;i<4;i++) nor.push(...n); idx.push(o,o+1,o+2,o,o+2,o+3); }, W=.235;
   face([-W,.40,-.23],[W,.40,-.23],[W*.86,.90,-.31],[-W*.86,.90,-.31],[0,.16,.99]); face([-W*.86,.90,-.31],[W*.86,.90,-.31],[W*.86,.88,-.36],[-W*.86,.88,-.36],[0,1,0]); face([-W,.41,.24],[W,.41,.24],[W,.39,-.23],[-W,.39,-.23],[0,1,0]); face([-W,.33,.23],[W,.33,.23],[W,.41,.24],[-W,.41,.24],[0,0,1]);
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setIndex(idx);
-  const S=[]; bowlSeats((x,y,z,ry)=>S.push([x,y,z,ry])); const m=new THREE.InstancedMesh(g,standMaterial('#7a1e2a',{SEAT:1}),S.length), d=new THREE.Object3D(); S.forEach((s,i)=>{ d.position.set(s[0],s[1],s[2]); d.rotation.y=s[3]; d.updateMatrix(); m.setMatrixAt(i,d.matrix); }); m.frustumCulled=false; m.layers.set(L_STANDS); root.add(m);
+  const S=[]; const V=[]; bowlSeats((x,y,z,ry,r)=>(r?S:V).push([x,y,z,ry])); for(const [S1,col] of [[S,'#7a1e2a'],[V,'#b9ab92']]){ const S=S1, m=new THREE.InstancedMesh(g,standMaterial(col,{SEAT:1}),S.length), d=new THREE.Object3D(); S.forEach((s,i)=>{ d.position.set(s[0],s[1],s[2]); d.rotation.y=s[3]; d.updateMatrix(); m.setMatrixAt(i,d.matrix); }); m.frustumCulled=false; m.layers.set(L_STANDS); root.add(m); }
 }
 
 // ---------- boards with moving pictures ----------
@@ -138,15 +138,16 @@ function movingTex(art){ const t=canvasTex(art()); t.wrapS=THREE.RepeatWrapping;
 const glowMat=(o,k=1)=>new THREE.MeshBasicMaterial(Object.assign({color:new THREE.Color(k,k,k)},o));
 // When the home side scores, everything that shows a moving picture joins in: bars in the colour of the team run along the boards for two seconds, and a wave of light goes over the seats.
 const SHOW={uShow:{value:new THREE.Vector4(.86,.035,.05,0)},uShowT:{value:0},uWave:{value:0}}, SHOW_AT={at:0,to:0,left:0};
-function showMat(o,k){
-  const m=glowMat(o,k); m.onBeforeCompile=s=>{ s.uniforms.uShow=SHOW.uShow; s.uniforms.uShowT=SHOW.uShowT; s.fragmentShader='uniform vec4 uShow; uniform float uShowT;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-  { float b=fract(vUv.x*6.-vUv.y*.35-uShowT*1.3), e=smoothstep(.0,.05,b)*smoothstep(.62,.30,b), w=smoothstep(.02,.06,b)*smoothstep(.12,.08,b); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.40,.40)+uShow.rgb*(.12+.80*e)+vec3(1.,.62,.26)*w*.8,uShow.a); }`); }; return m;
+function showMat(o,k,reps=2){   // reps: how often the words stand on one length of the picture
+  const m=glowMat(o,k); m.onBeforeCompile=s=>{ s.uniforms.uShow=SHOW.uShow; s.uniforms.uShowT=SHOW.uShowT; s.uniforms.uWord=WORD_U.uWord; s.uniforms.tWord=wordTex(); s.uniforms.uReps={value:reps}; s.fragmentShader='uniform sampler2D tWord; uniform vec2 uWord; uniform float uReps; uniform vec4 uShow; uniform float uShowT;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  { float b=fract(vUv.x*6.-vUv.y*.35-uShowT*1.3), e=smoothstep(.0,.05,b)*smoothstep(.62,.30,b), w=smoothstep(.02,.06,b)*smoothstep(.12,.08,b); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.40,.40)+uShow.rgb*(.12+.80*e)+vec3(1.,.62,.26)*w*.8,uShow.a);
+    if(uWord.y>.003){ vec2 q=vec2(vUv.x*uReps,1.-(uWord.x+1.-clamp(vUv.y,.02,.98))*.125); float m=texture2D(tWord,q).r; vec3 c=uShow.rgb*(.16+.50*e)+mix(uShow.rgb,vec3(1.,.96,.88),.88)*m*uWord.y; diffuseColor.rgb=mix(diffuseColor.rgb,c,min(1.,uWord.y)*uShow.a); } }`); }; return m;
 }
 function showUpdate(){   // from cubeUpdate, once a picture. A basket of the home side: red, fast, with a wave over the seats; a free throw: a slow gold; a timeout or the end of a quarter: blue
-  const S=SHOW_AT, on=game.mode==='game', t=performance.now()/1000, d=clamp(t-(S.at||t),0,.1); S.at=t; const left=on&&game.timeouts?game.timeouts[0]+game.timeouts[1]:0; if(left<S.left&&!game.qBreak) S.to=3.2; S.left=left; S.to=Math.max(0,S.to-d);
-  const home=on&&(game.cheerT||0)===0?clamp(((game.cheer||0)-.9)/.35,0,1):0, k=!on?0:home>0?1:game.qBreak||S.to>0?2:game.ft?3:0, v=SHOW.uShow.value, to=k===1?home:k===2?.85:k===3?.5:0;
-  if(k&&k!==S.k&&(v.w<.04||k===1)){ S.k=k; const c=[[.86,.035,.05],[.03,.20,.85],[.62,.30,.03]][k-1]; v.x=c[0]; v.y=c[1]; v.z=c[2]; } v.w=clamp(k&&k!==S.k?0:to,v.w-d*2.5,v.w+d*(k===1?7:2.5)); if(!k&&v.w<=0) S.k=0;
-  SHOW.uShowT.value=(SHOW.uShowT.value+d*[1,1,.6,.3][S.k||0])%1000; SHOW.uWave.value=S.k===1?v.w:0;
+  const S=SHOW_AT, on=game.mode==='game', t=performance.now()/1000, d=clamp(t-(S.at||t),0,.1); S.at=t; const left=on&&game.timeouts?game.timeouts[0]+game.timeouts[1]:0; if(!on) S.to=0; else if(left<S.left&&!game.qBreak&&!game.over) S.to=3.2; S.left=left; S.to=Math.max(0,S.to-d);
+  stageUpdate(); const W=STAGE.word, home=on&&(game.cheerT||0)===0?clamp(((game.cheer||0)-.9)/.35,0,1):0, k=!on?(W===7?1:0):home>0||W>0&&W<4?1:game.qBreak||S.to>0?2:game.ft?3:W===7?1:W===0?4:W===4?3:0, v=SHOW.uShow.value, to=k===1?Math.max(home,W===7||W>0&&W<4?1:0):k===2?.95:k===3?.85:k===4?.92:0, U=WORD_U.uWord.value;
+  if(k&&k!==S.k&&(v.w<.04||k===1)){ S.k=k; const c=[[.86,.035,.05],[.03,.20,.85],[.62,.30,.03],[.80,.05,.06]][k-1]; v.x=c[0]; v.y=c[1]; v.z=c[2]; } v.w=clamp(k&&k!==S.k?0:to,v.w-d*2.5,v.w+d*(k===1?7:2.5)); if(!k&&v.w<=0) S.k=0; if(W>=0&&(v.w<.05||U.y<.01)) U.x=W; if(W>=0&&U.x!==W) U.y=Math.max(0,U.y-d*6); else { const beat=W===0?(game.chant?game.chant.beat%1:t*2.1%1):0; U.y=W<0?Math.max(0,U.y-d*4):v.w*(W===0?1-.55*beat:1); }
+  SHOW.uShowT.value=(SHOW.uShowT.value+d*[1,1,.6,.3,.8][S.k||0])%1000; SHOW.uWave.value=S.k===1?v.w:0;
 }
 function hallBand(root,o0,y0,o1,y1,m,period=32,n=8){   // a strip all round the hall, between two heights and two distances from the inner edge of the stands
   const A=bowlSegs(o0), B=bowlSegs(o1), pos=[], nor=[], uv=[], idx=[]; let T=0; for(const s of A) T+=s[0]; const reps=Math.max(1,Math.round(T/period))/T; let u=0;
@@ -198,21 +199,21 @@ function arenaBuild(scene){
   for(const s of [-1,1]) for(let j=0;j<9;j++){ lamp(.55,1.1,s*17.5,12.6,j*4.6-4.4); lamp(.4,.8,s*20.4,14.4,j*4.6-2.1); }
   for(const z of [-10.6,38.6]) for(let i=-3;i<=3;i++) lamp(1.1,.55,i*4.4,12.6,z);
   scene.add(new THREE.Mesh(hoopMerge(L),lm));
-  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=showMat({map:t1},1.2), m2=showMat({map:t2},1.15), body=std('#0d0e13',.62,.1), F=[], S=[];
+  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=showMat({map:t1},1.2,1), m2=showMat({map:t2},1.15), body=std('#0d0e13',.62,.1), F=[], S=[];
   // a display w long and h high on a dark case, face towards ry; k: how much of the picture one metre holds
   const board=(w,h,x,y,z,ry,at)=>{ const p=new THREE.PlaneGeometry(w-.10,h-.13), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,at+u.getX(i)*(w-.1)/14.4*(.77/(h-.13))); p.translate(0,y+.01,.095); const c=hoopBox(w,h,.15,0,y,0), r=hoopPad(w+.02,.07,.19,.03,0,y+h/2,0,.022,1,2); for(const [g,l] of [[p,S],[c,F],[r,F]]){ g.rotateY(ry); g.translate(x,0,z); l.push(g); } };
   for(const [z,ry] of [[-2.75,0],[30.75,Math.PI]]) for(const x of [-4.92,4.92]) board(8.15,.9,x,.45,z,ry,(x<0)===(z<14)?0:.5);   // left and right of the stand
   board(26,.9,9.6,.45,14,-Math.PI/2,0);   // in front of the near seats
   const add=(g,m)=>{ const o=new THREE.Mesh(g,m); o.name='boards'; scene.add(o); GFX.mid.push(o); return o; }; add(hoopMerge(S),m1); add(hoopMerge(F),body);
   { const p=new THREE.PlaneGeometry(30,.70), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,u.getX(i)*30/22.4); p.rotateY(Math.PI/2); p.translate(-BOWL.X-BOWL.d+.43+.03,.58,14); add(p,m2); }   // along the front of the far stands
-  hallBuild(CROWD.root,glow,t2); const tb=new THREE.Mesh(hoopBox(.6,.68,6.9,-8.98,.36,14),std('#0b0c10',.9)); tb.castShadow=true; scene.add(tb); courtBuild(showMat({map:t1},1.1));   // scorer's table and benches (crowd.js)
+  stageBuild(scene); hallBuild(CROWD.root,glow,t2); const tb=new THREE.Mesh(hoopBox(.6,.68,6.9,-8.98,.36,14),std('#0b0c10',.9)); tb.castShadow=true; scene.add(tb); courtBuild(showMat({map:t1},1.1,1));   // scorer's table and benches (crowd.js)
   renderer.domElement.addEventListener('webglcontextrestored',()=>setTimeout(fanAgain,50));
 }
 
 // ---------- the scoreboard over mid-court ----------
 let boardLedMat=null; const CUBE={c:null,t:null,key:'',g:null};
 function cubeArt(){   // one side: the two teams, the score, the clock
-  const g=CUBE.c.getContext('2d'), W=768, H=384, live=game.mode==='game'; g.fillStyle='#07080c'; g.fillRect(0,0,W,H);
+  const g=CUBE.c.getContext('2d'), W=768, H=384, live=game.mode==='game'; if(live&&STAGE.card){ stageCard(g,W,H); return; } g.fillStyle='#07080c'; g.fillRect(0,0,W,H);
   const half=(x,a,b,T,sign,s,lead)=>{ const q=g.createLinearGradient(0,0,0,H); q.addColorStop(0,a); q.addColorStop(1,b); g.fillStyle=q; g.fillRect(x,0,232,H); g.fillStyle='rgba(255,255,255,.05)'; for(let i=0;i<5;i++){ g.beginPath(); g.moveTo(x+i*60,0); g.lineTo(x+i*60+24,0); g.lineTo(x+i*60-60,H); g.lineTo(x+i*60-84,H); g.fill(); } g.save(); g.beginPath(); g.rect(x,0,232,H); g.clip(); sign(g,x+116,78,118); g.restore(); if(live){ fitText(g,String(s),x+26,162,180,138,{wide:1.1}); } fitText(g,T.name,x+66,326,100,36,{han:1,col:'#f2e6cf'}); if(lead){ g.fillStyle='#e8b54a'; g.fillRect(x,H-8,232,8); } };
   const [a,b]=live?game.score:[0,0]; half(0,'#a01a2b','#4c0a14',TEAMS[0],flameSign,a,a>b); half(W-232,'#1c55b8','#08204d',TEAMS[1],wolfSign,b,b>a);
   if(live){ fitText(g,game.full?(game.quarter>4?'OT':'第'+game.quarter+'节'):'3 V 3',320,30,128,34,{col:'#c9ccd6'}); fitText(g,game.full?fmtClock(game.gameClock):String(Math.ceil(game.shotClock)),262,92,244,100,{col:'#ffffff',wide:1.1}); if(game.full){ const s=Math.ceil(game.shotClock); g.strokeStyle='#3a3d49'; g.lineWidth=3; g.strokeRect(318,226,132,92); fitText(g,String(s),334,240,100,64,{col:s<=5?'#ff4030':'#ffb02e'}); } fitText(g,'COURTSIDE',300,340,168,22,{col:'#8d919e',wide:1.8}); }
@@ -237,7 +238,7 @@ function cubeUpdate(){ showUpdate();
   if(!CUBE.g) return; GFX.U.uFloorT.value=performance.now()/1000%3600; if(!_cube.f){ _cube.f=new THREE.Frustum(); _cube.m=new THREE.Matrix4(); _cube.s=new THREE.Sphere(new THREE.Vector3(0,14.6,14),8); }
   const red=game.mode==='game'&&(game.shotClock<=.05||game.over&&game.dead>0); boardLedMat.color.set(red?0xff1a10:0x1c1f27);
   camera3.updateMatrixWorld(); if(!_cube.f.setFromProjectionMatrix(_cube.m.multiplyMatrices(camera3.projectionMatrix,camera3.matrixWorldInverse)).intersectsSphere(_cube.s)) return;   // painted only while somebody can see it
-  const key=game.mode==='game'?game.score.join(':')+'|'+Math.ceil(game.shotClock)+'|'+(game.full?Math.ceil(game.gameClock)+'q'+game.quarter:''):'p'; if(key!==CUBE.key){ CUBE.key=key; cubeArt(); }
+  const key=game.mode==='game'?game.score.join(':')+'|'+Math.ceil(game.shotClock)+'|'+(game.full?Math.ceil(game.gameClock)+'q'+game.quarter:'')+'|'+STAGE.cardN:'p'; if(key!==CUBE.key){ CUBE.key=key; cubeArt(); }
 }
 
 // ---------- what is painted on the floor ----------

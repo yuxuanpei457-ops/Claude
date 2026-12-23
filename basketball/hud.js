@@ -101,7 +101,7 @@ function marksBuild(root){
 }
 function marksHide(){ for(const m of MARK.all) m.visible=false; }
 function marksUpdate(){   // once a picture, after the players have been placed
-  marksHide(); const u=game.user, b=game.ball, P=game.play, own=u&&!game.auto, at=(m,p,k=1)=>{ m.visible=true; m.position.x=p.rx??p.x; m.position.z=p.rz??p.z; m.scale.setScalar(k); }; if(!MARK.user||game.mode==='menu'||INTRO.t<INTRO.T&&game.mode==='game') return;
+  marksHide(); const u=game.user, b=game.ball, P=game.play, own=u&&!game.auto, at=(m,p,k=1)=>{ m.visible=true; m.position.x=p.rx??p.x; m.position.z=p.rz??p.z; m.scale.setScalar(k); }; if(!MARK.user||game.mode==='menu'||CUT.on||INTRO.t<INTRO.T&&game.mode==='game') return;
   if(own){ at(MARK.user,u); MARK.user.rotation.z=(u.ryaw??u.yaw)-Math.PI/2; } if(u&&b.holder===u&&game.size>1){ const t=pickPassTarget(u); if(t) at(MARK.pass,t); } if(P&&P.screener&&P.stage!=='roll') at(MARK.screen,P.screener);
   const t=own&&game.mode==='game'?Math.max(u.lane3||0,u.lane3D||0):0, on=clamp((t-.9)/.5,0,1), L=MARK.lane; if(on>.01){ L.visible=true; L.material.color.set(t>2?0xff2a1e:t>1.5?0xff7a1a:0xffc23a); L.material.opacity=on*(t>2?.62+.3*Math.sin(game.time*16):.5); }
   if(!own||b.state==='dead') return; const mine=b.holder===u&&(u.state==='idle'||u.state==='move'||u.state==='shoot'||u.state==='layup'), who=mine?u:game.mode==='game'&&b.holder&&b.holder.team!==u.team?b.holder:null; if(!who) return;   // the other side's shooter has one too, so that you know where to stand
