@@ -2260,7 +2260,7 @@ function movePlayer(p,dt){
         const fx=Math.sin(p.yaw), fz=Math.cos(p.yaw), dot=p.desire.x*fx+p.desire.z*fz;
         k=dot<-0.3?0.78:dot<0.5?0.9:1; // backpedal / slide slower than running forward
       }
-      tvx=p.desire.x*p.desire.mag*maxSp*k; tvz=p.desire.z*p.desire.mag*maxSp*k; p.wantSp=maxSp*k;
+      tvx=p.desire.x*p.desire.mag*maxSp*k; tvz=p.desire.z*p.desire.mag*maxSp*k; p.wantSp=maxSp*k; { const q=ownRoom(p,tvx,tvz); tvx=q.x; tvz=q.z; }
     }
     else if(p.state==='layup'||p.state==='dunk'){ tvx=p.lv.x; tvz=p.lv.z; acc=16; }
     else if(p.state==='oop'&&p.oop){ const o=p.oop, rem=Math.max(0.2,o.T-(game.time-o.t0)), dx=o.ax-p.x, dz=o.az-p.z, dd=Math.hypot(dx,dz)||1, v=Math.min(7.5,dd/rem); tvx=dx/dd*v; tvz=dz/dd*v; acc=22; }

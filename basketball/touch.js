@@ -33,6 +33,11 @@ function tcHeads(a,o){   // two heads that come together go past each other, and
   const l=dx*ca-dz*sa, h=game.ball.holder; let s=M.get(o); if(s===undefined) s=Math.abs(l)>.05?Math.sign(l):h===a||h===o?(h.ballSide>0?-1:1):-1; else if(s*l<-.14) s=-s; M.set(o,s); W.set(a,s); }
 function faceRoom(a,o,nx,nz){   // two opponents who look each other in the face stay further apart than two shoulders, or a chest and a back: how much further (n points from a to o)
   if(a.team===o.team||a.y>.05||o.y>.05) return 0; return .095*(a.h+o.h)*.5*smooth((Math.sin(a.yaw)*nx+Math.cos(a.yaw)*nz-.45)/.4)*smooth((-Math.sin(o.yaw)*nx-Math.cos(o.yaw)*nz-.45)/.4); }
+const ROOM={d:1.02,k:3,out:1.1}, _room={x:0,z:0};
+function ownRoom(p,x,z){   // away from the ball a defender keeps an arm's length from the man he watches: he does not walk into him, and gives way when the man comes closer (x,z: the speed he wants)
+  const v=_room, b=game.ball; v.x=x; v.z=z; if(p.team>1||p.team===game.off||p.box||game.mode!=='game'||b.state!=='held'&&b.state!=='pass') return v;
+  for(const o of game.players){ if(o.team===p.team||o===b.holder||o===b.passTo||o.screenSet||o.fall>0||o.y>.05||o.state!=='idle') continue; const dx=o.x-p.x, dz=o.z-p.z, d=Math.hypot(dx,dz); if(d>1.6||d<.05) continue;
+    const nx=dx/d, nz=dz/d, c=(v.x-o.vx)*nx+(v.z-o.vz)*nz-(d-ROOM.d*(p.h+o.h)*.25)*ROOM.k; if(c>0){ const q=Math.min(c,ROOM.out); v.x-=nx*q; v.z-=nz*q; } } return v; }
 function tcGap(a,o){ const dx=(o.rx??o.x)-(a.rx??a.x), dz=(o.rz??o.z)-(a.rz??a.z), d=Math.hypot(dx,dz)||1e-3; return d-bodyGirth(a,dx/d,dz/d)-bodyGirth(o,-dx/d,-dz/d)-faceRoom(a,o,dx/d,dz/d); }   // how much room there is between two bodies
 function tcRole(p){   // what he does with the man next to him: p.tk {k what, o who, w how much}
   const R=p.tk||(p.tk={k:'',o:null,w:0}), b=game.ball, now0=game.time; let k='', o=null, w=0; const live=game.mode==='game'&&b&&b.state!=='dead'&&!(game.ft&&!game.ft.live)&&!game.inb&&!(game.jb&&!game.jb.tipped);
