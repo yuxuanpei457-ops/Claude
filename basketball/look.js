@@ -86,12 +86,12 @@ function lookBeams(){
 
 // ---------- the opening ----------
 // A crane shot: from under the roof, past the scoreboard, down to the place of the television camera. The game waits until it has arrived; a touch cuts it short.
-const INTRO={t:9,T:3.4,p:null,q:null,f:0};
-function introStart(){ if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.soft=GFX.soft; }
-function introHold(dt){ if(INTRO.t<INTRO.T){ if(INTRO.t+dt>=INTRO.T) introEnd(); else INTRO.t+=dt; } return INTRO.t<INTRO.T-.25; }   // called by every step of the game, drawn or not: the opening can never keep the game waiting for good
+const INTRO={t:9,T:3.4,p:null,q:null,f:0,run:false};
+function introStart(){ if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.run=false; INTRO.soft=GFX.soft; }
+function introHold(){ return INTRO.run&&INTRO.t<INTRO.T-.25; }   // only once pictures are being made (a camera cut, dt 10, does not count): a game run without drawing is never held
 function introEnd(){ if(INTRO.t<INTRO.T){ INTRO.t=INTRO.T; if(INTRO.soft!==undefined) GFX.soft=INTRO.soft; } }
 function introCam(cam,dt){   // called after the game camera has found its place: bends the way towards it
-  if(INTRO.t>=INTRO.T) return;
+  if(INTRO.t>=INTRO.T) return; if(dt>0&&dt<.5){ INTRO.run=true; INTRO.t+=dt; } if(INTRO.t>=INTRO.T){ GFX.soft=INTRO.soft; return; }
   const V=INTRO.V||(INTRO.V=[0,0,0].map(()=>new THREE.Vector3())), u=clamp(INTRO.t/INTRO.T,0,1), e=u*u*u*(u*(u*6-15)+10), [a,b,c]=V, fov=cam.fov; cam.getWorldDirection(c); b.copy(cam.position).addScaledVector(c,18);   // what the game camera looks at
   a.set(lerp(-7,cam.position.x,e)+Math.sin(e*Math.PI)*6,lerp(17,cam.position.y,e),lerp(41,cam.position.z,e)); c.set(0,13.2,13); c.lerp(b,smooth(clamp(e*1.15,0,1))); cam.position.copy(a); cam.lookAt(c); cam.fov=lerp(60,fov,e); GFX.soft=lerp(.3,INTRO.soft,e); GFX.near=lerp(.1,GFX.near,smooth(clamp((e-.7)/.25,0,1)));
 }

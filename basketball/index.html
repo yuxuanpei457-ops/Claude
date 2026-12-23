@@ -2524,7 +2524,7 @@ function updateRefs(dt){
   });
 }
 function update(dt){
-  if(introHold(dt)) return;   // the opening shot (look.js)
+  if(introHold()) return;   // the opening shot (look.js)
   game.time+=dt;
   readInput();
   if(game.mode==='game') updateJumpBall(dt);

@@ -182,7 +182,7 @@ function hallBuild(root,lamps,ribbon){   // lamps: [x,y,z,size]
 function arenaBuild(scene){
   crowdInit(scene);   // steps and the people at the court (crowd.js)
   const lm=new THREE.MeshBasicMaterial({color:0xfff6e0}), glow=[], L=[], lamp=(w,d,x,y,z)=>{ L.push(hoopBox(w,.12,d,x,y,z)); glow.push([x,y,z,w>1?4.2:3]); };   // lamps: rows over the court and long trusses over the stands. The floor shows them (gfx.js), so both must know where they are
-  for(let i=-1;i<=1;i++) for(let j=0;j<5;j++) lamp(1.5,.5,i*5.5,15,j*7);
+  for(let i=-1;i<=1;i++) for(let j=0;j<5;j++) if(i||j<1) lamp(1.5,.5,i*5.5,15,j*7);   // none in the middle: the big screen hangs there
   for(const s of [-1,1]) for(let j=0;j<9;j++){ lamp(.55,1.1,s*17.5,12.6,j*4.6-4.4); lamp(.4,.8,s*20.4,14.4,j*4.6-2.1); }
   for(const z of [-10.6,38.6]) for(let i=-3;i<=3;i++) lamp(1.1,.55,i*4.4,12.6,z);
   scene.add(new THREE.Mesh(hoopMerge(L),lm));
