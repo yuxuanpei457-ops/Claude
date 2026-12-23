@@ -34,7 +34,7 @@ THREE.ShaderChunk.lights_fragment_begin=THREE.ShaderChunk.lights_fragment_begin.
 THREE.ShaderChunk.lights_physical_pars_fragment=THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometry.normal, directLight.direction ) );','float dotNL = saturate( dot( geometry.normal, directLight.direction ) );\n#ifndef CLEARCOAT\n if(dotNL<=0.) return;\n#endif\n');
 THREE.ShaderChunk.lights_fragment_end+=`
 #if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 0 )
-  { float gk=mix(1.,mix(.36,1.,gfxKey),smoothstep(.0,.35,dot(geometry.normal,directionalLights[0].direction))); reflectedLight.directDiffuse*=gk; reflectedLight.indirectDiffuse*=gk; reflectedLight.indirectSpecular*=gk; reflectedLight.directSpecular*=gk; }
+  { float gk=mix(1.,mix(.50,1.,gfxKey),smoothstep(-.10,.75,dot(geometryNormal,directionalLights[0].direction))); reflectedLight.directDiffuse*=gk; reflectedLight.indirectDiffuse*=gk; reflectedLight.indirectSpecular*=gk; reflectedLight.directSpecular*=gk; }
 #endif
 `;
 
@@ -214,6 +214,7 @@ function gfxNear(cam,n){
 // The main picture is drawn beside the screen: GFX.post.target(rn) gives the place, GFX.post.finish(rn) brings it to the screen (look.js). Without WebGL 2 it goes to the screen directly.
 function gfxRender(rn,scene,cam,fx,fz){
   showUpdateLights(); if(GFX.ratio&&rn.getPixelRatio()!==GFX.ratio) rn.setPixelRatio(GFX.ratio);
+  for(const o of GFX.nearBoard||[]) o.visible=cam.position.x<9.5;
   for(const H of HOOPM) if(H.root) H.root.visible=H.root!==GFX.clear;   // clear: a basket in the way of the camera
   const P=rn.capabilities.isWebGL2?GFX.post:null, screen=()=>rn.setRenderTarget(P?P.target(rn):null);
   if(!GFX.ready||GFX.plain){ cam.layers.enableAll(); screen(); rn.render(scene,cam); if(P) P.finish(rn); return; }
