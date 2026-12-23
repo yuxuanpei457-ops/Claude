@@ -28,6 +28,7 @@
 - 界面与操作：`js/ui.js`、`js/icons.js`、`js/input.js`、`js/audio.js`、`js/main.js`。
 - 界面图片：`img/` 里的标志、边框、装备图标和界面符号由 `tools/forge` 生成，用法写在 `tools/forge/build.js` 开头。技能图标 `img/skills.webp` 由 `tools/icons` 用 Blender 摆场景渲染，再磨成厚涂笔触：`make.py 输出目录` 出图，`pack.py 输出目录 skills moba目录` 拼成图集并更新 `js/icons-map.js`。
 - 特效素材：`assets/vfx.js` 里的火焰、爆炸、水花、符纹由 `tools/vfx` 生成：`fluid.py` 算火苗和尘团，`blast.py` 算爆炸，`marks.py` 画地面图案，`pack.py` 打包。
+- 播报：`assets/voice.js` 里是提前录好的真人感语音，由 `tools/voice` 生成。台词和语气写在 `lines.py`；`make.py` 用开源语音模型 Kokoro（Apache-2.0）调出一副原创嗓子，中英文都由它念，每句念十来遍，用语音识别挑咬字最准的一遍，再加上场馆混响打包。
 - 标题字体：`css/font.css` 内嵌思源宋体的子集（OFL，许可见 `lib/OFL.txt`）。改了标题文字后用 `tools/forge/font.py` 重新生成。
 - 平衡测试：`node moba/tools/simulate.js 局数 难度`，难度 0 入门、1 普通、2 高手。
 - 电脑英雄新旧对打：`node moba/tools/train/arena.js 甲目录 乙目录 局数`，目录里各放一份 `ai.js` 和 `plan.js`，每组阵容互换红蓝各打一局，最后给出胜率和经济差。
