@@ -35,14 +35,24 @@ const SHOWUP_GLSL=`${HOUSE_GLSL} uniform float uOn; uniform vec4 uHalf,uLogo,uSp
 // ---------- lights ----------
 function gfxLights(scene){
   const col=(r,g,b)=>new THREE.Color(r,g,b), dir=(c,i,p,t)=>{ const l=new THREE.DirectionalLight(c,i); l.position.set(...p); l.target.position.set(...t); scene.add(l.target); scene.add(l); l.layers.enableAll(); return l; };
-  const hemi=new THREE.HemisphereLight(col(.80,.88,1),col(.54,.42,.32),.28); hemi.layers.enableAll(); scene.add(hemi);
-  const key=dir(col(1,.972,.935),1.62,[7,20,10],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=2.4;
-  dir(col(.80,.88,1),.15,[10,9,22],[0,1,7]); dir(col(.90,.95,1),2.1,[-13,12,-3],[0,1,9]);   // from the camera side; from behind, for the edges
+  const hemi=new THREE.HemisphereLight(col(.80,.88,1),col(.54,.42,.32),.10); hemi.layers.enableAll(); scene.add(hemi);
+  const key=dir(col(1,.972,.935),2.55,[5,16,19],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=2.4;
+  GFX.fill=dir(col(.90,.94,1),.04,[10,9,22],[0,1,7]); dir(col(.90,.95,1),1.6,[-13,12,-3],[0,1,9]);   // from the camera side; from behind, for the edges
   GFX.key=key; GFX.hemi=hemi; return key;
+}
+// One side of a body bright, the other in shade: that is what gives a shoulder or a calf its volume from the stands. So people get less of the light that comes from everywhere than the hall does.
+const FORM={k:.36,n:0,seen:new WeakSet()};
+function gfxForm(scene){   // people are added and exchanged during loading; now and then is enough
+  if(FORM.n-->0&&FORM.rigs===SOFT.rigs.size) return; FORM.n=60; FORM.rigs=SOFT.rigs.size; scene.traverse(o=>{ if(o.isSkinnedMesh) for(const m of [].concat(o.material)) if(m.isMeshStandardMaterial&&!FORM.seen.has(m)){ FORM.seen.add(m); m.envMapIntensity*=FORM.k; } });
+}
+// The nearer the camera, the more a face on the shaded side needs: a lamp beside the lens, as every crew has one. Off again after the picture, so that nobody else finds it lit.
+function gfxFill(cam,x,z){
+  const l=GFX.fill, w=2*Math.hypot(cam.position.x-x,cam.position.y-1,cam.position.z-z)*Math.tan(cam.fov*Math.PI/360)*cam.aspect; l.position.set(10,9,22); l.target.position.set(0,1,7); if(SHOWUP.uOn.value>.5||w>13) return 0;
+  l.target.position.set(x,1.3,z); l.position.set(cam.position.x,cam.position.y+1.2,cam.position.z); l.target.updateMatrixWorld(); l.updateMatrixWorld(); return .5*(1-smooth(clamp((w-6)/7,0,1)));
 }
 const _gl={r:null,u:null,f:null,m:null};
 function gfxShadowFollow(x,z,size=22){   // the sharp part of the shadow map stays where the game is; whole texels only, so edges do not crawl. size: how much of the floor it covers, in metres
-  const l=GFX.key, c=l.shadow.camera; if(c.right!==size/2){ c.right=c.top=size/2; c.left=c.bottom=-size/2; c.updateProjectionMatrix(); } if(!_gl.r){ _gl.f=new THREE.Vector3(-7,-20,-3).normalize(); _gl.r=new THREE.Vector3().crossVectors(_gl.f,new THREE.Vector3(0,1,0)).normalize(); _gl.u=new THREE.Vector3().crossVectors(_gl.r,_gl.f); }
+  const l=GFX.key, c=l.shadow.camera; if(c.right!==size/2){ c.right=c.top=size/2; c.left=c.bottom=-size/2; c.updateProjectionMatrix(); } if(!_gl.r){ _gl.f=new THREE.Vector3(-5,-16,-12).normalize(); _gl.r=new THREE.Vector3().crossVectors(_gl.f,new THREE.Vector3(0,1,0)).normalize(); _gl.u=new THREE.Vector3().crossVectors(_gl.r,_gl.f); }
   const s=size/l.shadow.mapSize.x*8, a=Math.round((x*_gl.r.x+z*_gl.r.z)/s)*s, b=Math.round((x*_gl.u.x+z*_gl.u.z)/s)*s, d=-(x*_gl.f.x+z*_gl.f.z), t=l.target.position;
   t.copy(_gl.r).multiplyScalar(a).addScaledVector(_gl.u,b).addScaledVector(_gl.f,-d); l.position.copy(t).addScaledVector(_gl.f,-21); l.target.updateMatrixWorld();
 }
@@ -67,7 +77,7 @@ function woodTex(){   // 40 strips of maple, 5.76 cm wide, 4.6 m long; alpha: a 
 }
 function floorBuild(scene){
   WORDS.push(()=>{ const t=GFX.U.tMark.value; GFX.U.tMark.value=markTex(); t.dispose(); });
-  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},uFloorT:{value:0},tRefl:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.440,.440,.452)},tStand:{value:null},tSoft:{value:null},uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:6.6},uHouse:SHOWUP.uHouse,uHalf:SHOWUP.uHalf,uSpot:SHOWUP.uSpot,uSpotC:SHOWUP.uSpotC,uLogo:SHOWUP.uLogo,tLogo:SHOWUP.tLogo,uOn:SHOWUP.uOn,cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#470f19').convertSRGBToLinear()}};
+  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},uFloorT:{value:0},tRefl:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.440,.440,.452)},tStand:{value:null},tSoft:{value:null},uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:7.6},uHouse:SHOWUP.uHouse,uHalf:SHOWUP.uHalf,uSpot:SHOWUP.uSpot,uSpotC:SHOWUP.uSpotC,uLogo:SHOWUP.uLogo,tLogo:SHOWUP.tLogo,uOn:SHOWUP.uOn,cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#470f19').convertSRGBToLinear()}};
   const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0,envMapIntensity:.35}); m.extensions={derivatives:true};
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U);
     s.vertexShader='varying vec3 vWP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -80,7 +90,7 @@ function floorBuild(scene){
         vec3 H=P+R*t; if(t>90.||H.y>7.2) return vec3(.006,.007,.010); vec4 c=uVP*vec4(H,1.); vec2 u=c.xy/max(c.w,.01)*.5+.5; vec2 e=smoothstep(vec2(-.02),vec2(.06),u)*smoothstep(vec2(1.02),vec2(.94),u); vec3 g=texture2D(tStand,clamp(u,.005,.995)).rgb; g=min(g*g,vec3(.22)); return mix(vec3(.030,.028,.034),g,e.x*e.y*step(0.,c.w)); }
       // the lamps as the lacquer shows them: drawn out along the line of sight, brighter than any picture could hold
       float rowg(float x,float s,float w){ float d=(fract(x/s+.5)-.5)*s; return exp(-d*d/(w*w)); }
-      float lamps(vec3 P,vec3 R){ vec2 a=abs(R.xz)/max(length(R.xz),1e-3); float u=1./max(R.y,.03),bx=mix(1.15,7.5,a.x),bz=mix(1.15,7.5,a.y),k=1./(bx*bz); vec2 H=P.xz+R.xz*(12.6-P.y)*u,d;
+      float lamps(vec3 P,vec3 R){ vec2 a=abs(R.xz)/max(length(R.xz),1e-3); float u=1./max(R.y,.03),bx=mix(.80,8.,a.x),bz=mix(.80,8.,a.y),k=1./(bx*bz); vec2 H=P.xz+R.xz*(12.6-P.y)*u,d;
         d=(vec2(abs(H.x)-17.5,abs(H.y-14.)-24.6))/vec2(bx,bz); d=exp(-d*d); float L=d.x*rowg(H.y+4.4,4.6,bz)*smoothstep(24.,20.,abs(H.y-14.))*.9+d.y*rowg(H.x,4.4,bx)*smoothstep(16.,13.,abs(H.x))*.9;
         H=P.xz+R.xz*(15.-P.y)*u; L+=rowg(H.x,5.5,bx)*rowg(H.y,7.,bz)*smoothstep(8.,6.,abs(H.x))*smoothstep(18.,15.,abs(H.y-14.))*1.1; return L*k; }
       float boxd(vec2 p,vec2 c,vec2 h){ vec2 d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
@@ -90,8 +100,8 @@ function floorBuild(scene){
       .replace('#include <tonemapping_fragment>',`
       if(uOn>.5) gl_FragColor.rgb=showFloor(gl_FragColor.rgb,diffuseColor.rgb,totalEmissiveRadiance,p,outer);
       if(uSoft>.5){ vec4 so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw); gl_FragColor.rgb*=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(1.-.94*min(1.,so.a)); }
-      { vec4 r=uReflM*vec4(vWP,1.); vec2 ru=r.xy/r.w; float nv=clamp(normalize(cameraPosition-vWP).y,0.,1.); float smudge=texture2D(tWood,p/vec2(5.3,9.7)+.13,3.5).g-.5; ru+=vec2(tilt*.0026,tilt*.004);
-        vec4 a=texture2D(tRefl,clamp(ru,.002,.998)); a.rgb*=a.rgb/max(a.a,.02); vec3 R=reflect(normalize(vWP-cameraPosition),normalize(vec3(tilt*.007,1.,tilt*.011))); a.rgb+=(stands(vWP,R)*uStand+vec3(1.,.95,.86)*lamps(vWP,R)*uLamp*(.7+.9*(smudge+.5)))*(1.-a.a); float F=.075+.85*pow(1.-nv,3.); float pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80)))); float gl=(1.-.92*outer)*(1.-.35*w)*(.92+.5*smudge);
+      { vec4 r=uReflM*vec4(vWP,1.); vec2 ru=r.xy/r.w; float nv=clamp(normalize(cameraPosition-vWP).y,0.,1.); float smudge=texture2D(tWood,p/vec2(5.3,9.7)+.13,3.5).g-.5; ru+=vec2(tilt*.0016,tilt*.0030);
+        vec4 a=texture2D(tRefl,clamp(ru,.002,.998)); a.rgb*=a.rgb/max(a.a,.02); vec3 R=reflect(normalize(vWP-cameraPosition),normalize(vec3(tilt*.007,1.,tilt*.011))); a.rgb+=(stands(vWP,R)*uStand+vec3(1.,.95,.86)*lamps(vWP,R)*uLamp*(.7+.9*(smudge+.5)))*(1.-a.a); float F=.105+.88*pow(1.-nv,3.); float pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80)))); float gl=(1.-.92*outer)*(1.-.35*w)*(.92+.5*smudge);
         gl_FragColor.rgb=mix(vec3(dot(gl_FragColor.rgb,vec3(.3,.6,.1))),gl_FragColor.rgb,.68)*.95*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl)+a.rgb*F*(1.+.9*a.a)*gl*uRefl; }
       #include <tonemapping_fragment>`); };
   const f=new THREE.Mesh(new THREE.PlaneGeometry(BOWL.X*2+.02,BOWL.Z*2-.80),m); f.rotation.x=-Math.PI/2; f.position.set(-.43,0,14);   /* as far as the front of the stands: it is drawn over their picture and would hide the first rows */ f.receiveShadow=true; f.layers.set(L_MAIN); scene.add(f); GFX.ground=f;
@@ -183,14 +193,14 @@ function gfxRender(rn,scene,cam,fx,fz){
   for(const H of HOOPM) if(H.root) H.root.visible=H.root!==GFX.clear;   // clear: a basket in the way of the camera
   const P=rn.capabilities.isWebGL2?GFX.post:null, screen=()=>rn.setRenderTarget(P?P.target(rn):null);
   if(!GFX.ready||GFX.plain){ cam.layers.enableAll(); screen(); rn.render(scene,cam); if(P) P.finish(rn); return; }
-  scene.updateMatrixWorld(); scene.autoUpdate=false; cam.updateMatrixWorld(); gfxTargets(rn); humNear(rn,cam); gfxUploads(rn); const R=GFX.rt, bg=scene.background; let over=false; scene.background=null; rn.setClearColor(0x000000,0);
+  scene.updateMatrixWorld(); scene.autoUpdate=false; cam.updateMatrixWorld(); gfxTargets(rn); gfxForm(scene); const lamp=GFX.fill.intensity; GFX.fill.intensity+=gfxFill(cam,fx,fz); humNear(rn,cam); gfxUploads(rn); const R=GFX.rt, bg=scene.background; let over=false; scene.background=null; rn.setClearColor(0x000000,0);
   foldRender(rn); gfxShadows(rn,scene,cam,fx,fz); GFX.U.uPool.value.set(fx,fz); SOFT.eye=cam.position; softRender(rn,ballMesh); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH);
   lookMirror(rn,cam);   // what the floor shows (look.js)
   for(const o of GFX.far) o.layers.set(L_STANDS); if(near) for(const o of GFX.mid) o.layers.set(L_STANDS);
   if(R.g&&!GFX.flat){ cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); R.g.depthBuffer=false; const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; gfxQuad(rn,R.gb.texture,R.fa,.010,.030,14); gfxQuad(rn,R.fa.texture,R.fb,.007,.022,14); GFX.U.tStand.value=R.fb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }   // depthBuffer: only the colours are brought from the four samples to one
   else if(GFX.near>.1&&!GFX.flat){ cam.layers.set(L_STANDS); screen(); GFX.hold=true; gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); GFX.hold=false; cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; over=true; }   // into the same picture, the game over it
   else { cam.layers.set(L_BOTH); cam.layers.enable(L_STANDS); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; }
-  humLevel(0); screen(); rn.autoClearColor=!over; rn.render(scene,cam); rn.autoClearColor=true; if(P) P.finish(rn); scene.background=bg; GFX.back.visible=false; scene.autoUpdate=true;
+  humLevel(0); screen(); rn.autoClearColor=!over; rn.render(scene,cam); rn.autoClearColor=true; if(P) P.finish(rn); scene.background=bg; GFX.back.visible=false; scene.autoUpdate=true; GFX.fill.intensity=lamp;
 }
 function gfxInit(rn,scene){
   const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,vUv).rgb,1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=1.9; gfxLast(scene); GFX.ready=true;

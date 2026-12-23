@@ -14,7 +14,7 @@ function lookTag(n,R,l){   // called for every stroke of the soft shadows: the s
 }
 
 // ---------- the mirror ----------
-const LOOK_FADE='float lkFade(float y){ return exp(-y*.42); }';
+const LOOK_FADE='float lkFade(float y){ return exp(-y*.30); }';
 function lookInit(){
   const S=LOOK.scene=new THREE.Scene(), g=new THREE.InstancedBufferGeometry(), U=LOOK.U={uVP:{value:new THREE.Matrix4()},uAsp:{value:2},uP:{value:1}};
   g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0],3)); g.setIndex([0,1,2,0,2,3]);
@@ -22,7 +22,7 @@ function lookInit(){
   const body=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:U,depthTest:false,depthWrite:false,transparent:true,toneMapped:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
     vertexShader:`attribute vec4 a,b; attribute vec3 c; uniform mat4 uVP; uniform float uAsp,uP; varying vec2 vA,vB,vQ; varying vec4 vS; varying vec3 vC; varying vec2 vY;
     void main(){ vec4 A=uVP*vec4(a.x,-a.y,a.z,1.),B=uVP*vec4(b.x,-b.y,b.z,1.); if(A.w<.4||B.w<.4){ gl_Position=vec4(2.,2.,0.,1.); return; }
-      vA=A.xy/A.w*vec2(uAsp,1.); vB=B.xy/B.w*vec2(uAsp,1.); vec2 k=uP/vec2(A.w,B.w), s=(vec2(.020)+vec2(a.y,b.y)*.050)*k; vS=vec4(vec2(a.w,b.w)*k,s); float m=max(vS.x+1.5*s.x,vS.y+1.5*s.y);
+      vA=A.xy/A.w*vec2(uAsp,1.); vB=B.xy/B.w*vec2(uAsp,1.); vec2 k=uP/vec2(A.w,B.w), s=(vec2(.007)+vec2(a.y,b.y)*.036)*k; vS=vec4(vec2(a.w,b.w)*k,s); float m=max(vS.x+1.5*s.x,vS.y+1.5*s.y);
       vec2 u=vB-vA; float l=length(u); u=l>1e-5?u/l:vec2(1.,0.); vQ=mix(vA-u*m,vB+u*m,position.x*.5+.5)+vec2(-u.y,u.x)*position.y*m; vC=c; vY=vec2(a.y,b.y); gl_Position=vec4(vQ/vec2(uAsp,1.),0.,1.); }`,
     fragmentShader:`varying vec2 vA,vB,vQ; varying vec4 vS; varying vec3 vC; varying vec2 vY; ${LOOK_FADE}
     void main(){ vec2 u=vB-vA; float t=clamp(dot(vQ-vA,u)/max(dot(u,u),1e-9),0.,1.); vec2 e=vQ-mix(vA,vB,t); float d=length(e), r=mix(vS.x,vS.y,t), s=mix(vS.z,vS.w,t), y=mix(vY.x,vY.y,t);
@@ -41,7 +41,7 @@ function lookInit(){
   LOOK.ready=true;
 }
 function lookMirror(rn,cam){
-  if(!SOFT.geo||!LOOK.col) return; if(!LOOK.ready) lookInit(); const v=rn.getDrawingBufferSize(LOOK.v||(LOOK.v=new THREE.Vector2())), h=Math.min(360,Math.max(200,Math.round(v.y*.5))), w=Math.round(h*v.x/v.y), key=w+'x'+h;
+  if(!SOFT.geo||!LOOK.col) return; if(!LOOK.ready) lookInit(); const v=rn.getDrawingBufferSize(LOOK.v||(LOOK.v=new THREE.Vector2())), h=Math.min(560,Math.max(240,Math.round(v.y*.6))), w=Math.round(h*v.x/v.y), key=w+'x'+h;
   if(key!==LOOK.key){ LOOK.key=key; if(LOOK.rt) LOOK.rt.dispose(); LOOK.rt=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false}); LOOK.rt.texture.generateMipmaps=false; }
   cam.updateMatrixWorld(); const U=LOOK.U; U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); U.uAsp.value=cam.aspect; U.uP.value=cam.projectionMatrix.elements[5]; LOOK.geo.instanceCount=SOFT.n; LOOK.colBuf.needsUpdate=true;
   for(const [m,o] of LOOK.led){ const t=o.material.map; m.uniforms.map.value=t; m.uniforms.uR.value.set(t.repeat.x,t.repeat.y,t.offset.x,t.offset.y); }

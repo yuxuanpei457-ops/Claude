@@ -5,27 +5,62 @@
 // ---------- pictures of the spectators ----------
 // Everybody is photographed sitting, clapping and cheering, from the front and from two sides (the other sides are mirror images). One picture holds colour and light, a small
 // one says where cloth above the belt (R), below it (G) and skin or hair (B) take the colours of the person.
-const FANS={size:2048,px:62,tilt:.14,views:[0,.61,1.22],who:[8,9,10,11,12,13,14,15,16,17,18,19],sit:{w:64,h:90,cols:32,y:0,base:.10},up:{w:89,h:136,cols:23,y:632,base:.09},clap:4,cheer:6,ready:false,mesh:[],U:null,level:0};
-FANS.nSit=(2+FANS.clap)*FANS.views.length; FANS.nUp=FANS.cheer*FANS.views.length;
+const FANS={size:2048,tall:2880,px:62,tilt:.14,views:[0,.61,1.22],who:[8,9,10,11,12,13,14,15,16,17,18,19],sit:{w:64,h:100,cols:32,y:0,base:.10},up:{w:89,h:136,cols:23,y:1504,base:.09},clap:4,cheer:6,ready:false,mesh:[],U:null,level:0};
+const FAN_WAYS=['lean','back','talk','phone','cup','chin','corn'], FAN_ODDS=[.13,.13,.17,.13,.14,.07,.09,.08,.06];   // ways to sit besides the two captured ones, and how often each is seen
+FANS.nIdle=2+FAN_WAYS.length; FANS.nSit=(FANS.nIdle+FANS.clap)*FANS.views.length; FANS.nUp=FANS.cheer*FANS.views.length;
 const fanSide=v=>[0,.10,.17][v];   // from the side the knees reach further out than the back
 function fanCell(up,i){ const K=up?FANS.up:FANS.sit; return [(i%K.cols)*K.w,K.y+Math.floor(i/K.cols)*K.h,K.w,K.h,K.base]; }
+// Nobody was filmed leaning on his knees, talking to his neighbour or holding up a phone. Those pictures are made from a captured one: the back bends and turns, the head looks elsewhere, and each arm
+// reaches for a place, with the elbow where it falls of its own accord.
+function fanPoses(F){
+  const C=CROWD.C={}, M=F.meta; for(const c of M.clips) C[c[0]]=c; FANS.poses=[]; FANS.who.forEach((who,w)=>{ const p=M.people[who], fit=(LADY[who]?p[8].filter(n=>CALM_SIT.includes(n)):p[8]); FAN_WAYS.forEach((way,k)=>{ const c=C[fit[(w*3+k*2)%fit.length]]; FANS.poses.push({who,way,side:(w+k)%2?1:-1,i:w,from:c[2]+(w*13+k*29)%c[3]}); }); }); return FANS.poses;
+}
+function fanPose(o,Q,P,chain){   // Q, P: how each of the 22 bones is turned and where it is; the person looks along +z, his left is +x
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z), s=o.side, a=(o.i*.37)%1, way=o.way, q=new THREE.Quaternion(), e=new THREE.Euler(), X=V(1,0,0);
+  { const up=P[4].clone().sub(P[0]), now=Math.atan2(up.z,up.y), to={lean:.62+.12*a,back:-.24-.08*a,talk:.02,phone:.02+.08*a,cup:-.02-.10*a,chin:.44+.1*a,corn:.10}[way], turn={talk:.42*s,back:.08*s,cup:-.10*s,corn:.12*s}[way]||0;   // the back
+    for(let j=1;j<14;j++){ const k=j<4?j/3:1; q.setFromEuler(e.set((to-now)*k,turn*k,way==='back'?.05*s*k:0,'YXZ')); Q[j].premultiply(q); } chain(); }
+  { const f=V(0,0,1).applyQuaternion(Q[5]), yaw=Math.atan2(f.x,f.z), pit=Math.asin(clamp(f.y,-1,1)), Y={talk:.95*s,phone:.08*s,cup:.15*s,corn:-.2*s,back:-.12*s}[way]||0, T={corn:-.28,phone:.02,lean:.04}[way]??0;   // the head
+    for(const [j,k] of [[4,.45],[5,1]]){ q.setFromAxisAngle(V(0,1,0),(Y-yaw)*k); Q[j].premultiply(q); q.setFromAxisAngle(V(-Math.cos(Y),0,Math.sin(Y)),(T-pit)*k); Q[j].premultiply(q); } chain(); }
+  const arm=(L,to,pole)=>{   // L: 1 left, -1 right; where the wrist goes and which way the elbow points
+    const b=L>0?7:11, A=P[b], l1=P[b+1].distanceTo(A), l2=P[b+2].distanceTo(P[b+1]), d=to.clone().sub(A), n=clamp(d.length(),.12,(l1+l2)*.985); d.normalize(); const c=(l1*l1+n*n-l2*l2)/(2*l1*n), y=pole.clone().addScaledVector(d,-pole.dot(d)).normalize(), E=A.clone().addScaledVector(d,c*l1).addScaledVector(y,Math.sqrt(Math.max(0,1-c*c))*l1), W=A.clone().addScaledVector(d,n);
+    q.setFromUnitVectors(P[b+1].clone().sub(A).normalize(),E.clone().sub(A).normalize()); for(let j=b;j<b+3;j++) Q[j].premultiply(q); chain(); q.setFromUnitVectors(P[b+2].clone().sub(P[b+1]).normalize(),W.sub(P[b+1]).normalize()); for(let j=b+1;j<b+3;j++) Q[j].premultiply(q); chain(); };
+  const knee=L=>P[L>0?15:19], hip=L=>P[L>0?14:18], thigh=(L,k,up)=>hip(L).clone().lerp(knee(L),k).add(V(0,up,0)), H=P[5], down=V(0,-1,0), out=L=>V(L*.8,-.7,-.3);
+  o.hold=null; const hold=(L,kind)=>{ const b=L>0?8:12; o.hold={kind,at:P[b+1].clone().addScaledVector(P[b+1].clone().sub(P[b]).normalize(),.085)}; };
+  if(way==='lean'){ for(const L of [1,-1]) arm(L,V(L*.045,knee(L).y+.10,knee(L).z+.07),V(L*.9,-.4,.1)); }                       // elbows on the knees, hands together
+  else if(way==='back'){ if(o.i%2) for(const L of [1,-1]) arm(L,V(-L*.12,P[3].y+.02+L*.02,P[3].z+.20),V(L,-.6,.2)); else { arm(s,V(s*.46,P[7].y-.10,P[7].z-.02),V(s*.4,-.2,-1)); arm(-s,thigh(-s,.45,.09),out(-s)); } }   // arms folded, or one along the next seat
+  else if(way==='talk'){ arm(s,V(s*.30,P[3].y+.05,P[3].z+.30),out(s)); arm(-s,thigh(-s,.55,.09),out(-s)); }                     // one hand explains
+  else if(way==='phone'){ if(o.i%3){ for(const L of [1,-1]) arm(L,V(L*.075,H.y+.02,H.z+.30),V(L*.7,-1,0)); o.hold={kind:'phone',wide:1,at:V(0,H.y+.08,H.z+.33)}; } else { arm(s,V(s*.10,H.y+.04,H.z+.30),V(s*.6,-1,0)); arm(-s,thigh(-s,.5,.09),out(-s)); hold(s,'phone'); } }
+  else if(way==='cup'){ arm(s,o.i%3?V(s*.16,P[3].y+.06,P[3].z+.30):V(s*.05,H.y-.09,H.z+.19),out(s)); arm(-s,thigh(-s,.6,.09),out(-s)); hold(s,'cup'); }
+  else if(way==='chin'){ arm(s,V(s*.05,H.y-.13,H.z+.11),V(s*.3,-1,.3)); arm(-s,V(s*.10,knee(-s).y+.13,knee(-s).z-.10),V(-s,-.3,0)); }
+  else { arm(s,V(s*.13,P[1].y+.13,P[1].z+.27),out(s)); arm(-s,V(-s*.02,P[1].y+.31,P[1].z+.27),out(-s)); o.hold={kind:'corn',at:V(s*.02,P[1].y+.14,P[1].z+.29)}; }
+}
+function fanProps(L,k,c,s){   // phones, cups and popcorn, where the hands are in each picture
+  const G=[], C=[], col=new THREE.Color(), M=new THREE.Matrix4(), T=new THREE.Matrix4(), put=(g,hex)=>{ g.applyMatrix4(M); col.set(hex); for(let i=0;i<g.attributes.position.count;i++) C.push(col.r,col.g,col.b); G.push(g); };
+  for(const [,,,v,up,cell,o] of L) if(o&&o.hold){ const [x,y,w,h,base]=fanCell(up,cell), X=(x+w/2)*k+fanSide(v), Y=-(y+h)*k+base, p=o.hold.at, i=o.i; M.makeTranslation(X,Y*c,-Y*s).multiply(T.makeRotationY(-FANS.views[v])).multiply(T.makeTranslation(p.x,p.y,p.z));
+    if(o.hold.kind==='phone'){ const W=o.hold.wide?.165:.080, H=o.hold.wide?.080:.165; put(hoopBox(W,H,.012,0,0,0),['#1b1d24','#dfe3ea','#2d4f8f','#c9a0ae'][i%4]); put(hoopBox(W*.94,H*.92,.004,0,0,-.009),'#a9d2ff'); put(hoopBox(.022,.022,.006,W*.32,H*.30,.008),'#ffffff'); }
+    else if(o.hold.kind==='cup'){ const a=[['#d8dbe0','#b01e30'],['#b01e30','#f2f2f2'],['#2458a8','#f2f2f2']][i%3]; put(hoopTube([0,-.07,0],[0,.065,0],.036,10,.046),a[0]); put(hoopTube([0,-.02,0],[0,.03,0],.0405,10,.044),a[1]); put(hoopTube([0,.065,0],[0,.078,0],.048,10),'#f4f4f4'); put(hoopTube([.01,.07,0],[.025,.15,0],.005,5),'#e8e8e8'); }
+    else { for(let j=0;j<5;j++) put(hoopBox(.026,.15,.10,(j-2)*.026,0,0),j%2?'#f3efe6':'#b8202f'); for(let j=0;j<9;j++){ const g=new THREE.SphereGeometry(.024,6,4); g.translate((j%3-1)*.036,.082+(j%2)*.014,(Math.floor(j/3)-1)*.032); put(g,j%2?'#f6dc92':'#fbeec2'); } } }
+  const g=hoopMerge(G); g.setAttribute('aC',new THREE.Float32BufferAttribute(C,3)); return g;
+}
 function fanShots(){   // what has to be photographed: [person, clip, frame, view, standing, number of the cell]
   const C=CROWD.C, P=CROWD.F.meta.people, L=[], ups=['arms_up','joy','stand_clap','fists'];
   FANS.who.forEach((who,w)=>{ const p=P[who], fit=(LADY[who]?p[8].filter(n=>CALM_SIT.includes(n)):p[8]).filter(n=>n!==p[6]), sits=[p[6],fit[w%fit.length]||p[6]], cl=C[w%2?'clap1':'clap0'], up=C[ups[w%4]]; let n=w*FANS.nSit, u=w*FANS.nUp;
     for(const s of sits) for(let v=0;v<3;v++) L.push([who,C[s],(w*17)%C[s][3],v,0,n++]);
+    for(const o of FANS.poses) if(o.who===who) for(let v=0;v<3;v++) L.push([who,['',0,o.row,1],0,v,0,n++,o]);
     for(let f=0;f<FANS.clap;f++) for(let v=0;v<3;v++) L.push([who,cl,14+f,v,0,n++]);
     for(let f=0;f<FANS.cheer;f++) for(let v=0;v<3;v++) L.push([p[7],up,8+f*3,v,1,u++]); }); return L;
 }
 function fanBake(rn){
-  const N=FANS.size, k=1/FANS.px, c=Math.cos(FANS.tilt), s=Math.sin(FANS.tilt), sc=new THREE.Scene(), cam=new THREE.OrthographicCamera(0,N*k,0,-N*k,1,200), by={}, junk=[];
+  const N=FANS.size, NT=FANS.tall, k=1/FANS.px, c=Math.cos(FANS.tilt), s=Math.sin(FANS.tilt), sc=new THREE.Scene(), cam=new THREE.OrthographicCamera(0,N*k,0,-NT*k,1,200), by={}, junk=[];
   cam.position.set(0,s*100,c*100); cam.lookAt(0,0,0); cam.updateMatrixWorld();
-  for(const q of fanShots()) (by[q[0]]||(by[q[0]]=[])).push(q);
+  const all=fanShots(); for(const q of all) (by[q[0]]||(by[q[0]]=[])).push(q);
   const mat=m=>new THREE.ShaderMaterial({defines:{STAND_SIDE:'false',BAKE:m},uniforms:CROWD.U,vertexShader:CROWD_VERT,fragmentShader:FAN_BAKE,side:THREE.DoubleSide,toneMapped:false}), M=[mat(0),mat(1)], O=[];
   for(const who in by){ const S=crowdSet(CROWD.F,+who,0,true), g=S.g, L=by[who], a=new Float32Array(L.length*28);
     L.forEach(([,clip,f,v,up,cell],i)=>{ const [x,y,w,h,base]=fanCell(up,cell), X=(x+w/2)*k+fanSide(v), Y=-(y+h)*k+base; a.set([X,Y*c,-Y*s,-FANS.views[v],clip[2],clip[3],clip[2],clip[3],clip[2],clip[3],0,0,1,1,f,0,1,1,1,1,w*k/2,fanSide(v),h*k-base,0,base,1,1,1],i*28); });
     const b=new THREE.InstancedInterleavedBuffer(a,28,1); CROWD_IN.forEach((n,i)=>g.setAttribute(n,new THREE.InterleavedBufferAttribute(b,4,i*4))); g.instanceCount=L.length; S.mesh.parent.remove(S.mesh); const o=new THREE.Mesh(g,M[0]); o.frustumCulled=false; sc.add(o); O.push(o); junk.push(g); }
-  const shot=(size,m)=>{ const t=new THREE.WebGLRenderTarget(size,size,{minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true,stencilBuffer:false,generateMipmaps:true}); for(const o of O) o.material=m; rn.setRenderTarget(t); rn.setClearColor(0,0); rn.clear(); rn.render(sc,cam); rn.setRenderTarget(null); const q=rn.properties.get(t); if(q.__webglDepthbuffer){ rn.getContext().deleteRenderbuffer(q.__webglDepthbuffer); q.__webglDepthbuffer=null; } return t.texture; };
-  const was=rn.shadowMap.autoUpdate; rn.shadowMap.autoUpdate=false; FANS.A=shot(N,M[0]); FANS.B=shot(N/2,M[1]); rn.shadowMap.autoUpdate=was; for(const g of junk) g.dispose(); for(const m of M) m.dispose();
+  const props=[0,1].map(b=>new THREE.ShaderMaterial({vertexShader:'attribute vec3 aC; varying vec3 vA,vM; void main(){ vA=aC; vM=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',fragmentShader:b?'void main(){ gl_FragColor=vec4(0.,0.,0.,1.); }':'varying vec3 vA,vM; void main(){ gl_FragColor=vec4(vA*(.78+.22*clamp(vM.y+vM.z*.5,0.,1.)),1.); }',side:THREE.DoubleSide,toneMapped:false})), held=new THREE.Mesh(fanProps(all,k,c,s),props[0]); held.frustumCulled=false; sc.add(held); junk.push(held.geometry);
+  const shot=(size,m)=>{ held.material=props[M.indexOf(m)]; const t=new THREE.WebGLRenderTarget(size,size*NT/N,{minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:true,stencilBuffer:false,generateMipmaps:true}); for(const o of O) o.material=m; rn.setRenderTarget(t); rn.setClearColor(0,0); rn.clear(); rn.render(sc,cam); rn.setRenderTarget(null); const q=rn.properties.get(t); if(q.__webglDepthbuffer){ rn.getContext().deleteRenderbuffer(q.__webglDepthbuffer); q.__webglDepthbuffer=null; } return t.texture; };
+  const was=rn.shadowMap.autoUpdate; rn.shadowMap.autoUpdate=false; FANS.A=shot(N,M[0]); FANS.B=shot(N/2,M[1]); rn.shadowMap.autoUpdate=was; for(const g of junk) g.dispose(); for(const m of M.concat(props)) m.dispose();
 }
 const FAN_BAKE=`
 #include <common>
@@ -46,13 +81,13 @@ attribute vec4 iP,iA,iT,iL; uniform float uTime,uLevel,uShowT,uWave; uniform vec
 vec4 cell(float i,vec4 K){ float r=floor(i/K.z+.001); return vec4((i-r*K.z)*K.x,K.w+r*K.y,K.xy); }
 void main(){
   // iP: place, facing. iA: number of the person, his chance (0..1), size, how dark his row is
-  float ph=iA.y, on=smoothstep(0.,.30,uLevel-(.45+ph*1.25)), cl=step(.10+fract(ph*7.3)*.55,uLevel), up=step(.02,on), t=uTime*(.85+.3*fract(ph*13.7))+ph*40.;
-  vec2 d=cameraPosition.xz-iP.xz; float D=length(d), a=atan(d.x,d.y)-iP.w; a=mod(a+PI,PI2)-PI; float m=a<0.?-1.:1., b=abs(a)+(fract(ph*31.)-.5)*.30, v=b<.30?0.:b<.91?1.:2.;
-  float f=up>.5?mod(floor(t*6.5),float(CHEER*2-2)):mod(floor(t*7.5),float(CLAP)); float ch=step(.02,uBeat.y)*step(fract(ph*7.3),uBeat.y); if(ch>.5){ cl=1.; if(up<.5) f=min(floor(fract(uBeat.x+fract(ph*13.7)*.10)*float(CLAP)),float(CLAP)-1.); } if(up>.5&&f>float(CHEER)-.5) f=float(CHEER*2-2)-f;
-  float i=up>.5?iA.x*float(NUP)+f*3.+v:iA.x*float(NSIT)+(cl>.5?2.+f:step(.5,fract(ph*5.1)))*3.+v; vec4 K=up>.5?vec4(KUP):vec4(KSIT), c=cell(i,K); float base=up>.5?BUP:BSIT;
+  float ph=iA.y, on=smoothstep(0.,.30,uLevel-(.45+ph*1.25)), cl=step(.10+fract(ph*7.3)*.55,uLevel), up=step(.02,on), way=floor(abs(iL.w)-.5), t=uTime*(.85+.3*fract(ph*13.7))+ph*40.;
+  vec2 d=cameraPosition.xz-iP.xz; float D=length(d), a=atan(d.x,d.y)-iP.w; a=mod(a+PI,PI2)-PI; float m=a<0.?-1.:1., b=abs(a)+(fract(ph*31.)-.5)*.30, v=b<.30?0.:b<.91?1.:2.; if(v<.5&&iL.w<0.) m=-m;   // from the front half of them are mirror images
+  float f=up>.5?mod(floor(t*6.5),float(CHEER*2-2)):mod(floor(t*7.5),float(CLAP)); if(way==float(PHONE)) cl=0.; float ch=step(.02,uBeat.y)*step(fract(ph*7.3),uBeat.y); if(ch>.5){ cl=1.; if(up<.5) f=min(floor(fract(uBeat.x+fract(ph*13.7)*.10)*float(CLAP)),float(CLAP)-1.); } if(up>.5&&f>float(CHEER)-.5) f=float(CHEER*2-2)-f;
+  float i=up>.5?iA.x*float(NUP)+f*3.+v:iA.x*float(NSIT)+(cl>.5?float(NIDLE)+f:way)*3.+v; vec4 K=up>.5?vec4(KUP):vec4(KSIT), c=cell(i,K); float base=up>.5?BUP:BSIT;
   vec2 q=position.xy, w=c.zw/PXM; float s=iA.z*(D<2.4?0.:1.); vec3 R=vec3(d.y,0.,-d.x)/max(D,.01);
-  float dx=((q.x-.5)*w.x-(v<.5?0.:v<1.5?.10:.17))*m, y=q.y*w.y-base; dx+=sin(t*.7)*.022*max(y-.5,0.); y*=mix(1.,.86+.14*on,up); y+=ch*(1.-up)*.035*abs(sin(uBeat.x*PI))+up*abs(sin(t*4.2))*.05*fract(ph*3.7);
-  vec3 P=iP.xyz+(R*dx+vec3(0.,y,0.))*s; vUv=vec2(c.x+q.x*c.z,float(SIZE)-c.y-(1.-q.y)*c.w)/float(SIZE);
+  float dx=((q.x-.5)*w.x-(v<.5?0.:v<1.5?.10:.17))*m, y=q.y*w.y-base; dx*=.95+.12*fract(ph*17.9); dx+=(sin(t*.7)*.022+(fract(ph*23.3)-.5)*.10)*max(y-.5,0.); y*=mix(1.,.86+.14*on,up); y+=ch*(1.-up)*.035*abs(sin(uBeat.x*PI))+up*abs(sin(t*4.2))*.05*fract(ph*3.7);
+  vec3 P=iP.xyz+(R*dx+vec3(0.,y,0.))*s; vUv=vec2(c.x+q.x*c.z,float(TALL)-c.y-(1.-q.y)*c.w)/vec2(float(SIZE),float(TALL));
   vT=iT.rgb; vB=iL.rgb; vS=iT.a; vec3 l=vec3(0.,13.,clamp(P.z,3.,25.))-P; vL=iA.w*(230./(100.+dot(l,l)))*mix(uRow2.x,uRow2.y,smoothstep(.5,6.,iP.y))*mix(.50,1.,smoothstep(.15,.85,y))*(1.+uWave*(1.1*smoothstep(.2,1.,sin((P.x+P.z)*.32-uShowT*5.))-.18)); vD=distance(P,cameraPosition);
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`;
@@ -70,16 +105,19 @@ void main(){
 function fanSeat(){   // everybody in the stands, sorted into the four sides of the hall and two tiers, so that what is behind the camera costs nothing
   const F=FANS, U=CROWD.U, v4=K=>`${K.w}.,${K.h}.,${K.cols}.,${K.y}.`, G=new Map(), R=Math.random;
   F.U={tA:{value:F.A},tB:{value:F.B},uTime:U.uTime,uLevel:{value:0},uBeat:{value:new THREE.Vector2()},uWave:SHOW.uWave,uShowT:SHOW.uShowT,uRow2:{value:new THREE.Vector2(1.0,.64)},uSat:{value:.72},uFolk:{value:new THREE.Vector3(2.30,2.25,2.28)},fogColor:U.fogColor,fogNear:{value:45},fogFar:{value:170}};
-  const mat=new THREE.ShaderMaterial({defines:{SIZE:F.size,PXM:F.px+'.',CHEER:F.cheer,CLAP:F.clap,NUP:F.nUp,NSIT:F.nSit,KUP:v4(F.up),KSIT:v4(F.sit),BUP:F.up.base,BSIT:F.sit.base},uniforms:F.U,vertexShader:FAN_VERT,fragmentShader:FAN_FRAG,side:THREE.DoubleSide});
-  const add=(x,y,z,ry,dim,tier)=>{ const vip=dim>1.045, o=crowdLook(vip), k=tier+(Math.abs(x)/BOWL.X>Math.abs(z-BOWL.cz)/BOWL.Z?(x>0?'r':'l'):(z>BOWL.cz?'f':'b')); (G.get(k)||G.set(k,[]).get(k)).push([x,y,z,ry+(R()-.5)*.3,o.i,vip?R()*.42:R(),o.s,vip?1.12:dim,...o.a,...o.b]); };
+  const mat=new THREE.ShaderMaterial({defines:{SIZE:F.size,TALL:F.tall,NIDLE:F.nIdle,PHONE:2+FAN_WAYS.indexOf('phone'),PXM:F.px+'.',CHEER:F.cheer,CLAP:F.clap,NUP:F.nUp,NSIT:F.nSit,KUP:v4(F.up),KSIT:v4(F.sit),BUP:F.up.base,BSIT:F.sit.base},uniforms:F.U,vertexShader:FAN_VERT,fragmentShader:FAN_FRAG,side:THREE.DoubleSide});
+  let last={};   // no two neighbours alike
+  const add=(x,y,z,ry,dim,tier)=>{ const vip=dim>1.045; let o=crowdLook(vip), n=0; while(n++<6&&(o.i===last.i&&o.way===last.way||o.i===last.i&&n<4||o.shirt===last.shirt)) o=crowdLook(vip); last=o; const k=tier+(Math.abs(x)/BOWL.X>Math.abs(z-BOWL.cz)/BOWL.Z?(x>0?'r':'l'):(z>BOWL.cz?'f':'b')); (G.get(k)||G.set(k,[]).get(k)).push([x,y,z,ry+(R()-.5)*.3,o.i,vip?R()*.42:R(),o.s,vip?1.12:dim,...o.a,...o.b]); };
   bowlSeats((x,y,z,ry,r)=>{ if(R()>.04+r*.005) add(x,y,z,ry,1.05-r*.012,0); }); TIERS.forEach((T,i)=>tierSeats(T,(x,y,z,ry,r)=>{ if(R()>.08) add(x,y,z,ry,(i?1.10:1.0)-r*.02,i+1); }));
   for(const L of G.values()){ const g=new THREE.InstancedBufferGeometry(), a=new Float32Array(L.length*16), box=new THREE.Box3(), p=new THREE.Vector3(); L.sort((p,q)=>p[1]-q[1]); L.forEach((l,i)=>{ a.set(l,i*16); box.expandByPoint(p.set(l[0],l[1]+1,l[2])); });
     g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,1,1,0,0,1,0],3)); g.setIndex([0,1,2,0,2,3]); const b=new THREE.InstancedInterleavedBuffer(a,16,1); ['iP','iA','iT','iL'].forEach((n,i)=>g.setAttribute(n,new THREE.InterleavedBufferAttribute(b,4,i*4))); g.instanceCount=L.length; g.boundingSphere=box.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius+=1.5;
     const o=new THREE.Mesh(g,mat); o.name='fans'; o.layers.set(L_STANDS); o.visible=CROWD.on; CROWD.root.add(o); F.mesh.push(o); }
 }
+const FAN_HOME=['#a3182a','#c4202f','#8c1424','#d13a35','#e9e6e0','#f1eee8','#1b1c21','#6e7178','#7a1a26'], FAN_WEAR=['#e9e6e0','#23262d','#2c3f63','#4a6fa0','#8fa9c4','#2f6b66','#4f6b48','#78804f','#c79a35','#d9b36a','#b5623c','#7c3a52','#8d7aa8','#c98a9a','#8f9299','#5a4636','#c9b79c','#a3182a','#3f8a8a','#dfe4ea'], FAN_LEGS=['#23262e','#4c6b93','#2b3a52','#7d98b8','#a08f72','#5b5f55','#c2b59a','#3a3f4a'];
 function crowdLook(vip){   // a spectator: who it is and what he wears
   const r=Math.random, F=CROWD.F.meta, pick=a=>a[(r()*a.length)|0], lin=(h,k)=>new THREE.Color(h).convertSRGBToLinear().multiplyScalar(k); let who=8, t=r()*FANS.odds; for(const k of FANS.who){ who=k; if((t-=FOLK[k][2])<0) break; } if(vip) who=[9,11,15,17,15,17,11][(r()*7)|0];
-  const W=FOLK[who], k=.82+r()*.26, c=lin(pick(W[0]),1.3*k), d=lin(pick(W[1]),1.4*k); return {i:FANS.who.indexOf(who),s:(.95+r()*.09)*(who===18?.82:who===19?.86:1),a:[c.r,c.g,c.b,.80+r()*.4],b:[d.r,d.g,d.b,1]};
+  const W=FOLK[who], k=.80+r()*.32, shirt=pick(PRINT[who]?(r()<.68?FAN_HOME:FAN_WEAR):r()<.35?W[0]:FAN_WEAR), c=lin(shirt,1.3*k), d=lin(pick(r()<.6?W[1]:FAN_LEGS),1.4*k); let way=0, u=r(); while(way<FAN_ODDS.length-1&&(u-=FAN_ODDS[way])>0) way++;
+  return {i:FANS.who.indexOf(who),way,shirt,s:(.92+r()*.15)*(who===18?.82:who===19?.86:1),a:[...[c.r,c.g,c.b].map(v=>v*Math.min(1,1.05/Math.max(c.r,c.g,c.b))),.76+r()*.44],b:[d.r,d.g,d.b,(way+1)*(!PRINT[who]&&r()<.5?-1:1)]};
 }
 function fanMake(rn){
   const F=FANS; F.odds=F.who.reduce((a,k)=>a+FOLK[k][2],0); fanBake(rn); fanSeat(); flashBuild(); F.ready=true;

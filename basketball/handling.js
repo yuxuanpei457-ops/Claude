@@ -45,7 +45,7 @@ function hdVar(p){   // how this one shot looks
 const HD_FAKE={up:.20,hang:.07,dn:.20}, HD_FAKE_T=HD_FAKE.up+HD_FAKE.hang+HD_FAKE.dn;
 function hdFakeUp(t){ return t<HD_FAKE.up?smooth(t/HD_FAKE.up):1-smooth((t-HD_FAKE.up-HD_FAKE.hang)/HD_FAKE.dn); }   // 0 in the pocket .. 1 the ball is at his forehead
 
-const _hdD=()=>[0,1].map(()=>({palm:{x:0,y:0,z:0},pole:{x:0,y:0,z:0},n:{x:0,y:0,z:0}})), _hs1=new THREE.Vector3(), _hs2=new THREE.Vector3(), _hsS=new THREE.Vector3(), _hsP=[0,0,0,0,0,0,0,0,0], _hsK=[0,1,2,3,4,5].map(()=>new Array(10).fill(0));
+const _hdD=()=>[0,1].map(()=>({palm:{x:0,y:0,z:0},pole:{x:0,y:0,z:0},n:{x:0,y:0,z:0}})), _hs1=new THREE.Vector3(), _hs2=new THREE.Vector3(), _hsS=new THREE.Vector3(), _hdQ=new THREE.Quaternion(), _hsP=[0,0,0,0,0,0,0,0,0], _hsK=[0,1,2,3,4,5].map(()=>new Array(10).fill(0));
 function hdKey(i,k,q,nx,ny,nz,px,py,pz){ const a=_hsK[i]; a[0]=k; a[1]=q[0]; a[2]=q[1]; a[3]=q[2]; a[4]=nx; a[5]=ny; a[6]=nz; a[7]=px; a[8]=py; a[9]=pz; return a; }
 function hdMid(B,Q,pos,h,o){   // the middle between his shoulders as they are now
   o.set(0,0,0); for(const cl of [6,10]) o.add(_hs2.copy(B.off[cl]).multiplyScalar(h).applyQuaternion(Q[3])).add(_hs2.copy(B.off[cl+1]).multiplyScalar(h).applyQuaternion(Q[cl])); return o.multiplyScalar(.5).add(pos[3]);
@@ -112,15 +112,15 @@ function hdPass(p,m,h,B,Q,pos,has,py,dt){
   if(!D.w){ D.w=[0,0]; D.two=D.lay=false; } if(!live&&!(H.w[0]>0||H.w[1]>0)){ H.on=false; return null; } const C=hdMid(B,Q,pos,h,_hs1);
   if(live){
     const q=m.ball, d=p.passDir, az=clamp(Math.atan2(d.x,Math.max(d.z,-.35)),-1.25,1.25), fx=Math.sin(az), fz=Math.cos(az), hi=W.type==='lob', lo=W.type==='bounce', r=passRelLocal(p), E=_hpe; E[0]=(r.x-C.x)/h; E[1]=(r.y-py-C.y)/h; E[2]=(r.z-C.z)/h; { const l=clamp((hi?.20:.27)-(E[0]*fx+E[2]*fz),0,.13); E[0]+=fx*l; E[2]+=fz*l; }   // he may be bent over the ball: it still leaves in front of the shoulders, not under the chin
-    if(!H.on){ H.on=true; if(H.bo) H.bo.on=false; H.nb=true; H.T0=Math.max(W.T,.02); H.b0[0]=(q.x-C.x)/h; H.b0[1]=(q.y-C.y)/h; H.b0[2]=(q.z-C.z)/h; H.one=W.one??-1; } if(H.one>=0&&(H.one?-1:1)*fx<-.35) H.one=-1; H.ty=W.type; H.fx=fx; H.fz=fz; H.tr=0;
+    if(!H.on){ H.on=true; if(H.bo) H.bo.on=false; H.nb=true; H.T0=Math.max(W.T,.02); H.b0[0]=(q.x-C.x)/h; H.b0[1]=(q.y-C.y)/h; H.b0[2]=(q.z-C.z)/h; H.one=W.one??-1; H.no=-1; if(m.pq) for(let i=0;i<2;i++) if(q.hd!==i&&_hs2.copy(m.pq[i]).sub(pos[3]).applyQuaternion(_hdQ.copy(Q[3]).invert()).z<-.03*h){ H.no=i; H.one=1-i; } } if(H.no<0&&H.one>=0&&(H.one?-1:1)*fx<-.35) H.one=-1; H.ty=W.type; H.fx=fx; H.fz=fz; H.tr=0;
     const k=clamp(1-W.T/H.T0,0,1), G=smooth((H.T0-.07)/.06), pk=[E[0]*.35,hi?-.02:lo?-.22:-.15,.190], o=_hsP; for(let i=0;i<3;i++) pk[i]=lerp(lerp(H.b0[i],E[i],.5),pk[i],G);
     motPath([hdKey(0,0,H.b0,0,0,0,.60,-.50,-.45),hdKey(1,.48,pk,0,0,0,.62,-.55,-.35),hdKey(2,1,E,0,0,0,.55,-.70,-.10)],null,k,o);
     H.b1.copy(H.b); H.b.set(C.x+o[0]*h,C.y+o[1]*h,C.z+o[2]*h); motBallOff(H.b,h,BALL_R*1.02,H.bo||(H.bo={on:false,a:0}),H.b.x>=C.x?1:-1,dt); const zm=C.z+.085*h; const nr=H.nr=1-smooth(((H.b.z-C.z)/h-.15)/.15);   // a palm between the ball and his own chest stays in front of the chest
     for(let i=0;i<2;i++){ const t=D[i], sd=i?-1:1, n=H.n[i], me=H.one<0||i===H.one, a=H.one<0?.80:me?.22:.94, b=H.one<0?.55:me?.93:.10; n.set(-sd*a*fz+b*fx,hi?(me?.42:.25):lo?(me?-.12:.22):(me?.10:.24),sd*a*fx+b*fz).normalize();
-      t.n.x=n.x; t.n.y=n.y; t.n.z=n.z; t.palm.x=H.b.x-n.x*BALL_R*.985; t.palm.y=H.b.y-n.y*BALL_R*.985; t.palm.z=Math.max(H.b.z-n.z*BALL_R*.985,Math.min(zm,H.b.z)); motBallOff(t.palm,h,.030*h); t.pole.x=sd*lerp(o[6],1.1,nr); t.pole.y=lerp(o[7],-.30,nr); t.pole.z=lerp(o[8],.10,nr); H.w[i]=dt>0?Math.min(1,H.w[i]+dt/.05):1; D.w[i]=smooth(H.w[i]); }
+      t.n.x=n.x; t.n.y=n.y; t.n.z=n.z; t.palm.x=H.b.x-n.x*BALL_R*.985; t.palm.y=H.b.y-n.y*BALL_R*.985; t.palm.z=Math.max(H.b.z-n.z*BALL_R*.985,Math.min(zm,H.b.z)); motBallOff(t.palm,h,.030*h); t.pole.x=sd*lerp(o[6],1.1,nr); t.pole.y=lerp(o[7],-.30,nr); t.pole.z=lerp(o[8],.10,nr); H.w[i]=i===H.no?Math.max(0,H.w[i]-dt/.12):dt>0?Math.min(1,H.w[i]+dt/.05):1; D.w[i]=smooth(H.w[i]); }   // H.no: a hand that is still behind him has no time to come round to the ball, he passes with the other one
     H.e=[0,1].map(i=>[(D[i].palm.x-C.x)/h,(D[i].palm.y-C.y)/h,(D[i].palm.z-C.z)/h]); return D;
   }
-  H.on=false; H.tr+=dt; const go=has||p.fall>0||!(st==='idle'||st==='move')||!H.e; if(go||H.tr>HD_PS.hold) for(let i=0;i<2;i++) H.w[i]=Math.max(0,H.w[i]-dt/(go?.12:HD_PS.down)); else for(let i=0;i<2;i++) H.w[i]=Math.min(1,H.w[i]+dt/.05);
+  H.on=false; H.tr+=dt; const go=has||p.fall>0||!(st==='idle'||st==='move')||!H.e; if(go||H.tr>HD_PS.hold) for(let i=0;i<2;i++) H.w[i]=Math.max(0,H.w[i]-dt/(go?.12:HD_PS.down)); else for(let i=0;i<2;i++) if(i!==H.no) H.w[i]=Math.min(1,H.w[i]+dt/.05);
   if(!H.e){ D.w[0]=D.w[1]=0; return D; }
   const u=1-Math.exp(-H.tr*22), nr=(H.nr||0)*(1-smooth(H.tr/.2)), g=smooth(H.tr/.26), y1=H.ty==='lob'?.20:H.ty==='bounce'?-.20:-.015; for(let i=0;i<2;i++){ const t=D[i], sd=i?-1:1, e=H.e[i], me=H.one<0||i===H.one; let x=e[0], y=e[1], z=e[2];
     if(me){ const l=H.one<0?.050:.030; x+=(H.fx*.345+sd*l*H.fz-x)*u; y+=(y1-y)*u; z+=(H.fz*.345-sd*l*H.fx-z)*u; t.n.x=H.fx*lerp(.8,.45,u)+sd*.35*u; t.n.y=lerp(.05,-.80,u); t.n.z=H.fz*lerp(.8,.45,u); t.pole.x=sd*lerp(.75,1.1,nr); t.pole.y=lerp(-.70,-.35,u); t.pole.z=lerp(-.05,.10,nr); }
