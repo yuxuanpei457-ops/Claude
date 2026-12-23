@@ -59,8 +59,8 @@ def lr(**k):
 # the game mixes these seven: a laugh is a smile with the mouth open, a roar is effort with the mouth open, somebody out of breath opens it a little ...
 SHAPES = dict(
     blink=lr(UpperLidClosed=1.0, LowerLidUp=.12),
-    smile=lr(M_PullUp=.45, M_PullSide=.75, CheekUp=.85, LowerLidUp=.55, _UpperLipUp=.70, _lowerLipDown=.25, _JawDrop=.05, UpperLidClosed=.08),
-    effort=lr(BrowDown=.85, _NoseWrinkler=.55, CheekUp=.60, LowerLidUp=.85, UpperLidClosed=.30, M_PullSide=.55, M_Platysma=.45, _UpperLipUp=.55, _lowerLipDown=.45, _NasolabialDeepener=.35),
+    smile=lr(M_PullUp=.50, M_PullSide=.75, CheekUp=.75, LowerLidUp=.34, _UpperLipUp=.78, _lowerLipDown=.25, _JawDrop=.05, UpperLidClosed=.03),
+    effort=lr(BrowDown=.80, _NoseWrinkler=.55, CheekUp=.55, LowerLidUp=.42, UpperLidClosed=.08, M_PullSide=.55, M_Platysma=.45, _UpperLipUp=.55, _lowerLipDown=.45, _NasolabialDeepener=.35),
     open=lr(_JawDrop=.62, _NasolabialDeepener=.10),
     brow=lr(InnerBrowUp=.42, OuterBrowUp=.40, UpperLidOpen=.42),
     press=lr(BrowDown=.45, M_PullDown=.55, _lowerLipUp=.55, _ChinForward=.1, LowerLidUp=.25, _lowerLipBackward=.4),

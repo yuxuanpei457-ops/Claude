@@ -46,7 +46,7 @@ def main(root, dst):
     w = gaussian_filter(vis.astype(np.float32), 4)[..., None]; need = sorted({s for p in roster.P.values() for s in p['skin'][:2]})
     for k in need:
         im = skin.neutral(root, k).copy(); im = im*w+skin.REF.astype(np.float32)*(1-w); Image.fromarray(u8(skin.srgb(im))).save(f'{dst}/skin_{k}.jpg', quality=90, subsampling=0)
-    Image.fromarray(u8(masks[0])).save(dst+'/masks.jpg', quality=88, subsampling=0); Image.fromarray(hair.fur_tile()).save(dst+'/fur.png')
+    Image.fromarray(u8(masks[0])).save(dst+'/masks.jpg', quality=92, subsampling=0); Image.fromarray(hair.fur_tile()).save(dst+'/fur.png')
     Image.fromarray(atlas(root)).save(dst+'/face.webp', quality=88, alpha_quality=90, exact=True, method=6)
     im = np.asarray(Image.open(root+'/eyes/materials/brown_eye.png').convert('RGB').resize((512, 512), Image.LANCZOS)).astype(np.float32)/255; Image.fromarray(u8(im)).save(dst+'/eye.jpg', quality=92, subsampling=0); print('eye', im.mean((0, 1)))
     suit(root, dst)

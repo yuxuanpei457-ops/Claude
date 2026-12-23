@@ -2,7 +2,7 @@
 // Every character: skin, uniform, shoes and bands, hair, eyes, brows. 66 bones bend the mesh; the game animates 22 joints and
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
-const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',build:13,loaded:0,total:29.45e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',build:14,loaded:0,total:30.86e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
 
@@ -126,6 +126,7 @@ function skinMaterial(M){   // M: meta of the character
     float pore=texture2D(tFur,hUv*vec2(46.)).b, lum=dot(sk,vec3(.3,.6,.1)); sk*=mix(vec3(1.),vec3(.88,.80,.73),smoothstep(.26,.60,lum));   // fair skin under arena light is still skin, not paper
     sk=mix(sk,vec3(.330,.186,.122)*uTint*(.93+.14*pore),smoothstep(.0,.9,textureLod(tMask,hp.xy,4.).b*hp.z)*.85*step(uScalp,.5)*step(.01,uScalp));   // a shaved head is even
     sk=mix(sk,sk*vec3(.50,.47,.48)+uHair*.10,clamp(st+dT*.55*(1.-hr),0.,1.)*.85); diffuseColor.rgb=mix(sk*(.95+.10*pore),(uHair+HAIR_LIFT)*(.42+.40*sb0.g),hr);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.085,.075)*mix(.25,1.,uOpen),step(.766,hUv.x)*step(hUv.y,.142));   // the inside of the cheeks
     float seam=smoothstep(.0048,.0012,abs(hUv.x-.9110))*smoothstep(.0195,.0145,abs(hUv.y-.4832))*(1.-uOpen); diffuseColor.rgb*=1.-.72*seam;   // where closed lips meet, the upper one keeps the light off
     vec2 ux=dFdx(hUv), uy=dFdy(hUv); if(dot(ux,ux)+dot(uy,uy)>1e-3) ux=uy=vec2(0.); vec4 pr=texture2D(tPore,hUv*95.), dw=texture2D(tPore,hUv*23.); vec2 slope=(pr.rg-.5)*.62+(dw.rg-.5)*.16, bead=(dw.ba-.5)*2.; float wet=texture2D(tFur,hUv*vec2(9.)).b, drop=smoothstep(.03,.25,length(bead))*smoothstep(.75,1.05,uSweat*.75+wet*.55)*smoothstep(1.3,.5,length(vec4(ux,uy))*900.)*(1.-hr); diffuseColor.rgb*=1.-.16*drop*smoothstep(.2,.8,length(bead));   // fine creases and pores, softer ones four times as large, drops of sweat`,
     {fx:faceUni(M),place:'mvPosition.xyz*=1.+aCut*.03/max(.4,-mvPosition.z); gl_Position=projectionMatrix*mvPosition;',light:HUM_SKIN_LIGHT,rough:`float oil=inH*smoothstep(.30,.0,length((hb-vec2(.50,.5))*vec2(1.,1.6))), run=smoothstep(.35,.75,wet); roughnessFactor=mix(mix(mix(.68,.58,oil)-(.08+.16*run)*uSweat+(pore-.5)*.10,.94,hr),.16,drop); roughnessFactor=mix(roughnessFactor,.95,seam);`,
@@ -223,7 +224,7 @@ function stripMaterial(M){
     void strip(){ float v=position.y; vec3 A=sa.xyz*1.1, C=sc.xyz*1.1, D=2.*sb.xyz*1.1-.5*(A+C); stP=mix(mix(A,D,v),mix(D,C,v),v); stT=normalize(mix(D-A,C-D,v)+1e-7); stS=normalize(cross(stT,sn.xyz)); stN=cross(stS,stT);
       stP+=stS*position.x*sa.w*.005*uWide*(1.-.30*v*v)*uSize; hUv=vec2((floor(sb.w*7.99)+.5+position.x*min(.98,sa.w*(sb.w<.375?1.8:2.2)))/8.,v); }`,
     'vK=vec4(position.y,sc.w,fract(sb.w*71.),sn.w); { mat3 q=mat3(modelViewMatrix)*mat3(skinMatrix); vSide=normalize(q*stS); vAlong=normalize(q*stT); }','varying vec2 hUv; varying vec3 vSide,vAlong; varying vec4 vK; uniform sampler2D tLock; uniform vec3 uHair; vec3 hT,hN; float hOcc,hShine;'+HAIR_LIFT,`
-      vec4 tx=texture2D(tLock,hUv); { vec2 px=max(abs(dFdx(hUv)),abs(dFdy(hUv)))*vec2(512.,256.); float sh=clamp((tx.a-.5)/max(fwidth(tx.a),.10)+.5,0.,1.); float m=max(px.x,px.y*.3); diffuseColor.a=mix(sh,tx.a*1.25,smoothstep(.9,2.2,m))*smoothstep(.0,.10,vK.x); if(hUv.x>.75) diffuseColor.a*=smoothstep(2.0,.8,m); } hShine=hUv.x<.375?3.2:1.7; if(diffuseColor.a<.10) discard; vec3 n0=normalize(vNormal), sd=normalize(vSide), al=normalize(vAlong); if(dot(n0,vViewPosition)<0.) n0=-n0;
+      vec4 tx=texture2D(tLock,hUv); float m; { vec2 px=max(abs(dFdx(hUv)),abs(dFdy(hUv)))*vec2(512.,256.); float sh=clamp((tx.a-.5)/max(fwidth(tx.a),.10)+.5,0.,1.); m=max(px.x,px.y*.3); diffuseColor.a=mix(sh,tx.a*1.25,smoothstep(.9,2.2,m))*smoothstep(.0,.10,vK.x); if(hUv.x>.75) diffuseColor.a*=smoothstep(2.0,.8,m); } hShine=(hUv.x<.375?3.2:1.7)*mix(1.,.5,smoothstep(1.2,4.,m)); if(diffuseColor.a<.10) discard; vec3 n0=normalize(vNormal), sd=normalize(vSide), al=normalize(vAlong); if(dot(n0,vViewPosition)<0.) n0=-n0;
       hOcc=clamp(vK.y*1.1,0.,1.)*mix(mix(.30,.90,vK.w),1.,smoothstep(0.,.45,vK.x)); hN=normalize(n0+sd*(tx.g-.5)*1.1); hT=normalize(al+sd*(tx.r-.6)*.22+n0*(vK.z-.5)*.25); diffuseColor.rgb=(uHair+HAIR_LIFT*.6)*(.50+.70*tx.r)*(.80+.40*vK.z)*mix(.25,1.05,hOcc);`,
     {grey:true,strip:true,light:HUM_HAIR_LIGHT('hShine'),normal:'normal=hN;'});
 }
