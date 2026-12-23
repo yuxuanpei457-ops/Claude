@@ -55,7 +55,7 @@ function rxEnd(){   // the horn: the winners run to the one who carried them, th
 function rxRef(kind,o){   // the signal of the referee who is nearest to it
   const R=(game.refs||[]).filter(r=>r.rig); if(!R.length) return; const r=o&&o.who||R.slice().sort((a,b)=>Math.hypot(a.x-(o?o.x:0),a.z-(o?o.z:0))-Math.hypot(b.x-(o?o.x:0),b.z-(o?o.z:0)))[0]; r.gs=null; r.rc=null; r.sig=null;
   if(kind==='foul'){ rxUp(r,1,'fist',o.charge?1.0:1.35); if(o.charge) r.sig={t:game.time+.95,k:'rpush'}; }
-  else if(kind==='out'){ rxUp(r,1,'flat',.55); r.sig={t:game.time+.60,k:'dir',to:o.to}; } else if(kind==='24') rxPlay(r,'r24'); else if(kind==='3s') rxPlay(r,'r3'); else if(kind==='no') rxPlay(r,'rno'); else if(kind==='made3') rxPlay(r,'rmade'); else if(kind==='stop') rxUp(r,1,'flat',1.1);
+  else if(kind==='out'){ rxUp(r,1,'flat',.55); r.sig={t:game.time+.60,k:'dir',to:o.to}; } else if(kind==='24') rxPlay(r,'r24'); else if(kind==='3s') rxPlay(r,'r3'); else if(kind==='no') rxPlay(r,'rno'); else if(kind==='made3'){ rxUp(r,1,'three',1.35); rxUp(r,0,'three',1.35); } else if(kind==='stop') rxUp(r,1,'flat',1.1);
 }
 function rxShot(three){   // a three is on its way: the trailing referee puts one arm up and keeps it there until it is decided
   if(game.mode!=='game'||!MOT.ready||!three||!game.refs) return; const r=game.refs.find(q=>q.role===1)||game.refs[1]; if(!r||!r.rig||r.gs) return; RX.r3=r; rxUp(r,1,'three',9);
