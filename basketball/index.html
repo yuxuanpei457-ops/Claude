@@ -66,7 +66,7 @@ body.playing #numRow.show{display:flex}
 .topbtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 body.playing .topbtn{display:flex}
 body.playing.solo #tacBtn{display:none}
-body.replay :is(.btn,.topbtn,.nb,.ipb){display:none!important}
+body:is(.replay,.cut) :is(.btn,.topbtn,.nb,.ipb){display:none!important}
 #pauseBtn{left:calc(10px + env(safe-area-inset-left,0px));width:48px;padding:0}
 #tacBtn{left:calc(55px + env(safe-area-inset-left,0px));color:var(--gold)}
 .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:10;
@@ -360,6 +360,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 <script src="crowd.js?v=20"></script>
 <script src="gfx.js?v=20"></script>
 <script src="look.js?v=20"></script>
+<script src="cut.js?v=20"></script>
 <script src="hoop.js?v=20"></script>
 <script src="arena.js?v=20"></script>
 <script src="hud.js?v=20"></script>
@@ -4006,7 +4007,7 @@ function updateCamera(dt){
   }
   GFX.near=game.camMode==='broadcast'?14.5:game.camMode==='close'?5:Math.max(.1,Math.abs(camera3.position.z-14)-14); introCam(camera3,dt); camera3.aspect=aspect; camera3.updateProjectionMatrix();
   camera3.getWorldDirection(_v); const fl=Math.hypot(_v.x,_v.z)||1;
-  camS.F={x:_v.x/fl,z:_v.z/fl}; camS.R={x:-camS.F.z,z:camS.F.x};
+  camS.F={x:_v.x/fl,z:_v.z/fl}; camS.R={x:-camS.F.z,z:camS.F.x}; cutCam(camera3,dt);
 }
 function snapCamera(){ updateCamera(10); updateCamera(10); }
 const headY=p=>(p.ry??p.y)+(p.hy??p.h);   // the top of his head as drawn: lower in a crouch
@@ -4058,7 +4059,7 @@ function drawHUD(){
   ctx.clearRect(0,0,W,H);
   if(RP.on>1){ rpHUD(); return; }
   if(game.mode!=='game'&&game.mode!=='practice') return;
-  if(hudOpening()) return; const top=SAFE.t+8; ctx.textBaseline='middle';
+  if(hudOpening()) return; const top=SAFE.t+8; ctx.textBaseline='middle'; if(CUT.on&&game.mode==='game'){ cutHUD(top); return; }
   if(game.mode==='game'){
     const yb=drawScore(top); drawRuleStatus(yb);
     if(game.full&&game.off===0&&game.backT>5&&game.backT<8&&!game.banner) hudPlate('快过半场  '+(8-game.backT).toFixed(1),W/2,yb+5,{edge:HUD.hot});
@@ -4284,7 +4285,7 @@ function frameRun(now){
   if(has3D){
     const rp=RP.on&&rpTick(live?dt:0); if(rp); else if(game.ball&&game.mode!=='menu'){ updateCamera(dt); syncScene(playing?dt:0); if(playing) rpRecord(); }
     else menuScene(dt);
-    { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f&&!MENU.on; gfxTimed(renderer,playing,()=>gfxRender(renderer,scene,camera3,rp?RP.foc.x:f?f.fx*.6:0,rp?RP.foc.z:f?f.fz:MENU.on?13.5:5)); }
+    { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f&&!MENU.on; gfxTimed(renderer,playing,()=>gfxRender(renderer,scene,camera3,rp?RP.foc.x:CUT.on?CUT.fx:f?f.fx*.6:0,rp?RP.foc.z:CUT.on?CUT.fz:f?f.fz:MENU.on?13.5:5)); }
   }
   drawHUD(); if(has3D){ if(playing) gfxTick(renderer,(now-lastDraw)/1000,performance.now()-t0); lastDraw=now; loadTick(); guardOpen(playing&&!document.hidden); }
 }
