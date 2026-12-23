@@ -2,7 +2,7 @@
 // Every character: skin, uniform, shoes and bands, hair, eyes, brows. 66 bones bend the mesh; the game animates 22 joints and
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
-const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:17,build:15,loaded:0,total:33.82e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:18,build:15,loaded:0,total:33.82e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   NEW:new Set('gaoxiang maxiao songyu heqing hanxiao luyuan baotie chengfeng ouyang jiangbei leiming'.split(' ')),   // made anew for version 17, under a new file name: who has the other files does not load them again
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
@@ -423,7 +423,7 @@ function makeHumanRig(p){
   const I=new THREE.Matrix4(), cast=castGeo(C,2);
   if(cast){ const m=R.cast=new THREE.SkinnedMesh(cast,_cast.m||(_cast.m=new THREE.MeshBasicMaterial({skinning:true,side:THREE.DoubleSide}))); m.bindMode='detached'; m.bind(R.sk,I); m.castShadow=true; m.layers.set(L_CAST); g.add(m); }
   for(const n in C.geo){ const m=new THREE.SkinnedMesh(C.geo[n],C.mat&&C.mat[n]||mats[n]()); (C.mat||(C.mat={}))[n]=m.material; m.bindMode='detached'; m.bind(R.sk,I); m.castShadow=!cast&&n in CAST_PARTS; if(m.castShadow) m.layers.enable(L_CAST); m.receiveShadow=n!=='mouth'; m.renderOrder=n==='face'?2:0; if(n==='eyes'||n==='face') m.receiveShadow=true; if(n==='strips'){ m.layers.set(L_MAIN); m.onBeforeRender=(rn,sc,cam)=>stripLod(R,rn,cam); } R.meshes[n]=m; g.add(m); }
-  R.head=new THREE.Group(); g.add(R.head); R.headPivot=new THREE.Group(); R.head.add(R.headPivot); R.h=h; { const r=C.B.rest66; R.sole=[r[58].y*h-.012,r[59].y*h-.012]; } SOFT.rigs.add(R); return R;
+  R.head=new THREE.Group(); g.add(R.head); R.headPivot=new THREE.Group(); R.head.add(R.headPivot); R.h=h; { const r=C.B.rest66; R.sole=[r[58].y*h-.012,r[59].y*h-.012]; } R.who=p; SOFT.rigs.add(R); return R;
 }
 
 // ---------- 22 joints -> 66 bones ----------

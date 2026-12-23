@@ -46,12 +46,12 @@ function hdShot(p,m,h,B,Q,pos,has,dt){
   if(!D.w){ D.w=[0,0]; D.two=false; D.lay=false; } const s=m.mir?1:-1, si=m.mir?0:1, ts0=p.shotW||0, C=hdMid(B,Q,pos,h,_hs1), up=sh&&has&&!p.released&&(p.t>=ts0-1e-4||m.ball.ph!==2);   // from when it is in his hands, which may be a moment sooner than planned
   if(up){
     if(!H.on||p.t<H.t){ const o=m.ball; H.on=true; H.b0[0]=clamp((o.x-C.x)*s/h,-.2,.24); H.b0[1]=clamp((o.y-C.y)/h,-.45,.1); H.b0[2]=clamp((o.z-C.z)/h,.10,.32); H.nb=true; H.t0=Math.min(p.t,ts0); } H.t=p.t; const t0=H.t0; H.tr=0; H.fol=S.fol; H.s=si; H.gh=S.gh;
-    const T=Math.max(.12,(p.pf?HD_FAKE.up:p.idealT-t0)), ga=clamp(((p.gather||.3)-t0)/T,.2,.9), q=S.pk, e=S.st, ex=.20+.30*S.ef;
-    const kp=p.pf?.001:Math.min(.40,ga*.62), ts=Math.max(kp+.14,S.ts), te=Math.max(ts+.04,S.te);
-    if(p.pf){ const u=hdFakeUp(p.pf.t), r=smooth(p.pf.t/.09); H.pfu=u; const o=_hsP; for(let i=0;i<3;i++){ const a=lerp(H.b0[i],q[i],r); o[i]=lerp(a,[e[0]*.8,.06,.20][i],u); }
+    const T=Math.max(.12,(p.pump?HD_FAKE.up:p.idealT-t0)), ga=clamp(((p.gather||.3)-t0)/T,.2,.9), q=S.pk, e=S.st, ex=.20+.30*S.ef;
+    const kp=p.pump?.001:Math.min(.40,ga*.62), ts=Math.max(kp+.14,S.ts), te=Math.max(ts+.04,S.te);
+    if(p.pump){ const u=hdFakeUp(p.pump.t), r=smooth(p.pump.t/.09); H.pfu=u; const o=_hsP; for(let i=0;i<3;i++){ const a=lerp(H.b0[i],q[i],r); o[i]=lerp(a,[e[0]*.8,.06,.20][i],u); }
       const v=[-.45,.45,.60], w=[-.12,.72,.62], a=[.55,-.45,-.45], b=[ex,-.75,.30]; for(let i=0;i<3;i++){ o[3+i]=lerp(v[i],w[i],u); o[6+i]=lerp(a[i],b[i],u); } }
     else { const K=[hdKey(0,0,H.b0,-.55,.30,.45,.60,-.40,-.50),hdKey(1,kp,q,-.45,.45,.60,.55,-.45,-.45),hdKey(2,ts,e,-.12,.80,.52,ex,-.70,.45),hdKey(3,te,[e[0],e[1]+.012,e[2]-.004],-.10,.84,.46,ex,-.62,.55),hdKey(4,1,[.070,.352,.215],-.03,.62,.76,ex*.8,-.40,.60)]; motPath(K,null,Math.max(0,(p.t-t0)/T),_hsP); }
-    const o=_hsP; H.b1.copy(H.b); H.b.set(C.x+s*o[0]*h,C.y+o[1]*h,C.z+o[2]*h); const k=p.pf?H.pfu:clamp((p.t-t0)/T,0,1);
+    const o=_hsP; H.b1.copy(H.b); H.b.set(C.x+s*o[0]*h,C.y+o[1]*h,C.z+o[2]*h); const k=p.pump?H.pfu:clamp((p.t-t0)/T,0,1);
     for(let i=0;i<2;i++){ const d=D[i], sd=i?-1:1, me=i===si, n=H.n[i]; if(me) n.set(s*o[3],o[4],o[5]); else n.set(-sd*.95,lerp(-.02,.16,k),lerp(.12,.30,k)); n.normalize();
       d.n.x=n.x; d.n.y=n.y; d.n.z=n.z; d.palm.x=H.b.x-n.x*BALL_R*.985; d.palm.y=H.b.y-n.y*BALL_R*.985; d.palm.z=H.b.z-n.z*BALL_R*.985; if(me){ d.pole.x=sd*o[6]; d.pole.y=o[7]; d.pole.z=o[8]; } else { d.pole.x=sd*lerp(.60,.75,k); d.pole.y=lerp(-.55,-.40,k); d.pole.z=lerp(-.40,.40,k); } }
     for(let i=0;i<2;i++){ H.w[i]=dt>0?Math.min(1,H.w[i]+dt/.10):1; D.w[i]=smooth(H.w[i]); } H.e=[0,1].map(i=>[(D[i].palm.x-C.x)/h,(D[i].palm.y-C.y)/h,(D[i].palm.z-C.z)/h]); return D;
@@ -86,21 +86,21 @@ function hdGather(p,m,h,B,Q,pos,has,dt){
 }
 const hdLive=m=>!!(m.hs&&m.hs.on);   // the ball is on its way up in his hands
 function hdTrunk(p,m,Q,dt){   // the chest goes down with the ball and opens to the side of the other hand; each a little differently
-  let ln=0, tw=0; if(p.state==='shoot'&&m.act==='shoot'){ const S=hdSig(p), g=p.gather||.3, u=clamp(p.t/g,0,1.6); if(p.pf) ln=.11*(1-hdFakeUp(p.pf.t)); else ln=p.released?-S.ln*.6:u<1?.13*Math.sin(Math.PI*clamp(u/.95,0,1)):-S.ln*smooth((u-1)/.5); tw=p.pf?S.tw*.4:S.tw*smooth(u); }
+  let ln=0, tw=0; if(p.state==='shoot'&&m.act==='shoot'){ const S=hdSig(p), g=p.gather||.3, u=clamp(p.t/g,0,1.6); if(p.pump) ln=.11*(1-hdFakeUp(p.pump.t)); else ln=p.released?-S.ln*.6:u<1?.13*Math.sin(Math.PI*clamp(u/.95,0,1)):-S.ln*smooth((u-1)/.5); tw=p.pump?S.tw*.4:S.tw*smooth(u); }
   const o=m.ht||(m.ht={a:0,b:0}); motFollow(o,'a',ln,20,dt); motFollow(o,'b',tw*(m.mir?-1:1),14,dt); if(Math.abs(o.a)>.002) for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(S_X,o.a*f)); if(Math.abs(o.b)>.002) for(const [f,l] of _wind) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(_up,o.b*f));
 }
 
 // ---------- the pump fake ----------
 // Let go before he leaves the floor and it was only a fake: the ball goes up to the forehead, the knees stay bent, and it comes down again. Whoever goes for it is in the air for the next half second.
 function pumpFake(p){
-  if(p.pf||p.ftShot) return; p.meter=null; p.jumped=false; p.fade=false; const again=p.pfAt!==undefined&&game.time-p.pfAt<5&&game.time>=p.pfAt?(p.pfN||0)+1:0; p.pfN=again; p.pfAt=game.time; p.pf={t:Math.max(0,Math.min(.10,p.t-(p.shotW||0))),bit:false}; drain(p,1.2);
+  if(p.pump||p.ftShot) return; p.meter=null; p.jumped=false; p.fade=false; const again=p.pfAt!==undefined&&game.time-p.pfAt<5&&game.time>=p.pfAt?(p.pfN||0)+1:0; p.pfN=again; p.pfAt=game.time; p.pump={t:Math.max(0,Math.min(.10,p.t-(p.shotW||0))),bit:false}; drain(p,1.2);
   for(const d of opponents(p)) if(!isUser(d)&&d.state==='idle'&&!(d.y>0)&&Math.hypot(d.x-p.x,d.z-p.z)<2.6){ d.contestT=-1; d.handUpT=Math.max(d.handUpT||0,.55); }   // whoever has not left the floor yet gets a hand up; who still goes for it is settled in hdBite
   floatText('假投',p.x,p.y+p.h+0.5,p.z,'#ffffff',15);
 }
 function hdFakeTick(p,dt){   // true: he is still at it, the shot itself does not go on
-  const F=p.pf; if(!F) return false; const b=game.ball; if(b.holder!==p||b.state==='dead'||p.fall>0){ p.pf=null; if(p.state==='shoot'&&!p.released){ p.state='idle'; p.t=0; } return true; }
+  const F=p.pump; if(!F) return false; const b=game.ball; if(b.holder!==p||b.state==='dead'||p.fall>0){ p.pump=null; if(p.state==='shoot'&&!p.released){ p.state='idle'; p.t=0; } return true; }
   p.t+=dt; if(p.t<(p.shotW||0)) return true; F.t+=dt; if(!F.bit&&F.t>HD_FAKE.up*.75){ F.bit=true; hdBite(p); }
-  if(F.t>=HD_FAKE_T||isUser(p)&&F.t>HD_FAKE.up+.10&&p.desire.mag>.6){ p.pf=null; p.state='idle'; p.t=0; p.sbWindow=.7; p.firstStep=.55; if(!isUser(p)){ p.mode='drive'; p.decT=.12; } }
+  if(F.t>=HD_FAKE_T||isUser(p)&&F.t>HD_FAKE.up+.10&&p.desire.mag>.6){ p.pump=null; p.state='idle'; p.t=0; p.sbWindow=.7; p.firstStep=.55; if(!isUser(p)){ p.mode='drive'; p.decT=.12; } }
   return true;
 }
 function hdBite(p){
