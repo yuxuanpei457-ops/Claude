@@ -104,7 +104,7 @@ def strong(k):
         **way(measure__measure_wrist_circ=.36*f, measure__measure_ankle_circ=.10*l, torso__torso_muscle_dorsi=.15*t, torso__torso_muscle_pectoral=.35*t, measure__measure_neck_circ=.5*t-.40)}
 # the faces that come out of the general sliders are boyish: a heavier brow, a broader jaw, leaner cheeks and thinner lips. p['man'] scales it
 MAN = {'eyebrows/eyebrows-trans-forward': .16, 'eyebrows/eyebrows-trans-down': .06, 'chin/chin-bones-incr': .34, 'chin/chin-prominent-incr': .20, 'mouth/mouth-lowerlip-volume-decr': .15, 'mouth/mouth-upperlip-volume-decr': .10,
-    'mouth/mouth-scale-horiz-incr': .12, 'head/head-age-incr': .12, 'forehead/forehead-scale-vert-decr': .30, **both({'cheek/cheek-volume-decr': .18, 'cheek/cheek-bones-incr': .10, 'eyes/eye-scale-incr': .32, 'eyes/eye-height2-incr': .30, 'eyes/eye-push1-in': .10})}
+    'mouth/mouth-scale-horiz-incr': .12, 'head/head-age-incr': .12, 'forehead/forehead-scale-vert-decr': .30, **both({'cheek/cheek-volume-decr': .18, 'cheek/cheek-bones-incr': .10, 'eyes/eye-scale-incr': .32, 'eyes/eye-height2-incr': .14, 'eyes/eye-push1-in': .10})}
 def man(k): p = P[k]; return {} if 'head' in p else {n: w*p.get('man', 1) for n, w in MAN.items()}
 def uneven(k):
     """no face is the same on both sides"""
