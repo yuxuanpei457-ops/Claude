@@ -81,7 +81,7 @@ def thin(v, t, n):
     from scipy.spatial import cKDTree
     m = ms.current_mesh(); return cKDTree(v).query(m.vertex_matrix())[1][m.face_matrix()]
 def mouth_mesh(m):
-    """a light set of teeth and a tongue on the vertices of MakeHuman's own, the same for everybody"""
+    """a set of teeth and a tongue on the vertices of MakeHuman's own, the same for everybody: the teeth that a smile shows keep their round shape"""
     if id(m) in _mouth: return _mouth[id(m)]
     from mh import Proxy
     from PIL import Image
@@ -91,25 +91,30 @@ def mouth_mesh(m):
     for rel, pic in (('teeth/teeth_base', 'teeth/materials/teeth.png'), ('tongue/tongue01', None)):
         q = Proxy(m.root, rel); v = q.fit(hv); t = tri(q.mesh.q); T = []
         if pic:
-            L = trimesh.graph.connected_component_labels(trimesh.Trimesh(v, t, process=False).face_adjacency, node_count=len(t)); zf = v[:, 2].max()
+            L = trimesh.graph.connected_component_labels(trimesh.Trimesh(v, t, process=False).face_adjacency, node_count=len(t)); zf = v[:, 2].max(); own, edge, each = np.zeros((3, len(v))); yc = np.median(v[:, 1])
             for i in range(L.max()+1):
                 f = t[L == i]; c = v[f].mean((0, 1))
                 if len(f) > 200: f = f[v[f][:, :, 2].mean(1) > zf-.62]; T.append(thin(v, f, 460))          # the gums
-                elif c[2] > zf-.50: T.append(thin(v, f, 34))
+                elif c[2] > zf-.50: T.append(f if c[2] > zf-.27 else thin(v, f, 40)); own[np.unique(f)] = 1; y = v[np.unique(f)][:, 1]; up = c[1] > yc; s = (y.max()-v[f.ravel(), 1] if up else v[f.ravel(), 1]-y.min())/np.ptp(y); edge[f.ravel()] = s; each[f.ravel()] = np.sin(i*12.9898)*.5+.5
             im = skin.lin(np.asarray(Image.open(os.path.join(m.root, pic)).convert('RGB').resize((512, 512), Image.LANCZOS)).astype(np.float32)/255); c = np.zeros((len(v), 3)); n = np.zeros(len(v)); uv = q.mesh.uv[q.mesh.quv.ravel()]; px = im[np.clip(((1-uv[:, 1])*512).astype(int), 0, 511), np.clip((uv[:, 0]*512).astype(int), 0, 511)]; np.add.at(c, q.mesh.q.ravel(), px); np.add.at(n, q.mesh.q.ravel(), 1); c /= n[:, None]
-            white = c[:, 1]/np.maximum(c[:, 0], 1e-4) > .62; c = np.where(white[:, None], np.array([.62, .57, .47])*np.clip(c.mean(1)/.42, .62, 1.05)[:, None], np.array([.42, .13, .12])*np.clip(c[:, :1]/.35, .5, 1.2))
-        else: T.append(thin(v, t, 220)); c = np.tile([.40, .115, .105], (len(v), 1))
-        T = np.concatenate(T); u, inv = np.unique(T, return_inverse=True); out.append((q, u, inv.reshape(-1, 3), c[u]))
+            e = np.clip(edge/.55, 0, 1)[:, None]; tooth = (np.array([.66, .55, .40])*(1-e)+np.array([.78, .73, .63])*e)*(.93+.07*each)[:, None]          # yellower at the gum, no two quite the same
+            c = np.where(own[:, None] > 0, tooth, np.array([.40, .115, .11])*np.clip(c[:, :1]/.35, .6, 1.15))
+        else: T.append(thin(v, t, 420)); own = np.zeros(len(v)); c = np.tile([.40, .10, .092], (len(v), 1))
+        T = np.concatenate(T); u, inv = np.unique(T, return_inverse=True); low = np.zeros((len(u), 3))
+        if not pic: x, y, z = v[u].T; top = np.clip((y-7.27)/.08, 0, 1); low[:, 1] = -.058-top*.030*np.exp(-(x/.035)**2); low[:, 2] = -.02          # at rest it lies behind the lower teeth, with a furrow along the middle
+        out.append((q, u, inv.reshape(-1, 3), np.c_[c, own][u], low))
     _mouth[id(m)] = out; return out
 def mouth(P):
-    from people import Part
+    from people import Part, tri
     from rig import DI
     import cloth, skin
     V, N, T, C, o = [], [], [], [], 0
-    for q, u, t, c in mouth_mesh(P.m): v = P.N(q.fit(P.hv))[u]; V.append(v); N.append(cloth.vnormals(v, t)); T.append(t+o); C.append(c); o += len(v)
-    V, C = np.concatenate(V), np.concatenate(C); w = np.zeros((len(V), 66)); w[:, DI['head']] = 1; col = np.concatenate([np.clip(skin.srgb(C), 0, 1), np.ones((len(C), 1))], 1); deep = V[:, 2].max()-V[:, 2]
-    return Part('mouth', V, np.concatenate(N), np.zeros((len(V), 2)), w, np.concatenate(T), col=col, ao=np.clip(.92-deep/.034*.72, .14, 1))          # further back it is darker
-def mouth_at(P, hv): return np.concatenate([P.N(q.fit(hv))[u] for q, u, t, c in mouth_mesh(P.m)])
+    for q, u, t, c, low in mouth_mesh(P.m): v = P.N(q.fit(P.hv)[u]+low); V.append(v); N.append(cloth.vnormals(v, t)); T.append(t+o); C.append(c); o += len(v)
+    V, C, N, T = map(np.concatenate, (V, C, N, T)); w = np.zeros((len(V), 66)); w[:, DI['head']] = 1; col = np.concatenate([np.clip(skin.srgb(C[:, :3]), 0, 1), C[:, 3:]], 1)
+    from build import occlusion          # how much light comes in when he opens it wide
+    deep = V[:, 2].max()-V[:, 2]; h = mimic(P.m).pose(P.hv, {k: a*b for u, b in (('open', .9), ('effort', .5)) for k, a in SHAPES[u].items()}); v = mouth_at(P, h)
+    return Part('mouth', V, N, np.zeros((len(V), 2)), w, T, col=col, ao=np.clip(occlusion(v, cloth.vnormals(v, T), [(P.N(h), tri(P.m.bq)), (v, T)], 96, .06, .0004)*1.7, .06, 1)*np.clip(1.08-deep/.030*.72, .14, 1))          # and further back it is darker still
+def mouth_at(P, hv): return np.concatenate([P.N(q.fit(hv)[u]+low) for q, u, t, c, low in mouth_mesh(P.m)])
 
 # ---------------------------------------------------------------- what the game gets
 LEAST = .00012          # metres: what moves less stays where it is

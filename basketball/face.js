@@ -17,7 +17,7 @@ void fxSum(){ fxP=fxN=vec3(0.); if(aFx<.5||uFxC.x<.5) return; int i=int(aFx+.5)-
 const FACE_NONE={tFx:{value:null},uFx:{value:Array.from({length:9},()=>new THREE.Vector2())},uFxC:{value:new THREE.Vector2()},uGaze:{value:new THREE.Vector2()},uOpen:{value:1},uEye:{value:new THREE.Vector3(.0168,.939,.07)}};
 const faceUni=M=>{ const C=M&&HUM.ch[M.key]; return C&&C.fx?C.fx.u:FACE_NONE; };
 function faceShow(R){   // the numbers of this face go to the shader
-  const F=R.face, X=R.C.fx; if(!F||!X) return; for(let k=0;k<7;k++){ const w=F.w[k]; X.u.uFx.value[k].set(Math.abs(w)<.004?0:w*X.far[k],w*FX_N); } X.u.uGaze.value.set(F.w[7],F.w[8]); X.u.uOpen.value=clamp(F.w[3]*2+F.w[1]*1.1+F.w[2]*.8,0,1);
+  const F=R.face, X=R.C.fx; if(!F||!X) return; for(let k=0;k<7;k++){ const w=F.w[k]; X.u.uFx.value[k].set(Math.abs(w)<.004?0:w*X.far[k],w*FX_N); } X.u.uGaze.value.set(F.w[7],F.w[8]); X.u.uOpen.value=clamp(F.w[3]*4+F.w[1]*2.4+F.w[2]*1.8-.12,0,1);
   if(X.names.length>7) for(let k=7;k<9;k++) X.u.uFx.value[k].set(clamp(F.w[k],-.34,.34)*X.far[k],0);   // photo heads: the painted iris slides between the lids
 }
 

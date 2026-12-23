@@ -101,14 +101,28 @@ function rpTake(E,kind,key,pace,o={}){
   const hide=RP.who.map((p,i)=>{ if(!p.ref) return false; for(let k=0;k<=12;k++){ const u=k/12, C=pos[Math.round(u*(M-1))]; rpAt(i,1,T[Math.round(u*(n-1))],P); const dx=P.x-C.x, dz=P.z-C.z, d=Math.hypot(dx,dz); if(d<.9||d<3.1&&Math.abs(angDiff(yaw[Math.round(u*(M-1))],Math.atan2(dx,dz)))<.95) return true; } return false; });   // a referee right in front of the lens is left out of the shot
   return {T,key,kind,pos,hide,yaw:soft(yaw,4),pit:soft(pit,4),fov:soft(fov,6),dir:c.w-(f?Math.PI:0),flip:f,sound:false,score:c.score||0,w:c.w};
 }
+function rpFace(E){   // and then the man himself: how he takes it, close by and slow, with a camera that walks along with him
+  const s=RP.who.indexOf(E.who), p=E.who, f=E.flip, cap=RP.t[RP.i]-.05, from=Math.max(E.t,E.rel)+.25, V=()=>new THREE.Vector3(), L=Math.min(1.75,cap-from); if(s<0||L<.95) return null;
+  const photo=!!(p.rig.C.M.star), X=V(), H=V(), C=V(), way=[], N=Math.ceil((cap-from)/.05)+1, yaw=t=>{ const F=rpFind(t), a=(F.a*RP.S+s)*RP_B+198+9*4, D=RP.bone; _rpv.set(0,0,1).applyQuaternion(_rpr.set(D[a]/RP_Q,D[a+1]/RP_Q,D[a+2]/RP_Q,D[a+3]/RP_Q).normalize()); return Math.atan2(_rpv.x,_rpv.z)+RP.root[(F.a*RP.S+s)*4+3]; }, mood=t=>{ const F=rpFind(t), a=(F.a*RP.S+s)*RP_B+198+264+9, D=RP.bone; return (D[a+1]+D[a+2]+.6*D[a+3])/RP_P; };
+  { const q=[]; for(let i=0;i<N;i++){ rpAt(s,9,Math.min(cap,from+i*.05),X); q.push(X.clone()); } for(let i=0;i<N;i++){ const v=V(); let w=0; for(let j=Math.max(0,i-9);j<=Math.min(N-1,i+9);j++){ const k=Math.exp(-(i-j)*(i-j)/32); v.addScaledVector(q[j],k); w+=k; } way.push(v.multiplyScalar(1/w)); } }   // where his head goes, evened out: that is the way of the camera
+  const at=(t,o)=>{ const u=clamp((t-from)/.05,0,N-1), i=Math.min(N-2,Math.floor(u)); return o.lerpVectors(way[i],way[i+1],u-i); }; let best=null, bs=1.15;
+  for(let t0=from;t0+L<=cap+1e-6;t0+=.15){ let sx=0,cx=0,mo=0; const Y=[]; for(let i=0;i<=4;i++){ const y=yaw(t0+L*i/4); Y.push(y); sx+=Math.sin(y); cx+=Math.cos(y); mo+=mood(t0+L*i/4)/5; } const y0=Math.atan2(sx,cx); let off=0; for(let i=0;i<=8;i++){ const t=t0+L*i/8; rpAt(s,9,t,H); off=Math.max(off,H.distanceTo(at(t,C))); }   // off: how far he gets away from the even way, when he lands for example
+    for(const a of [-52,-36,-20,20,36,52]) for(const d of photo?[3.4,4.2]:[2.4,3.1]) for(const h of [-.30,-.08]){ const w=y0+a*Math.PI/180, ox=Math.sin(w)*d, oz=Math.cos(w)*d, full=Math.min(...Y.map(y=>Math.cos(angDiff(w,y)))); let v=0, low=1, near=0, bad=false;
+      for(let i=0;i<=4;i++){ const t=t0+L*i/4; at(t,C); C.x+=ox; C.y+=h; C.z+=oz; const cz=C.z>14?28-C.z:C.z; if(C.x<-8.1||C.x>9.1||cz<-2.2||cz<-.9&&Math.abs(C.x)<2.15||cz<-.55&&Math.abs(C.x)>3.7){ bad=true; break; } rpAt(s,9,t,H); rpAt(s,3,t,X); const see=.6*rpClearView(C,H,t,s,f)+.4*rpClearView(C,X,t,s,f); v+=see/5; low=Math.min(low,see); for(let k=0;k<RP.S;k++) if(k!==s){ rpAt(k,1,t,X); near=Math.max(near,1.2-Math.hypot(X.x-C.x,X.z-C.z)); } }
+      if(bad) continue; const g=1.0*v+.6*low-1.4*near-3*Math.max(0,off-.07)+.5*Math.min(1.2,mo)+1.1*Math.min(0,full-.45)-.10*Math.abs(Math.abs(a)-34)/30+rand(0,.06); if(g>bs){ bs=g; best={t0,ox,oz,h,w}; } } }
+  if(!best) return null; const T=[]; for(let x=best.t0;x<best.t0+L&&T.length<240;x+=.58/60) T.push(x); const n=T.length, M=Math.max(2,Math.ceil(n/3)), pos=[], ya=[], pi=[], fo=[], asp=Math.max(1,W/H), tall=photo?.62:.47;
+  for(let i=0;i<M;i++){ const u=i/(M-1), t=T[Math.min(n-1,Math.round(u*(n-1)))]; at(t,X); const c=X.clone(); c.x+=best.ox*(1.06-.12*u); c.z+=best.oz*(1.06-.12*u); c.y+=best.h; pos.push(c); const dx=X.x-c.x, dz=X.z-c.z, d=Math.hypot(dx,dz), y=X.y-tall*.30-c.y; ya.push(i?ya[i-1]+angDiff(ya[i-1],Math.atan2(dx,dz)):Math.atan2(dx,dz)); pi.push(Math.atan2(y,d)); fo.push(clamp(2*Math.atan(tall/Math.hypot(d,y))*180/Math.PI,11,40)); }
+  const hide=RP.who.map((q,i)=>{ if(i===s) return false; for(let k=0;k<=8;k++){ const c=pos[Math.round(k/8*(M-1))]; rpAt(i,1,T[Math.round(k/8*(n-1))],X); if(Math.hypot(X.x-c.x,X.z-c.z)<.75) return true; } return false; });
+  return {T,key:cap+9,kind:'face',pos,hide,yaw:ya,pit:pi,fov:fo,dir:best.w-(f?Math.PI:0),flip:f,sound:true,score:bs,w:best.w};
+}
 function rpPlan(E){
-  const A=[], add=t=>{ if(t) A.push(t); return t; }, big=E.w>=2.9, k=E.kind==='oop'?'dunk':E.kind, cap=RP.t[RP.i]-.02;
+  const A=[], add=t=>{ if(t) A.push(t); return t; }, face=E.w>=1.8?rpFace(E):null, big=E.w>=(face?4:2.9), k=E.kind==='oop'?'dunk':E.kind, cap=RP.t[RP.i]-.02;
   if(k==='dunk'){ const a=add(rpTake(E,'dunk',E.t,RP_PACE.dunk[0],{rim:true,both:false,side:.4})); if(big) add(rpTake(E,'dunk',E.t,RP_PACE.dunk[1],{rim:true,both:false,close:true,avoid:a?a.w:undefined,far:[3,3.8,4.7],d0:3.8,room:1.22,y:[.5,1.5,2.7],low:.02})); }
   else if(k==='layup'){ add(rpTake(E,'layup',E.rel,RP_PACE.layup[0],{rim:true,both:false,side:.4})); }
   else if(k==='block'){ const a=add(rpTake(E,'block',E.t,RP_PACE.block[0],{room:1.22})); if(big) add(rpTake(E,'block',E.t,RP_PACE.block[1],{close:true,avoid:a?a.w:undefined,far:[2.9,3.7,4.5],d0:3.6,room:1.24})); }
   else if(k==='ankle') add(rpTake(E,'ankle',E.t,RP_PACE.ankle[0],{room:1.20,far:[3.6,4.6,5.6]}));
   else { add(rpTake(E,'shot',E.rel,RP_PACE.shot[0],{both:false,far:[3.2,4,5.2],d0:4})); const x=rpBall(E.rel,_rpv).x*(E.flip?-1:1); add(rpTake(E,'rim',E.t,RP_PACE.rim[0],{at:[x>0?-1.95:1.95,2.7,3.75],both:false,room:1.3,fmin:30})); }
-  for(const t of A) while(t.T.length>2&&t.T[t.T.length-1]>cap) t.T.pop(); return A.filter(t=>t.T.length>20);
+  if(A.length) add(face); for(const t of A) while(t.T.length>2&&t.T[t.T.length-1]>cap) t.T.pop(); return A.filter(t=>t.T.length>20);
 }
 
 // ---------- showing it ----------

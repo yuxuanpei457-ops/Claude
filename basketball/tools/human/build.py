@@ -11,7 +11,7 @@ from scipy.spatial import cKDTree
 import roster, skin, hair, stars, starface, gear, shoe, kit, cloth, settle, face
 from garments import *
 from pack import Pack, weights8
-from textures import BROWS
+import brows
 HEADS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/heads')
 CACHE = os.environ.get('HUMAN_CACHE', '/tmp/human_cache')
 
@@ -72,7 +72,7 @@ def character(root, key, masks):
     if 'head' in p: s, tone, cut = stars.head(P, p['head'], HEADS, (skin.neutral(root, p['skin'][0], 1024), skin.neutral(root, p['skin'][1], 1024), p['skin'][2])); out['star'] = s; u = p.get('photo', .5); out['tone'] = tone*u+skin.lin(skin.hexc(p['skin'][3]))*(1-u); hid_head = cut['cut'](P.bv); out['starcut'] = hid_head
     else:
         out['eyes'] = e = P.wear('eyes/high-poly'); e = out['eyes'] = e.sub(~(np.hypot(*(e.uv[e.t]-[.9355, .0664]).transpose(2, 0, 1)) < .075).all(1))       # without the clear front of the eye, which has no picture of its own
-        b = P.wear('eyebrows/'+p['brow'], .0004); l = P.wear('eyelashes/eyelashes01'); cell(b, BROWS.index(p['brow'])); cell(l, len(BROWS)); out['face'] = Part('face', *[np.concatenate([getattr(b, a), getattr(l, a)]) for a in ('v', 'n', 'uv', 'w')], np.concatenate([b.t, l.t+len(b.v)])); out['mouth'] = face.mouth(P); parts = []
+        b = P.wear('eyebrows/'+brows.CARD, .0004); l = P.wear('eyelashes/eyelashes01'); cell(b, brows.NAMES.index(p['brow'])); cell(l, len(brows.NAMES)); out['face'] = Part('face', *[np.concatenate([getattr(b, a), getattr(l, a)]) for a in ('v', 'n', 'uv', 'w')], np.concatenate([b.t, l.t+len(b.v)])); out['mouth'] = face.mouth(P); parts = []
         parts = locks(P, p, masks, band)
         if parts: out['hair'] = parts[0] if len(parts) == 1 else hair.join('hair', *parts)
         if hk == 'bald': out['crown'] = hair.crown(P, masks[1])
@@ -144,7 +144,7 @@ def export(root, dst, chars, numbers=None):
         geo('body', bv, c['body'].n[used], c['ao']['body'][used])
         if 'step' in c: K.add('body_c', c['step'][bi[used]]/.03, 'u1', 1, 1.0)
         if 'star' in c: c = dict(c); c['star'], a, c['mouth'], D, X = starface.rig(P, c['star'], c['ao']['star'], p['head'], HEADS); c['ao'] = dict(c['ao'], star=a); names = starface.NAMES
-        else: names = list(face.SHAPES); D, X = face.table(P, c, used, [('eyebrows/'+p['brow'], split_of(root, 'eyebrows/'+p['brow'])), ('eyelashes/eyelashes01', split_of(root, 'eyelashes/eyelashes01'))])
+        else: names = list(face.SHAPES); D, X = face.table(P, c, used, [('eyebrows/'+brows.CARD, split_of(root, 'eyebrows/'+brows.CARD)), ('eyelashes/eyelashes01', split_of(root, 'eyelashes/eyelashes01'))])
         if len(D):          # what the face can do
             D[:, :, :3] /= H; far = np.abs(D[:, :, :3]).max((0, 2)); K.h['meta']['fx'] = dict(n=len(D), names=names, far=far.round(6).tolist(), eye=(P.N(P.m.joints(P.hv)['eye.L____head'])/H).round(6).tolist())
             q8 = np.round(np.concatenate([D[:, :, :3]/far[None, :, None]*127, np.round(D[:, :, 3:]/1.6*127/4)*4], 2)).clip(-127, 127).astype(np.int8).transpose(1, 2, 0); K.add('fx', np.diff(q8, axis=2, prepend=np.int8(0)), 'i1'); [K.add(n+'_x', x, 'u2', 1) for n, x in X.items()]          # each number as the step from the one before: neighbours move alike

@@ -27,6 +27,7 @@ def fur_tile(size=256, seed=4):
     B = gaussian_filter(r.random((size, size)), 9, mode='wrap'); B = (B-B.min())/(B.max()-B.min())
     return (np.stack([A, C, B], 2)*255).astype(np.uint8)
 
+def edge(S, fade): return np.clip((S-.035)/.965, 0, 1)**fade          # the same as hairEdge in human.js: the soft rim of the mask far down the neck is not hair
 def grow_region(P, masks, grow):
     """the part of the head and the throat where hair grows. grow(density of the head's hair, of the full beard, of the goatee, how far from the edge of the hair (0..1), points) -> (length, density).
     -> points of the base mesh, triangles, length, density; and the same surface cut open where the skin picture is cut: point behind every corner, place in the skin picture, triangles"""
@@ -49,7 +50,7 @@ def fur(P, masks, scalp=0.0, beard=0.0, goatee=0.0, layers=None, name='fur', fad
     L = skin.landmarks(P); k = L['k']; ey = L['eye'][1]; W = P.m.W; full = P.m.bq
     def grow(S, B, G, E, p):
         if scalp:
-            S = np.clip(S, 0, 1)**fade; up = sm(ey-.01*k, ey+.075*k, p[:, 1]); sc = scalp*(.38+.62*up if scalp > .008 else .75+.25*up)
+            S = edge(S, fade); up = sm(ey-.01*k, ey+.075*k, p[:, 1]); sc = scalp*(.38+.62*up if scalp > .008 else .75+.25*up)
             if scalp > .02: sc = scalp*(.30+.70*sm(ey-.045*k, ey+.085*k, p[:, 1]))          # an afro is round: shorter towards the neck and the temples, long on top
             return sc*S**.7*(.30+.70*E**.7), S
         D = np.maximum(B if beard else 0*B, G if goatee else 0*G); chin = sm(.055, .015, np.abs(p[:, 0])/k)*sm(.0, -.03, (p[:, 1]-L['mouth'][1])/k); return max(beard, goatee)*(.72+.28*chin)*np.clip(D*1.15, 0, 1)**.7, D          # a little longer at the chin
@@ -68,7 +69,7 @@ def crown(P, masks):
 
 def scalp_of(P, masks, fade):
     """the skin of the head where hair can grow, fine and round: points, normals, density, triangles"""
-    u, t, T, dens = grow_region(P, masks, lambda S, B, G, E, p: (S, np.clip(S, 0, 1)**fade))[:4]; v, n = P.v[u], P.nrm[u]; t, v, n, d, _ = finer(t, v, n, dens[:, None]); t, v, n, d, _ = finer(t, v, n, d); return v, n, d[:, 0], t
+    u, t, T, dens = grow_region(P, masks, lambda S, B, G, E, p: (S, edge(S, fade)))[:4]; v, n = P.v[u], P.nrm[u]; t, v, n, d, _ = finer(t, v, n, dens[:, None]); t, v, n, d, _ = finer(t, v, n, d); return v, n, d[:, 0], t
 
 def groom(P, masks, style, fade=1.0, band=None, seed=5):
     """straight hair as a few thousand narrow strips with some hairs each. A strip is a bent line through three points: root, middle, tip (the game bends it).
