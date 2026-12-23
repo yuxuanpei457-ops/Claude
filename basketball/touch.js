@@ -17,7 +17,8 @@ function tcAround(p,c,s,px,py,pz){   // fills _tcN: everybody within reach, in t
     for(let a=0;a<35;a+=5){ const wx=dx+T[a]*co+T[a+2]*so, wz=dz-T[a]*so+T[a+2]*co, gx=T[a+3]*co+T[a+4]*so, gz=-T[a+3]*so+T[a+4]*co; A[a]=wx*c-wz*s; A[a+1]=T[a+1]+dy; A[a+2]=wx*s+wz*c; A[a+3]=gx*c-gz*s; A[a+4]=gx*s+gz*c; }
     for(const [F,G1] of [[o.ta,N.a],[o.tg,N.l]]) if(F) for(let a=0;a<18;a+=3){ const wx=dx+F[a]*co+F[a+2]*so, wz=dz-F[a]*so+F[a+2]*co; G1[a]=wx*c-wz*s; G1[a+1]=F[a+1]+dy; G1[a+2]=wx*s+wz*c; } }
 }
-function bodyGirth(p,nx,nz){ const c=Math.cos(p.yaw), s=Math.sin(p.yaw), f=nx*s+nz*c, l=nx*c-nz*s; return p.h/Math.sqrt((l/.152)**2+(f/(f>0?.134:.106))**2); }   // on the floor: he is wide, and not as deep
+function bodyFront(p,dt){ const b=game.ball, v=Math.hypot(p.vx,p.vz), f=p.y>.05||p.fall>0||p.state==='shoot'||p.state==='jump'?.134:p.state==='steal'||isDefStance(p)?.182:b.holder===p?.150+.032*smooth(v/1.4):.134+.048*smooth((v-1.2)/2.4); p.fg=p.fg===undefined?f:p.fg+(f-p.fg)*(1-Math.exp(-dt*6)); }   // the lower and the faster he goes, the further his head and his shoulders are ahead of his hips
+function bodyGirth(p,nx,nz){ const c=Math.cos(p.yaw), s=Math.sin(p.yaw), f=nx*s+nz*c, l=nx*c-nz*s; return p.h/Math.sqrt((l/.152)**2+(f/(f>0?p.fg||.134:.106))**2); }   // on the floor: he is wide, and not as deep; p.fg: how far he sticks out in front
 
 // ---------- who has to do with whom ----------
 const TC={near:1.6,see:.10,lead:.055};
