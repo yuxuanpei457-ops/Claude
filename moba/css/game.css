@@ -24,6 +24,8 @@ m-i{display:block;width:100%;height:100%;background:url(../img/icons.webp) 0 0/1
 .btn.sm{--h:38px;font-size:14px;padding:0 15px}
 .btn:active{transform:translateY(1px) scale(.98);filter:brightness(1.15)}
 .sq{position:relative;width:34px;height:34px;padding:2px}.sq::after{content:"";position:absolute;inset:-2px;background:url(../img/face.webp) 0 0/100% 100%;pointer-events:none}.sq:active{filter:brightness(1.3)}
+.mus.off m-i{filter:grayscale(1) brightness(.55)}.mus.off::before{content:"";position:absolute;left:4px;right:4px;top:calc(50% - 1.5px);height:3px;border-radius:2px;background:linear-gradient(180deg,#ff8a70,#d02c1c);box-shadow:0 0 0 1px rgba(20,4,2,.75);transform:rotate(-45deg);z-index:1;pointer-events:none}
+#h-mus{position:absolute;right:calc(var(--sr) + 16px);top:calc(var(--st) + 13px);width:42px;height:42px}#p-mus{position:absolute;top:calc(var(--st) + 11px);right:10px;width:36px;height:36px}
 
 /* 启动 */
 #boot{position:absolute;inset:0;z-index:90;background:radial-gradient(60% 90% at 50% 42%,#2b4d7e 0,#10233f 52%,#050c18 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .5s}
@@ -169,6 +171,6 @@ m-i{display:block;width:100%;height:100%;background:url(../img/icons.webp) 0 0/1
 @media (prefers-reduced-motion:reduce){#vs .rw,#vs .v,.ab .up,.an,.qb,#tip,.ab.ready::after,#end .crest{animation:none}}
 /* 窄屏：击杀数据挪到按钮下面，给顶部比分让位置 */
 .narrow #top{right:calc(var(--sr) + 92px)}.narrow .wing{gap:5px;padding:0 19px 4px 25px}.narrow .wing.z{padding:0 25px 4px 19px}.narrow #top .hs{gap:3px}
-.narrow #tr{flex-wrap:wrap;width:78px;justify-content:flex-end}.narrow #tr span{order:3;flex:none;line-height:24px;padding:0 9px 0 16px}
+.narrow #tr{flex-wrap:wrap;width:121px;justify-content:flex-end}.narrow #tr span{order:3;flex:none;line-height:24px;padding:0 9px 0 16px}
 .narrow #feed{margin-top:34px}
 #game.kb #joy{display:none}
