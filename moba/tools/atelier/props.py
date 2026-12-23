@@ -1,0 +1,65 @@
+"""小件：铃铛、流苏、玉佩、簪子、绳结、宝石、飘带。都返回 Part 列表。"""
+import math, numpy as np
+import kit as K, paint as A, pat
+from kit import Part, TAU, lathe, tube, curve, grid, merge
+from human import nrm, rot
+
+
+def place(V, o, y=(0, 1, 0), z=(0, 0, 1), s=1.0):
+    """把以 y 为上的小件摆到 o，y 轴朝 y，z 轴大致朝 z"""
+    y = nrm(np.asarray(y, float)); z = np.asarray(z, float); z = nrm(z - y * np.dot(z, y)) if abs(np.dot(nrm(z), y)) < 0.999 else nrm(np.cross(y, [1, 0, 0.1])); x = np.cross(y, z); return np.asarray(V, float) * s @ np.stack([x, y, z]) + np.asarray(o, float)
+
+def pgold(c='#e8b450', pt=None, w=0.05, hc='#fff0c0', h=0.0008, **k):
+    def f(g):
+        A.gold(g, c, **k)
+        if pt is not None: g.mix(g.tile(pt, w), hc, h=h)
+    return f
+def psilver(c='#ccd6e4', pt=None, w=0.05, hc='#ffffff', h=0.0008, **k):
+    def f(g):
+        A.metal(g, c, rough=0.24, **k)
+        if pt is not None: g.mix(g.tile(pt, w), hc, h=h)
+    return f
+def pgem(c, c2, e=0.35):
+    def f(g):
+        n = g.n3(60, 3, 3); fr = np.clip(g.N[:, 1] * 0.5 + 0.5, 0, 1); g.fill(g.ramp(np.clip(fr * 0.7 + n * 0.4, 0, 1), c, c2), 0.08); g.emit[:] = e * (0.3 + 0.7 * (1 - fr)); g.aok = 0.4
+    return f
+def pcord(c, c2=None, pitch=0.008):
+    def f(g): a = np.sin((g.v * g.part.size[1] / pitch + g.u) * TAU); g.fill(c, 0.75); g.mul(0.72 + 0.34 * (a * .5 + .5)); g.h += 0.0010 * a
+    return f
+
+def bell(o, r=0.018, y=(0, 1, 0), name='bell', paint=None, bone=None, tris=150, dens=1.3):
+    """虎头铃：圆肚、腰线、开口"""
+    p = [(0.10, 1.18), (0.16, 1.10), (0.20, 1.0), (0.55, 0.90), (0.88, 0.62), (1.0, 0.25), (1.05, 0.12), (1.05, 0.04), (0.98, -0.02), (0.92, -0.35), (0.66, -0.70), (0.30, -0.88), (0.02, -0.92)]; V, F, uv = lathe([(a * r, b * r) for a, b in p], 20)
+    def f(g):
+        (paint or pgold())(g); sl = (np.abs(((g.u * 2) % 1) - 0.5) < 0.05) & (g.v > 0.62); g.mix(sl * 1.0, '#140c06', rough=0.9, metal=0, h=-0.0015)
+    q = Part(name, place(V, o, y), F, uv, (TAU * r, r * 2.6), f, tris=tris, cls=3, dens=dens); return q.rigid(bone) if bone else q
+
+def chime(o, r=0.05, h=0.09, y=(0, 1, 0), name='chime', paint=None, bone=None, tris=360, dens=1.2, lip=1.0):
+    """钟形铃：外撇口，厚边，内壁"""
+    p = [(0.02, 1.0), (0.30, 0.985), (0.50, 0.94), (0.60, 0.86), (0.64, 0.70), (0.66, 0.50), (0.72, 0.28), (0.84, 0.10), (1.0 * lip, 0.0), (1.02 * lip, -0.03), (0.97 * lip, -0.045), (0.88, 0.02), (0.74, 0.18), (0.62, 0.45), (0.56, 0.78), (0.02, 0.86)]; V, F, uv = lathe([(a * r, b * h) for a, b in p], 32)
+    q = Part(name, place(V, o, y), F, uv, (TAU * r * 0.8, h * 2.1), paint or pgold(), tris=tris, cls=3, dens=dens); return q.rigid(bone) if bone else q
+
+def tassel(o, L=0.12, r=0.012, c='#c8324a', cap=None, name='tassel', bone=None, d=(0, -1, 0), tris=130):
+    """流苏：包头加穗子"""
+    d = nrm(np.asarray(d, float)); P = np.asarray(o, float) + d * np.linspace(0, 1, 9)[:, None] * L; V, F, uv = tube(P, lambda t: r * (0.55 + 0.75 * np.sin(np.minimum(t * 2.2, 1.57)) + 0.25 * t), k=22, up=(0.1, 0.2, 1))
+    def f(g):
+        A.silk(g, c, rough=0.55); s = 0.5 + 0.5 * np.cos(g.u * TAU * 22 + 2 * g.n2(40, 6)); b = g.v > 0.20; g.mul(np.where(b, 0.55 + 0.6 * s, 1.0)); g.h += 0.0012 * s * b; m = (g.v < 0.20) * 1.0; g.mix(m, cap or '#e8b450', rough=0.28, metal=1); g.mix((np.abs(g.v - 0.20) < 0.02) * 1.0, '#fff0c0', metal=1, h=0.001)
+    q = Part(name, V, F, uv, (TAU * r * 1.3, L), f, tris=tris, cls=0); return q.rigid(bone) if bone else q
+
+def pendant(o, r=0.03, y=(0, 1, 0), z=(0, 0, 1), c='#7fd0b8', name='pendant', bone=None, paint=None, hole=0.35, t=0.18, tris=180):
+    """玉佩：环形，浮雕云纹"""
+    p = [(hole, -t * .5), (hole - .03, 0), (hole, t * .5), (0.5 * (1 + hole), t * .62), (0.97, t * .5), (1.0, 0), (0.97, -t * .5), (0.5 * (1 + hole), -t * .62), (hole, -t * .5)]; V, F, uv = lathe([(a * r, b * r) for a, b in p], 28); V = V[:, [0, 2, 1]] * [1, 1, 1]; F = F[:, ::-1]; uv = uv[:, ::-1]
+    def f(g): (paint(g) if paint else A.jade(g, c)); m = pat.scrollband(); g.mix(A.sample(m, g.u * 4, (g.v * 2) % 1) * 0.6, '#ffffff', h=0.0008)
+    q = Part(name, place(V, o, y, z), F, uv, (TAU * r * .8, r * 1.8), f, tris=tris, cls=4, dens=1.3); return q.rigid(bone) if bone else q
+
+def gem(o, r=0.014, z=(0, 0, 1), y=(0, 1, 0), c='#2a7ad8', c2='#c0f0ff', name='gem', bone=None, sy=1.3, bez='#e8b450', e=0.4, tris=150, facet=8):
+    """包边宝石：切面石头加金属托"""
+    n = facet; rows = [(0.02, .62), (0.52, .56), (0.86, .30), (1.0, 0.05)]; V, F, uv = lathe([(a * r, b * r) for a, b in rows], n); a = Part(name, place(V[:, [0, 2, 1]] * [1, sy, 1], o, y, z), F[:, ::-1], uv[:, ::-1], (TAU * r * .7, r * 1.2), pgem(c, c2, e), tris=n * 6, cls=4, hard=True, dens=1.4); rows = [(1.0, 0.06), (1.06, 0.22), (1.18, 0.26), (1.30, 0.16), (1.34, -0.10)]; V, F, uv = lathe([(q * r, b * r) for q, b in rows], 20); b = Part(name + 'b', place(V[:, [0, 2, 1]] * [1, sy, 1], o, y, z), F[:, ::-1], uv[:, ::-1], (TAU * r * 1.15, r * .7), pgold(bez), tris=tris - n * 6 if tris > n * 6 + 60 else 80, cls=3)
+    if bone: a.rigid(bone); b.rigid(bone)
+    return [a, b]
+
+def ribbon(P, w=0.03, up=(0, 0, 1), name='ribbon', paint=None, n=None, sag=0.0, tris=120, wf=None, bone=None, m=3, curlx=0.0, **k):
+    """飘带：沿曲线的薄片，宽度可变"""
+    n = n or max(10, int(K.length(P) / 0.02)); Q = curve(P)(np.linspace(0, 1, n + 1)); U = np.array([up(q) for q in Q]) if callable(up) else np.broadcast_to(np.asarray(up, float), Q.shape); T, X, N = K.frames(Q, U); t = np.linspace(0, 1, n + 1); W = np.array([wf(a) for a in t]) * w if wf else np.full(n + 1, w)
+    def fn(u, v): i = np.round(v * n).astype(int); s = u - 0.5; return Q[i] + X[i] * (s * W[i])[:, None] + N[i] * ((0.25 - s * s) * curlx * W[i] * 4)[:, None]
+    V, F, uv = grid(fn, m, n); p = Part(name, V, F, uv, (float(np.mean(W)), K.length(Q)), paint, tris=tris, **k); p.vv = np.repeat(t, m + 1); return p.rigid(bone) if bone else p
