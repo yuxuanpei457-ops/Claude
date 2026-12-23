@@ -559,7 +559,7 @@ TEAMS.slice(0,2).forEach(T=>T.players.forEach((q,i)=>{ if(q.a.stam===undefined) 
 const DIFF=[{cpu:-12,user:4,react:0.34,aggr:0.6,noise:1.6,bite:0.12},{cpu:-3,user:0,react:0.22,aggr:1,noise:1.1,bite:0},{cpu:4,user:0,react:0.15,aggr:1.35,noise:0.85,bite:-0.08}];
 
 const PLAYS={motion:'自由进攻',pnr:'挡拆顺下',pnp:'挡拆外弹',iso:'单打',offscreen:'无球掩护'};
-const SCHEMES={man:'人盯人',switch:'换防',drop:'收缩内线',press:'紧逼',zone:'2-1联防',trap:'包夹'};
+const SCHEMES={man:'人盯人',switch:'换防',drop:'收缩内线',press:'紧逼',get zone(){ return game.size>=5?'2-3联防':'2-1联防'; },trap:'包夹'};
 const SCHEME_DESC={man:'每人盯防自己的人，遇到掩护跟着挤过去。',
   switch:'遇到掩护直接交换防守对象，不会被挡开，但可能出现大个子防后卫的错位。',
   drop:'放远一点保护篮下，能防突破和挡拆顺下，但会放三分。',
@@ -4255,7 +4255,7 @@ $('toMenu').onclick=toMenu; $('endMenuBtn').onclick=toMenu;
 $('again').onclick=()=>start(game.lastMode);
 function openTac(){
   game.paused=true; show('tacMenu',true);
-  document.querySelectorAll('#defChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.s===game.defScheme[0]));
+  document.querySelectorAll('#defChips .chip').forEach(x=>{ x.textContent=SCHEMES[x.dataset.s]; x.classList.toggle('sel',x.dataset.s===game.defScheme[0]); });
   $('tacOpp').textContent=game.off===0?'对手正在用「'+SCHEMES[game.defScheme[1]]+'」：'+SCHEME_DESC[game.defScheme[1]]:'对手进攻：'+(game.play&&game.play.team===1?PLAYS[game.play.type]:'自由进攻');
   { const t=brBoard(); if(t) $('tacOpp').textContent+='　'+t; }
 }
