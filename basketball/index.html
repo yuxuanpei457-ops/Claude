@@ -319,6 +319,7 @@ table.box th{color:var(--muted);font-weight:600}
 <script src="lib/three.min.js"></script>
 <script src="human.js?v=17"></script>
 <script src="face.js?v=17"></script>
+<script src="gait.js?v=17"></script>
 <script src="motion.js?v=17"></script>
 <script src="handling.js?v=17"></script>
 <script src="touch.js?v=17"></script>
@@ -1046,7 +1047,7 @@ function slam(p){
 function doJump(p,kind,lx=0,lz=0){
   if(p.state!=='idle'||p.y>0||p.stumbleT>0||p.fall>0) return;
   p.state='jump'; p.t=0; p.jumpKind=kind; p.vy=(kind==='block'?2.55+p.a.block*0.006:2.4+p.a.reb*0.005)*(1-0.12*tiredK(p,0.55)); drain(p,4.5);
-  p.jv={x:p.vx*0.6+lx,z:p.vz*0.6+lz}; p.jvT=0.3;
+  p.jv={x:p.vx*0.6+lx,z:p.vz*0.6+lz}; p.jvT=0.14;
 }
 
 // ----- dribble moves -----
@@ -2192,7 +2193,7 @@ function movePlayer(p,dt){
     if(p.state==='layup'||p.state==='dunk'){ const k=p.lvA?Math.exp(-(p.t-p.lvA.t)/0.055):0; p.vx=p.lv.x+(k>.01?(p.lvA.x-p.lv.x)*k:0); p.vz=p.lv.z+(k>.01?(p.lvA.z-p.lv.z)*k:0); }   // the speed he had on the floor goes over into the flight
     else if(p.state==='oop'&&p.oop){ const o=p.oop, r=o.T-(game.time-o.t0); if(r>.06){ p.vx=(o.ax-p.x)/r; p.vz=(o.az-p.z)/r; const l=Math.hypot(p.vx,p.vz); if(l>6.5){ p.vx*=6.5/l; p.vz*=6.5/l; } } else { const q=Math.exp(-dt*8); p.vx*=q; p.vz*=q; } }   // he flies on as he ran, and is there when the ball is
     else if(p.state==='move'){ const ex=p.mv.vx-p.vx, ez=p.mv.vz-p.vz, l=Math.hypot(ex,ez), k=l>40*dt?40*dt/l:1; p.vx+=ex*k; p.vz+=ez*k; }
-    else if(p.state==='jump'&&p.jvT>0){ p.jvT-=dt; const k=1-Math.exp(-dt*11); p.vx+=(p.jv.x-p.vx)*k; p.vz+=(p.jv.z-p.vz)*k; }
+    else if(p.state==='jump'&&p.jvT>0){ p.jvT-=dt; const k=1-Math.exp(-dt*22); p.vx+=(p.jv.x-p.vx)*k; p.vz+=(p.jv.z-p.vz)*k; }
     p.x+=p.vx*dt; p.z+=p.vz*dt;
     hoopCollide(p);
     if(p.y<=0){ p.y=0; if(p.vy<-1.5) p.landT=0.22; p.vy=0; if(p.state==='shoot'&&p.ftHold&&p.released&&p.t-p.relAtT<.75){} else if(p.state==='shoot'||p.state==='layup'||p.state==='dunk'||p.state==='jump'||p.state==='oop'){ p.state='idle'; p.oop=null; p.vx*=0.5; p.vz*=0.5; if(p.meter&&!p.meter.res)p.meter=null; } }
@@ -2222,7 +2223,7 @@ function movePlayer(p,dt){
     else if(p.state==='shoot'){   // he brakes with his last steps and drifts on only a little when he goes up
       if(p.t<dt*1.5||!p.sv) p.sv={x:p.vx*0.22,z:p.vz*0.22}; const left=Math.max(0.03,(p.gather||GATHER)-p.t); tvx=p.sv.x; tvz=p.sv.z; if(p.fade&&left<0.16){ const dh=distHoop(p)||1; tvx=-(RIM.x-p.x)/dh*1.3; tvz=-(RIM.z-p.z)/dh*1.3; } acc=Math.max(16,Math.hypot(tvx-p.vx,tvz-p.vz)/left); }
     if(p.stumbleT>0) acc=4;
-    const dvx=tvx-p.vx, dvz=tvz-p.vz, dl=Math.hypot(dvx,dvz), mx=(acc||moveAcc(p,dvx,dvz))*dt;
+    const dvx=tvx-p.vx, dvz=tvz-p.vz, dl=Math.hypot(dvx,dvz), mx=(acc||moveAcc(p,dvx,dvz)*(p.landT>0?0.6:1))*dt;   // he has to take the landing first
     if(dl>mx){p.vx+=dvx/dl*mx;p.vz+=dvz/dl*mx;}else{p.vx=tvx;p.vz=tvz;}
     if(dl>6.5&&Math.hypot(p.vx,p.vz)>2.5&&Math.random()<0.12&&!(p.sqT>game.time)){ p.sqT=game.time+0.35; sSqueak(Math.min(1,dl/12),{x:p.x,y:0,z:p.z}); }   // shoes bite on a hard cut or stop
     p.x+=p.vx*dt; p.z+=p.vz*dt;
@@ -4396,7 +4397,7 @@ requestAnimationFrame(frame);
 // the rules turn a man at once when a dribble move starts; what is drawn turns into it (yawJ: how far it still has to go)
 function yawEase(p){ const y=16, e=Math.exp(-y/120), j=(p.yawU||0)+p.yawJ*y; p.yawJ=e*(p.yawJ+j/120); p.yawU=e*((p.yawU||0)-j*y/120); if(Math.abs(p.yawJ)<1e-3&&Math.abs(p.yawU)<1e-2) p.yawJ=p.yawU=0; }
 function snapPrev(){ for(const p of game.players){ p.sx=p.x; p.sy=p.y; p.sz=p.z; p.syaw=p.yaw; if(p.yawJ) yawEase(p); } const b=game.ball; if(b){ b.sx=b.x; b.sy=b.y; b.sz=b.z; } }
-function interp(a){ for(const p of game.players){ if(p.sx===undefined){p.rx=p.x;p.ry=p.y;p.rz=p.z;p.ryaw=p.yaw;continue;} p.rx=lerp(p.sx,p.x,a); p.ry=lerp(p.sy,p.y,a); p.rz=lerp(p.sz,p.z,a); p.ryaw=p.syaw+angDiff(p.syaw,p.yaw)*a+(p.yawJ||0); } const b=game.ball; if(b&&b.sx!==undefined){ b.rx=lerp(b.sx,b.x,a); b.ry=lerp(b.sy,b.y,a); b.rz=lerp(b.sz,b.z,a); } }
+function interp(a){ for(const p of game.players){ if(p.sx===undefined){p.rx=p.x;p.ry=p.y;p.rz=p.z;p.ryaw=p.yaw;continue;} p.rx=lerp(p.sx,p.x,a); p.ry=lerp(p.sy,p.y,a); p.rz=lerp(p.sz,p.z,a); p.ryaw=p.syaw+angDiff(p.syaw,p.yaw)*a+(p.yawJ||0); if(GAIT.ready) gaitRoot(p,game.time+(a-1)/120); } const b=game.ball; if(b&&b.sx!==undefined){ b.rx=lerp(b.sx,b.x,a); b.ry=lerp(b.sy,b.y,a); b.rz=lerp(b.sz,b.z,a); } }
 function show(id,on){ $(id).classList.toggle('show',on); }
 function goFull(){
   try{
