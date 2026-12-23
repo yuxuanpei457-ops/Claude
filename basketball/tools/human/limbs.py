@@ -1,0 +1,93 @@
+"""What lies under the skin of arms, hands and legs: the edges of muscles, tendons and veins, one small picture for everybody.
+
+    python limbs.py <makehuman data folder> <output file>      (after build.py, which leaves the bodies in its cache)
+
+The body mesh carries the big shapes; a crease between two muscles or a vein is finer than its triangles. Each is drawn here as a line on the
+surface, given by places (t, a) on a limb: t from joint to joint, a the angle round it in degrees, 0 = front, 90 = outside, 180 = back, -90 = inside.
+R, G: slope of the surface along the picture (metres per picture width, .5 = level, RANGE at the ends), B: veins above .5, hollows below."""
+import os, sys, pickle
+import numpy as np
+from PIL import Image
+from scipy.interpolate import PchipInterpolator
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, distance_transform_edt
+from scipy.spatial import cKDTree
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import skin
+from people import *
+SCALE, OVER, RANGE = 2600, 2, 2.4
+# the picture holds three pieces cut from the skin's layout, SCALE pixels to its width; the other arm, leg and hand are the mirror image (about MID).
+# (x0, y0, x1, y1 in the layout with y down, place in the picture). The same numbers stand in limbPlace() of human.js
+SHEET, MID = (1024, 656), (.3805, .3805, .5622)
+BOXES = [((.010, .100, .218, .268), (0, 0)), ((.120, .625, .306, .875), (540, 0)), ((.436, .876, .500, .948), (8, 448))]
+# limb: the two joints it runs between
+LIMBS = {'up': ('upperarm01', 'lowerarm01'), 'fore': ('lowerarm01', 'wrist'), 'thigh': ('upperleg01', 'lowerleg01'), 'shin': ('lowerleg01', 'foot')}
+# (limb, height in mm, half width in mm, places). Heights below zero are creases
+FORMS = [
+    # upper arm: the point of the deltoid, biceps against triceps on both sides, the heads of the triceps
+    ('up', -2.0, 7, [(.10, 22), (.24, 38), (.38, 60), (.47, 82)]), ('up', -2.0, 7, [(.12, 158), (.26, 136), (.38, 112), (.47, 88)]),
+    ('up', -2.0, 6, [(.46, 84), (.60, 84), (.76, 78), (.92, 66)]), ('up', -1.8, 6, [(.30, -88), (.50, -86), (.70, -80), (.88, -66)]),
+    ('up', 2.2, 17, [(.36, 8), (.55, 4), (.72, 2)]), ('up', -1.3, 8, [(.86, -26), (.90, 0), (.88, 28)]),
+    ('up', 1.8, 12, [(.34, 142), (.48, 136), (.62, 134)]), ('up', 1.6, 12, [(.36, -148), (.52, -146), (.66, -146)]), ('up', -1.6, 9, [(.40, 176), (.56, 178), (.72, 180), (.90, 180)]), ('up', -1.2, 6, [(.62, 160), (.70, 146), (.78, 138)]), ('up', -1.2, 6, [(.70, -162), (.76, -150), (.84, -140)]),
+    # forearm: brachioradialis, the extensors fanning out to the wrist, the edge of the ulna, the tendons of the palm side
+    ('fore', 2.0, 12, [(-.10, 52), (.06, 42), (.22, 34), (.38, 24)]), ('fore', -1.8, 6, [(.02, 8), (.18, 2), (.34, -4), (.52, -8), (.70, -14)]), ('fore', -1.6, 5, [(-.02, 74), (.16, 66), (.34, 54), (.54, 40), (.68, 34)]),
+    ('fore', -1.4, 5, [(.08, 104), (.26, 98), (.46, 88), (.66, 80), (.84, 76)]), ('fore', -1.5, 5, [(.04, 146), (.22, 144), (.44, 138), (.66, 128), (.84, 122)]), ('fore', 1.2, 4, [(.10, 166), (.36, 164), (.64, 154), (.90, 140)]), ('fore', -1.4, 6, [(.12, -172), (.34, -174), (.60, -182)]),
+    ('fore', .9, 2.6, [(.62, -78), (.80, -80), (.97, -82)]), ('fore', .7, 2.4, [(.68, -58), (.84, -58), (.97, -58)]), ('fore', -1.2, 7, [(.18, -70), (.40, -74), (.60, -78)]),
+    # thigh above the knee: the drop of the vastus medialis, the outer head, the tendon of the kneecap, the band outside
+    ('thigh', 2.6, 15, [(.72, -44), (.82, -40), (.90, -42)]), ('thigh', 2.0, 15, [(.62, 40), (.74, 40), (.82, 40)]), ('thigh', -2.0, 8, [(.66, -14), (.78, -16), (.88, -22)]), ('thigh', -1.6, 8, [(.66, 16), (.78, 18), (.88, 26)]), ('thigh', -2.0, 8, [(.60, 78), (.76, 78), (.92, 72)]), ('thigh', -1.8, 8, [(.66, -84), (.80, -82), (.94, -76)]),
+    ('thigh', 2.0, 5, [(.74, 128), (.86, 126), (.98, 120)]), ('thigh', 1.8, 5, [(.74, -136), (.86, -132), (.98, -124)]),
+    # kneecap: its rim, the hollows beside it, the tendon below
+    ('shin', -1.8, 5, [(-.09, -26), (-.03, -32), (.03, -27), (.07, -14)]), ('shin', -1.8, 5, [(-.09, 26), (-.03, 32), (.03, 27), (.07, 14)]), ('shin', 1.6, 6, [(.06, 0), (.11, 0), (.15, 0)]), ('shin', -1.0, 5, [(-.10, -16), (-.12, 0), (-.10, 16)]),
+    # lower leg: edge of the shin bone, the muscle beside it, peroneus, the two heads of the calf and where they end, soleus, hollows at the tendon of the heel
+    ('shin', 1.8, 5, [(.14, 2), (.30, -6), (.50, -10), (.70, -14), (.86, -20)]), ('shin', 1.6, 11, [(.18, 24), (.34, 20), (.52, 14)]), ('shin', -1.7, 6, [(.14, 48), (.30, 46), (.50, 40), (.72, 32)]), ('shin', -1.6, 6, [(.12, 84), (.30, 82), (.50, 80), (.72, 84), (.88, 96)]),
+    ('shin', -1.8, 6, [(.12, -58), (.28, -54), (.46, -50), (.64, -52)]), ('shin', 2.6, 19, [(.14, -140), (.26, -138), (.36, -138)]), ('shin', 2.4, 18, [(.14, 142), (.24, 140), (.33, 140)]), ('shin', -2.2, 7, [(.05, 180), (.16, 180), (.28, 180), (.40, 180)]),
+    ('shin', -1.9, 9, [(.34, -80), (.43, -106), (.51, -128), (.52, -146), (.47, -162), (.40, -176)]), ('shin', -1.7, 9, [(.28, 94), (.37, 112), (.43, 130), (.445, 146), (.41, 162), (.35, 176)]), ('shin', -1.8, 9, [(.58, 142), (.74, 138), (.90, 132)]), ('shin', -1.8, 9, [(.60, -142), (.76, -138), (.92, -132)]), ('shin', 1.2, 6, [(.62, 180), (.78, 180), (.92, 180)])]
+VEINS = [
+    ('fore', .95, 2.3, [(.98, 62), (.86, 48), (.72, 52), (.60, 38), (.46, 40), (.34, 26), (.22, 30), (.10, 22), (.0, 30)]), ('up', .85, 2.3, [(1.0, 32), (.90, 40), (.78, 36), (.66, 44), (.54, 40), (.42, 46), (.30, 34), (.18, 22)]),
+    ('fore', .70, 2.0, [(.10, 22), (.05, 4), (.01, -16), (-.05, -40)]), ('up', .75, 2.2, [(.95, -40), (.84, -54), (.72, -58), (.60, -68), (.48, -72)]), ('fore', .65, 2.0, [(.0, -48), (.12, -58), (.26, -52), (.40, -66), (.55, -58), (.72, -70), (.86, -64)]),
+    ('fore', .80, 2.1, [(.97, 118), (.84, 112), (.72, 120), (.60, 108), (.48, 114), (.36, 126), (.24, 122)]), ('fore', .65, 1.8, [(.60, 108), (.52, 92), (.46, 72), (.38, 66), (.30, 48), (.22, 30)]), ('fore', .60, 1.8, [(.46, 40), (.40, 14), (.32, -8), (.26, -30), (.26, -52)]), ('fore', .55, 1.6, [(.86, 48), (.80, 70), (.74, 92), (.72, 120)]),
+    ('up', .55, 1.8, [(.78, 36), (.72, 18), (.62, 10), (.52, 16), (.42, 8)]),
+    ('shin', .70, 2.3, [(.96, -58), (.84, -66), (.72, -74), (.58, -70), (.46, -80), (.32, -86), (.18, -98), (.04, -108)]), ('shin', .55, 2.0, [(.58, -70), (.50, -46), (.40, -34), (.30, -30)]), ('shin', .55, 2.0, [(.72, -74), (.66, -100), (.56, -118), (.46, -120), (.34, -134)]), ('shin', .50, 2.0, [(.90, 60), (.76, 70), (.64, 62), (.52, 72), (.40, 104), (.28, 116)]), ('thigh', .50, 2.2, [(1.0, 100), (.90, 92), (.80, 98), (.70, 86)])]
+
+def frame(J, limb, S):
+    a, b = (J[x+S] for x in LIMBS[limb]); ax = b-a; L = np.linalg.norm(ax); ax = ax/L; f = np.array([0, 0, 1.]); f = f-(f@ax)*ax; f /= np.linalg.norm(f); o = np.cross(ax, f); o *= np.sign(o[0]*(1 if S == '.L' else -1)); return a, ax, L, f, o
+def seat(P, tree, n, J, limb, S, places, step=.0012):
+    """the line through the places, laid onto the skin"""
+    a, ax, L, f, o = frame(J, limb, S); p = np.array(places, float); s = np.r_[0, np.cumsum(np.hypot(np.diff(p[:, 0])*L, np.radians(np.diff(p[:, 1]))*.045))]; u = np.linspace(0, s[-1], max(int(s[-1]/step), 4)); t, g = PchipInterpolator(s, p[:, 0])(u), np.radians(PchipInterpolator(s, p[:, 1])(u))
+    c = a+ax*(t*L)[:, None]; d = f*np.cos(g)[:, None]+o*np.sin(g)[:, None]; q = np.zeros_like(c); r = np.full(len(u), .045)
+    for _ in range(12):                   # out along the ray until it meets the skin
+        q = c+d*r[:, None]; k = tree.query(q)[1]; r = np.clip(r-(((q-P[k])*n[k]).sum(1))/np.maximum((d*n[k]).sum(1), .35), .012, .13)
+    r = gaussian_filter1d(r, .006/step, mode='nearest'); return c+d*r[:, None], u/s[-1]
+def paint(root):
+    m = load(root); W = pickle.load(open(CACHE+'/chars.pkl', 'rb'))['maxiao']['P']; t, tu = tri(m.bq), tri(m.bquv); w = lambda a: sum(W.m.W[:, DI[x+s]] for x in a for s in ('.L', '.R'))
+    zone = np.clip(w(['shoulder01', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist', 'upperleg01', 'upperleg02', 'lowerleg01', 'lowerleg02', 'foot'] + [f'finger{f}-1' for f in range(2, 6)]), 0, 1)
+    at = np.concatenate([W.v, W.nrm, zone[:, None]], 1); cells = []; size = SCALE*OVER; grid = lambda q: round(q*SCALE)/SCALE
+    for (x0, y0, x1, y1), _ in BOXES: A, hit = skin.posmap(m.base.uv, tu, at, t, size, (grid(x0), grid(y0), grid(x1), grid(y1))); z = hit & (A[..., 6] > .02); cells.append((z, A[z]))
+    a = np.concatenate([c[1] for c in cells]); P, n = a[:, :3], a[:, 3:6]; n = n/np.linalg.norm(n, axis=1)[:, None]; vt = cKDTree(W.bv); vn = W.nrm[m.bodyv]
+    H = np.zeros(len(P)); V = np.zeros(len(P)); J = W.J; r = np.random.default_rng(4); waves = [(r.normal(0, 1, 3)*k, r.uniform(0, 6.28)) for k in (45, 45, 60, 80, 110, 150)]; wob = lambda q: sum(np.sin(q@k+f) for k, f in waves)/3
+    def line(q, u, h, wd, F, ends=.16):
+        ends = min(.5, max(ends, wd*2e-3/np.linalg.norm(np.diff(q, axis=0), axis=1).sum()))
+        d, k = cKDTree(q).query(P, distance_upper_bound=wd*.0032); ok = np.isfinite(d); i = np.nonzero(ok)[0]; k = k[ok]; d = d[ok]; e = np.clip(np.minimum(u[k], 1-u[k])/ends, 0, 1); e = e*e*(3-2*e); g = np.exp(-(d/(wd*.001))**2)*e*(1+.35*wob(q[k]))
+        if F is V: V[i] = np.maximum(V[i], g*h)
+        else: H[i] += g*h
+    for S in SIDES:
+        for limb, h, wd, pl in FORMS: line(*seat(W.bv, vt, vn, J, limb, S, pl), h*1.15e-3, wd*(1.5 if h < 0 else 1.15), H)
+        for limb, h, wd, pl in VEINS:
+            sh = 1 if S == '.L' else -1; pl = [(t+.012*np.sin(7*t+sh), a+sh*5*np.sin(9*t+2)) for t, a in pl]; line(*seat(W.bv, vt, vn, J, limb, S, pl), h*1e-3, wd, V, .10)
+        # back of the hand: a tendon to every knuckle, veins between them
+        wr = J['wrist'+S]; K = [J[f'finger{f}-1'+S] for f in range(2, 6)]; pa = np.cross(K[0]-wr, K[3]-wr); pa /= np.linalg.norm(pa); out = np.array([1. if S == '.L' else -1., 0, 0]); pa *= np.sign(pa@out)
+        def back(pts):
+            q = np.array(pts); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; u = np.linspace(0, s[-1], int(s[-1]/.001)+4); q = np.stack([PchipInterpolator(s, q[:, j])(u) for j in range(3)], 1)+pa*.012
+            for _ in range(6): k = vt.query(q)[1]; q = q-pa*(((q-W.bv[k])*vn[k]).sum(1)/np.maximum(vn[k]@pa, .4))[:, None]
+            return q, u/s[-1]
+        for i, k in enumerate(K): line(*back([wr+(k-wr)*.12, wr+(k-wr)*.5, k]), 1.1e-3, 2.4, H, .2)
+        for i in range(3):
+            g = (K[i]+K[i+1])/2; b = wr+(K[min(i+1, 3)]-wr)*.45+(K[0]-K[3])*.04*(i-1); line(*back([g, wr+(g-wr)*.75+(K[0]-K[3])*.06*(-1)**i, b, wr+(K[1 if i < 2 else 3]-wr)*.10]), .9e-3, 2.0, V, .10)
+    H *= np.clip(a[:, 6], 0, 1); V *= np.clip(a[:, 6], 0, 1); out = np.full((SHEET[1], SHEET[0], 3), .5); o = 0
+    for (z, c), (_, (px, py)) in zip(cells, BOXES):
+        h, v = np.zeros((2, *z.shape)); h[z] = H[o:o+len(c)]; v[z] = V[o:o+len(c)]; o += len(c); i = tuple(distance_transform_edt(~z, return_distances=False, return_indices=True)); h, v = gaussian_filter(h[i], 1), gaussian_filter(v[i], .8)
+        gy, gx = np.gradient(h+v, 1/size); h0, w0 = z.shape[0]//OVER, z.shape[1]//OVER; q = np.stack([gx, -gy, h, v], 2).reshape(h0, OVER, w0, OVER, 4).mean((1, 3)); print('slope 99%', np.percentile(np.abs(q[..., :2]), 99), q[..., :2].max())
+        out[py:py+h0, px:px+w0] = np.stack([.5+q[..., 0]/RANGE/2, .5+q[..., 1]/RANGE/2, .5+q[..., 3]/.0010*.5+np.minimum(q[..., 2], 0)/.0025*.5], 2)
+    return out
+SIDES = ('.R',)          # the half of the layout that BOXES cut out
+CACHE = os.environ.get('HUMAN_CACHE', '/tmp/human_cache')
+if __name__ == '__main__': Image.fromarray((np.clip(paint(sys.argv[1]), 0, 1)*255+.5).astype(np.uint8)).save(sys.argv[2], quality=88, subsampling=0); print(os.path.getsize(sys.argv[2])//1024, 'kB')
