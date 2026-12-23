@@ -266,7 +266,7 @@ function stripMaterial(M){
 }
 const _hl=new THREE.Vector3(), _hm=new THREE.Vector3();
 function stripLod(R,rn,cam){   // far away fewer, wider strips are drawn: all of them only where one hair can be told from the next
-  const g=R.C.geo.strips, t=rn.getRenderTarget(), d=Math.max(.3,_hl.setFromMatrixPosition(R.head.matrixWorld).distanceTo(_hm.setFromMatrixPosition(cam.matrixWorld))), px=(t?t.height:rn.domElement.height)/(2*Math.tan(cam.fov*Math.PI/360)*d), f=clamp(px/1500,.14,1); g.instanceCount=Math.max(1,Math.round(g.userData.n*f)); R.C.M.wide.value=Math.pow(f,-.62);
+  const g=R.C.geo.strips, t=rn.getRenderTarget(), d=Math.max(.3,_hl.setFromMatrixPosition(R.head.matrixWorld).distanceTo(_hm.setFromMatrixPosition(cam.matrixWorld))), px=(t?t.viewport.w:rn.domElement.height)/(2*Math.tan(cam.fov*Math.PI/360)*d), f=clamp(px/1500,.14,1); g.instanceCount=Math.max(1,Math.round(g.userData.n*f)); R.C.M.wide.value=Math.pow(f,-.62);
 }
 const IRIS={brown:[[.026,.010,.004],[.150,.066,.025]],hazel:[[.042,.026,.008],[.200,.128,.044]],grey:[[.046,.050,.050],[.240,.255,.250]],blue:[[.032,.050,.068],[.165,.245,.315]]};   // the dark and the bright fibres
 function eyeMaterial(M){   // both eyes of the picture have their middle at a known place: the iris is coloured from there, the lid shades the top, a lamp is reflected in it

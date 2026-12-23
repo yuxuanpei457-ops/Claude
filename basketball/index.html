@@ -4044,7 +4044,7 @@ function project3(x,y,z){
 }
 const _nb={x:0,y:-5,z:0}, _nv={x:0,y:0,z:0};
 function updateNet(dt){   // cords, ring and board of both baskets (hoop.js)
-  const b=game.ball, act=HOOPM[game.flip?1:0], px=renderer.domElement.height||720;
+  const b=game.ball, act=HOOPM[game.flip?1:0], px=(renderer.domElement.height||720)*GFX.scale;
   for(const H of HOOPM){ const on=H===act&&!!b, q=on?ballMesh.position:_nb, k=on?game.rimShake:0, y=k*0.02*Math.sin(game.time*55);
     H.rimMesh.position.y=RIM.y+y; H.boardGroup.position.y=k*0.008*Math.sin(game.time*60); if(on){ _nv.x=b.vx||0; _nv.y=b.vy||0; _nv.z=b.vz||0; } netStep(H.net,q,_nv,dt||0,y,camera3,px); }
 }
@@ -4091,7 +4091,7 @@ function drawHUD(){
     else if(game.needClear&&game.off===0&&game.ball.state==='held') hudPlate('带出三分线清球',W/2,yb+5,{bg:'rgba(232,181,74,.95)',col:'#1a1205'});
     drawCalls(top);
   } else { const pr=game.prac, pct=pr.att?Math.round(pr.made/pr.att*100):0; hudPlate(`命中 ${pr.made}/${pr.att}   ${pct}%   三分 ${pr.tm}/${pr.ta}`,W/2,top,{size:14,h:32,edge:HUD.gold}); }
-  if(GFX.show&&GFX.ms&&has3D){ const sys=PACE.why==='system', t=Math.round(1000/GFX.ms)+' 帧 · '+GFX.T.name+(sys?' · 系统限帧':''); ctx.font=`600 10.5px ${FONT}`; ctx.textAlign='right'; ctx.lineWidth=2.5; ctx.lineJoin='round'; ctx.strokeStyle='rgba(0,0,0,.40)'; ctx.strokeText(t,W-SAFE.r-14,top+6); ctx.fillStyle=sys?'#ffb02e':'rgba(255,255,255,.66)'; ctx.fillText(t,W-SAFE.r-14,top+6); }
+  if(GFX.show&&GFX.ms&&has3D){ const sys=PACE.why==='system', t=Math.round(1000/GFX.ms)+' 帧 · '+GFX.T.name+(GFX.want<0&&PACE.s<.98?' '+Math.round(PACE.s*100)+'%':'')+(sys?' · 系统限帧':''); ctx.font=`600 10.5px ${FONT}`; ctx.textAlign='right'; ctx.lineWidth=2.5; ctx.lineJoin='round'; ctx.strokeStyle='rgba(0,0,0,.40)'; ctx.strokeText(t,W-SAFE.r-14,top+6); ctx.fillStyle=sys?'#ffb02e':'rgba(255,255,255,.66)'; ctx.fillText(t,W-SAFE.r-14,top+6); }
   if(game.autoDefOn&&input.dHeld&&game.user){ const u=game.user, pp=project3(u.rx??u.x,headY(u)+0.5,u.rz??u.z);
     if(pp) hudPlate('自动防守中',pp.x,pp.y-11,{bg:'rgba(104,62,190,.92)',col:'#fff'}); }
   if(!(game.ipOpen>0)&&game.user&&game.mode==='game'&&game.size>1&&document.getElementById('numRow').classList.contains('show')){ const u=game.user, sw=document.getElementById('numRow').classList.contains('switch');

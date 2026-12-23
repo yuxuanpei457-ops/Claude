@@ -141,7 +141,7 @@ function rpPose(t,flip,dt){   // everybody, the ball, the ring and the net as th
     const e=R.face; if(e){ for(let i=0;i<9;i++) e.w[i]=(D[i0+i]+(D[i1+i]-D[i0+i])*w)/RP_P; faceShow(R); }
     humMatrices(R,p.h); R.head.position.copy(P[9]); R.head.quaternion.copy(Q[9]); }
   const B=RP.ball, a=ka*7, b=kb*7, m=ballMesh; m.position.set(lerp(B[a],B[b],w),lerp(B[a+1],B[b+1],w),lerp(B[a+2],B[b+2],w)); { const c=B[a+3]*B[b+3]+B[a+4]*B[b+4]+B[a+5]*B[b+5]+B[a+6]*B[b+6]<0?-w:w, e=1-w; m.quaternion.set(B[a+3]*e+B[b+3]*c,B[a+4]*e+B[b+4]*c,B[a+5]*e+B[b+5]*c,B[a+6]*e+B[b+6]*c).normalize(); }
-  const d=Math.max(1e-3,RP.t[kb]-RP.t[ka]), sh=lerp(RP.rim[ka],RP.rim[kb],w), px=renderer.domElement.height||720;
+  const d=Math.max(1e-3,RP.t[kb]-RP.t[ka]), sh=lerp(RP.rim[ka],RP.rim[kb],w), px=(renderer.domElement.height||720)*GFX.scale;
   for(const H of HOOPM){ const on=H===HOOPM[flip?1:0], y=on?sh*.02*Math.sin(t*55):0, k=flip?-1:1; H.rimMesh.position.y=RIM.y+y; H.boardGroup.position.y=on?sh*.008*Math.sin(t*60):0; const q=_rpq; if(on){ q.x=m.position.x*k; q.y=m.position.y; q.z=flip?28-m.position.z:m.position.z; _nv.x=(B[b]-B[a])/d*k; _nv.y=(B[b+1]-B[a+1])/d; _nv.z=(B[b+2]-B[a+2])/d*k; } else { q.x=0; q.y=-5; q.z=0; } netStep(H.net,q,_nv,dt,y,camera3,px); }
 }
 const _rpq={x:0,y:0,z:0};
