@@ -38,7 +38,7 @@ function bowlBuild(root){
         quad([p[0],low,p[1]],[p[0],y1,p[1]],[q[0],y1,q[1]],[q[0],low,q[1]],f); quad([p[0],y1,p[1]],[P[0],y1,P[1]],[Q[0],y1,Q[1]],[q[0],y1,q[1]],[0,1,0]); } });
   }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx);
-  const m=new THREE.Mesh(g,standMaterial('#25272f')); root.add(m); m.layers.set(L_STANDS);
+  const m=new THREE.Mesh(g,standMaterial('#343947')); root.add(m); m.layers.set(L_STANDS);
   // stairs: every row is climbed in two steps; a light strip on the edge
   const at=[]; for(const [len,,kind,side] of bowlSegs(0)){ const c=kind==='side'?[0,len/2-5.4,len/2+5.4,len]:kind==='end'?[0,len/2-4.4,len/2+4.4,len]:[]; at.push(c); }
   const spots=[]; for(let r=1;r<BOWL.rows;r++) bowlSegs(r*BOWL.d-.43-.21).forEach(([len,f,kind,side],s)=>{ if(kind==='side'&&side<0&&r===1) return; at[s].forEach(t=>{ const p=f(t); spots.push([p[0],bowlHeight(r)-.25,p[1],p[2]]); }); });
@@ -286,6 +286,6 @@ function crowdUpdate(dt,cam,ball,cheer){
 function crowdShow(on){ CROWD.on=on; if(CROWD.root) CROWD.root.traverse(o=>{ if(o.userData.person) o.visible=on; }); for(const s of CROWD.sets) if(!on) s.mesh.visible=false; for(const m of FANS.mesh) m.visible=on; }
 function crowdInit(scene){
   const V3=(x,y,z)=>new THREE.Vector3(x,y,z); CROWD.root=new THREE.Group(); scene.add(CROWD.root);
-  CROWD.U={map:{value:null},tBones:{value:null},uTime:{value:0},uBall:{value:V3(0,1,14)},uHead:{value:V3(0,1.2,0)},uSky:{value:V3(.23,.25,.31)},uGround:{value:V3(.10,.075,.055)},uKey:{value:V3(.74,.67,.57)},uGlow:{value:V3(.30,.21,.13)},uFolk:{value:V3(1.30,1.22,1.12)},uRow:{value:V3(.80,.30,0)},fogColor:{value:scene.fog.color},fogNear:{value:scene.fog.near},fogFar:{value:scene.fog.far}};
+  CROWD.U={map:{value:null},tBones:{value:null},uTime:{value:0},uBall:{value:V3(0,1,14)},uHead:{value:V3(0,1.2,0)},uSky:{value:V3(.23,.25,.31)},uGround:{value:V3(.10,.075,.055)},uKey:{value:V3(.74,.67,.57)},uGlow:{value:V3(.30,.21,.13)},uFolk:{value:V3(1.30,1.22,1.12)},uRow:{value:V3(1.0,.85,0)},fogColor:{value:scene.fog.color},fogNear:{value:scene.fog.near},fogFar:{value:scene.fog.far}};
   bowlBuild(CROWD.root); CROWD.mat=crowdMaterial({}); CROWD.matFar=crowdMaterial({VCOL:1,COARSE:1}); crowdLoad();
 }

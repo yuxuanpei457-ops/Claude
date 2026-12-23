@@ -92,6 +92,6 @@ function introEnd(){ if(INTRO.t<INTRO.T){ INTRO.t=INTRO.T; if(INTRO.soft!==undef
 function introCam(cam,dt){   // called after the game camera has found its place: bends the way towards it
   if(INTRO.t>=INTRO.T) return; if(dt<.5) INTRO.t+=dt; if(INTRO.t>=INTRO.T){ GFX.soft=INTRO.soft; return; }
   const V=INTRO.V||(INTRO.V=[0,0,0].map(()=>new THREE.Vector3())), u=clamp(INTRO.t/INTRO.T,0,1), e=u*u*u*(u*(u*6-15)+10), [a,b,c]=V, fov=cam.fov; cam.getWorldDirection(c); b.copy(cam.position).addScaledVector(c,18);   // what the game camera looks at
-  a.set(lerp(-7.5,cam.position.x,e)+Math.sin(e*Math.PI)*6,lerp(11.5,cam.position.y,e),lerp(37,cam.position.z,e)); c.set(0,10.2,12); c.lerp(b,smooth(clamp(e*1.15,0,1))); cam.position.copy(a); cam.lookAt(c); cam.fov=lerp(56,fov,e); GFX.soft=lerp(.3,INTRO.soft,e);
+  a.set(lerp(-7,cam.position.x,e)+Math.sin(e*Math.PI)*6,lerp(17,cam.position.y,e),lerp(41,cam.position.z,e)); c.set(0,13.2,13); c.lerp(b,smooth(clamp(e*1.15,0,1))); cam.position.copy(a); cam.lookAt(c); cam.fov=lerp(60,fov,e); GFX.soft=lerp(.3,INTRO.soft,e); GFX.near=lerp(.1,GFX.near,smooth(clamp((e-.7)/.25,0,1)));
 }
 addEventListener('pointerdown',()=>{ if(INTRO.t>.5) introEnd(); },true);

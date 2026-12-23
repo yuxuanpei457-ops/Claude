@@ -9,7 +9,7 @@ const GFX_TIERS=[
   {name:'中',dpr:1.6,shadow:2048,post:1,bg:.55,bias:.8,aniso:4},
   {name:'流畅',dpr:1.25,shadow:1536,post:0,bg:.6,bias:.6,aniso:2},
   {name:'省电',dpr:1,shadow:1024,post:0,bg:0,bias:.45,aniso:2}];
-const GFX={far:[],mid:[],tier:0,floor:0,auto:true,rt:{},w:0,h:0,U:null,t:0,acc:0,n:0,slow:0,good:0,hold:0,key:null};
+const GFX={near:.1,far:[],mid:[],tier:0,floor:0,auto:true,rt:{},w:0,h:0,U:null,t:0,acc:0,n:0,slow:0,good:0,hold:0,key:null};
 // far: what is always as soft as the stands, though the floor mirrors it; mid: boards round the court, soft only behind a face close by
 const L_BOTH=0, L_STANDS=1, L_MAIN=2;   // layers: seen in the floor too / the soft background / only in the main picture
 
@@ -54,11 +54,11 @@ function woodTex(){   // 40 strips of maple, 5.76 cm wide, 4.6 m long; alpha: a 
 }
 function floorBuild(scene){
   WORDS.push(()=>{ const t=GFX.U.tMark.value; GFX.U.tMark.value=markTex(); t.dispose(); });
-  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},tRefl:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.436,.440,.458)},tStand:{value:null},tSoft:{value:null},uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:6.6},cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#4d121c').convertSRGBToLinear()}};
+  const U=GFX.U={tWood:{value:woodTex()},tMark:{value:markTex()},uFloorT:{value:0},tRefl:{value:null},uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:{value:new THREE.Vector3(.440,.440,.452)},tStand:{value:null},tSoft:{value:null},uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:6.6},cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#470f19').convertSRGBToLinear()}};
   const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0,envMapIntensity:.35}); m.extensions={derivatives:true};
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U);
     s.vertexShader='varying vec3 vWP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader=`varying vec3 vWP; uniform sampler2D tWood,tMark,tRefl; uniform mat4 uReflM; uniform float uRefl; uniform vec3 cLane,cApron,uFloor; uniform sampler2D tStand,tSoft; uniform mat4 uVP; uniform float uStand,uLamp,uSoft; uniform vec4 uSoftBox; uniform vec2 uPool;
+    s.fragmentShader=`varying vec3 vWP; uniform sampler2D tWood,tMark,tRefl; uniform mat4 uReflM; uniform float uRefl; uniform vec3 cLane,cApron,uFloor; uniform sampler2D tStand,tSoft; uniform mat4 uVP; uniform float uStand,uLamp,uSoft; uniform vec4 uSoftBox; uniform vec2 uPool; uniform float uFloorT;
       float ln(float d,float w){ float f=max(fwidth(d),1e-4); return clamp((w-d)/f+.5,0.,1.)*min(1.,2.*w/f+.15); }
       float inside(float d){ float f=max(fwidth(d),1e-4); return clamp(.5-d/f,0.,1.); }
       vec3 stands(vec3 P,vec3 R){   // rows rise by .588 per metre from 1 m, 10.6 m from the middle line and 17.6 m from mid-court
@@ -70,7 +70,7 @@ function floorBuild(scene){
         d=(vec2(abs(H.x)-17.5,abs(H.y-14.)-24.6))/vec2(bx,bz); d=exp(-d*d); float L=d.x*rowg(H.y+4.4,4.6,bz)*smoothstep(24.,20.,abs(H.y-14.))*.9+d.y*rowg(H.x,4.4,bx)*smoothstep(16.,13.,abs(H.x))*.9;
         H=P.xz+R.xz*(15.-P.y)*u; L+=rowg(H.x,5.5,bx)*rowg(H.y,7.,bz)*smoothstep(8.,6.,abs(H.x))*smoothstep(18.,15.,abs(H.y-14.))*1.1; return L*k; }
       float boxd(vec2 p,vec2 c,vec2 h){ vec2 d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
-      `+s.fragmentShader.replace('#include <map_fragment>',COURT_GLSL())
+      `+s.fragmentShader.replace('#include <map_fragment>',COURT_GLSL()).replace('#include <emissivemap_fragment>',COURT_GLOW)
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=max(metalness,outer);')   // carpet beside the hardwood: no shine
       .replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= all\( bvec2\( directLight\.visible, receiveShadow \) \) \? )(getShadow\( directionalShadowMap[^;]*?\)) : 1\.0;/,'$1mix( .42, 1., $2 ) : 1.0;'))   // one lamp of many
       .replace('#include <tonemapping_fragment>',`
@@ -129,15 +129,18 @@ function gfxTargets(rn){
   const mk=(w,h,ms,depth)=>{ w=Math.max(8,Math.round(w)); h=Math.max(8,Math.round(h)); const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:depth,stencilBuffer:false}, r=ms&&rn.capabilities.isWebGL2?new THREE.WebGLMultisampleRenderTarget(w,h,o):new THREE.WebGLRenderTarget(w,h,o); r.texture.generateMipmaps=false; r.texture.encoding=depth?THREE.sRGBEncoding:THREE.LinearEncoding; return r; };
   if(T.bg){ GFX.rt.g=mk(v.x*T.bg,v.y*T.bg,true,true); GFX.rt.gb=mk(v.x*T.bg,v.y*T.bg,false,false); }
 }
+// The television camera hangs over the near stands. What is closer than GFX.near is left out of the picture of the stands, or their steps and heads would cover the court.
+function gfxNear(cam,n){ if(cam.near!==n){ cam.near=n; cam.updateProjectionMatrix(); } }
 function gfxRender(rn,scene,cam,fx,fz){
   if(!GFX.ready||GFX.plain){ cam.layers.enableAll(); rn.setRenderTarget(null); rn.render(scene,cam); return; }
   humNear(rn,cam); gfxTargets(rn); gfxShadowFollow(fx,fz); GFX.U.uPool.value.set(fx,fz); const R=GFX.rt, bg=scene.background; rn.shadowMap.autoUpdate=false; 
   scene.background=null; rn.setClearColor(0x000000,0); SOFT.eye=cam.position; softRender(rn,ballMesh); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH); lookMirror(rn,cam);
   for(const o of GFX.far) o.layers.set(L_STANDS); if(near) for(const o of GFX.mid) o.layers.set(L_STANDS);
-  if(R.g&&!GFX.flat){ cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); rn.render(scene,cam); const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; GFX.U.tStand.value=R.gb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }
+  if(R.g&&!GFX.flat){ cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; GFX.U.tStand.value=R.gb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }
+  else if(GFX.near>.1&&!GFX.flat){ cam.layers.set(L_STANDS); rn.setRenderTarget(null); gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; GFX.over=true; }   // straight to the screen, the game over it
   else { cam.layers.enableAll(); GFX.back.visible=false; GFX.U.uStand.value=0; }
   rn.shadowMap.needsUpdate=true;   // drawn with the main picture: only its camera sees everybody who casts one
-  const post=GFX_TIERS[GFX.tier].post&&rn.capabilities.isWebGL2?GFX.post:null; rn.setRenderTarget(post?post.target(rn):null); rn.render(scene,cam); if(post) post.finish(rn); scene.background=bg; GFX.back.visible=false;
+  const post=GFX_TIERS[GFX.tier].post&&rn.capabilities.isWebGL2?GFX.post:null; rn.setRenderTarget(post?post.target(rn):null); if(GFX.over){ rn.autoClearColor=false; rn.render(scene,cam); rn.autoClearColor=true; GFX.over=false; } else rn.render(scene,cam); if(post) post.finish(rn); scene.background=bg; GFX.back.visible=false;
 }
 function gfxInit(rn,scene){
   const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,vUv).rgb,1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=1.9; GFX.ready=true;
