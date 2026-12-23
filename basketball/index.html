@@ -974,8 +974,8 @@ function launch(p,pos,v,pts){
 }
 function startFloater(p){
   const b0=game.ball.holder===p?ballLocal(p):null;
-  Object.assign(p,{state:'layup',t:0,jumped:false,released:false,floater:true,euro:null,lvA:null}); layupInit(p,0.08,b0);
-  const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, v=clamp(Math.hypot(p.vx,p.vz)*0.5,1,2.2);
+  Object.assign(p,{state:'layup',t:0,jumped:false,released:false,floater:true,euro:null,lvA:null}); layupInit(p,0.21,b0);   // one step with the ball in both hands, then up: any less and the ball leaves him at the waist
+  const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, v=clamp(Math.hypot(p.vx,p.vz)*0.4,1,1.7);
   p.lvF={x:ux*v,z:uz*v}; p.lv={x:p.lvF.x,z:p.lvF.z};
   if(isUser(p)) floatText('抛投',p.x,p.h+0.6,p.z,'#ffffff',15);
 }
@@ -990,7 +990,7 @@ function releaseFloater(p){
 }
 // The kinds of lay-ups: how long from the take-off until the ball leaves the hand (rel), a little more spring where he needs the time in the air (vy),
 // how far from the middle of the ring he is by then (d), what the replay calls it (n).
-const LAYUPS={std:{rel:.26,vy:0,d:1.0},roll:{rel:.30,vy:.12,d:1.15,n:'挑篮得分'},clutch:{rel:.40,vy:.42,d:.95,n:'拉杆上篮'},rev:{rel:.38,vy:.34,d:.9,n:'反手上篮'},power:{rel:.28,vy:0,d:.95}};
+const LAYUPS={std:{rel:.26,vy:0,d:1.0},roll:{rel:.30,vy:.12,d:1.15,n:'挑篮得分'},clutch:{rel:.40,vy:.42,d:.95,n:'拉杆上篮'},rev:{rel:.38,vy:.34,d:.9,n:'反手上篮'},power:{rel:.28,vy:0,d:.95},float:{rel:.22,vy:0,d:2.5}};
 function pickLayup(p,dh,sp){   // where he comes from, how fast, and who is in the way decide how he finishes
   const sx=p.x-RIM.x, sz=p.z-RIM.z, near=nearestOpp(p), o=near.p, front=!!o&&near.d<1.9&&(o.x-p.x)*(RIM.x-p.x)+(o.z-p.z)*(RIM.z-p.z)>0, r=Math.random();
   if(Math.abs(sx)>1.7&&sz>-.5&&sz<Math.abs(sx)*.62+.35&&sp>2.4&&!opponents(p).some(q=>Math.hypot(q.x-RIM.x,q.z-RIM.z-.4)<.8)) return r<.72?'rev':'std';   // along the base line: under the ring and up on the other side
@@ -1028,7 +1028,7 @@ function startLayup(p,side,kind){
 function layupInit(p,jt,b0){
   const c=Math.cos(p.yaw), s=Math.sin(p.yaw), dx=RIM.x-p.x, dz=RIM.z-p.z, rx=dx*c-dz*s;   // rim to the player's left (+) or right (-)
   const hand=Math.abs(rx)>0.25?(rx>0?-1:1):(p.ballSideCur>0?1:-1);                            // outside hand, away from the middle
-  p.lay={jt,hand,b0,f:null,k:p.floater?'std':p.layK||'std',rel:p.floater?0.17:LAYUPS[p.layK||'std'].rel};
+  p.lay={jt,hand,b0,f:null,k:p.floater?'float':p.layK||'std',rel:LAYUPS[p.floater?'float':p.layK||'std'].rel};
   // the user times layups and floaters on the same meter as jump shots: hold the button and let go at the release point
   // (or, when the layup came from a stick move with the button up, tap it at the release point)
   p.layT=null; p.idealT=jt+p.lay.rel;

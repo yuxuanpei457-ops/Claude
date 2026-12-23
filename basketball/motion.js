@@ -463,6 +463,7 @@ const DKP={
   rev:[[0,0,.92,.18,0,.25,.5,.9,-.35,-.2],[.52,0,1.22,.06,0,.75,.2,.8,.1,.6]] };
 const DKB={ one:[[0,0,0],[.6,-.08,.10],[1,.14,-.06]], two:[[0,0,0],[.6,-.12,0],[1,.18,0]], toma:[[0,0,0],[.7,-.20,.20],[1,.24,-.10]], pump:[[0,0,0],[.28,-.10,0],[.58,.12,0],[1,.18,0]], wind:[[0,.08,.08],[.25,.12,.26],[.50,-.06,.42],[.72,-.16,.20],[1,.22,-.12]], rev:[[0,0,0],[.5,-.10,0],[1,-.30,0]] };   // the trunk with it: share of the flight, bend forward, turn towards the arm
 const LYP={
+  float:{hold:.20,K:[[0,.07,.95,.18,-.5,.35,.6,.7,-.6,-.1],[.45,.10,1.06,.15,-.15,.75,.6,.6,-.6,.25],[1,.075,1.20,.23,0,.80,.60,.5,-.55,.45]],B:[[0,0,0],[1,-.05,-.05]]},   // the floater: pushed up from beside the head with a soft hand that stays there, well before the arm is long
   roll:{K:[[0,.07,.98,.17,-.5,.35,.6,.8,-.5,-.1],[.45,.11,1.10,.20,-.2,.75,.5,.7,-.5,.2],[1,.06,1.275,.15,0,.98,.12,.6,-.35,.4]],B:[[0,0,0],[1,-.05,-.12]]},
   clutch:{two:.70,K:[[0,.10,.88,.17,-.3,.3,.6,.9,-.4,-.1],[.27,.09,1.05,.16,-.2,.4,.7,.9,-.2,.2],[.60,-.10,.83,.20,.2,.4,.6,.9,-.5,-.1],[1,-.11,1.20,.15,.05,.9,.35,.7,-.4,.3]],B:[[0,0,0],[.27,-.06,-.05],[.60,.12,.10],[1,-.04,.16]]},   // up with it, down again past the hand in the way, and up on the other side
   rev:{K:[[0,.08,.95,.17,-.4,.3,.6,.8,-.5,-.1],[.45,.16,1.11,.07,-.2,.75,.4,.8,-.4,.2],[1,.10,1.26,-.09,-.10,.90,-.35,.6,-.1,.7]],B:[[0,0,0],[1,-.20,.10]]} };
@@ -492,7 +493,7 @@ function motDunk(p,m,h,c,s,px,py,pz,has){
 }
 const _pe=[1,0,0,0,0,0,0,0,0,0,0,0,0];
 function motLay(p,m,h){   // finger roll, reverse, and the one that is brought down and up again in the air; the plain lay-up is the captured one
-  const L=p.lay, Y=L&&LYP[L.k], D=_dk; if(!Y||!p.jumped) return null; const t=p.t-L.jt, k=clamp(t/L.rel,0,1), off=p.released?1-smooth((p.t-p.relAtT-.07)/.26):1; if(!(off>.002)) return null;
+  const L=p.lay, Y=L&&LYP[L.k], D=_dk; if(!Y||!p.jumped) return null; const t=p.t-L.jt, k=clamp(t/L.rel,0,1), off=p.released?1-smooth((p.t-p.relAtT-(Y.hold||.07))/.26):1; if(!(off>.002)) return null;
   const s=L.hand, o=motPath(Y.K,null,k,_pk), two=!!Y.two&&k<Y.two, fin=Y.two?(s>0?1:0):s>0?0:1, up=p.released?.02*smooth((p.t-p.relAtT)/.1):0, sw=Math.sin(Math.PI*k), x=s*(o[0]+.055*(hdRnd(p,4)-.5)*sw)*h, y=(o[1]+up+.075*(hdRnd(p,5)-.6)*sw)*h, z=(o[2]+.03*(hdRnd(p,6)-.4)*sw)*h, R=BALL_R*.99, on=smooth(k/.3)*off; D.two=two; D.lay=true; D.w[0]=D.w[1]=0;
   for(let i=0;i<2;i++){ const q=D[i], si=i?-1:1; let ax=two?-si*.92:s*o[3], ay=two?o[4]*.6:o[4], az=two?o[5]*.6:o[5]; const l=Math.hypot(ax,ay,az)||1; ax/=l; ay/=l; az/=l; q.n.x=ax; q.n.y=ay; q.n.z=az; q.palm.x=x-ax*R; q.palm.y=y-ay*R; q.palm.z=z-az*R; q.pole.x=si*o[6]; q.pole.y=o[7]; q.pole.z=o[8]; }
   if(two) D.w[0]=D.w[1]=on; else { D.w[fin]=on; if(Y.two) D.w[1-fin]=on*(1-smooth((k-Y.two)/.12)); } D.fin=fin; return D;
