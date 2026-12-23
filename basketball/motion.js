@@ -338,7 +338,7 @@ function poseHuman(p,dt,tp,P){
   _sw.S=m.sw; _sw.dt=kd; const yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw), px=p.rx??p.x, pz=p.rz??p.z, mm=m.g!==''&&!m.act, st=p.state, b=game.ball, has=!!b&&b.holder===p; let py=motHigh(p), air=py>.02||p.hang>0;
   const lvx=p.vx*c-p.vz*s, lvz=p.vx*s+p.vz*c, v=Math.hypot(lvx,lvz);
   for(let i=0;i<22;i++) Q[i].copy(m.q[i]);
-  const hip=_hipV.copy(m.hip).multiplyScalar(HL); gaitLand(p,m,py,air,kd,Q,hip);
+  const hip=_hipV.copy(m.hip).multiplyScalar(HL); gaitLand(p,m,py,air,kd,Q,hip); gaitSink(p,m,air,kd,Q,hip); gaitMass(p,m,py,hip,kd);
   // ---- he moves in a slightly different direction, or at another speed, than the captured player: turn the legs, stretch the stride
   { let d=0, sc=1; if(mm){ const j=(m.T.at+Math.min(m.T.n-1,Math.round(m.f)))*3, cx=MOT.rv[j]*(m.mir?-1:1)*HL, cz=MOT.rv[j+1]*HL, a=Math.hypot(cx,cz); if(a>.45&&v>.45&&!(m.ga&&m.ga.on)){ d=angDiff(Math.atan2(cx,cz),Math.atan2(lvx,lvz)); if(Math.abs(d)>2) d=0; d=clamp(d,-.8,.8)*smooth((v-.45)/.8); sc=clamp(v/(a*m.rate),.7,1.35); } }
     m.sc=m.sc||1; motFollow(m,'warp',d,12,kd); motFollow(m,'sc',sc,12,kd); }
