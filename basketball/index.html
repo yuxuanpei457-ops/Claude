@@ -3997,19 +3997,25 @@ function camFrame(C,aspect){   // how far the picture has to move (side, up; in 
   const z=clamp(wide(e),C.zoom,C.zmaxout||1.22); return {x:(e[0]+e[1])/2+(CAMFIT.l-CAMFIT.r)/2*T*z, y:(e[2]+e[3])/2+(CAMFIT.b-CAMFIT.t)/2*Tv*z, z, out:must?Math.max(0,-must[0]/(T*camS.zm)-.88,must[1]/(T*camS.zm)-.84,-must[2]/(Tv*camS.zm)-.84,must[3]/(Tv*camS.zm)-.88):0};
 }
 function camSpring(k,to,w,dt){ const V=camS.v||(camS.v={}); if(!(dt<.5)){ camS[k]=to; V[k]=0; return; } const v=V[k]||0, q=camS[k]-to, j=v+q*w, e=Math.exp(-w*dt); V[k]=e*(v-j*w*dt); camS[k]=to+e*(q+j*dt); }
+// A man running at the basket: the camera comes a little nearer and lower (go: 0 to 1). A dunk is felt by the man behind it: a few points on the screen, gone after a third of a second (hit).
+function camDrive(dt){
+  const b=game.ball, h=b.holder, up=p=>p.state==='dunk'||p.state==='layup', run=game.mode==='game'&&b.state!=='dead'&&!INTRO.run?h?up(h)?1:(game.full?1:.7)*smooth((-h.vz-2.4)/2.2):0:0, s=game.rimShake||0; if(camS.go===undefined||dt>=.5){ camS.go=0; camS.hit=0; camS.rs=s; return; }
+  camS.go+=(run-camS.go)*(1-Math.exp(-dt*(run>camS.go?3:1.3))); camS.hit*=Math.exp(-dt*9); if(s>.9&&s>camS.rs+.05&&game.players.some(p=>p.state==='dunk'||p.hang>0)) camS.hit=1; camS.rs=s;
+}
+function camShake(){ const q=camS.hit; if(q>.02&&!game.paused){ const t=game.time, a=.0042*q; camera3.rotateX(a*Math.sin(t*58)); camera3.rotateY(a*.6*Math.sin(t*43+1)); camera3.updateMatrixWorld(); } }
 function updateCamera(dt){
   if(!camera3||!game.ball) return; GFX.near=.1; GFX.clear=null;
   if(window.__camOverride){ const o=window.__camOverride; camera3.position.set(o.p[0],o.p[1],o.p[2]); camera3.lookAt(o.t[0],o.t[1],o.t[2]); camera3.fov=o.fov||30; camera3.aspect=W/H; camera3.updateProjectionMatrix(); return; }
   const b=game.ball, X0=rxFocus(), f0=X0?X0.cam[0]:b.holder||b;
-  const k=1-Math.exp(-dt*2.6), aspect=W/H;
+  const k=1-Math.exp(-dt*2.6), aspect=W/H; camDrive(dt);
   const flp=game.flip, f={x:flp?-f0.x:f0.x,z:flp?28-f0.z:f0.z}, hz=flp?28-RIM.z:RIM.z;
   if(game.camMode==='broadcast'||game.camMode==='close'){
     const C=game.camMode==='close'?CAMCFG.close:CAMCFG.broadcast, snap=dt>=.5; if(camS.ty===undefined||camS.zm===undefined){ camS.ty=1.45; camS.zm=1; }
-    const place=()=>{ camera3.position.set(camS.fx+C.dist,C.h,camS.fz+C.zoff); camera3.lookAt(camS.fx-0.5,camS.ty,camS.fz); camera3.updateMatrixWorld(); };
+    const place=()=>{ camera3.position.set(camS.fx+C.dist*(1-.07*camS.go),C.h*(1-.15*camS.go),camS.fz+C.zoff); camera3.lookAt(camS.fx-0.5,camS.ty,camS.fz); camera3.updateMatrixWorld(); };
     if(snap){ camS.fz=clamp(f.z*C.w+hz*(1-C.w),3,25); camS.fx=0; camS.ty=1.45; }
     const X=!!rxFocus(); for(let i=snap?6:1;i>0;i--){ place(); const A=camFrame(C,aspect), D=C.dist, q=snap?1:camS.hurry=lerp(camS.hurry||1,1+2.2*clamp((A.out||0)*5,0,1),1-Math.exp(-dt*6)), w=(X?2.7:game.full?3.3:2.2)*q;   // one step per picture; after a cut straight to the right place
       camSpring('fz',clamp(camS.fz-A.x*D,1.5,26.5),w,dt); camSpring('fx',clamp(f.x*0.22,-1.6,1.6),w,dt); camSpring('ty',clamp(camS.ty+A.y*D,-2.4,3.4),w,dt); camSpring('zm',A.z,A.z>camS.zm?2.6*q:X?3.0:1.25,dt); }
-    place(); camera3.fov=2*Math.atan(Math.tan(C.hfov*Math.PI/360)*camS.zm/aspect)*180/Math.PI;
+    place(); camera3.fov=2*Math.atan(Math.tan(C.hfov*Math.PI/360)*camS.zm*(1-.05*camS.go)/aspect)*180/Math.PI;
   } else {
     const C=CAMCFG.behind;
     const tx=clamp(f0.x*0.55,-3.2,3.2), tz=clamp(f0.z*(1-C.hw)+RIM.z*C.hw,C.zmin,game.full?24:C.zmax);
@@ -4019,13 +4025,13 @@ function updateCamera(dt){
     const back=Math.max(C.back,f0.z+(b.holder?clamp(b.holder.vz*.35*(flp?-1:1),-2,3):0)+C.room-camS.fz); camS.bk=camS.bk===undefined||dt>=.5?back:camS.bk+(back-camS.bk)*(1-Math.exp(-dt*(back>camS.bk?6:1.6)));
     const cp={x:camS.fx*0.72,z:camS.fz+camS.bk}, ct={x:camS.fx,z:camS.fz};
     if(flp){ cp.x=-cp.x; cp.z=28-cp.z; ct.x=-ct.x; ct.z=28-ct.z; }
-    camera3.position.set(cp.x,C.h,cp.z);
+    camera3.position.set(cp.x,C.h*(1-.11*camS.go),cp.z);
     camera3.lookAt(ct.x,C.ty,ct.z); if(cp.z<1.5||cp.z>26.5) GFX.clear=HOOPM[cp.z>14?1:0].root;   // from behind a basket: its stand would be right in front of the play
-    camS.bz=camS.bz===undefined||dt>=.5?1:camS.bz+((X0?.62:1)-camS.bz)*k; camera3.fov=2*Math.atan(Math.tan(C.hfov*Math.PI/360)*camS.bz/aspect)*180/Math.PI;
+    camS.bz=camS.bz===undefined||dt>=.5?1:camS.bz+((X0?.62:1)-camS.bz)*k; camera3.fov=2*Math.atan(Math.tan(C.hfov*Math.PI/360)*camS.bz*(1-.05*camS.go)/aspect)*180/Math.PI;
   }
   GFX.near=game.camMode==='broadcast'?14.5:game.camMode==='close'?5:Math.max(.1,Math.abs(camera3.position.z-14)-14); introCam(camera3,dt); camera3.aspect=aspect; camera3.updateProjectionMatrix();
   camera3.getWorldDirection(_v); const fl=Math.hypot(_v.x,_v.z)||1;
-  camS.F={x:_v.x/fl,z:_v.z/fl}; camS.R={x:-camS.F.z,z:camS.F.x}; cutCam(camera3,dt);
+  camS.F={x:_v.x/fl,z:_v.z/fl}; camS.R={x:-camS.F.z,z:camS.F.x}; camShake(); cutCam(camera3,dt);
 }
 function snapCamera(){ updateCamera(10); updateCamera(10); }
 const headY=p=>(p.ry??p.y)+(p.hy??p.h);   // the top of his head as drawn: lower in a crouch
