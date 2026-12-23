@@ -1,14 +1,9 @@
-// 要锻造的成品清单：图标图集、边框、按钮、横幅、标志。
+// 要锻造的成品清单：边框、按钮、横幅、标志。
 (function (G) {
   const F = G.F, { cv, ctx, TAU, mix, sm, clamp } = F.util, M = G.M; const JOB = {}; const url = (c, q = 0.92) => c.toDataURL('image/webp', q); const L = F.layer;
   F.jobs = (w) => Object.keys(JOB).filter((k) => !w.length || w.includes(k)); F.run = async (n) => JOB[n]();
   const FONT = (s) => `900 ${s}px HeroTitle`;
   const save = (n, C, w, h, q) => [[`img/${n}.webp`, url(F.down(C, w || C.w / C.S, h || C.h / C.S), q)]]; 
-
-  JOB.icons = async () => {
-    const COLS = 12, { I, ITEM, HUE } = M.ISRC, L = []; for (const k in I) L.push([k, I[k][2], I[k][0], I[k][1]]); for (const k in ITEM) { const i = I[ITEM[k]], h = HUE[k]; if (h) L.push(['i:' + k, i[2], h[0], h[1]]); }
-    const n = L.length, rows = Math.ceil(n / COLS), S = 128, c = cv(COLS * S, rows * S), x = ctx(c), names = []; for (let i = 0; i < n; i++) { const [k, svg, a, b] = L[i]; x.drawImage(await F.icon(svg, a, b, i * 0.37 + 1, S), (i % COLS) * S, ((i / COLS) | 0) * S); names.push(k); } const map = `// 自动生成：图标图集里每一格的名字（tools/forge）\nwindow.M=window.M||{};M.ICO={cols:${COLS},rows:${rows},cells:'${names.join(' ')}'};\n`; return [['img/icons.webp', url(c, 0.9)], ['js/icons-map.js', 'data:,' + btoa(unescape(encodeURIComponent(map)))]];
-  };
 
   // —— 圆环 ——
   const arc = (c, r, w) => (x) => { x.lineWidth = w; x.beginPath(); x.arc(c, c, r, 0, TAU); x.stroke(); };

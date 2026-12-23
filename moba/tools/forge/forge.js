@@ -1,11 +1,9 @@
-// 界面素材锻造台：用代码画出形状，再按金、铁、玉、釉、火晶等材质打光，生成图标图集、边框和标志。
+// 界面素材锻造台：用代码画出形状，再按金、铁、玉、釉、火晶等材质打光，生成边框、按钮和标志。
 // 在 forge.html 里运行，由 build.js 驱动，把结果写进 ../../img/。游戏本身不加载这个文件。
 (function (G) {
   const F = (G.F = {}), TAU = Math.PI * 2; const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a + (b - a) * t;
   const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, ctx = (c) => c.getContext('2d', { willReadFrequently: true });
   const hex = (s) => { if (s.length === 4) s = '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]; return [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255); }; const rgba = (c, a) => `rgba(${c.map((v) => Math.round(clamp(v) * 255)).join()},${a})`;
-  const toHex = (c) => '#' + c.map((v) => Math.round(clamp(v) * 255).toString(16).padStart(2, '0')).join('');
-  const lum = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; const sat = (c, k, b = 1) => { const l = lum(c); return c.map((v) => clamp((l + (v - l) * k) * b, 0, 1.4)); };
 
   // —— 噪声 ——
   const P = new Uint8Array(512); { let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); const p = Array.from({ length: 256 }, (_, i) => i); for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) P[i] = p[i & 255]; }
@@ -54,23 +52,5 @@
   F.paint = (C, fn) => { C.x.save(); C.x.scale(C.S, C.S); fn(C.x); C.x.restore(); return C; };
   F.down = (C, w, h) => { const o = cv(w, h), x = ctx(o); x.imageSmoothingQuality = 'high'; x.drawImage(C.cv, 0, 0, w, h); return o; };
 
-  // —— 图标底：有纵深的能量漩涡 ——
-  F.ground = (w, c0, c1, seed) => {
-    const o = cv(w, w), x = ctx(o), im = x.createImageData(w, w), D = im.data; const hi = sat(c0, 1.45, 1.35), lo = sat(c1, 1.25, 0.62), deep = sat(c1, 1.1, 0.28);
-    for (let py = 0; py < w; py++) for (let px = 0; px < w; px++) { const u = px / w - 0.5, v = py / w - 0.5, a = u + 0.06, b = v + 0.08, r = Math.hypot(a, b), an = Math.atan2(b, a), tw = an + r * 3.2; const cl = fbm(u * 3.4 + seed * 7.3 + 0.9 * fbm(u * 2.2 + seed, v * 2.2, 3), v * 3.4 + seed * 3.1, 5), ray = Math.pow(vn(Math.cos(tw) * 3.2 + seed * 5.1 + 20, Math.sin(tw) * 3.2 + 20 + seed), 2.2) * Math.exp(-r * 2.1), core = Math.exp(-r * r * 9.5); let k = clamp(0.04 + core * 0.72 + (cl - 0.42) * 1.15 * (0.45 + core) + ray * 0.55); const vg = 1 - 0.82 * sm(0.30, 0.74, Math.hypot(u, v)); const i = (py * w + px) * 4; for (let j = 0; j < 3; j++) { let q = k < 0.5 ? mix(deep[j], lo[j] * 1.25, k * 2) : mix(lo[j] * 1.25, hi[j], (k - 0.5) * 2); q *= vg; D[i + j] = 255 * clamp(q); } D[i + 3] = 255; }
-    x.putImageData(im, 0, 0); let s = seed * 97 + 13; const R = () => { s = (s * 16807 + 11) % 2147483647; return (s % 10000) / 10000; }; x.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const X = R() * w, Y = R() * w, r = (0.004 + R() * 0.012) * w, g = x.createRadialGradient(X, Y, 0, X, Y, r * 3.4); g.addColorStop(0, rgba(sat(c0, 1.2, 1.7).map((v) => v * 0.6 + 0.4), 0.85)); g.addColorStop(0.25, rgba(hi, 0.4)); g.addColorStop(1, rgba(hi, 0)); x.fillStyle = g; x.fillRect(X - r * 4, Y - r * 4, r * 8, r * 8); } x.globalCompositeOperation = 'source-over'; return o;
-  };
-
-  // —— 一枚图标：按 SVG 里的每个零件单独起浮雕 ——
-  const MATC = { '#fff6e4': ['pearl', 'lum'], '#ffd25e': ['gold', 'lum'], '#ff8f3d': ['gem', 'lum'], '#ef4a4a': ['gem', 'lum'], '#6fc8ff': ['gem', 'lum'], '#1b2033': ['ink', 'ink'], '#ff8fc4': ['gem', 'lum'], '#c99bff': ['gem', 'lum'], '#8fe39b': ['gem', 'lum'], '#b9c6d8': ['steel', 'steel'], '#8a5a38': ['wood', 'wood'] }; const DEEP = { '#ff8f3d': '#ff6a14', '#ef4a4a': '#e8202c', '#6fc8ff': '#2f9cff', '#ff8fc4': '#ff4f9c', '#c99bff': '#a45cff', '#8fe39b': '#3fcf62' };
-  const img = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-  F.icon = async (svg, h0, h1, seed, size = 128) => {
-    const S = 2, w = size * S, C = { cv: cv(w, w), w, h: w, S: 1 }; C.x = ctx(C.cv); const c0 = hex(h0), c1 = hex(h1); C.x.drawImage(F.ground(w, c0, c1, seed), 0, 0); const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">${svg}</svg>`, 'image/svg+xml').documentElement; const leaves = [...doc.querySelectorAll('path,circle,ellipse,rect')], acc = rgba(sat(c0, 1.6, 1.9), 0.95);
-    const sil = cv(w, w), sx = ctx(sil), parts = []; for (const l of leaves) { const st = l.getAttribute('stroke'), isS = !!st && l.getAttribute('fill') === 'none', col = (isS ? st : l.getAttribute('fill')).toLowerCase(); const n = l.cloneNode(true); n.setAttribute(isS ? 'stroke' : 'fill', '#fff'); let g = n.outerHTML; for (let p = l.parentNode; p !== doc; p = p.parentNode) g = `<g transform="${p.getAttribute('transform') || ''}">${g}</g>`; const im = await img('data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${w}" viewBox="-3.2 -3.2 54.4 54.4">${g}</svg>`)); sx.drawImage(im, 0, 0, w, w); parts.push({ im, isS, col, sw: +l.getAttribute('stroke-width') || 0 }); }
-    { const X = C.x; X.save(); X.shadowColor = acc; X.shadowBlur = w * 0.15; X.globalAlpha = 0.75; X.drawImage(sil, 0, 0); X.shadowBlur = w * 0.06; X.drawImage(sil, 0, 0); X.restore(); }
-    for (const p of parts) { const M = MATC[p.col] || ['clay', 'clay'], mt = M[p.isS && p.sw < 5.2 ? 1 : 0], u = w / 54.4; F.layer(C, { draw: (x) => x.drawImage(p.im, 0, 0, w, w), mat: mt, c: mt === 'lum' && p.col === '#fff6e4' ? toHex(sat(c0, 1.5, 1.9).map((v) => v * 0.7 + 0.3)) : DEEP[p.col] || p.col, bev: p.isS ? p.sw * u * 0.5 : u * (mt === 'gem' ? 5.5 : 2.3), prof: mt === 'pearl' || mt === 'gold' || mt === 'steel' ? (p.isS ? 'round' : 'chisel') : 'round', k: mt === 'pearl' || mt === 'steel' ? 0.85 : 0.9, blur: 2, grain: mt === 'pearl' ? 0.008 : 0.03, glow: mt === 'lum' ? [rgba(hex(DEEP[p.col] || h0).map((v) => v * 1.1), 0.9), u * 2.4] : null, sh: [u * 0.35, u * 0.85, u * 1.5, 0.72] }); }
-    // 右下角冷光、上方玻璃反光、边缘压暗
-    const X = C.x; X.globalCompositeOperation = 'lighter'; let g = X.createLinearGradient(0, 0, 0, w); g.addColorStop(0, 'rgba(255,255,255,.17)'); g.addColorStop(0.32, 'rgba(255,255,255,.03)'); g.addColorStop(1, 'rgba(255,255,255,0)'); X.fillStyle = g; X.fillRect(0, 0, w, w); g = X.createRadialGradient(w * 1.02, w * 1.02, 0, w * 1.02, w * 1.02, w * 0.5); g.addColorStop(0, rgba(sat(c0, 1.3, 1.1), 0.42)); g.addColorStop(1, rgba(c0, 0)); X.fillStyle = g; X.fillRect(0, 0, w, w); X.globalCompositeOperation = 'source-over'; return F.down(C, size, size);
-  };
-  F.util = { TAU, clamp, sm, mix, cv, ctx, hex, rgba, fbm, vn, img, sat };
+  F.util = { TAU, clamp, sm, mix, cv, ctx, hex, rgba, fbm, vn };
 })(window);

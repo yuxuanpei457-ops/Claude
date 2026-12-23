@@ -711,3 +711,47 @@ def _():
     L.append(lathe([(.64, -.24), (.36, .02), (.34, -.04), (.60, -.28)], rf, 8)); L.append(lathe(smooth_path([(.0, 1.02), (.05, .92), (.16, .74), (.40, .60), (.50, .60), (.48, .55), (.0, .58)], 40), rf, 8)); L.append(ball(.055, (0, 1.05, 0), g, 3)); j = join(*L); j.rotation_euler = (.20, .30, 0); j.location = (0, -.10, 0)
     o = ball(.20, (0, .36, .12), glow('#c0fcff', 5), 4); halo('#40d8ff', (0, .38, .5), .72, 1.0); star4((0, .38, .8), .85, '#d0fcff', 5); lamp((0, .38, .9), '#50d8ff', 14); swoosh([(.0, .38, .5), (.45, .22, .55), (.85, -.20, .6), (1.15, -.8, .6)], lambda t: .16 * (1.1 - t), '#d0fcff', '#0c90e0', 4, streak=6, tail=-1.0)
     sparks(30, ['#d0fcff', '#60d8ff', '#ffe0a0'], (0, .3, 0), 1.2, 5, r0=.3); return dict(mid='#1c6aa8', edge='#04122c', hot='#60d8ff', at=(0, .3), rays=.6, ray='#b0f0ff')
+
+
+# —————————————————— 界面按钮 ——————————————————
+def coin(p=(0, 0, 0), r=.16, m=None, rot=(0, 0, 0)):
+    m = m or brass(); C = [(r * cos(a), r * sin(a)) for a in np.linspace(0, TAU, 49)[:-1]]; h = r * .24; o = plate(C, r * .22, m, r * .05, holes=[[(h, h), (h, -h), (-h, -h), (-h, h)]]); e = tube([(r * .92 * cos(a), r * .92 * sin(a), r * .10) for a in np.linspace(0, TAU, 49)], r * .07, m, 8); return put(join(o, e), p, rot)
+
+
+def rect(w, h, d, m, p=(0, 0, 0), bev=.03): return put(plate([(-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h)], d, m, bev), p)
+@icon('gear')
+def _():
+    studio('#fff4e0', '#80b8ff', '#2c3a6a')
+    def gear(n, r, m, d): P = [(q * cos(a), q * sin(a)) for i in range(n) for a, q in ((i / n * TAU + x * TAU / n, y * r) for x, y in ((-.27, .74), (-.17, 1), (.17, 1), (.27, .74)))]; return plate(P, d, m, .035, holes=[[(r * .34 * cos(a), r * .34 * sin(a)) for a in np.linspace(TAU, 0, 40)[:-1]]])
+    g = brass(); a = join(gear(9, .86, g, .30), tube([(cos(t) * .50, sin(t) * .50, .15) for t in np.linspace(0, TAU, 60)], .035, bronze(), 10), tube([(cos(t) * .31, sin(t) * .31, .14) for t in np.linspace(0, TAU, 60)], .045, steel(), 10), *[put(ball(.05, (0, 0, 0), steel(), 3), (cos(k / 6 * TAU) * .50, sin(k / 6 * TAU) * .50, .17)) for k in range(6)]); put(a, (-.10, -.10, .1), (-.30, .34, .1), .88); put(gear(8, .40, steel(), .20), (.62, .60, -.25), (-.30, .34, .3), .94); lamp((0, 0, 1.2), '#ffe0a0', 6); return dict(mid='#2c4a88', edge='#060a1c', hot='#6090d8', k=.85)
+
+
+@icon('board')
+def _():
+    studio('#fff4e0', '#80b8ff', '#2c3a6a'); L = [rect(.50, h, .44, m, (x, -.80, 0), .04) for x, h, m in ((-.54, .74, edgem('#dce8ff', '#7c90c0')), (0, 1.10, edgem('#ffd460', '#e08a18')), (.54, .50, edgem('#ffa468', '#b04a18')))]; S_ = [(q * sin(i * PI / 5), q * cos(i * PI / 5)) for i in range(10) for q in ((.34 if i % 2 == 0 else .15),)]; L.append(put(plate(S_, .16, liquid('#ffb020', '#c04c08', .5), .035), (0, .62, .05))); put(join(*L), (0, -.02, 0), (.24, -.42, 0), .86); star4((.02, .50, .7), .46, '#fff0c0', 5); return dict(mid='#2c4a88', edge='#060a1c', hot='#6090d8', k=.85)
+
+
+@icon('pAtk')
+def _():
+    studio('#ffe8d8', '#ff7a60', '#4a2038')
+    for k in (1, -1): put(swordobj(1.62, .14), (-.54 * k, -.58, .12 * k), (0, .3, -.74 * k), .98)
+    star4((0, .02, .8), .7, '#ffe0b0', 7); sparks(20, ['#ffd080', '#ff6030'], (0, 0, 0), 1.1, 4, r0=.2); return dict(mid='#a02420', edge='#1c0408', hot='#ff6a40', rays=.5, ray='#ffa080')
+
+
+@icon('pBack')
+def _():
+    studio('#f0f8ff', '#60c0ff', '#1c3a7a'); A_ = np.linspace(-.75, 2.35, 40); P = [(.80 * cos(a), .80 * sin(a)) for a in A_] + [(1.02 * cos(2.35), 1.02 * sin(2.35)), (.70 * cos(3.05), .70 * sin(3.05) - .06), (.22 * cos(2.35), .22 * sin(2.35))] + [(.44 * cos(a), .44 * sin(a)) for a in A_[::-1]]; put(plate(P, .26, surf('#50b8ff', '#1050c0', .14, coat=1, edge='#e8fcff', emit='#2080ff', es=.25), .06), (.02, -.08, .1), (-.18, .30, 0), .90); star4((-.34, .44, .7), .38, '#e0f8ff', 5); return dict(mid='#1c4a9c', edge='#040c24', hot='#50a8ff', rays=.35, ray='#a0d8ff')
+
+
+@icon('pHere')
+def _():
+    studio('#fff8e0', '#70ffb0', '#1c4a4a'); P = smooth_path([(.0, -.86), (.10, -.62), (.34, -.16), (.50, .18), (.48, .48), (.30, .70), (.0, .78)], 60); put(join(lathe(P, surf('#38d880', '#0c7a48', .12, coat=1, edge='#e8fff0', emit='#20c070', es=.2), 64), put(ball(.24, (0, 0, 0), surf('#ffffff', '#e0f4e8', .2, coat=1), 4), (0, .30, .36))), (0, .10, .1), (.10, 0, 0), 1.0)
+    for r, k in ((.62, 2.6), (1.0, 1.8)): put(card(mark(4, '#a0ffd0', '#20b070', k), (0, -.74, 0), r), r=(-1.12, 0, 0))
+    star4((.18, .62, .8), .34, '#ffffff', 5); return dict(mid='#1c7a50', edge='#041810', hot='#50e098', rays=.35, ray='#a0ffd0')
+
+
+@icon('shop')
+def _():
+    studio('#fff0d0', '#ffb860', '#3c3060'); m = surf('#b8622c', '#5a2810', .5, noise=5, amt=.9, edge='#ffcf98', coat=.3, bump=.3); P = smooth_path([(.0, -.72), (.44, -.70), (.70, -.46), (.72, -.12), (.52, .20), (.22, .42), (.20, .50), (.34, .72), (.30, .74), (.14, .52), (.0, .50)], 70); L = [lathe(P, m, 120, lambda a, y: 1 + .035 * sin(a * 9) * np.interp(y, [-.7, 0, .4, .8], [0, .6, 1.6, 2.2])), tube([(cos(a) * .235, .45, sin(a) * .235) for a in np.linspace(0, TAU, 60)], .055, silk('#e02c30', '#6a080c'), 12, 16, lobes=3), coin((0, -.14, .70), .30, None, (-.12, 0, 0))]; put(join(*L), (-.02, .02, 0), (.18, -.22, .06), 1.04); g = random.Random(5)
+    for x, y, z, s in ((-.72, -.72, .4, 1.2), (-.34, -.86, .6, 1.1), (.40, -.86, .6, 1.2), (.76, -.68, .4, 1.1), (.70, .56, .2, .9)): coin((x, y, z), .18 * s, None, (g.uniform(-.9, .1), g.uniform(-.6, .6), 0))
+    star4((.20, .06, .9), .40, '#fff4c0', 6); sparks(14, '#ffe090', spread=1.1, r0=.6); return dict(mid='#7a4c1c', edge='#140a04', hot='#ffb040', rays=.4, ray='#ffe0a0')

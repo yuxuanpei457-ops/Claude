@@ -1,4 +1,4 @@
-// 生成 moba/img/ 里的界面素材：node tools/forge/build.js [icons|skins|名字…]
+// 生成 moba/img/ 里的界面素材：node tools/forge/build.js [名字…]
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'); const ROOT = path.join(__dirname, '../..'), want = process.argv.slice(2);
 const TY = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 (async () => {

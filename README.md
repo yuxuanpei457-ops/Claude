@@ -26,7 +26,7 @@
 - 出招动作：`js/motion.js`（按关键姿势解关节、画兵器弧光）、`js/moves.js`（每位英雄的普攻三连、三个技能和位移动作）、`js/gait.js`（走路：脚踩实地、起步、急停、转身，走着的时候上半身照样出招）。
 - 模型：`assets/` 里的英雄、小兵、野怪、建筑、植物和地面由 `tools/atelier` 里的脚本生成（需要 Blender 的 Python 模块 `bpy`）。英雄用 `make.py <英雄>`，长相在 `faces.py` 里调，其余用 `makekit.py tower|props|beast`，用法写在文件开头。素材大小变了，记得改 `js/actor.js` 里的 `SIZE`，加载条靠它估算进度。
 - 界面与操作：`js/ui.js`、`js/icons.js`、`js/input.js`、`js/audio.js`、`js/main.js`。
-- 界面图片：`img/` 里的标志、边框、装备图标和界面符号由 `tools/forge` 生成，用法写在 `tools/forge/build.js` 开头。技能图标 `img/skills.webp` 由 `tools/icons` 用 Blender 摆场景渲染，再磨成厚涂笔触：`make.py 输出目录` 出图，`pack.py 输出目录 skills moba目录` 拼成图集并更新 `js/icons-map.js`。
+- 界面图片：`img/` 里的标志、边框、按钮由 `tools/forge` 生成，用法写在 `tools/forge/build.js` 开头。技能图标 `img/skills.webp` 和装备图标 `img/items.webp` 由 `tools/icons` 用 Blender 摆场景渲染，再磨成厚涂笔触：场景写在 `skills.py`、`items.py`，`make.py 输出目录` 出图，`pack.py 输出目录 skills|items moba目录` 拼成图集并更新 `js/icons-map.js`。
 - 特效素材：`assets/vfx.js` 里的火焰、爆炸、水花、符纹由 `tools/vfx` 生成：`fluid.py` 算火苗和尘团，`blast.py` 算爆炸，`marks.py` 画地面图案，`pack.py` 打包。
 - 播报：`assets/voice.js` 里是提前录好的真人感语音，由 `tools/voice` 生成。台词和语气写在 `lines.py`；`make.py` 用开源语音模型 Kokoro（Apache-2.0）调出一副原创嗓子，中英文都由它念，每句念十来遍，用语音识别挑咬字最准的一遍，再加上场馆混响打包。
 - 标题字体：`css/font.css` 内嵌思源宋体的子集（OFL，许可见 `lib/OFL.txt`）。改了标题文字后用 `tools/forge/font.py` 重新生成。
