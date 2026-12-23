@@ -51,14 +51,26 @@ def pack(sizes, W, pad, fix=None):
     return out
 
 
-def ao_pass(parts, dist=0.22, samples=48):
+def spin(p, i, V, n=False):
+    """绕中轴重复的第 i 份"""
+    k, cx, cz = p.sym; a = i / k * 2 * math.pi; c, s = math.cos(a), math.sin(a); q = np.asarray(V, float) - (0 if n else np.array([cx, 0, cz])); return q @ np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]]) + (0 if n else np.array([cx, 0, cz]))
+
+
+def turned(lo):
+    """低模的面翻过来；lo 可能是现成的网格，也可能是按面数生成的函数"""
+    if lo is None: return None
+    f = lambda q: (q[0], np.asarray(q[1])[:, ::-1], np.asarray(q[2])[:, ::-1]); return (lambda t: f(lo(t))) if callable(lo) else f(lo)
+
+
+def ao_pass(parts, dist=0.22, samples=48, floor=1.0):
     """高模逐顶点环境遮蔽"""
-    sc = bpy.context.scene; w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.light_settings.distance = dist; sc.cycles.samples = samples; sc.cycles.use_denoising = False; obs = []
+    sc = bpy.context.scene; w = sc.world or bpy.data.worlds.new('w'); sc.world = w; w.light_settings.distance = dist; sc.cycles.samples = samples; sc.cycles.use_denoising = False; obs = []; extra = []
     m = S.simple('ao', (0.8, 0.8, 0.8))
     for p in parts:
         o = p.obj(m); a = o.data.color_attributes.new('AO', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = a; obs.append(o)
         if p.mir: V = p.V * [-1, 1, 1]; q = S.mesh(p.name + '_m', V, p.F[:, ::-1]); obs.append(q)
-    fl = S.mesh('floor', [[-2, 0, -2], [-2, 0, 2], [2, 0, 2], [2, 0, -2]], np.array([[0, 1, 2, 3]]))
+        if getattr(p, 'sym', None) and p.sym[0] > 1: mk = [S.mesh(p.name + '_s%d' % i, spin(p, i, p.V), p.F) for i in range(1, p.sym[0])]; extra += mk
+    fl = S.mesh('floor', np.array([[-2, 0, -2], [-2, 0, 2], [2, 0, 2], [2, 0, -2]]) * [floor, 1, floor], np.array([[0, 1, 2, 3]]))
     for p in parts:
         o = bpy.data.objects[p.name] if p.name in bpy.data.objects else None
     i = 0
@@ -68,8 +80,8 @@ def ao_pass(parts, dist=0.22, samples=48):
         o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='AO', target='VERTEX_COLORS'); c = np.empty(len(o.data.vertices) * 4, np.float32); o.data.color_attributes['AO'].data.foreach_get('color', c); p.ao = c.reshape(-1, 4)[:, 0].astype(np.float32)
         if p.ao.mean() < 0.06 and not getattr(p, 'noflip', False):
             o.data.flip_normals(); bpy.ops.object.bake(type='AO', target='VERTEX_COLORS'); c2 = c.copy(); o.data.color_attributes['AO'].data.foreach_get('color', c2); a2 = c2.reshape(-1, 4)[:, 0]
-            if a2.mean() > p.ao.mean() * 2.5: print('flip', p.name, round(float(p.ao.mean()), 3), round(float(a2.mean()), 3)); p.ao = a2.astype(np.float32).copy(); p.F = p.F[:, ::-1]; p.uv = p.uv[:, ::-1]; p.lo = (p.lo[0], np.asarray(p.lo[1])[:, ::-1], np.asarray(p.lo[2])[:, ::-1]) if p.lo is not None else None
-    for o in obs + [fl]: bpy.data.objects.remove(o)
+            if a2.mean() > p.ao.mean() * 2.5: print('flip', p.name, round(float(p.ao.mean()), 3), round(float(a2.mean()), 3)); p.ao = a2.astype(np.float32).copy(); p.F = p.F[:, ::-1]; p.uv = p.uv[:, ::-1]; p.lo = turned(p.lo)
+    for o in obs + extra + [fl]: bpy.data.objects.remove(o)
 
 
 def lownormals(V, T, hard):
@@ -85,6 +97,11 @@ def lownormals(V, T, hard):
             for i in range(3):
                 L = np.array(inc[T[t, i]]); k = fn[L] @ fn[t] > cs; m = fn[L[k]].sum(0); C[t, i] = m / (np.linalg.norm(m) + 1e-12)
     return C
+
+
+def radial(p, V, T, N):
+    """旋转体：法线的水平分量对准半径方向，扇区接缝处才看不出来"""
+    o = np.array([p.sym[1], p.sym[2]]) if getattr(p, 'sym', None) else np.zeros(2); r = V[T][..., [0, 2]] - o; l = np.linalg.norm(r, axis=-1, keepdims=True); c = V[T].mean(1, keepdims=True)[..., [0, 2]] - o; r = np.where(l > 1e-4, r / np.maximum(l, 1e-9), c / (np.linalg.norm(c, axis=-1, keepdims=True) + 1e-9)); h = np.linalg.norm(N[..., [0, 2]], axis=-1, keepdims=True); s = np.sign((N[..., [0, 2]] * r).sum(-1, keepdims=True)); q = N.copy(); q[..., [0, 2]] = r * h * s; return q
 
 
 def fnrm(V, T): n = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); return n / (np.linalg.norm(n, axis=1)[:, None] + 1e-12)
@@ -105,15 +122,15 @@ def edge_at(V, T, Q):
 def build_low(p, tris, isl):
     if p.lo is not None: V, F, uv = p.lo if not callable(p.lo) else p.lo(tris); T, U = tris_of(np.asarray(F), np.asarray(uv)); V = np.asarray(V, float)
     else: V, T, U = K.decimate(p.V, p.F, p.uv, tris)
-    n, lab, T0, U0 = isl; L = Low(); L.V, L.T, L.U = V, T, U; L.lsel = None if p.sel is None else np.concatenate([p.sel[1](tris)] * 2) if callable(p.sel[1]) else np.concatenate([p.sel[1]] * 2); L.isl = np.zeros(len(T), int) if n == 1 else np.clip((U[..., 0].mean(1) * p.nvar).astype(int), 0, p.nvar - 1) if p.sel is not None else lab[cKDTree(np.concatenate([U0.mean(1) * np.array(p.size), fnrm(p.V, T0) * 0.06], 1)).query(np.concatenate([U.mean(1) * np.array(p.size), fnrm(V, T) * 0.06], 1))[1]]; L.N = lownormals(V, T, p.hard); d, i = cKDTree(p.V).query(V, k=min(4, len(p.V))); w = 1 / np.maximum(d, 1e-5) ** 2; w /= w.sum(1)[:, None]; L.W = {b: (np.asarray(a)[i] * w).sum(1) for b, a in p.W.items()}; L.ao = (p.ao[i] * w).sum(1); return L
+    n, lab, T0, U0 = isl; L = Low(); L.V, L.T, L.U = V, T, U; L.lsel = None if p.sel is None else np.concatenate([p.sel[1](tris)] * 2) if callable(p.sel[1]) else np.concatenate([p.sel[1]] * 2); L.isl = np.zeros(len(T), int) if n == 1 else np.clip((U[..., 0].mean(1) * p.nvar).astype(int), 0, p.nvar - 1) if p.sel is not None else lab[cKDTree(np.concatenate([U0.mean(1) * np.array(p.size), fnrm(p.V, T0) * 0.06], 1)).query(np.concatenate([U.mean(1) * np.array(p.size), fnrm(V, T) * 0.06], 1))[1]]; L.N = lownormals(V, T, p.hard); L.N = radial(p, V, T, L.N) if getattr(p, 'radial', False) else L.N; d, i = cKDTree(p.V).query(V, k=min(4, len(p.V))); w = 1 / np.maximum(d, 1e-5) ** 2; w /= w.sum(1)[:, None]; L.W = {b: (np.asarray(a)[i] * w).sum(1) for b, a in p.W.items()}; L.ao = (p.ao[i] * w).sum(1); return L
 
 
-def assemble(parts, size=2048, final=1024, lods=(1.0, 0.45), pad=5, log=print, aodist=0.22, cull=True):
+def assemble(parts, size=2048, final=1024, lods=(1.0, 0.45), pad=5, log=print, aodist=0.22, cull=True, floor=1.0, samples=48):
     t0 = time.time(); names = set()
     for p in parts:
         while p.name in names: p.name += '_'
         names.add(p.name)
-    ao_pass(parts, aodist); log('ao %.0fs' % (time.time() - t0)); rects = []; info = []; fix = []
+    ao_pass(parts, aodist, samples, floor); log('ao %.0fs' % (time.time() - t0)); rects = []; info = []; fix = []
     for p in parts:
         T, U = p.tri(); g = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); T, U = T[g], U[g]
         if cull and not p.keep and p.cls != 2:  # 完全看不见的面不要
@@ -256,11 +273,11 @@ def preview(lows, tex, size):
     for k, a, c in (('c', tex['col'], 'sRGB'), ('r', tex['rough'], 'Non-Color'), ('m', tex['metal'], 'Non-Color'), ('e', tex['emit'], 'Non-Color'), ('n', nm, 'Non-Color')): t = N.new('ShaderNodeTexImage'); t.image = im('fin_' + k, a, c); tx[k] = t
     L.new(tx['c'].outputs[0], b.inputs['Base Color']); L.new(tx['r'].outputs[0], b.inputs['Roughness']); L.new(tx['m'].outputs[0], b.inputs['Metallic']); nn = N.new('ShaderNodeNormalMap'); nn.uv_map = 'UVMap'; L.new(tx['n'].outputs[0], nn.inputs['Color']); L.new(nn.outputs[0], b.inputs['Normal']); L.new(tx['c'].outputs[0], b.inputs['Emission Color']); mu = N.new('ShaderNodeMath'); mu.operation = 'MULTIPLY'; mu.inputs[1].default_value = 2.2; L.new(tx['e'].outputs[0], mu.inputs[0]); L.new(mu.outputs[0], b.inputs['Emission Strength'])
     obs = []
-    for q in lows:
+    for q, sy in [(q, i) for q in lows for i in range(q.p.sym[0] if getattr(q.p, 'sym', None) else 1)]:
         for mir in ((0, 1) if q.p.mir else (0,)):
-            uv = np.stack([q.X[..., 0] / size, 1 - q.X[..., 1] / size], -1); V, T, C = q.V, q.T, q.N
+            uv = np.stack([q.X[..., 0] / size, 1 - q.X[..., 1] / size], -1); V, T, C = (q.V, q.T, q.N) if not sy else (spin(q.p, sy, q.V), q.T, spin(q.p, sy, q.N.reshape(-1, 3), True).reshape(-1, 3, 3))
             if mir: V = V * [-1, 1, 1]; T = T[:, ::-1]; uv = uv[:, ::-1]; C = C[:, ::-1] * [-1, 1, 1]
-            o = S.mesh('L_' + q.p.name, V, T, uv=uv, mat=m); 
+            o = S.mesh('L_' + q.p.name, V, T, uv=uv.reshape(-1, 2), mat=m); 
             try: o.data.normals_split_custom_set(C.reshape(-1, 3).tolist())
             except Exception as ex: pass
             obs.append(o)

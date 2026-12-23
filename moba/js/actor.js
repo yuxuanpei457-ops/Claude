@@ -63,7 +63,7 @@
   };
   let tick = 0;
   // 大图只留最近用过的几位
-  M.trimActors = (size, keep) => { const L = Object.values(ACT).filter((a) => a.tex[size]).sort((a, b) => b.tex[size].t - a.tex[size].t); for (const a of L.slice(keep)) { a.tex[size].A.dispose(); a.tex[size].B.dispose(); delete a.tex[size]; } };
+  M.trimActors = (size, keep) => { const L = Object.values(ACT).filter((a) => a.tex[size] && !a.keep).sort((a, b) => b.tex[size].t - a.tex[size].t); for (const a of L.slice(keep)) { a.tex[size].A.dispose(); a.tex[size].B.dispose(); delete a.tex[size]; } };
 
   // —— 材质：在标准光照上加皮肤透光、头发高光、布料绒光 ——
   M.actorMat = function (o = {}) {

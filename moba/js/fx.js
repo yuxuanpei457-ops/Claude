@@ -60,6 +60,10 @@
   // —— 地面贴花 ——
   const flat = new T.PlaneGeometry(2, 2); flat.rotateX(-PI / 2);
   const DK = (M.DK = { circle: 0, ring: 1, cone: 2, line: 3, splat: 4, warn: 5, rune: 6, dash: 7, ink: 8, shade: 9, crack: 10, scorch: 11, self: 12, unit: 13, target: 14, spot: 15, reach: 16 });
+  const WRECK = {
+    jarA: { s: 0.17, c: ['#f0f4f6', '#dfe6ea', '#2a5cb0', '#f0f4f6'], dust: '#c9ccd0' }, jarB: { s: 0.15, c: ['#2f78c8', '#5fb0ea', '#123f8c', '#e2ab48'], dust: '#b4bcc6' }, jarC: { s: 0.15, c: ['#6b4026', '#8a5a3a', '#3a2214', '#c83a28'], wet: ['#6e3a14', '#b06a28'], dust: '#b09a80' },
+    crate: { s: 0.19, c: ['#a8764a', '#7a5232', '#c89a68', '#5e3c24'], dust: '#b8a084' }, basket: { s: 0.13, c: ['#c89a5a', '#8a6230', '#e0bc78'], bits: 8, bc: ['#e87820', '#f59a34', '#d85a18'], dust: '#b8a47c' },
+  };
   class Decals {
     constructor(scene, max) {
       this.max = max; this.n = 0; const G0 = new T.InstancedBufferGeometry(); G0.index = flat.index; G0.setAttribute('position', flat.attributes.position); this.D = new Float32Array(max * 16); const B = (this.B = new T.InstancedInterleavedBuffer(this.D, 16)); B.setUsage(T.DynamicDrawUsage); 'ABCD'.split('').forEach((k, i) => G0.setAttribute('i' + k, new T.InterleavedBufferAttribute(B, 4, i * 4))); this.geo = G0; G0.instanceCount = 0;
@@ -228,6 +232,14 @@
     }
     // 小兵是陶土烧的，倒下时摔碎
     shatter(u, dx, dz) { const x = u.x + dx * 1.15, z = u.z + dz * 1.15, dir = Math.atan2(dx, dz), C = CHIPS[u.team] || CHIPS[2], o = { x, z, y: 0.35, dir, fan: 2.2 }; this.burst(CHIP, 11, { ...o, rad: 0.2, sp0: 0.8, sp: 4, up0: 1.5, up: 5.5, g: 15, life: 0.95, s: 0.14, vr: 13, c: C }); this.burst(ROCK, 4, { ...o, sp0: 0.5, sp: 2.4, up0: 1, up: 4, g: 15, life: 0.9, s: 0.15, vr: 10, c: C }); this.burst(SMOKE, 3, { ...o, sp0: 0.3, sp: 1.6, up0: 0.2, up: 0.9, drag: 2, life: 0.7, s: 0.55, grow: 1.3, c: '#b09c84', a: 0.45 }); this.burst(GLOW, 5, { ...o, sp: 1.2, up0: 1, up: 3, drag: 1, life: 0.6, s: 0.1, c: TC[u.team], h: 4 }); }
+    // 路边的坛子碎成瓷片，木箱散成木条，果篮里的柿子滚一地
+    wreck(b, dx, dz, a) {
+      const W = WRECK[b.k], s = b.s, o = { x: b.x, z: b.z, y: b.y + 0.32 * s, dir: Math.atan2(dx, dz), fan: 2.0 }, v = 0.85 + Math.min(1.2, a) * 0.5;
+      this.burst(CHIP, 9, { ...o, rad: 0.24 * s, sp0: 0.8, sp: 4.2 * v, up0: 1.8, up: 5.6 * v, g: 15, life: 1.05, s: W.s * s, vr: 12, c: W.c }); this.burst(CHIP, 9, { ...o, rad: 0.2 * s, sp0: 0.4, sp: 2.6 * v, up0: 0.8, up: 3.4, g: 15, life: 0.95, s: W.s * 0.55 * s, vr: 14, c: W.c });
+      if (W.bits) this.burst(ROCK, W.bits, { ...o, rad: 0.15, sp0: 0.8, sp: 3.4, up0: 1.8, up: 4.6, g: 15, life: 1.2, s: 0.15 * s, vr: 5, c: W.bc });
+      if (W.wet) { this.burst(INK, 9, { ...o, sp0: 0.5, sp: 3.2, up0: 1.4, up: 4.2, g: 14, life: 0.6, s: 0.19 * s, c: W.wet, a: 0.85 }); this.decal(4, b.x + dx * 0.35, b.z + dz * 0.35, 0.95 * s, 0.95 * s, R() * TAU, W.wet[0], 5, { a: 0.5, hold: 1 }); }
+      this.burst(SMOKE, 4, { ...o, y: b.y + 0.15, rad: 0.2, sp0: 0.4, sp: 1.8, up0: 0.2, up: 1.0, drag: 2.2, life: 0.75, s: 0.5 * s, grow: 1.4, vr: 0.6, c: W.dust, a: 0.42 }); this.p(SPIKE, b.x, b.y + 0.4 * s, b.z, { s: 1.1 * s, life: 0.09, c: '#fff0d8', h: 1.5, grow: 0.3 });
+    }
     dustStep(x, z, wet) { if (wet) { this.decal(1, x, z, 0.75, 0.75, 0, '#c8ecff', 0.7, { a: 0.55, add: 1, h: 0.8 }); this.burst(DUST, 2, { x, z, y: 0.05, sp: 0.8, up0: 1, up: 2.2, g: 9, life: 0.4, s: 0.35, c: '#d0f0ff', h: 0.9 }); } else this.p(SMOKE, x + rr(-0.1, 0.1), 0.12, z + rr(-0.1, 0.1), { vx: rr(-0.3, 0.3), vz: rr(-0.3, 0.3), vy: 0.35, life: 0.55, s: 0.3, grow: 1.4, c: '#b8a890', a: 0.3 }); }
 
     // 技能表现。名字和 heroes.js / sim.js 里的 S.fx 对应
