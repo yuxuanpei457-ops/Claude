@@ -5,7 +5,7 @@
 
 // ---------- how big somebody is ----------
 // The trunk as four slices (hips, belly, chest, and last the top of the chest), the two shoulders and the head: joint, up, forward, half width, half depth, half height; all in body heights.
-const TC_S=[[0,-.005,.010,.100,.066,.060],[1,.012,.022,.088,.067,.045],[3,.032,.019,.100,.068,.060],[7,0,0,.043,.043,.050],[11,0,0,.043,.043,.050],[5,.050,.012,.052,.062,.068],[3,.112,.004,.082,.054,.050]], TC_L=[0,1,1,2,2,3,2];
+const TC_S=[[0,-.005,.010,.101,.065,.060],[1,.012,.029,.087,.067,.045],[3,.032,.024,.097,.068,.060],[7,0,0,.043,.043,.050],[11,0,0,.043,.043,.050],[5,.050,.009,.052,.062,.068],[3,.112,.010,.083,.055,.050]], TC_L=[0,1,1,2,2,3,2];
 const _tc1=new THREE.Vector3(), _tc2=new THREE.Vector3(), _tc3=new THREE.Vector3(), _tcq=new THREE.Quaternion(), _tcOwn=new Float32Array(35), _tcP=Array.from({length:12},()=>new THREE.Vector3());
 const _tcN=Array.from({length:12},()=>({o:null,h:2,d:9,vx:0,vz:0,s:new Float32Array(35),a:new Float32Array(18),l:new Float32Array(18)})); let _tcn=0;   // the people around the one who is being drawn, seen from him
 function tcSlices(pos,Q,h,o){ for(let k=0;k<7;k++){ const S=TC_S[k], j=S[0], a=k*5, v=_tc1.set(0,S[1]*h,S[2]*h).applyQuaternion(Q[j]).add(pos[j]), f=_tc2.set(0,0,1).applyQuaternion(Q[j]), l=Math.hypot(f.x,f.z)||1; o[a]=v.x; o[a+1]=v.y; o[a+2]=v.z; o[a+3]=f.x/l; o[a+4]=f.z/l; } return o; }
@@ -75,25 +75,27 @@ function tcSolve(S,mp,me,mn){   // the same as a shift of the hips, a lean of th
 function tcBend(Q,hip,h,px,pz,x,z,nx,nz){ hip.x+=px; hip.z+=pz; const l=Math.hypot(x,z), n=Math.hypot(nx,nz);
   if(l>3e-4){ const a=Math.min(.5,l/(.0955*h)), ax=_tc1.set(z/l,0,-x/l); for(const [f,L] of _lean) for(const i of L) Q[i].premultiply(_tcq.setFromAxisAngle(ax,a*f)); }
   if(n>5e-4){ const a=Math.min(.55,n/(.16*h)), ax=_tc1.set(nz/n,0,-nx/n); Q[4].premultiply(_tcq.setFromAxisAngle(ax,a)); Q[5].premultiply(_tcq.setFromAxisAngle(ax,a*.8)); } }
+function touchNeck(m,Q,h,dt){ const K=m.tc; if(!K) return; motFollow(K,'hx',K.gx,19,dt); motFollow(K,'hz',K.gz,19,dt); if(Math.abs(K.hx)+Math.abs(K.hz)>5e-4) tcBend(Q,_tc3,h,0,0,0,0,K.hx,K.hz); }   // once more after the eyes have found the play: the head stays out of the other one's face
 function touchTrunk(p,m,Q,hip,B,h,dt){   // bends the trunk (and shifts the hips a little) so that he neither goes into the others nor stays a hand's breadth away from the one he leans on
-  const K=m.tc||(m.tc={px:0,pz:0,ex:0,ez:0,nx:0,nz:0,jx:0,jz:0,jw:0,vx:0,vz:0,vw:0,fx:0,fz:0,fw:0,R:[0,1,2,3].map(()=>({x:0,z:0,X:0,Z:0}))}), off=B.off, S=_tcS, on=_tcn&&!(p.fall>0)&&!(p.hang>0), R=p.tk; for(const q of S) q.x=q.z=0;
+  const K=m.tc||(m.tc={px:0,pz:0,ex:0,ez:0,nx:0,nz:0,gx:0,gz:0,hx:0,hz:0,jx:0,jz:0,jw:0,vx:0,vz:0,vw:0,fx:0,fz:0,fw:0,R:[0,1,2,3].map(()=>({x:0,z:0,X:0,Z:0}))}), off=B.off, S=_tcS, on=_tcn&&!(p.fall>0)&&!(p.hang>0), R=p.tk; for(const q of S) q.x=q.z=0;
   if(on){ const O=tcOwn(Q,hip,off,h,m.drop);
     for(let n=0;n<_tcn;n++){ const N=_tcN[n]; tcOver(O,h,N,TC.see); const f=tcShare(p,N.o); for(let l=0;l<4;l++) if(_tcB[l].v>0){ const v=Math.min(.24,_tcB[l].v)*f; S[l].x+=_tcB[l].x*v; S[l].z+=_tcB[l].z*v; }
       if(R&&R.w>.02&&R.o===N.o&&R.k!=='screen'&&R.k!=='call'&&R.k!=='held'){ const want=R.k==='box'?0:1, q=_tcB[want], gap=-Math.max(q.v,_tcB[2].v); if(gap>0&&gap<.5&&q.v>-8){ const v=Math.min(R.k==='box'?.07:.06,gap*.55)*R.w; S[want].x-=q.x*v; S[want].z-=q.z*v; if(want){ S[0].x-=q.x*v*.5; S[0].z-=q.z*v*.5; } } } } }   // the one he has to do with: he closes the last gap himself
-  { const o=tcSolve(S,.085,.075,.10), w=22; for(const k of _tcK) motFollow(K,k,o[k],w,dt); }
+  { const o=tcSolve(S,.085,.075,.10), w=22; for(const k of _tcK) motFollow(K,k,o[k],w,dt); K.gx=o.nx; K.gz=o.nz; }
   // a hit: the chest goes back and springs forward again, and turns away if it was taken on one shoulder
   if(p.tj){ const J=p.tj, yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw); K.fx+=J.x*c-J.z*s; K.fz+=J.x*s+J.z*c; K.fw+=J.w; p.tj=null; const l=Math.hypot(K.fx,K.fz); if(l>1.9){ K.fx*=1.9/l; K.fz*=1.9/l; } K.fw=clamp(K.fw,-6,6); }
   if(dt>0) for(let i=0;i<4;i++){ const q=dt/4, w0=12.5, d=2*.52*w0; for(const [a,v,f] of _tcJ){ const g=K[f]*Math.min(1,24*q); K[f]-=g; K[v]+=g+(-w0*w0*K[a]-d*K[v])*q; K[a]+=K[v]*q; } }
   tcBend(Q,hip,h,K.px+K.jx*.35,K.pz+K.jz*.35,K.ex+K.jx*.65,K.ez+K.jz*.65,K.nx,K.nz);
   { const a=K.jw; if(Math.abs(a)>.002) for(const [f1,L] of _wind) for(const i of L) Q[i].premultiply(_tcq.setFromAxisAngle(_up,a*f1)); }
-  { let any=false; const T=K.R, g=1-Math.exp(-dt*17), e=Math.exp(-dt*5); for(const q of T){ q.X*=e; q.Z*=e; motFollow(q,'x',q.X,34,dt); motFollow(q,'z',q.Z,34,dt); if(Math.abs(q.x)+Math.abs(q.z)>3e-4) any=true; }   // whatever is still inside somebody comes out quickly
-    if(any){ const o=tcSolve(T,.08,.07,.10); tcBend(Q,hip,h,o.px,o.pz,o.ex,o.ez,o.nx,o.nz); }
-    if(on){ const O=tcOwn(Q,hip,off,h,m.drop); for(let n=0;n<_tcn;n++){ tcOver(O,h,_tcN[n],TC.lead*.8); for(let l=0;l<4;l++) if(_tcB[l].v>0){ const v=Math.min(.12,_tcB[l].v)*g, q=T[l]; q.X+=_tcB[l].x*v; q.Z+=_tcB[l].z*v; const r=Math.hypot(q.X,q.Z); if(r>.24){ q.X*=.24/r; q.Z*=.24/r; } } } } }
+  { let any=false; const T=K.R, g=1-Math.exp(-dt*17), e=Math.exp(-dt*5); for(const q of T){ q.X*=e; q.Z*=e; motFollow(q,'x',q.X,24,dt); motFollow(q,'z',q.Z,24,dt); if(Math.abs(q.x)+Math.abs(q.z)>3e-4) any=true; }   // whatever is still inside somebody comes out quickly
+    if(any){ const o=tcSolve(T,.08,.07,.10); tcBend(Q,hip,h,o.px,o.pz,o.ex,o.ez,o.nx,o.nz); K.gx+=o.nx; K.gz+=o.nz; }
+    if(on){ const O=tcOwn(Q,hip,off,h,m.drop); for(let n=0;n<_tcn;n++){ tcOver(O,h,_tcN[n],TC.lead*.8); for(let l=0;l<4;l++) if(_tcB[l].v>0){ const v=Math.min(l>1?.07:.12,_tcB[l].v)*g, q=T[l]; q.X+=_tcB[l].x*v; q.Z+=_tcB[l].z*v; const r=Math.hypot(q.X,q.Z); if(r>.24){ q.X*=.24/r; q.Z*=.24/r; } } } } }
 }
 const TC_FOLD=.93, TC_UP={drive:.44,hit:.40,box:.42,screen:.30};
-function touchUp(p,m,Q,dt){   // chest up against another man: nobody takes a drive, or runs along with a cutter, with his back flat and his head in the other one's belt
-  const R=p.tk, K=m.tu||(m.tu={a:0,x:0,z:1}), u=_tc2.set(0,1,0).applyQuaternion(Q[3]), s=Math.hypot(u.x,u.z), a=Math.atan2(s,u.y); let to=0; if(R&&R.w>.02&&R.k!=='call'&&!(p.y>.02)&&!(p.fall>0)&&(p.state==='idle'||p.state==='move'||p.state==='steal')){ to=Math.max(0,a-(TC_UP[R.k]||.32))*.68*R.w; } if(!(p.fall>0)&&!(p.hang>0)){ const l=TC_FOLD+.25*m.low; to=Math.max(to,a-motSoft(a,l)); }   // however low he goes, he does not fold in two
-  motFollow(K,'a',to,14,dt); if(!(K.a>.003)||s<.05) return; const w=Math.min(K.a,a), ax=_tc1.set(-u.z/s,0,u.x/s); for(const [f,L] of _lean) for(const i of L) Q[i].premultiply(_tcq.setFromAxisAngle(ax,w*f));
+function touchUp(p,m,Q,dt,hip,off,h){   // chest up against another man: nobody takes a drive, or runs along with a cutter, with his back flat and his head in the other one's belt
+  const R=p.tk, K=m.tu||(m.tu={a:0,x:0,z:1}), u=_tc2.set(0,1,0).applyQuaternion(Q[3]), s=Math.hypot(u.x,u.z), a=Math.atan2(s,u.y), ux=u.x, uz=u.z; let to=0; if(R&&R.w>.02&&R.k!=='call'&&!(p.y>.02)&&!(p.fall>0)&&(p.state==='idle'||p.state==='move'||p.state==='steal')){ to=Math.max(0,a-(TC_UP[R.k]||.32))*.68*R.w; } if(!(p.fall>0)&&!(p.hang>0)){ const l=TC_FOLD+.25*m.low; to=Math.max(to,a-motSoft(a,l)); }   // however low he goes, he does not fold in two
+  let face=0; if(_tcn&&!(p.fall>0)&&!(p.hang>0)){ const O=tcOwn(Q,hip,off,h,m.drop); for(let n=0;n<_tcn;n++){ const N=_tcN[n], A=N.s; if(!(A[2]>.2)) continue; const e=O[27]+.0625*(h+N.h)-A[27]+N.vz*.07; if(e<=0) continue; face=Math.max(face,Math.min(.30,e)*.7*(1-smooth((Math.abs(O[25]-A[25])-.11)/.11))*(1-smooth((Math.abs(O[26]-A[26])-.16)/.12))/Math.max(.3,O[26]-hip.y)); } to=Math.max(to,face); }   // two heads do not come together: both straighten up
+  motFollow(K,'a',to,face>0?18:14,dt); if(!(K.a>.003)||s<.05) return; const w=Math.min(K.a,a), ax=_tc1.set(-uz/s,0,ux/s); for(const [f,L] of _lean) for(const i of L) Q[i].premultiply(_tcq.setFromAxisAngle(ax,w*f));
 }
 const _tcK=['px','pz','ex','ez','nx','nz'];
 const _tcJ=[['jx','vx','fx'],['jz','vz','fz'],['jw','vw','fw']];

@@ -7,7 +7,7 @@ BAND = 0.0105      # how far the waistband of the shorts stands off the body: th
 def kit_levels(J, H):
     """heights of the uniform on this body; J: joint name -> bind position"""
     k = H/1.98
-    return dict(waist=J['spine05'][1]+0.052*k, hem=J['lowerleg01.L'][1]+0.105*k, crotch=J['upperleg01.L'][1]-0.165*k, k=k)
+    return dict(waist=J['spine05'][1]+0.052*k, hem=J['lowerleg01.L'][1]+0.125*k, crotch=J['upperleg01.L'][1]-0.142*k, k=k)
 
 def smooth_rims(v, t, it=12, keep=lambda loop: True):
     """even out the open edges (each loop is smoothed along itself, the cloth next to it follows)"""
@@ -90,7 +90,7 @@ def shorts_pattern(bv, J, L, size=0.012, room=1.0, split=2.4):
     v, t = clip(v, t, np.minimum(w-v[:, 1], v[:, 1]-hem)); v, t = largest(v, t); v, t = remesh(v, t, size)
     return largest(v, t)
 
-def drape_shorts(bv, J, L, sdf, size=0.012, room=1.05, gather=1.09):
+def drape_shorts(bv, J, L, sdf, size=0.012, room=0.99, gather=1.07):
     v, t = shorts_pattern(bv, J, L, size, room); k = L['k']; w, cr = L['waist'], L['crotch']
     band = v[:, 1] > w-0.036*k; p = v.copy(); d = sdf(p[band]); p[band] += sdf.grad(p[band])*(BAND-d)[:, None]; pin = band
     d = sdf(p); m = d < 0.006; p[m] += sdf.grad(p[m])*(0.006-d[m])[:, None]

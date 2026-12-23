@@ -308,17 +308,17 @@ table.box th{color:var(--muted);font-weight:600}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="human.js?v=14"></script>
-<script src="face.js?v=14"></script>
-<script src="motion.js?v=14"></script>
-<script src="touch.js?v=14"></script>
-<script src="team.js?v=14"></script>
-<script src="coach.js?v=14"></script>
-<script src="crowd.js?v=14"></script>
-<script src="gfx.js?v=14"></script>
-<script src="hoop.js?v=14"></script>
-<script src="replay.js?v=14"></script>
-<script src="react.js?v=14"></script>
+<script src="human.js?v=16"></script>
+<script src="face.js?v=16"></script>
+<script src="motion.js?v=16"></script>
+<script src="touch.js?v=16"></script>
+<script src="team.js?v=16"></script>
+<script src="coach.js?v=16"></script>
+<script src="crowd.js?v=16"></script>
+<script src="gfx.js?v=16"></script>
+<script src="hoop.js?v=16"></script>
+<script src="replay.js?v=16"></script>
+<script src="react.js?v=16"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -864,7 +864,7 @@ function releaseShot(p){
   const b=game.ball; p.released=true; p.followT=0.95; p.relAtT=p.t;
   if(b.holder!==p) return;
   if(b.state==='dead'){ deadThrow(p); return; }
-  if(p.ftShot){ p.ftShot=false;   // free throw: unguarded set shot from 4.2 m, its own timing window
+  p.ftHold=p.ftShot; if(p.ftShot){ p.ftShot=false;   // free throw: unguarded set shot from 4.2 m, its own timing window
     const err=p.t-p.idealT, win=0.05, perfect=Math.abs(err)<=win;
     const sig=jumperSigma(ftRating(p),4.2,err,1,win)*0.72*(1+0.3*tiredK(p,0.5));
     const bl=ballLocal(p), pos=localToWorld(p,bl.x,bl.y+0.05,bl.z+0.05);
@@ -2091,6 +2091,7 @@ function updatePlayer(p,dt){
   const b=game.ball;
   if(p.state==='shoot'){
     p.t+=dt;
+    if(p.ftHold&&p.released&&p.y<=0&&p.vy<=0&&p.t-p.relAtT>=.75){ p.ftHold=false; p.state='idle'; }   // after a free throw he keeps his arm up and watches the ball
     if(p.meter&&!p.meter.res){ p.meter.fill=meterFill(p,p.t); if(!p.ftShot) greenLive(p,dt); }
     if(b.holder!==p&&!p.released){ p.released=true; p.relAtT=p.t; p.meter=null; }
     if(!p.jumped&&p.t>=p.gather){ p.jumped=true; p.vy=p.jumpV; }
@@ -2183,7 +2184,7 @@ function movePlayer(p,dt){
     else if(p.state==='jump'&&p.jvT>0){ p.jvT-=dt; const k=1-Math.exp(-dt*11); p.vx+=(p.jv.x-p.vx)*k; p.vz+=(p.jv.z-p.vz)*k; }
     p.x+=p.vx*dt; p.z+=p.vz*dt;
     hoopCollide(p);
-    if(p.y<=0){ p.y=0; if(p.vy<-1.5) p.landT=0.22; p.vy=0; if(p.state==='shoot'||p.state==='layup'||p.state==='dunk'||p.state==='jump'||p.state==='oop'){ p.state='idle'; p.oop=null; p.vx*=0.5; p.vz*=0.5; if(p.meter&&!p.meter.res)p.meter=null; } }
+    if(p.y<=0){ p.y=0; if(p.vy<-1.5) p.landT=0.22; p.vy=0; if(p.state==='shoot'&&p.ftHold&&p.released&&p.t-p.relAtT<.75){} else if(p.state==='shoot'||p.state==='layup'||p.state==='dunk'||p.state==='jump'||p.state==='oop'){ p.state='idle'; p.oop=null; p.vx*=0.5; p.vz*=0.5; if(p.meter&&!p.meter.res)p.meter=null; } }
   } else {
     if(p.exh) p.desire.sprint=false;                                     // gassed: no sprint
     const fk=1-0.2*tiredK(p,0.7);                                        // top speed falls off below 70% energy
@@ -4143,7 +4144,7 @@ function drawHUD(){
       ctx.font=`700 10px ${FONT}`; ctx.lineWidth=3; ctx.strokeStyle='rgba(0,0,0,.7)'; ctx.strokeText(posLabel(q),pp.x,pp.y-24); ctx.fillText(posLabel(q),pp.x,pp.y-24);
       game.ipHits.push({x:pp.x,y:pp.y,i}); }); }
   for(const f of floats){
-    const p=project3(f.x,f.y+f.t*0.6,f.z); if(!p) continue; p.y=Math.max(p.y,SAFE.t+68);   // never over the board
+    const p=project3(f.x,f.y+f.t*0.6,f.z); if(!p) continue; p.y=Math.max(p.y,Math.abs(p.x-W/2)>W*.25?SAFE.t+68:game.banner?bannerY()+50:game.ft||game.inb||game.jb||game.shotFoul?SAFE.t+108:SAFE.t+68);   // never over the board or over a message
     ctx.globalAlpha=f.t<1?1:Math.max(0,1-(f.t-1)/0.4);
     ctx.font=`800 ${f.size}px ${FONT}`; ctx.textAlign='center';
     ctx.lineWidth=4; ctx.strokeStyle='rgba(0,0,0,.65)'; ctx.strokeText(f.text,p.x,p.y); ctx.fillStyle=f.color; ctx.fillText(f.text,p.x,p.y);
@@ -4153,7 +4154,8 @@ function drawHUD(){
   if(u&&u.meter){
     const mp=project3(u.x,u.y+u.h*0.95,u.z);
     if(mp){
-      const m=u.meter, bh=Math.max(104,H*0.27), bw=17, pop=m.res==='perfect'?1+0.10*Math.max(0,1-m.t/0.25):1, x=mp.x+Math.max(30,0.5*mp.s), y=mp.y-bh/2, scale=1.32, w=(m.win||0.05)/m.span, z0=(1-w)/scale, z1=(1+w)/scale, Y=v=>y+bh*(1-clamp(v,0,1)), mid=(Y(z0)+Y(z1))/2, gh=Math.max(4,Y(z0)-Y(z1));
+      const m=u.meter, bh=Math.max(104,H*0.27), bw=17, pop=m.res==='perfect'?1+0.10*Math.max(0,1-m.t/0.25):1; if(!m.side){ const o=nearestOpp(u).p, op=o&&project3(o.x,o.h*.6,o.z); m.side=op&&op.x>mp.x?-1:1; }   // on the side where the defender is not
+      const gap=Math.max(40,0.5*mp.s), x=m.side>0?mp.x+gap:mp.x-gap-bw, y=mp.y-bh/2, scale=1.32, w=(m.win||0.05)/m.span, z0=(1-w)/scale, z1=(1+w)/scale, Y=v=>y+bh*(1-clamp(v,0,1)), mid=(Y(z0)+Y(z1))/2, gh=Math.max(4,Y(z0)-Y(z1));
       ctx.save(); if(pop>1){ ctx.translate(x+bw/2,y+bh/2); ctx.scale(pop,pop); ctx.translate(-x-bw/2,-y-bh/2); }
       ctx.fillStyle='rgba(8,10,16,.86)'; rr(x-4,y-4,bw+8,bh+8,9); ctx.fill();
       // what the defender has taken from the green zone, in the colour of the contest
@@ -4407,7 +4409,7 @@ function menuScene(dt){
   camera3.aspect=W/H; camera3.updateProjectionMatrix(); updateNet(dt); for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; updateCrowd(dt); updateExtras();
 }
 function loadTick(){   // how far the download is, and the start that was waiting for it
-  if(LOAD.done) return; const k=peopleReady()?1:Math.min(.99,HUM.loaded/HUM.total), pc=Math.floor(k*100); if(pc!==LOAD.pc){ LOAD.pc=pc; $('loadBar').style.width=pc+'%'; $('loadTx').textContent=k<1?'正在加载球员 '+pc+'%':''; $('ver').textContent=k<1?'':'第 '+HUM.build+' 版'+(HUM.failed?'（这台设备打不开真人模型，先用简化人物）':''); }
+  if(LOAD.done) return; const k=peopleReady()?1:Math.min(.99,HUM.loaded/HUM.total), pc=Math.floor(k*100); if(pc!==LOAD.pc){ LOAD.pc=pc; $('loadBar').style.width=pc+'%'; $('loadTx').textContent=k<1?'正在加载球员 '+pc+'%':''; $('ver').textContent=k<1?'':'第 '+HUM.rel+' 版'+(HUM.failed?'（这台设备打不开真人模型，先用简化人物）':''); }
   if(LOAD.bad!==(HUM.trouble>2)){ LOAD.bad=HUM.trouble>2; $('loadMsg').textContent=LOAD.bad?'网络不稳，正在接着下载，已经下好的不会重来':LOAD.msg; }
   if(k>=1){ LOAD.done=true; if(startWant) setTimeout(()=>{ if(startWant) start(startWant); },0); }
 }
