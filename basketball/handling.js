@@ -180,3 +180,22 @@ function hdAiFake(p){   // a computer player with a hand in his face: now and th
   if(p.sbWindow>0||game.shotClock<4||game.mode!=='game'||(p.pfAt!==undefined&&game.time-p.pfAt<6)) return false; const n=nearestOpp(p); if(!n.p||n.d>1.6||n.p.y>.05||Math.random()>=.14+(p.a.mid-75)*.003) return false;
   startJumper(p,false); pumpFake(p); return true;
 }
+
+// ---------- the ball and the legs ----------
+// The ball and the dribbling hand go past his own legs and the legs of the men beside him, not through them. The legs are taken as they are about to be drawn: hip, knee, ankle, toes.
+const _lgS=()=>[0,1].map(()=>[0,1,2,3].map(()=>new THREE.Vector3())), _lg=_lgS(), _lgN=_lgS(),   // where they are now, and where they will be in LG_T seconds
+  LG_T=.04, _lgO={x:0,z:0}, _lgQ=new THREE.Vector3(), LG_R=[[.0505,.0375],[.029,.0205],[.024,.021]];   // how thick, in body heights: thigh with the shorts over it, shin, foot
+function lgLegs(m,pos,Q,off,par,B,h,dt){   // before the arms are drawn: where the knees will be
+  for(let i=0;i<2;i++){ const th=i?18:14, L=_f[i], P=_lg[i]; P[0].copy(off[th]).multiplyScalar(h).applyQuaternion(Q[par[th]]).add(pos[par[th]]); const k=ik(P[0],L.an,B.len[th+1]*h,B.len[th+2]*h,L.pole); P[1].set(k.B.x,k.B.y,k.B.z); P[2].set(k.C.x,k.C.y,k.C.z); P[3].copy(off[th+3]).multiplyScalar(h).applyQuaternion(L.q).add(P[2]);
+    const W=(m.lgp||(m.lgp=_lgS()))[i], N=_lgN[i]; for(let k=0;k<4;k++){ N[k].subVectors(P[k],W[k]); const l=N[k].length(), v=dt>0?l/dt:99; N[k].multiplyScalar(v>14?0:LG_T/dt).add(P[k]); W[k].copy(P[k]); } }
+}
+function lgSeg(q,ax,ay,az,bx,by,bz,ra,rb,bias,bz0){   // moves q sideways out of one piece of a leg; bias, bz0: which way he would rather have it (to his left, to the front) when it is in the middle of the leg
+  const ux=bx-ax, uy=by-ay, uz=bz-az, t=clamp(((q.x-ax)*ux+(q.y-ay)*uy+(q.z-az)*uz)/(ux*ux+uy*uy+uz*uz||1e-9),0,1), dx=q.x-ax-ux*t, dy=q.y-ay-uy*t, dz=q.z-az-uz*t, r=ra+(rb-ra)*t, d2=dx*dx+dy*dy+dz*dz; if(d2>=r*r) return;
+  const u=1-Math.sqrt(d2)/r; let nx=dx/r+bias*u, nz=dz/r+bz0*u; const l=Math.hypot(nx,nz)||1; nx/=l; nz/=l; const b=dx*nx+dz*nz, g=-b+Math.sqrt(Math.max(0,b*b+r*r-d2)); q.x+=nx*g; q.z+=nz*g;
+}
+function lgOut(x,y,z,h,R,bias,bz0,S=_lg){   // how far a ball (or a hand) of radius R at this place has to go to be clear of every leg around it
+  const q=_lgQ.set(x,y,z); for(let n=0;n<2;n++){ for(const P of S) for(let k=0;k<3;k++) lgSeg(q,P[k].x,P[k].y,P[k].z,P[k+1].x,P[k+1].y,P[k+1].z,LG_R[k][0]*h+R,LG_R[k][1]*h+R,bias,bz0);
+    for(let j=0;j<_tcn;j++){ const N=_tcN[j], F=N.l; if(!N.o.tg||N.d>1.3) continue; for(let e=0;e<18;e+=9) for(let k=0;k<2;k++){ const a=e+k*3, T=LG_R[k]; lgSeg(q,F[a],F[a+1],F[a+2],F[a+3],F[a+4],F[a+5],T[0]*N.h+R,T[1]*N.h+R,bias*.5,-.3); } } }
+  let dx=q.x-x, dz=q.z-z; const l=Math.hypot(dx,dz), mx=.16*h; if(l>mx){ dx*=mx/l; dz*=mx/l; } _lgO.x=dx; _lgO.z=dz; return _lgO;
+}
+function lgWay(o,i){ return o.via===2?[0,0]:o.via===1?[0,-.9]:o.c1!==o.hd&&o.ph===2?[0,.9]:[(i?-1:1)*.9,.35]; }
