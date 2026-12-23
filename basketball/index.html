@@ -108,6 +108,10 @@ body.replay :is(.btn,.topbtn,.nb,.ipb){display:none!important}
 @keyframes rot{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait){#rotate{display:flex}}
 @media (prefers-reduced-motion:reduce){#rotate .ph{animation:none;transform:rotate(-90deg)}}
+.opts{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;align-items:center;text-align:left}
+.opts>span{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:1px}
+.opts .chip{padding:7px 11px}
+.gnote{font-size:12px;line-height:1.5;color:var(--muted);max-width:560px;text-align:left}
 table.box{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
 table.box th,table.box td{padding:4px 6px;text-align:right;border-bottom:1px solid var(--line)}
 table.box th:first-child,table.box td:first-child{text-align:left}
@@ -149,6 +153,7 @@ table.box th{color:var(--muted);font-weight:600}
     </div>
     <div class="mrow">
       <button class="chip" id="openSet" aria-expanded="false">设置</button>
+      <button class="chip" id="openGfx">画质</button>
       <button class="chip" id="openHelp" aria-expanded="false">操作说明</button>
       <span id="loadTx"></span><span id="ver"></span>
     </div>
@@ -156,6 +161,11 @@ table.box th{color:var(--muted);font-weight:600}
     <div class="err" id="glErr" hidden>这台设备或浏览器不支持 3D（WebGL），无法运行。</div>
   </div>
   <div class="sheet" id="setSheet">
+    <div class="lbl">画质</div>
+    <div class="chips gqChips"></div>
+    <div class="lbl">帧率（每秒画面数）</div>
+    <div class="chips gfChips"></div>
+    <div class="gnote gfxInfo"></div>
     <div class="lbl">难度</div>
     <div class="chips" id="diffChips">
       <button class="chip" data-d="0">新秀</button>
@@ -178,11 +188,6 @@ table.box th{color:var(--muted);font-weight:600}
       <button class="chip" data-m="2">2分钟</button>
       <button class="chip sel" data-m="3">3分钟</button>
       <button class="chip" data-m="5">5分钟</button>
-    </div>
-    <div class="lbl">画质</div>
-    <div class="chips qualChips">
-      <button class="chip sel" data-q="1">最高（按手机实际速度自动调）</button>
-      <button class="chip" data-q="0">流畅省电</button>
     </div>
     <div class="lbl">精彩回放（扣篮、盖帽、关键球）</div>
     <div class="chips rpChips">
@@ -240,14 +245,18 @@ table.box th{color:var(--muted);font-weight:600}
 <div class="overlay" id="pauseMenu">
   <div class="wrap single" style="text-align:center;justify-items:center">
     <div class="result">暂停</div>
-    <div class="chips camChips" style="justify-content:center">
-      <button class="chip sel" data-c="broadcast">转播视角</button>
-      <button class="chip" data-c="close">近景转播</button>
-      <button class="chip" data-c="behind">底线后方</button>
-    </div>
-    <div class="chips crowdChips" style="justify-content:center">
-      <button class="chip sel" data-v="1">观众 开</button>
-      <button class="chip" data-v="0">观众 关</button>
+    <div class="opts">
+      <span>画质</span><div class="chips gqChips"></div>
+      <span>帧率</span><div class="chips gfChips"></div>
+      <span>镜头</span><div class="chips camChips">
+        <button class="chip sel" data-c="broadcast">转播视角</button>
+        <button class="chip" data-c="close">近景转播</button>
+        <button class="chip" data-c="behind">底线后方</button>
+      </div>
+      <span>观众</span><div class="chips crowdChips">
+        <button class="chip sel" data-v="1">开</button>
+        <button class="chip" data-v="0">关</button>
+      </div>
     </div>
     <div class="row" style="justify-content:center">
       <button class="big" id="resume">继续</button>
@@ -255,7 +264,7 @@ table.box th{color:var(--muted);font-weight:600}
       <button class="big alt" id="restart">重新开始</button>
       <button class="big alt" id="toMenu">主菜单</button>
     </div>
-    <div class="sub" id="gfxInfo"></div>
+    <div class="gnote gfxInfo"></div>
   </div>
 </div>
 
@@ -308,17 +317,18 @@ table.box th{color:var(--muted);font-weight:600}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="human.js?v=16"></script>
-<script src="face.js?v=16"></script>
-<script src="motion.js?v=16"></script>
-<script src="touch.js?v=16"></script>
-<script src="team.js?v=16"></script>
-<script src="coach.js?v=16"></script>
-<script src="crowd.js?v=16"></script>
-<script src="gfx.js?v=16"></script>
-<script src="hoop.js?v=16"></script>
-<script src="replay.js?v=16"></script>
-<script src="react.js?v=16"></script>
+<script src="human.js?v=17"></script>
+<script src="face.js?v=17"></script>
+<script src="motion.js?v=17"></script>
+<script src="touch.js?v=17"></script>
+<script src="team.js?v=17"></script>
+<script src="coach.js?v=17"></script>
+<script src="crowd.js?v=17"></script>
+<script src="gfx.js?v=17"></script>
+<script src="hoop.js?v=17"></script>
+<script src="arena.js?v=17"></script>
+<script src="replay.js?v=17"></script>
+<script src="react.js?v=17"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -2565,17 +2575,17 @@ function canvasTex(c){ const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGB
 function init3D(){
   _up=new THREE.Vector3(0,1,0); _v=new THREE.Vector3(); _p=new THREE.Vector3(); _bq=new THREE.Quaternion(); _ax=new THREE.Vector3();
   const glc=document.getElementById('glc');
-  renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,powerPreference:'high-performance'});
+  renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,stencil:false,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1.0;   // curve: gfx.js
   scene=new THREE.Scene(); scene.background=new THREE.Color(0x07080c); scene.fog=new THREE.Fog(0x07080c,34,80);
   camera3=new THREE.PerspectiveCamera(40,1,0.1,200);
   dirLight=gfxLights(scene); gfxInit(renderer,scene); guardInit(glc);
   simRoot=new THREE.Group(); scene.add(simRoot);
-  floorBuild(scene); buildArena();
+  floorBuild(scene); arenaBuild(scene);
   const hA=new THREE.Group(); scene.add(hA); HOOPM.push(buildHoop(hA));
   const hB=new THREE.Group(); hB.rotation.y=Math.PI; hB.position.z=28; scene.add(hB); HOOPM.push(buildHoop(hB));
-  buildBall(); buildExtras(); loadPeople();
+  buildBall(); cubeBuild(scene); loadPeople();
   try{ const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(buildEnvScene(),0.035).texture; pm.dispose(); }catch(e){ console.warn(e); }
   const zm=()=>new THREE.MeshBasicMaterial({color:0x36d27a,transparent:true,opacity:0.3,depthWrite:false,side:THREE.DoubleSide});
   zoneFan=new THREE.Mesh(new THREE.RingGeometry(0.5,ZONE_R,36,1,-ZONE_HALF,ZONE_HALF*2),zm()); zoneFan.renderOrder=2;
@@ -2585,39 +2595,12 @@ function init3D(){
     laneMark=new THREE.Mesh(new THREE.PlaneGeometry(4.88,5.79),new THREE.MeshBasicMaterial({color:0xff3b2e,map:canvasTex(c),transparent:true,opacity:0,depthWrite:false})); laneMark.rotation.x=-Math.PI/2; laneMark.position.set(0,.0095,2.895); laneMark.renderOrder=2; laneMark.visible=false; laneMark.layers.set(L_MAIN); simRoot.add(laneMark); }   // the lane lights up while the player's three seconds run out
   for(const m of [zoneFan,zoneEdge,zoneBack]){ m.position.y=0.011; m.visible=false; m.layers.set(L_MAIN); simRoot.add(m); }
   for(let i=0;i<3;i++){ const m=new THREE.Mesh(new THREE.RingGeometry(0.42,0.52,40),new THREE.MeshBasicMaterial({color:0xffd34d,transparent:true,opacity:0.9,depthWrite:false})); m.rotation.x=-Math.PI/2; m.position.y=0.012; m.visible=false; m.layers.set(L_MAIN); simRoot.add(m); rings.push(m); }
+  gfxCasters(scene);
 }
 function setCrowd(on){ game.crowdOn=on; crowdShow(on); }
-function setQuality(q){   // 1: as good as this device can (measured while playing), 0: the user asked for the light version
-  game.quality=q; if(!renderer) return; GFX.auto=!!q; GFX.fell=0; gfxTier(renderer,q?0:4);
-}
 // The display face comes over the network, often after the arena has been painted: what stands on boards, floor and pads is then painted again (WORDS).
 const WORDS=[]; let _face=null;
 function faceReady(){ return _face||(_face=(async()=>{ for(let i=0;document.fonts&&i<40&&!window.noFace;i++){ try{ if((await document.fonts.load('700 40px Oswald')).length){ WORDS.forEach(f=>f()); return true; } }catch(_){ return false; } await new Promise(f=>setTimeout(f,400)); } return false; })()); }
-function ledCanvas(w,h,text,col){
-  const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d');
-  g.fillStyle='#05060a'; g.fillRect(0,0,w,h);
-  g.font=`700 ${h*0.6}px Oswald, Arial Narrow, sans-serif`; g.textBaseline='middle';
-  const tw=g.measureText(text).width+40, n=2*Math.max(1,Math.round(w/tw/2)), k=w/n/tw; g.scale(k,1); for(let i=0;i<n;i++){ g.fillStyle=i%2?col:'#ffffff'; g.fillText(text,i*tw+20,h/2); }   // fits a whole number of times: it runs round without a cut
-  return c;
-}
-function buildArena(){
-  crowdInit(scene);   // steps, seats and spectators (crowd.js)
-  const box=(w,h,d,x,y,z,m)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); o.position.set(x,y,z); scene.add(o); return o; };
-  // lamps: rows over the court and long trusses over the stands; a light band runs around the wall. They draw the bright streaks on the hardwood
-  const lm=new THREE.MeshBasicMaterial({color:0xfff6e0}), glow=[], lamp=(w,d,x,y,z)=>{ box(w,0.12,d,x,y,z,lm).layers.set(L_BOTH); glow.push([x,y,z,w>1?4.2:3]); };
-  for(let i=-1;i<=1;i++) for(let j=0;j<5;j++) lamp(1.5,0.5,i*5.5,15,j*7);
-  for(const s of [-1,1]) for(let j=0;j<9;j++){ lamp(0.55,1.1,s*17.5,12.6,j*4.6-4.4); lamp(0.4,0.8,s*20.4,14.4,j*4.6-2.1); }
-  for(const z of [-10.6,38.6]) for(let i=-3;i<=3;i++) lamp(1.1,0.55,i*4.4,12.6,z);
-  hallBuild(CROWD.root,glow);
-  const led=(...a)=>{ const t=canvasTex(ledCanvas(2048,64,...a)); t.wrapS=THREE.RepeatWrapping; ledTex.push(t); WORDS.push(()=>{ t.image=ledCanvas(2048,64,...a); t.needsUpdate=true; }); return t; };
-  const t1=led('COURTSIDE 3V3   ·   MAKE SOME NOISE','#ff7a1a');
-  const m1=new THREE.MeshBasicMaterial({map:t1}), ledBoard=(x,z)=>{ const o=box(8.15,0.9,0.15,x,0.45,z,m1), uv=o.geometry.attributes.uv; for(let i=0;i<uv.count;i++) uv.setX(i,uv.getX(i)*0.45+(x<0?0:0.5)); if(z>14) o.rotation.y=Math.PI; GFX.mid.push(o); };
-  for(const z of [-2.75,30.75]) for(const x of [-4.92,4.92]) ledBoard(x,z);   // left and right of the stand
-  const t2=led('赤焰 VS 苍狼   ·   COURTSIDE','#36d27a'), m2=new THREE.MeshBasicMaterial({map:t2});
-  GFX.mid.push(box(0.15,0.9,26,9.6,0.45,14,m2),box(0.06,0.42,30,-BOWL.X-BOWL.d+0.43+0.03,0.72,14,m2));   // near side board; ribbon on the front of the far stands
-  const m3=new THREE.MeshBasicMaterial({map:t2,color:0xcfd6e6}); for(const s of [-1,1]) GFX.far.push(box(0.08,0.9,58,s*20.95,7.6,14,m3),box(42,0.9,0.08,0,7.6,14+s*28,m3));
-  box(0.6,0.68,6.9,-8.98,0.36,14,std('#0b0c10',0.9)).castShadow=true; courtBuild(new THREE.MeshBasicMaterial({map:t1}));   // scorer's table and benches (crowd.js)
-}
 function buildEnvScene(){
   // a small stand-in arena rendered once into a reflection map: bright light rigs overhead, dim warm stands, wood bounce light
   const s=new THREE.Scene(); s.background=new THREE.Color(0x07080b);
@@ -2631,38 +2614,6 @@ function buildEnvScene(){
   return s;
 }
 let zoneFan=null, zoneEdge=null, zoneBack=null, laneMark=null, simRoot=null; const HOOPM=[];
-let boardLedMat=null, jumboCanvas=null, jumboTex=null, jumboKey='';
-function buildExtras(){
-  // centre-hung scoreboard over mid-court
-  const jg=new THREE.Group(); jg.position.set(0,12.5,14); scene.add(jg);
-  jg.add(new THREE.Mesh(new THREE.BoxGeometry(7,3.8,7),std('#0b0c10',0.5,0.3)));
-  jumboCanvas=document.createElement('canvas'); jumboCanvas.width=512; jumboCanvas.height=256; jumboTex=canvasTex(jumboCanvas);
-  const scr=new THREE.MeshBasicMaterial({map:jumboTex});
-  for(let i=0;i<4;i++){ const m=new THREE.Mesh(new THREE.PlaneGeometry(6.4,3.2),scr); const a=i*Math.PI/2; m.position.set(Math.sin(a)*3.52,0,Math.cos(a)*3.52); m.rotation.y=a; jg.add(m); }
-  {   // a round display hangs under it: words run along the outside, the inside is dark with a thin strip of light
-    const words=()=>ledCanvas(2048,64,'COURTSIDE 3V3   ·   赤焰 VS 苍狼','#ffb23c'), t=canvasTex(words()); t.wrapS=THREE.RepeatWrapping; t.repeat.x=1.5; ledTex.push(t); WORDS.push(()=>{ t.image=words(); t.needsUpdate=true; });
-    const put=(g,m,y)=>{ const o=new THREE.Mesh(g,m); o.position.y=y; jg.add(o); }; put(new THREE.CylinderGeometry(4.2,4.2,.72,56,1,true),new THREE.MeshBasicMaterial({map:t}),-2.4); put(new THREE.CylinderGeometry(4.17,4.17,.72,56,1,true),new THREE.MeshBasicMaterial({color:0x07080c,side:THREE.BackSide}),-2.4);
-    put(new THREE.CylinderGeometry(4.16,4.16,.05,56,1,true),new THREE.MeshBasicMaterial({color:0xc98a3a,side:THREE.BackSide}),-2.72); const g=new THREE.RingGeometry(3.95,4.2,56); g.rotateX(Math.PI/2); put(g,new THREE.MeshBasicMaterial({color:0x14161d}),-2.76);
-    const h=new THREE.BoxGeometry(6.2,.04,.05), q=new THREE.BoxGeometry(.05,.04,6.2), lm=new THREE.MeshBasicMaterial({color:0x6d4f28}); for(const e of [-1,1]){ const a=h.clone(), b=q.clone(); a.translate(0,0,e*3.1); b.translate(e*3.1,0,0); put(a,lm,-1.93); put(b,lm,-1.93); } }
-  for(const x of [-2.5,2.5]) for(const z of [-2.5,2.5]){ const c=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,6,6),std('#333',0.5)); c.position.set(x,4.9,z); jg.add(c); }
-  // LED strip around the backboard (lights red at the shot-clock buzzer)
-  boardLedMat=new THREE.MeshBasicMaterial({color:0x1c1f27});
-  const bw=BOARD.x1-BOARD.x0, by=(BOARD.y0+BOARD.y1)/2, bh=BOARD.y1-BOARD.y0;
-  for(const H of HOOPM) for(const [w,h2,x,y] of [[bw+0.02,0.022,0,BOARD.y1+0.005],[0.022,bh,BOARD.x0-0.005,by],[0.022,bh,BOARD.x1+0.005,by]]){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h2,0.04),boardLedMat); m.position.set(x,y,BOARD.z-0.015); H.boardGroup.add(m); }
-}
-function updateExtras(){
-  if(!jumboCanvas) return;
-  const key=game.mode==='game'?game.score.join(':')+'|'+Math.ceil(game.shotClock)+'|'+(game.full?Math.ceil(game.gameClock)+'q'+game.quarter:''):'p';
-  if(key!==jumboKey){ jumboKey=key; const g=jumboCanvas.getContext('2d');
-    g.fillStyle='#05060a'; g.fillRect(0,0,512,256);
-    g.fillStyle='#ff7a1a'; g.fillRect(0,0,512,40); g.fillStyle='#fff'; g.font='700 28px Oswald, Arial Narrow, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('COURTSIDE 3V3',256,21);
-    if(game.mode==='game'){ g.font='700 110px Oswald, Arial Narrow, sans-serif'; g.fillStyle=TEAMS[0].color; g.fillText(game.score[0],130,150); g.fillStyle=TEAMS[1].color; g.fillText(game.score[1],382,150);
-      g.fillStyle='#ffb02e'; g.font='700 56px Oswald, monospace'; g.fillText(game.full?fmtClock(game.gameClock):Math.ceil(game.shotClock),256,150);
-      if(game.full){ g.font='700 26px Oswald, monospace'; g.fillStyle='#e8eaf0'; g.fillText(game.quarter>4?'OT':'Q'+game.quarter,256,94); } g.fillStyle='#9aa3b2'; g.font='700 22px '+FONT; g.fillText(TEAMS[0].name+'          '+TEAMS[1].name,256,228); }
-    else { g.font='700 60px Oswald, Arial Narrow, sans-serif'; g.fillStyle='#fff'; g.fillText('PRACTICE',256,150); }
-    jumboTex.needsUpdate=true; }
-  if(boardLedMat){ const red=game.mode==='game'&&(game.shotClock<=0.05||game.over&&game.dead>0); boardLedMat.color.set(red?0xff1a10:0x1c1f27); }
-}
 function placeSeg(m,A,B){ _v.set(B.x-A.x,B.y-A.y,B.z-A.z); const L=_v.length(); m.position.set((A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2); m.scale.set(1,L||1e-4,1); if(L>1e-6) m.quaternion.setFromUnitVectors(_up,_v.divideScalar(L)); }
 // ----- player models -----
 function strideAmp(p,sp){ const S=p.h/2; return Math.max(0.1*S,Math.min(0.44*S,sp*0.105)); }
@@ -3176,7 +3127,8 @@ function poseLimb(lb,A,B,C,sign){
   lb.b0.position.set(A.x,A.y,A.z); lb.b0.quaternion.copy(_lq0);
   lb.b1.quaternion.copy(_lq0).invert().multiply(_lq1);
 }
-function makeRig(p){
+function makeRig(p){ const R=buildRig(p); gfxCasters(R.g); return R; }
+function buildRig(p){
   if(HUM.ready){ const R=makeHumanRig(p); if(R) return R; }
   if(BODY.ready) return makeSkinRig(p);
   const T=TEAMS[p.team], K=STAR_KITS&&p.kit?Object.assign({},T,p.kit):T, h=p.h, S=h/2, hr=0.062*h;   // K: player's own jersey colours (shoes keep the team colour)
@@ -4037,7 +3989,7 @@ function updateNet(dt){   // cords, ring and board of both baskets (hoop.js)
   for(const H of HOOPM){ const on=H===act&&!!b, q=on?ballMesh.position:_nb, k=on?game.rimShake:0, y=k*0.02*Math.sin(game.time*55);
     H.rimMesh.position.y=RIM.y+y; H.boardGroup.position.y=k*0.008*Math.sin(game.time*60); if(on){ _nv.x=b.vx||0; _nv.y=b.vy||0; _nv.z=b.vz||0; } netStep(H.net,q,_nv,dt||0,y,camera3,px); }
 }
-function updateCrowd(dt){ crowdUpdate(dt,camera3,ballMesh.position,game.cheer||0,renderer.domElement.height); }
+function updateCrowd(dt){ crowdUpdate(dt,camera3,ballMesh.position,game.cheer||0); }
 function updateZone(){
   const u=game.user, b=game.ball;
   for(const m of [zoneFan,zoneEdge,zoneBack]) m.visible=false;
@@ -4073,7 +4025,7 @@ function syncScene(dt){
   updateNet(dt);
   if(game.mode==='game'){ const v=(!game.full||game.gameClock>game.shotClock)?Math.ceil(game.shotClock):0, t=game.full?fmtClock(game.gameClock):game.score.join(' : '), key=v+'|'+t; if(key!==lastClockVal){ lastClockVal=key; hoopClock(v,t); } }
   for(const t of ledTex) t.offset.x=(t.offset.x+dt*0.03)%1;
-  updateCrowd(dt); updateExtras();
+  updateCrowd(dt); cubeUpdate();
   rings.forEach(r=>r.visible=false);
   const u=game.user;
   if(u&&!game.auto){ rings[0].visible=true; rings[0].position.x=u.x; rings[0].position.z=u.z; rings[0].material.color.set(0xffd34d); }
@@ -4130,6 +4082,7 @@ function drawHUD(){
     ctx.fillStyle='rgba(12,14,20,.88)'; rr(W/2-tw/2,top,tw,34,10); ctx.fill();
     ctx.fillStyle='#e8eaf0'; ctx.textAlign='center'; ctx.fillText(tx,W/2,top+17);
   }
+  if(GFX.show&&GFX.ms&&has3D){ const sys=PACE.why==='system', t=Math.round(1000/GFX.ms)+' 帧 · '+GFX.T.name+(sys?' · 系统限帧':''); ctx.font=`600 11px ${FONT}`; ctx.textAlign='right'; ctx.lineWidth=3; ctx.lineJoin='round'; ctx.strokeStyle='rgba(0,0,0,.45)'; ctx.strokeText(t,W-SAFE.r-14,top+6); ctx.fillStyle=sys?'#ffb02e':'rgba(255,255,255,.72)'; ctx.fillText(t,W-SAFE.r-14,top+6); }
   if(game.autoDefOn&&input.dHeld&&game.user){ const u=game.user, pp=project3(u.rx??u.x,headY(u)+0.5,u.rz??u.z);
     if(pp){ ctx.font=`800 12px ${FONT}`; ctx.textAlign='center'; ctx.textBaseline='middle'; const tw=ctx.measureText('自动防守中').width+16;
       ctx.fillStyle='rgba(110,60,200,.9)'; rr(pp.x-tw/2,pp.y-11,tw,22,11); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillText('自动防守中',pp.x,pp.y); } }
@@ -4392,7 +4345,7 @@ let has3D=false;
 try{ if(window.THREE){ init3D(); has3D=true; } }catch(e){ console.error(e); }
 if(!has3D) $('glErr').hidden=false;
 resize();
-if(has3D) setQuality(1);
+if(has3D) gfxTier(renderer,0);
 
 // ---------- the menu ----------
 // Three players of each side wait at centre court while the camera drifts past them. Before the models are here: a flight round the empty arena.
@@ -4406,7 +4359,7 @@ function menuScene(dt){
   if(MENU.on){ const a=t*.16; camera3.fov=22; camera3.position.set(7.4+.5*Math.sin(a),1.62+.10*Math.sin(a*.7),12.9+.75*Math.sin(a*.53)); camera3.lookAt(0,1.22,13.85+.25*Math.sin(a*.53));
     const b=game.ball; b.x=b.rx=camera3.position.x; b.y=b.ry=1.8; b.z=b.rz=camera3.position.z-.5; ballMesh.position.set(b.x,b.y,b.z); ballMesh.visible=false; for(const p of game.players) poseRig(p,dt); for(const r of rings) r.visible=false; updateZone(); }
   else { camera3.fov=40; camera3.position.set(2+14*Math.cos(t*.12),6.5,7+9*Math.sin(t*.12)); camera3.lookAt(0,1.6,4); }
-  camera3.aspect=W/H; camera3.updateProjectionMatrix(); updateNet(dt); for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; updateCrowd(dt); updateExtras();
+  camera3.aspect=W/H; camera3.updateProjectionMatrix(); updateNet(dt); for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; updateCrowd(dt); cubeUpdate();
 }
 function loadTick(){   // how far the download is, and the start that was waiting for it
   if(LOAD.done) return; const k=peopleReady()?1:Math.min(.99,HUM.loaded/HUM.total), pc=Math.floor(k*100); if(pc!==LOAD.pc){ LOAD.pc=pc; $('loadBar').style.width=pc+'%'; $('loadTx').textContent=k<1?'正在加载球员 '+pc+'%':''; $('ver').textContent=k<1?'':'第 '+HUM.rel+' 版'+(HUM.failed?'（这台设备打不开真人模型，先用简化人物）':''); }
@@ -4417,10 +4370,11 @@ const LOAD={pc:-1,done:false,bad:false,msg:$('loadMsg').textContent};
 let last=performance.now(), lastDraw=last, acc=0;
 function frame(now){
   requestAnimationFrame(frame);   // asked for first: one bad frame must never stop the game
+  if(has3D&&!paceTurn(now)) return;
   try{ frameRun(now); }catch(e){ if(!frame.bad||now-frame.bad>5000){ frame.bad=now; console.error(e); } }
 }
 function frameRun(now){
-  const dt=clamp((now-last)/1000,0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
+  const t0=performance.now(), dt=clamp((now-last)/1000,0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
   const live=(game.mode==='game'||game.mode==='practice')&&!game.paused&&H<=W, playing=live&&RP.on<2;   // while a replay is shown the game stands still
   if(playing){
     acc+=dt; const step=1/120; let n=0;
@@ -4431,9 +4385,9 @@ function frameRun(now){
   if(has3D){
     const rp=RP.on&&rpTick(live?dt:0); if(rp); else if(game.ball&&game.mode!=='menu'){ updateCamera(dt); syncScene(playing?dt:0); if(playing) rpRecord(); }
     else menuScene(dt);
-    { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f&&!MENU.on; gfxRender(renderer,scene,camera3,rp?RP.foc.x:f?f.fx*.6:0,rp?RP.foc.z:f?f.fz:MENU.on?13.5:5); } if(playing) gfxTick(renderer,(now-lastDraw)/1000); lastDraw=now;
+    { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f&&!MENU.on; gfxTimed(renderer,playing,()=>gfxRender(renderer,scene,camera3,rp?RP.foc.x:f?f.fx*.6:0,rp?RP.foc.z:f?f.fz:MENU.on?13.5:5)); }
   }
-  drawHUD(); if(has3D){ loadTick(); guardOpen(playing&&!document.hidden); }
+  drawHUD(); if(has3D){ if(playing) gfxTick(renderer,(now-lastDraw)/1000,performance.now()-t0); lastDraw=now; loadTick(); guardOpen(playing&&!document.hidden); }
 }
 requestAnimationFrame(frame);
 
@@ -4461,6 +4415,7 @@ function start(mode){
   lastLabelsKey=''; last=performance.now(); acc=0;
 }
 for(const [b,sh] of [['openSet','setSheet'],['openHelp','helpSheet']]) $(b).onclick=()=>{ const on=!$(sh).classList.contains('show'); for(const [x,y] of [['openSet','setSheet'],['openHelp','helpSheet']]){ const v=on&&y===sh; show(y,v); $(x).classList.toggle('sel',v); $(x).setAttribute('aria-expanded',v); } };
+$('openGfx').onclick=()=>{ if(!$('setSheet').classList.contains('show')) $('openSet').click(); $('setSheet').scrollTop=0; };
 $('startGame').onclick=()=>start('game3');
 $('start1v1').onclick=()=>start('game1');
 $('startFull').onclick=()=>start('full');
@@ -4472,17 +4427,23 @@ function chipGroup(sel,attr,fn){ document.querySelectorAll(sel).forEach(c=>c.onc
 chipGroup('#diffChips .chip','d',v=>{game.diff=+v;try{localStorage.setItem('cs3_diff',v)}catch(_){}});
 chipGroup('.camChips .chip','c',v=>{game.camMode=v;try{localStorage.setItem('cs3_cam',v)}catch(_){} if(game.ball) snapCamera();});
 chipGroup('.rpChips .chip','v',v=>{RP.use=v==='1';if(!RP.use)rpClear();try{localStorage.setItem('cs3_rp',v)}catch(_){}});
-chipGroup('.qualChips .chip','q',v=>{setQuality(+v);try{localStorage.setItem('cs3_q9',v)}catch(_){}});
+// picture quality and frame rate stand in the settings and in the pause menu
+document.querySelectorAll('.gqChips').forEach(b=>{ b.innerHTML='<button class="chip" data-q="-1">自动</button>'+GFX_TIERS.map((t,i)=>`<button class="chip" data-q="${i}">${t.name}</button>`).join(''); });
+document.querySelectorAll('.gfChips').forEach(b=>{ b.innerHTML='<button class="chip" data-f="0">最高</button><button class="chip" data-f="60">60</button><button class="chip" data-f="30">30</button><button class="chip" data-s="1">比赛中显示帧率</button>'; });
+function gfxNote(){ const t=has3D?gfxInfo():''; document.querySelectorAll('.gfxInfo').forEach(e=>{ if(e.textContent!==t) e.textContent=t; }); }
+function gfxChips(){ document.querySelectorAll('.gqChips .chip').forEach(c=>c.classList.toggle('sel',+c.dataset.q===GFX.want)); document.querySelectorAll('.gfChips .chip').forEach(c=>c.classList.toggle('sel',c.dataset.s?GFX.show:+c.dataset.f===GFX.fps)); $('openGfx').textContent='画质 '+(GFX.want<0?'自动':GFX_TIERS[GFX.want].name)+' · 帧率 '+(GFX.fps||'最高'); gfxNote(); }
+function gfxSet(q,f,s,byHand){ GFX.show=s; if(has3D&&(q!==GFX.want||f!==GFX.fps||!byHand)) gfxChoose(renderer,q,f,byHand); gfxChips(); if(byHand) try{ localStorage.setItem('cs3_gfx',JSON.stringify({q,f,s})); }catch(_){} }
+document.querySelectorAll('.gqChips .chip').forEach(c=>c.onclick=()=>gfxSet(+c.dataset.q,GFX.fps,GFX.show,true));
+document.querySelectorAll('.gfChips .chip').forEach(c=>c.onclick=()=>c.dataset.s?gfxSet(GFX.want,GFX.fps,!GFX.show,true):gfxSet(GFX.want,+c.dataset.f,GFX.show,true));
+{ let o={}; try{ o=JSON.parse(localStorage.getItem('cs3_gfx')||'{}')||{}; }catch(_){} gfxSet(GFX_TIERS[o.q]?o.q:-1,[0,30,60].includes(o.f)?o.f:0,o.s!==false,false); }
 try{
   const d=localStorage.getItem('cs3_diff'); if(d!==null){game.diff=+d; document.querySelectorAll('#diffChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.d===d));}
   const c=localStorage.getItem('cs3_cam'); if(c){game.camMode=c; document.querySelectorAll('.camChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.c===c));}
   const ql=localStorage.getItem('cs3_qlen'); if(ql){ game.qLen=+ql*60; document.querySelectorAll('#qChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.m===ql)); }
-  // picture quality and crowd have keys of their own since the real people came: a light setting chosen for the old version must not hold the new one down
   const ru=localStorage.getItem('cs3_rp'); if(ru!==null){ RP.use=ru==='1'; document.querySelectorAll('.rpChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.v===ru)); }
   const cr=localStorage.getItem('cs3_crowd9'); if(cr!==null){ setCrowd(cr==='1'); document.querySelectorAll('.crowdChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.v===cr)); }
-  const q=localStorage.getItem('cs3_q9'); if(q!==null){ setQuality(+q); document.querySelectorAll('.qualChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.q===q)); }
 }catch(_){}
-$('pauseBtn').onclick=()=>{game.paused=true;show('pauseMenu',true); $('gfxInfo').textContent=has3D?gfxInfo():''; $('toBtn').hidden=game.mode!=='game'; if(game.mode==='game') $('toBtn').textContent='叫暂停（剩'+game.timeouts[0]+'次）';};
+$('pauseBtn').onclick=()=>{game.paused=true;show('pauseMenu',true); gfxNote(); $('toBtn').hidden=game.mode!=='game'; if(game.mode==='game') $('toBtn').textContent='叫暂停（剩'+game.timeouts[0]+'次）';};
 $('toBtn').onclick=()=>{ if(callTimeout(0)){ game.paused=false; show('pauseMenu',false); last=performance.now(); } else { $('toBtn').textContent=game.timeouts[0]>0?'持球或死球时才能叫暂停':'暂停已用完'; } };
 $('resume').onclick=()=>{game.paused=false;show('pauseMenu',false);last=performance.now();};
 $('restart').onclick=()=>start(game.lastMode);
