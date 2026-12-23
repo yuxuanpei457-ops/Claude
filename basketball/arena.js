@@ -69,10 +69,10 @@ void main(){
 }`;
 function fanSeat(){   // everybody in the stands, sorted into the four sides of the hall and two tiers, so that what is behind the camera costs nothing
   const F=FANS, U=CROWD.U, v4=K=>`${K.w}.,${K.h}.,${K.cols}.,${K.y}.`, G=new Map(), R=Math.random;
-  F.U={tA:{value:F.A},tB:{value:F.B},uTime:U.uTime,uLevel:{value:0},uRow2:{value:new THREE.Vector2(.74,.34)},uSat:{value:.74},uFolk:{value:new THREE.Vector3(1.18,1.13,1.12)},fogColor:U.fogColor,fogNear:U.fogNear,fogFar:U.fogFar};
+  F.U={tA:{value:F.A},tB:{value:F.B},uTime:U.uTime,uLevel:{value:0},uRow2:{value:new THREE.Vector2(.92,.74)},uSat:{value:.72},uFolk:{value:new THREE.Vector3(1.34,1.34,1.40)},fogColor:U.fogColor,fogNear:{value:45},fogFar:{value:170}};
   const mat=new THREE.ShaderMaterial({defines:{SIZE:F.size,PXM:F.px+'.',CHEER:F.cheer,CLAP:F.clap,NUP:F.nUp,NSIT:F.nSit,KUP:v4(F.up),KSIT:v4(F.sit),BUP:F.up.base,BSIT:F.sit.base},uniforms:F.U,vertexShader:FAN_VERT,fragmentShader:FAN_FRAG,side:THREE.DoubleSide});
   const add=(x,y,z,ry,dim,tier)=>{ const o=crowdLook(), k=tier+(Math.abs(x)/BOWL.X>Math.abs(z-BOWL.cz)/BOWL.Z?(x>0?'r':'l'):(z>BOWL.cz?'f':'b')); (G.get(k)||G.set(k,[]).get(k)).push([x,y,z,ry+(R()-.5)*.3,o.i,R(),o.s,dim,...o.a,...o.b]); };
-  bowlSeats((x,y,z,ry,r)=>{ if(R()>.04+r*.005) add(x,y,z,ry,1-r*.02,0); }); tierSeats((x,y,z,ry,r)=>{ if(R()>.10) add(x,y,z,ry,.72-r*.028,1); });
+  bowlSeats((x,y,z,ry,r)=>{ if(R()>.04+r*.005) add(x,y,z,ry,1.05-r*.012,0); }); TIERS.forEach((T,i)=>tierSeats(T,(x,y,z,ry,r)=>{ if(R()>.08) add(x,y,z,ry,(i?1.10:1.0)-r*.02,i+1); }));
   for(const L of G.values()){ const g=new THREE.InstancedBufferGeometry(), a=new Float32Array(L.length*16), box=new THREE.Box3(), p=new THREE.Vector3(); L.sort((p,q)=>p[1]-q[1]); L.forEach((l,i)=>{ a.set(l,i*16); box.expandByPoint(p.set(l[0],l[1]+1,l[2])); });
     g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,1,1,0,0,1,0],3)); g.setIndex([0,1,2,0,2,3]); const b=new THREE.InstancedInterleavedBuffer(a,16,1); ['iP','iA','iT','iL'].forEach((n,i)=>g.setAttribute(n,new THREE.InterleavedBufferAttribute(b,4,i*4))); g.instanceCount=L.length; g.boundingSphere=box.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius+=1.5;
     const o=new THREE.Mesh(g,mat); o.name='fans'; o.layers.set(L_STANDS); o.visible=CROWD.on; CROWD.root.add(o); F.mesh.push(o); }
@@ -82,20 +82,20 @@ function crowdLook(){   // a spectator: who it is and what he wears
   const W=FOLK[who], k=.82+r()*.26, c=lin(pick(W[0]),1.3*k), d=lin(pick(W[1]),1.4*k); return {i:FANS.who.indexOf(who),s:(.95+r()*.09)*(who===18?.82:who===19?.86:1),a:[c.r,c.g,c.b,.80+r()*.4],b:[d.r,d.g,d.b,1]};
 }
 function fanMake(rn){
-  const F=FANS; F.odds=F.who.reduce((a,k)=>a+FOLK[k][2],0); fanBake(rn); fanSeat(); F.ready=true;
+  const F=FANS; F.odds=F.who.reduce((a,k)=>a+FOLK[k][2],0); fanBake(rn); fanSeat(); flashBuild(); F.ready=true;
   // the picture on the people at the court is seen much smaller than it was painted: a smaller copy does, and the big one makes room
   const old=CROWD.U.map.value, t=new THREE.WebGLRenderTarget(2048,2048,{minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false,generateMipmaps:true}); t.texture.anisotropy=4; gfxQuad(rn,old,t,0,0,1); rn.setRenderTarget(null); CROWD.U.map.value=t.texture; old.dispose(); delete HUM.tex['crowd.webp'];
 }
 function fanAgain(){ if(!FANS.ready) return; const t=humTex('crowd.webp',{flip:false,linear:true,aniso:4}); t.ready.then(()=>{ CROWD.U.map.value=t; for(const m of FANS.mesh) CROWD.root.remove(m); FANS.mesh=[]; fanMake(renderer); }).catch(()=>{}); }   // the graphics chip has forgotten the pictures: take them again
 
 // ---------- the upper tier ----------
-const TIER={o:10.9,d:.83,y:9.95,h:.62,rows:9};
-function tierSeats(cb){ for(let r=0;r<TIER.rows;r++) for(const [len,at,kind] of bowlSegs(TIER.o+r*TIER.d)) for(const [a,b] of bowlBlocks(kind,len)){ const n=Math.floor((b-a)/.60); for(let i=0;i<n;i++){ const p=at(a+(b-a)/n*(i+.5)); cb(p[0],TIER.y+r*TIER.h,p[1],p[2],r); } } }
+const TIERS=[{o:10.9,d:.83,y:9.95,h:.62,rows:9},{o:17.6,d:.83,y:17.6,h:.74,rows:9}], ROOF=27;
+function tierSeats(TIER,cb){ for(let r=0;r<TIER.rows;r++) for(const [len,at,kind] of bowlSegs(TIER.o+r*TIER.d)) for(const [a,b] of bowlBlocks(kind,len)){ const n=Math.floor((b-a)/.60); for(let i=0;i<n;i++){ const p=at(a+(b-a)/n*(i+.5)); cb(p[0],TIER.y+r*TIER.h,p[1],p[2],r); } } }
 function tierBuild(root){
   const pos=[], nor=[], idx=[], quad=(a,b,c,d,n)=>{ const o=pos.length/3; pos.push(...a,...b,...c,...d); for(let i=0;i<4;i++) nor.push(...n); idx.push(o,o+1,o+2,o,o+2,o+3); };
-  for(let r=0;r<TIER.rows;r++){ const o0=TIER.o+r*TIER.d-.43, y=TIER.y+r*TIER.h, A=bowlSegs(o0), B=bowlSegs(o0+TIER.d); A.forEach(([la,fa,kind],s)=>{ const [lb,fb]=B[s], n=kind==='corner'?6:1; for(let i=0;i<n;i++){ const p=fa(la*i/n), q=fa(la*(i+1)/n), P=fb(lb*i/n), Q=fb(lb*(i+1)/n);
+  for(const TIER of TIERS) for(let r=0;r<TIER.rows;r++){ const o0=TIER.o+r*TIER.d-.43, y=TIER.y+r*TIER.h, A=bowlSegs(o0), B=bowlSegs(o0+TIER.d); A.forEach(([la,fa,kind],s)=>{ const [lb,fb]=B[s], n=kind==='corner'?6:1; for(let i=0;i<n;i++){ const p=fa(la*i/n), q=fa(la*(i+1)/n), P=fb(lb*i/n), Q=fb(lb*(i+1)/n);
     quad([p[0],y-TIER.h,p[1]],[p[0],y,p[1]],[q[0],y,q[1]],[q[0],y-TIER.h,q[1]],[Math.sin(p[2]),0,Math.cos(p[2])]); quad([p[0],y,p[1]],[P[0],y,P[1]],[Q[0],y,Q[1]],[q[0],y,q[1]],[0,1,0]); } }); }
-  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setIndex(idx); const m=new THREE.Mesh(g,standMaterial('#14151b')); m.layers.set(L_STANDS); root.add(m);
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setIndex(idx); const m=new THREE.Mesh(g,standMaterial('#262a35')); m.layers.set(L_STANDS); root.add(m);
 }
 function seatRows(root){   // folding seats of the lower stands, as far as one sees of them: the back, its edge and the pan
   const pos=[], nor=[], idx=[], face=(a,b,c,d,n)=>{ const o=pos.length/3; pos.push(...a,...b,...c,...d); for(let i=0;i<4;i++) nor.push(...n); idx.push(o,o+1,o+2,o,o+2,o+3); }, W=.235;
@@ -154,14 +154,25 @@ function bannerArt(){   // eight banners side by side
   const t=canvasTex(c); return t;
 }
 function hallBuild(root,lamps,ribbon){   // lamps: [x,y,z,size]
-  const put=(g,m)=>{ const o=new THREE.Mesh(g,m); o.layers.set(L_STANDS); root.add(o); return o; }, flat=(c,o)=>new THREE.MeshBasicMaterial(Object.assign({color:new THREE.Color(c).convertSRGBToLinear(),side:THREE.DoubleSide},o));
+  const put=(g,m)=>{ const o=new THREE.Mesh(g,m); o.layers.set(L_STANDS); root.add(o); return o; }, F={}, flat=c=>F[c]||(F[c]=new THREE.MeshBasicMaterial({color:new THREE.Color(c).convertSRGBToLinear(),side:THREE.DoubleSide})), from=root.children.length;
   seatRows(root); tierBuild(root);
-  const top=TIER.o+TIER.rows*TIER.d-.45; hallBand(root,10.40,5.95,10.40,6.98,flat('#101218')); hallBand(root,10.34,6.98,10.34,7.80,glowMat({map:ribbon,side:THREE.DoubleSide},.60),25.6); hallBand(root,10.33,7.80,10.33,7.87,flat('#a88d5c')); hallBand(root,10.40,7.87,10.40,9.40,glowMat({map:boxArt(),side:THREE.DoubleSide},.70),14); hallBand(root,10.36,9.40,10.40,9.95,flat('#14161d')); hallBand(root,top,TIER.y+(TIER.rows-1)*TIER.h,top,24,flat('#0a0b0f'));
-  // roof: trusses both ways, catwalks
-  const G=[], bar=(w,h,d,x,y,z)=>{ const g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); G.push(g); }; for(let j=-3;j<=7;j++){ const z=j*6-1; bar(62,.16,.16,0,16.2,z); bar(62,.16,.16,0,17.6,z); for(let i=-10;i<=10;i++){ const g=new THREE.BoxGeometry(.09,1.9,.09); g.rotateZ(i%2?.78:-.78); g.translate(i*2.9,16.9,z); G.push(g); } } for(const x of [-18,-6,6,18]){ bar(.2,.2,68,x,16.1,14); bar(.2,.2,68,x,17.7,14); }
-  put(hoopMerge(G),flat('#20232c')); const roof=new THREE.PlaneGeometry(90,100); roof.rotateX(Math.PI/2); roof.translate(0,18.6,14); put(roof,flat('#07080c'));
-  { const P=[]; const hang=(x,z,ry,i)=>{ const g=new THREE.PlaneGeometry(1.7,3.4), u=g.attributes.uv; for(let k=0;k<u.count;k++) u.setX(k,(i%8+u.getX(k))/8); g.rotateY(ry); g.translate(x,14.2,z); P.push(g); }; for(let i=0;i<8;i++){ const x=(i-3.5)*2.5; hang(x,-9.5,0,i); hang(-x,37.5,Math.PI,i+3); } for(let i=0;i<6;i++){ hang(-16.5,4+i*4,Math.PI/2,i+1); hang(16.5,24-i*4,-Math.PI/2,i+2); }
-    const m=put(hoopMerge(P),glowMat({map:bannerArt(),side:THREE.DoubleSide},.60)); WORDS.push(()=>{ const t=m.material.map; m.material.map=bannerArt(); t.dispose(); }); }
+  const T=TIERS[1], top=T.o+T.rows*T.d-.45, lit=(map,k)=>glowMat({map,side:THREE.DoubleSide,fog:false},k), ice=glowMat({side:THREE.DoubleSide,fog:false}), gold=glowMat({side:THREE.DoubleSide,fog:false}); ice.color.setRGB(.42,.66,1.0); gold.color.setRGB(.90,.64,.30);
+  hallBand(root,10.40,5.95,10.40,6.80,flat('#1a1d27')); hallBand(root,10.32,6.80,10.32,7.82,lit(ribbon,.95),32); hallBand(root,10.40,7.87,10.40,9.40,lit(boxArt(),1.0),14); hallBand(root,10.36,9.40,10.40,9.95,flat('#1a1d27'));
+  // the third tier hangs over the second: its dark underside, a wide ribbon of light along its edge
+  hallBand(root,18.0,15.5,17.0,15.7,flat('#10131b')); hallBand(root,17.0,15.7,17.0,17.15,lit(ribbon,1.0),45); hallBand(root,17.0,17.15,17.1,17.6,flat('#1a1d27')); hallBand(root,top,T.y+(T.rows-1)*T.h,top,ROOF+.5,flat('#10131b'));
+  { const E=(m,...L)=>{ for(const [o,y,h] of L) hallBand(root,o,y,o,y+h,m); }; E(ice,[10.30,6.74,.05],[10.30,7.83,.05],[16.98,15.64,.07],[16.98,17.16,.07],[top-.1,ROOF-1.2,.16]); E(gold,[10.34,9.42,.05]); }
+  // every second step of the lower stands carries a thin line of light
+  { const pos=[], idx=[]; for(let r=1;r<BOWL.rows;r+=2) bowlSegs(r*BOWL.d-.445).forEach(([l,f,kind,side],k)=>{ if(r===1&&kind==='side'&&side<0) return; const n=kind==='corner'?6:1, y=bowlHeight(r)-.035; for(let i=0;i<n;i++){ const a=f(l*i/n), b=f(l*(i+1)/n), o=pos.length/3; pos.push(a[0],y-.03,a[1],b[0],y-.03,b[1],b[0],y,b[1],a[0],y,a[1]); idx.push(o,o+1,o+2,o,o+2,o+3); } });
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length),3)); g.setIndex(idx); const m=ice.clone(); m.color.multiplyScalar(.55); put(g,m); }
+  // roof: deep trusses both ways, and two rings of light over the court
+  const G=[], bar=(w,h,d,x,y,z)=>{ const g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); G.push(g); }, y0=ROOF-3; for(let j=-4;j<=8;j++){ const z=j*6-1; bar(78,.22,.22,0,y0,z); bar(78,.22,.22,0,y0+2.2,z); for(let i=-9;i<=9;i++){ const g=new THREE.BoxGeometry(.12,3.1,.12); g.rotateZ(i%2?.78:-.78); g.translate(i*4,y0+1.1,z); G.push(g); } } for(const x of [-27,-18,-9,9,18,27]){ bar(.26,.26,84,x,y0-.1,14); bar(.26,.26,84,x,y0+2.3,14); }
+  for(const x of [-5.5,0,5.5]) bar(.14,.14,29,x,15.35,14); for(let j=0;j<5;j++) bar(11.6,.14,.14,0,15.35,j*7); for(const x of [-5.5,5.5]) for(const z of [0,28]) bar(.05,y0-15.3,.05,x,(y0+15.3)/2,z);
+  put(hoopMerge(G),flat('#2c3140')); const roof=new THREE.PlaneGeometry(110,120); roof.rotateX(Math.PI/2); roof.translate(0,ROOF+.4,14); put(roof,flat('#10131b'));
+  { const R=[]; for(const [o,w,y] of [[-1.2,.42,y0-.6],[3.6,.60,y0-.2]]){ const A=bowlSegs(o), B=bowlSegs(o+w); A.forEach(([la,fa,kind],k)=>{ const [lb,fb]=B[k], n=kind==='corner'?8:1; for(let i=0;i<n;i++){ const a=fa(la*i/n), b=fa(la*(i+1)/n), c=fb(lb*(i+1)/n), d=fb(lb*i/n), g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute([a[0],y,a[1],b[0],y,b[1],c[0],y,c[1],d[0],y,d[1]],3)); g.setAttribute('normal',new THREE.Float32BufferAttribute([0,-1,0,0,-1,0,0,-1,0,0,-1,0],3)); g.setIndex([0,1,2,0,2,3]); R.push(g); } }); } const m=ice.clone(); m.color.setRGB(.80,.92,1.1); put(hoopMerge(R),m); }
+  { const P=[]; const hang=(x,z,ry,i)=>{ const g=new THREE.PlaneGeometry(1.7,3.4), u=g.attributes.uv; for(let k=0;k<u.count;k++) u.setX(k,(i%8+u.getX(k))/8); g.rotateY(ry); g.scale(1.5,1.5,1); g.translate(x*1.25,20.6,14+(z-14)*1.12); P.push(g); }; for(let i=0;i<8;i++){ const x=(i-3.5)*2.5; hang(x,-9.5,0,i); hang(-x,37.5,Math.PI,i+3); } for(let i=0;i<6;i++){ hang(-16.5,4+i*4,Math.PI/2,i+1); hang(16.5,24-i*4,-Math.PI/2,i+2); }
+    const m=put(hoopMerge(P),glowMat({map:bannerArt(),side:THREE.DoubleSide,fog:false},.85)); WORDS.push(()=>{ const t=m.material.map; m.material.map=bannerArt(); t.dispose(); }); }
+  // what is made of the same stuff is drawn in one go
+  { const by=new Map(); for(const o of root.children.slice(from)) if(o.isMesh&&!o.isInstancedMesh&&o.material.isMeshBasicMaterial){ (by.get(o.material)||by.set(o.material,[]).get(o.material)).push(o); } for(const [m,L] of by) if(L.length>1){ L.forEach(o=>root.remove(o)); put(hoopMerge(L.map(o=>o.geometry)),m); } }
   // what a lens makes of a lamp
   { const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d'), s=g.createRadialGradient(64,64,0,64,64,64); s.addColorStop(0,'rgba(255,246,226,.85)'); s.addColorStop(.10,'rgba(255,240,212,.42)'); s.addColorStop(.34,'rgba(255,232,196,.11)'); s.addColorStop(1,'rgba(255,226,186,0)'); g.fillStyle=s; g.fillRect(0,0,128,128); g.globalAlpha=.30; g.fillStyle='#fff2d8'; g.beginPath(); g.ellipse(64,64,62,1.1,0,0,7); g.fill();
     const by={}; for(const l of lamps) (by[l[3]]||(by[l[3]]=[])).push(l[0],l[1]-.08,l[2]); for(const z in by){ const pg=new THREE.BufferGeometry(); pg.setAttribute('position',new THREE.Float32BufferAttribute(by[z],3)); const o=new THREE.Points(pg,new THREE.PointsMaterial({map:new THREE.CanvasTexture(c),size:+z,sizeAttenuation:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false})); o.frustumCulled=false; o.renderOrder=4; o.layers.set(L_MAIN); root.add(o); } }
@@ -175,14 +186,14 @@ function arenaBuild(scene){
   for(const s of [-1,1]) for(let j=0;j<9;j++){ lamp(.55,1.1,s*17.5,12.6,j*4.6-4.4); lamp(.4,.8,s*20.4,14.4,j*4.6-2.1); }
   for(const z of [-10.6,38.6]) for(let i=-3;i<=3;i++) lamp(1.1,.55,i*4.4,12.6,z);
   scene.add(new THREE.Mesh(hoopMerge(L),lm));
-  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=glowMat({map:t1},.80), m2=glowMat({map:t2},.55), body=std('#0d0e13',.62,.1), F=[], S=[];
+  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=glowMat({map:t1},1.05), m2=glowMat({map:t2},.85), body=std('#0d0e13',.62,.1), F=[], S=[];
   // a display w long and h high on a dark case, face towards ry; k: how much of the picture one metre holds
   const board=(w,h,x,y,z,ry,at)=>{ const p=new THREE.PlaneGeometry(w-.10,h-.13), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,at+u.getX(i)*(w-.1)/14.4*(.77/(h-.13))); p.translate(0,y+.01,.082); const c=hoopBox(w,h,.15,0,y,0), r=hoopPad(w+.02,.07,.19,.03,0,y+h/2,0,.022,1,2); for(const [g,l] of [[p,S],[c,F],[r,F]]){ g.rotateY(ry); g.translate(x,0,z); l.push(g); } };
   for(const [z,ry] of [[-2.75,0],[30.75,Math.PI]]) for(const x of [-4.92,4.92]) board(8.15,.9,x,.45,z,ry,(x<0)===(z<14)?0:.5);   // left and right of the stand
   board(26,.9,9.6,.45,14,-Math.PI/2,0);   // in front of the near seats
   const add=(g,m)=>{ const o=new THREE.Mesh(g,m); o.name='boards'; scene.add(o); GFX.mid.push(o); return o; }; add(hoopMerge(S),m1); add(hoopMerge(F),body);
-  { const p=new THREE.PlaneGeometry(30,.40), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,u.getX(i)*30/12.8); p.rotateY(Math.PI/2); p.translate(-BOWL.X-BOWL.d+.43+.03,.72,14); add(p,m2); }   // along the front of the far stands
-  hallBuild(CROWD.root,glow,t2); const tb=new THREE.Mesh(hoopBox(.6,.68,6.9,-8.98,.36,14),std('#0b0c10',.9)); tb.castShadow=true; scene.add(tb); courtBuild(glowMat({map:t1},.72));   // scorer's table and benches (crowd.js)
+  { const p=new THREE.PlaneGeometry(30,.70), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,u.getX(i)*30/22.4); p.rotateY(Math.PI/2); p.translate(-BOWL.X-BOWL.d+.43+.03,.58,14); add(p,m2); }   // along the front of the far stands
+  hallBuild(CROWD.root,glow,t2); const tb=new THREE.Mesh(hoopBox(.6,.68,6.9,-8.98,.36,14),std('#0b0c10',.9)); tb.castShadow=true; scene.add(tb); courtBuild(glowMat({map:t1},1.0));   // scorer's table and benches (crowd.js)
   renderer.domElement.addEventListener('webglcontextrestored',()=>setTimeout(fanAgain,50));
 }
 
@@ -197,21 +208,21 @@ function cubeArt(){   // one side: the two teams, the score, the clock
   g.fillStyle='rgba(0,0,0,.14)'; for(let y=0;y<H;y+=4) g.fillRect(0,y,W,1); CUBE.t.needsUpdate=true;
 }
 function cubeBuild(scene){
-  const jg=CUBE.g=new THREE.Group(); jg.position.set(0,12.5,14); scene.add(jg); CUBE.c=document.createElement('canvas'); CUBE.c.width=768; CUBE.c.height=384; CUBE.t=canvasTex(CUBE.c); WORDS.push(()=>{ CUBE.key=''; });
+  const jg=CUBE.g=new THREE.Group(); jg.position.set(0,14.6,14); jg.scale.setScalar(1.35); scene.add(jg); CUBE.c=document.createElement('canvas'); CUBE.c.width=768; CUBE.c.height=384; CUBE.t=canvasTex(CUBE.c); WORDS.push(()=>{ CUBE.key=''; });
   const put=(g,m)=>{ const o=new THREE.Mesh(g,m); jg.add(o); return o; }, D=[], S=[], B=[], G=[], side=(g,l,i)=>{ g.rotateY(i*Math.PI/2); l.push(g); }, t=movingTex(ribbonArt), T=(w,h,y,z,tilt,at)=>{ const g=new THREE.PlaneGeometry(w,h), u=g.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,at+u.getX(i)*w/(h*32)); g.rotateX(tilt); g.translate(0,y,z); return g; };
   for(let i=0;i<4;i++){   // four pictures that lean towards the seats below, a band over each, lights along the edges
     const f=new THREE.PlaneGeometry(6.6,3.3); f.rotateX(.13); f.translate(0,.05,3.70); side(f,S,i); side(T(6.6,.52,2.02,3.96,.13,i*.25),B,i); const b=hoopPad(6.95,4.4,.30,.12,0,.25,0,.05,1,3); b.rotateX(.13); b.translate(0,0,3.50); side(b,D,i); for(const s of [-1,1]){ const e=hoopBox(.05,4.2,.05,s*3.50,.25,.13); e.rotateX(.13); e.translate(0,0,3.52); side(e,G,i); } const e=hoopBox(6.9,.05,.05,0,-1.97,.14); e.rotateX(.13); e.translate(0,0,3.5); side(e,G,i); }
   D.push(hoopBox(6.7,4.2,6.7,0,.3,0),hoopBox(7.6,.22,7.6,0,2.52,0),hoopBox(5.4,.5,5.4,0,2.9,0)); for(const x of [-2.5,2.5]) for(const z of [-2.5,2.5]) D.push(hoopTube([x,2,z],[x*1.3,7,z*1.3],.03,5));
   const ring=new THREE.CylinderGeometry(4.1,3.95,.62,40,1,true); { const u=ring.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,u.getX(i)*1); } ring.translate(0,-2.55,0); B.push(ring); const rim=new THREE.TorusGeometry(4.0,.045,6,40); rim.rotateX(Math.PI/2); for(const y of [-2.22,-2.88]){ const r=rim.clone(); r.translate(0,y,0); G.push(r); } rim.dispose();
   const inn=new THREE.CylinderGeometry(3.92,3.92,.66,40,1,true); inn.scale(-1,1,1); inn.translate(0,-2.55,0); D.push(inn); for(const x of [-2.6,0,2.6]) for(const z of [-2.6,0,2.6]) G.push(hoopBox(.5,.04,.5,x,-1.83,z));
-  put(hoopMerge(D),new THREE.MeshStandardMaterial({color:new THREE.Color('#0d0f14').convertSRGBToLinear(),roughness:.8,envMapIntensity:.25,side:THREE.DoubleSide})); put(hoopMerge(S),glowMat({map:CUBE.t},.85)); put(hoopMerge(B),glowMat({map:t},.75)); put(hoopMerge(G),glowMat({},1).clone()).material.color.setRGB(.80,.56,.26);
+  put(hoopMerge(D),new THREE.MeshStandardMaterial({color:new THREE.Color('#0d0f14').convertSRGBToLinear(),roughness:.8,envMapIntensity:.25,side:THREE.DoubleSide})); put(hoopMerge(S),glowMat({map:CUBE.t},1.05)); put(hoopMerge(B),glowMat({map:t},1.0)); put(hoopMerge(G),glowMat({},1).clone()).material.color.setRGB(.55,.80,1.15);
   jg.traverse(o=>{ if(o.isMesh) o.name='scoreboard'; });
   boardLedMat=new THREE.MeshBasicMaterial({color:0x1c1f27});   // the strip round the glass: red when the shot clock is out
   const bw=BOARD.x1-BOARD.x0, by=(BOARD.y0+BOARD.y1)/2, bh=BOARD.y1-BOARD.y0; for(const H of HOOPM) H.boardGroup.add(new THREE.Mesh(hoopMerge([hoopBox(bw+.02,.022,.04,0,BOARD.y1+.005,BOARD.z-.015),hoopBox(.022,bh,.04,BOARD.x0-.005,by,BOARD.z-.015),hoopBox(.022,bh,.04,BOARD.x1+.005,by,BOARD.z-.015)]),boardLedMat));
 }
 const _cube={f:null,m:null,s:null};
 function cubeUpdate(){
-  if(!CUBE.g) return; if(!_cube.f){ _cube.f=new THREE.Frustum(); _cube.m=new THREE.Matrix4(); _cube.s=new THREE.Sphere(new THREE.Vector3(0,12.5,14),6); }
+  if(!CUBE.g) return; GFX.U.uFloorT.value=performance.now()/1000%3600; if(!_cube.f){ _cube.f=new THREE.Frustum(); _cube.m=new THREE.Matrix4(); _cube.s=new THREE.Sphere(new THREE.Vector3(0,14.6,14),8); }
   const red=game.mode==='game'&&(game.shotClock<=.05||game.over&&game.dead>0); boardLedMat.color.set(red?0xff1a10:0x1c1f27);
   camera3.updateMatrixWorld(); if(!_cube.f.setFromProjectionMatrix(_cube.m.multiplyMatrices(camera3.projectionMatrix,camera3.matrixWorldInverse)).intersectsSphere(_cube.s)) return;   // painted only while somebody can see it
   const key=game.mode==='game'?game.score.join(':')+'|'+Math.ceil(game.shotClock)+'|'+(game.full?Math.ceil(game.gameClock)+'q'+game.quarter:''):'p'; if(key!==CUBE.key){ CUBE.key=key; cubeArt(); }
@@ -241,8 +252,8 @@ const COURT_GLSL=()=>`
   if(max(abs(bu.x-.5),abs(bu.y-.5))<.49){ vec2 b=textureGrad(tMark,vec2(bu.x*.5,bu.y),vec2(-gx.y*.5,-gx.x)/12.4,vec2(-gy.y*.5,-gy.x)/12.4).rg; al*=mix(vec3(1.),vec3(.70,.60,.53),max(b.r*.55,b.g)*(1.-inArc)); }
   // paint: the lane grows darker towards the free-throw line and carries slanted bands
   float band=smoothstep(.0,.06,abs(fract((p.x+q.y)*.55)-.5)-.25); vec3 paint=cLane*(.70+.32*grain)*mix(1.12,.74,smoothstep(0.,5.8,q.y))*mix(1.,.86,band*lane);
-  al=mix(al,paint,max(lane,inside(mid-1.83))*.95); al=mix(al,cApron*(.70+.32*grain),apron*.96); al=mix(al,vec3(.010,.011,.015)*(.7+.6*grain),outer);
-  al=mix(al,vec3(.60,.40,.13),.85*ln(abs(boxd(p,vec2(0.,14.),vec2(8.93,16.13))),.03)); al=mix(al,vec3(.60,.40,.13),.8*lane*ln(abs(boxd(q,vec2(0.,2.895),vec2(2.30,2.755))),.011));
+  al=mix(al,paint,max(lane,inside(mid-1.83))*.95); al=mix(al,cApron*(.70+.32*grain),apron*.96); al=mix(al,vec3(.022,.026,.038)*(.7+.6*grain),outer);
+  float rail=boxd(p,vec2(0.,14.),vec2(9.,16.2)); al=mix(al,vec3(.60,.40,.13),.8*lane*ln(abs(boxd(q,vec2(0.,2.895),vec2(2.30,2.755))),.011));
   // emblem and words
   vec2 lu=vec2(-(p.y-14.)/3.66*.92,-p.x/3.66*.92)+.5, lg=vec2(0.);
   if(mid<1.80) lg=textureGrad(tMark,vec2(lu.x*.5,lu.y),vec2(-gx.y,-gx.x)*vec2(.1257,.2514),vec2(-gy.y,-gy.x)*vec2(.1257,.2514)).rg;
@@ -258,3 +269,16 @@ const COURT_GLSL=()=>`
   w=max(w,ln(abs(q.y-8.53),LW)*step(6.6,ax)*step(ax,7.5));   // coach's box
   al=mix(al,vec3(.86,.86,.84),w*.96*step(ax,7.51));
   diffuseColor.rgb=al*uFloor*(1.-.45*smoothstep(7.4,11.,max(ax,-q.y+7.4)));`;
+
+// ---------- phones and cameras in the stands: short flashes, more of them when the hall is loud ----------
+function flashBuild(){
+  const P=[], R=Math.random, put=(x,y,z,ry)=>P.push(x+Math.sin(ry)*.3,y+1.15,z+Math.cos(ry)*.3,R()); bowlSeats((x,y,z,ry)=>{ if(R()<.06) put(x,y,z,ry); }); for(const T of TIERS) tierSeats(T,(x,y,z,ry)=>{ if(R()<.08) put(x,y,z,ry); });
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P.filter((_,i)=>i%4<3),3)); g.setAttribute('k',new THREE.Float32BufferAttribute(P.filter((_,i)=>i%4===3),1));
+  const m=new THREE.ShaderMaterial({uniforms:{uTime:FANS.U.uTime,uLevel:FANS.U.uLevel},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,
+    vertexShader:`attribute float k; uniform float uTime,uLevel; varying float v; void main(){ float t=uTime*.55+k*97., n=floor(t), h=fract(sin(n*12.9898+k*78.233)*43758.5453); v=step(1.-.05-.10*min(uLevel,2.),h)*exp(-fract(t)*14.); v=max(v,step(.80,k)*.30); vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=v>.01?projectionMatrix*p:vec4(2.,2.,2.,1.); gl_PointSize=clamp((90.+170.*step(.35,v))/-p.z,1.5,16.); }`,
+    fragmentShader:`varying float v; void main(){ float d=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(vec3(.82,.91,1.)*v*pow(max(0.,1.-d),2.),1.); }`});
+  const o=new THREE.Points(g,m); o.name='fans'; o.frustumCulled=false; o.layers.set(L_STANDS); o.visible=CROWD.on; CROWD.root.add(o); FANS.mesh.push(o);
+}
+// a line of light let into the floor all round the court, with a brighter pulse that runs along it
+const COURT_GLOW=`
+  { float e=abs(rail), run=p.x*(p.y>14.?1.:-1.)+p.y*(p.x>0.?-1.:1.), pulse=pow(.5+.5*sin(run*.28+uFloorT*1.6),6.); totalEmissiveRadiance+=vec3(.36,.62,1.)*(ln(e,.035)*(.75+.8*pulse)+.075*exp(-e*4.5)*(.7+.9*pulse)); }`;
