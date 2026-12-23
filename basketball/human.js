@@ -2,7 +2,7 @@
 // Every character: skin, uniform, shoes and bands, hair, eyes, brows. 66 bones bend the mesh; the game animates 22 joints and
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
-const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:19,build:15,loaded:0,total:33.89e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:19,build:15,loaded:0,total:34.04e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   NEW:new Set('gaoxiang maxiao songyu heqing hanxiao luyuan baotie chengfeng ouyang jiangbei leiming'.split(' ')),   // made anew for version 17, under a new file name: who has the other files does not load them again
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
@@ -383,7 +383,7 @@ function fineBody(C){
   G.setIndex(new THREE.BufferAttribute(T.index,1)); G.boundingSphere=g.boundingSphere; G.boundingBox=g.boundingBox; FINE.live.push(C); return G;
 }
 // ---------- lighter from afar ----------
-// lod_19.json (tools/human/lod.mjs; a new name with every new build, so that nobody goes on using an old copy) holds two shorter lists of triangles for every part of every person, over the same corner points. 1: nowhere more than 1.6 mm from the full model, for the distance
+// lod_20.json (tools/human/lod.mjs; a new name with every new build, so that nobody goes on using an old copy) holds two shorter lists of triangles for every part of every person, over the same corner points. 1: nowhere more than 1.6 mm from the full model, for the distance
 // of a normal game. 2: 6.5 mm, for the far end of the court, the reflection and the shadows. A list that does not belong to its model any more is left out; without the file the full models are drawn.
 const LOD={full:330,far:90,cast:220};   // pixels per metre: above full the whole model, below far level 2; above cast the shadow comes from level 1 as well
 function humSum(a){ let s=a.length|0; for(let i=0;i<a.length;i++) s=Math.imul(s^a[i],16777619)+i|0; return s>>>0; }
@@ -420,7 +420,7 @@ function humLoadChar(key){
 }
 async function humLoad(){   // fails as a whole, and only where the real people cannot be used at all
   if(typeof DecompressionStream==='undefined') throw new Error('no gzip support');
-  const keys=Object.values(HUM.KEY).concat(['ref0','ref1']), mot=humGet('motion'), light=humGet('lod_19').catch(()=>null); mot.catch(()=>{}); HUM.S=await humGet('shared'); const folds=foldLoad(); await Promise.all(keys.map(humLoadChar)); humLighter(await light);
+  const keys=Object.values(HUM.KEY).concat(['ref0','ref1']), mot=humGet('motion'), light=humGet('lod_20').catch(()=>null); mot.catch(()=>{}); HUM.S=await humGet('shared'); const folds=foldLoad(); await Promise.all(keys.map(humLoadChar)); humLighter(await light);
   for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.star) starMaterial(M); else hairMaterial(M); if(M.strips) stripMaterial(M); } eyeMaterial(); suitMaterial(HUM.ch.ref0.M); suitMaterial(HUM.ch.ref1.M); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
   await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); motInit(await mot); await folds; await Promise.race([faceReady(),new Promise(f=>setTimeout(f,3000))]); HUM.ready=true;   // names and numbers are painted with the right typeface
 }

@@ -13,29 +13,30 @@ await page.goto(url + 'index.html?auto=1'); await page.waitForFunction(() => peo
 for (const [file, name] of [['meshopt_simplifier.js', 'MeshoptSimplifier'], ['meshopt_encoder.js', 'MeshoptEncoder']])
   await page.addScriptTag({ type: 'module', content: fs.readFileSync(path.join(pkg, file), 'utf8').replace(/^export .*$/m, '') + `\n${name}.ready.then(()=>window.${name}=${name});` });
 await page.waitForFunction(() => window.MeshoptSimplifier && window.MeshoptEncoder, null, { timeout: 20000, polling: 100 });
-const r = await page.evaluate(() => {
+const r = await page.evaluate(head => {
   goFull = () => {}; audioInit = () => {}; audioResume = () => {}; let sd = 9; Math.random = () => { sd = (sd * 1103515245 + 12345) & 0x7fffffff; return sd / 0x7fffffff; }; start('full'); game.auto = true;
   // postures out of a minute of play: again and again the one that differs most from those already chosen
   const pool = []; for (let i = 0; i < 120 * 60; i++) { snapPrev(); update(1 / 120); if (i % 2) { interp(1); updateCamera(1 / 60); syncScene(1 / 60); } if (i % 24 === 0) for (const p of game.players) pool.push({ q: p.rig.q66.map(q => q.clone().premultiply(p.rig.q66[0].clone().invert())), m: p.rig.sk.boneMatrices.slice(0, 66 * 16), h: p.h }); }
   const far = (a, b) => { let s = 0; for (const i of [3, 12, 14, 34, 36, 54, 56, 60, 62]) { const d = Math.abs(a.q[i].dot(b.q[i])); s += 1 - d * d; } return s; }, pick = [pool[0]];
   while (pick.length < 6) { let best = null, bd = -1; for (const c of pool) { let d = 1e9; for (const k of pick) d = Math.min(d, far(c, k)); if (d > bd) { bd = d; best = c; } } pick.push(best); }
-  pick.shift(); const out = {}, sum = {}, log = [], H = 2;   // a person of 2 m, lengths in metres
+  pick.shift(); const out = {}, sum = {}, log = [], H = 2, HEAD = head;   // a person of 2 m, lengths in metres
   const order = I => { const o = Uint32Array.from(I), [map] = MeshoptEncoder.reorderMesh(o, true, false), back = new Uint32Array(o.length ? Math.max(...o) + 1 : 0); for (let i = 0; i < map.length; i++) if (map[i] < back.length) back[map[i]] = i; return Array.from(o, i => back[i]); };   // neighbours one after the other: the chip works out a shared corner once
   for (const key in HUM.ch) { const C = HUM.ch[key];
     for (const n in C.geo) { if (n === 'strips') continue; const g = C.geo[n], A = g.attributes, N = A.position.count, P = A.position.array, I = Uint32Array.from(g.index.array), p0 = Float32Array.from(P, v => v * H), cols = [], W = [], add = (f, k, w) => { cols.push([f, k]); for (let i = 0; i < k; i++) W.push(w); };
       for (const ps of pick) { const v = new Float32Array(N * 3), M = ps.m, J = A.skinIndex.array, V = A.skinWeight.array, full = V instanceof Uint16Array ? 65535 : 255, s = H / ps.h;
         for (let i = 0; i < N; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let a = 0, b = 0, c = 0; for (let k = 0; k < 4; k++) { const w = V[i * 4 + k] / full, o = J[i * 4 + k] * 16; if (!w) continue; a += w * (M[o] * x + M[o + 4] * y + M[o + 8] * z + M[o + 12]); b += w * (M[o + 1] * x + M[o + 5] * y + M[o + 9] * z + M[o + 13]); c += w * (M[o + 2] * x + M[o + 6] * y + M[o + 10] * z + M[o + 14]); } v[i * 3] = a * s; v[i * 3 + 1] = b * s; v[i * 3 + 2] = c * s; }
         add(i => [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]], 3, .42); }
-      add(i => [A.normal.getX(i) / 127, A.normal.getY(i) / 127, A.normal.getZ(i) / 127], 3, n === 'hair' ? .004 : .010);
-      if (A.uv && n !== 'gear') { const u = A.uv.array, m = u instanceof Uint16Array ? 65535 : 1; add(i => [u[i * 2] / m, u[i * 2 + 1] / m], 2, n === 'star' ? 1 : .5); }
+      const hd = n === 'body' ? Float32Array.from({ length: N }, (_, i) => 1 + (HEAD - 1) * Math.max(0, Math.min(1, (P[i * 3 + 1] - .845) / .02))) : null, q = i => hd ? hd[i] : 1;   // a face must keep its shading: a long triangle from under the jaw to the cheek draws a black wedge on it
+      add(i => [A.normal.getX(i) / 127 * q(i), A.normal.getY(i) / 127 * q(i), A.normal.getZ(i) / 127 * q(i)], 3, n === 'hair' ? .004 : .010);
+      if (A.uv && n !== 'gear') { const u = A.uv.array, m = u instanceof Uint16Array ? 65535 : 1, f = i => (1 + (q(i) - 1) / (HEAD - 1) * 3) / m; add(i => [u[i * 2] * f(i), u[i * 2 + 1] * f(i)], 2, n === 'star' ? 1 : .5); }
       if (A.aKit) { const a = A.aKit.array; add(i => [0, 1].map(k => a[i * 4 + k] / 65535), 2, 1.2); add(i => [2, 3].map(k => a[i * 4 + k] / 65535), 2, .35); }   // the first two draw the trimmings: they must not run in zigzags
-      if (A.aCol) { const a = A.aCol.array; add(i => [0, 1, 2, 3].map(k => a[i * 4 + k] / 255), 4, .03); }
-      if (A.aAO) { const a = A.aAO.array; add(i => [a[i] / 255], 1, .008); }
+      if (A.aCol) { const a = A.aCol.array; add(i => [0, 1, 2, 3].map(k => a[i * 4 + k] / 255 * q(i)), 4, .03); }
+      if (A.aAO) { const a = A.aAO.array; add(i => [a[i] / 255 * q(i)], 1, .008); }
       const K = W.length, at = new Float32Array(N * K), fine = ['star', 'face', 'eyes'].includes(n) ? .7 : 1; for (let i = 0; i < N; i++) { let o = i * K; for (const [f] of cols) for (const x of f(i)) at[o++] = x; }
       let keep = null; if (A.aKit) { const a = A.aKit.array, d = (i, k) => a[i * 4 + k] / 65535 * .25; keep = new Uint8Array(N); for (let i = 0; i < N; i++) { const y = P[i * 3 + 1]; keep[i] = y > .70 && d(i, 0) < .026 || y > .49 && y < .57 && d(i, 1) < .062 ? 1 : 0; } }   // shoulder straps and the top of the side stripes: as they are, or their fine lines break
-      sum[key + '_' + n] = C.sum[n]; let last = I; for (const [l, err, flags] of [[1, .0016, ['ErrorAbsolute']], [2, .0065, ['ErrorAbsolute', 'Prune', 'Permissive']]]) { const [ix, e] = MeshoptSimplifier.simplifyWithAttributes(last, p0, 3, at, K, W, l === 1 ? keep : null, 0, err * fine, flags); last = ix; out[key + '_' + n + '_' + l] = order(ix); log.push(`${key} ${n} level ${l}: ${I.length / 3} -> ${ix.length / 3} triangles, ${(e * 1000).toFixed(2)} mm`); } } }
+      sum[key + '_' + n] = C.sum[n]; let last = I; for (const [l, err, flags] of [[1, .0016, ['ErrorAbsolute']], n === 'star' ? [2, .0032, ['ErrorAbsolute']] : [2, .0065, ['ErrorAbsolute', 'Prune', 'Permissive']]]) { const [ix, e] = MeshoptSimplifier.simplifyWithAttributes(last, p0, 3, at, K, W, l === 1 ? keep : null, 0, err * fine, flags); last = ix; out[key + '_' + n + '_' + l] = order(ix); log.push(`${key} ${n} level ${l}: ${I.length / 3} -> ${ix.length / 3} triangles, ${(e * 1000).toFixed(2)} mm`); } } }
   return { out, sum, log };
-});
+}, +(process.env.HEAD || 40));
 await browser.close(); console.log(r.log.join('\n'));
 // the container of pack.py
 const h = { meta: { levels: 2, sum: r.sum }, a: {} }, d = []; let o = 0, tri = 0;
