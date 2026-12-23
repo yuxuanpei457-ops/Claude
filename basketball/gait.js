@@ -102,7 +102,7 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
       let rx=o.x+lx*T*D*.5, rz=o.z+lz*T*D*.5; const r=Math.hypot(rx,rz), M=.40*h; if(r>M){ rx*=M/r; rz*=M/r; } let X=px+(vx+lx)*.5*left+rx, Z=pz+(vz+lz)*.5*left+rz;
       { const O=G.f[1-i], dx=X-O.x, dz=Z-O.z, l=Math.hypot(dx,dz), m=(.44+.05*sp)*h; if(O.st&&l>m){ X=O.x+dx*m/l; Z=O.z+dz*m/l; } }   // no step so long that he sinks into a split
       if(f.nw){ f.tx=X; f.tz=Z; f.nw=false; } else { const k=(1-Math.exp(-dt*26))*(1-smooth((w-.72)/.16)); f.tx+=(X-f.tx)*k; f.tz+=(Z-f.tz)*k; }
-      const e=clamp((w-.04)/.90,0,1), q=   // it is up before it goes forward, and stands still over its place before it comes down
+      const e=clamp((w-.05)/.87,0,1), q=   // it is up before it goes forward, and stands still over its place before it comes down
         e*e*e*(e*(e*6-15)+10)*.75+e*e*(3-2*e)*.25, ot=G.k==='S'?0:(i?-1:1)*.040*h*run*Math.sin(Math.PI*w)**2; f.x=f.lx+(f.tx-f.lx)*q+ot*c; f.z=f.lz+(f.tz-f.lz)*q-ot*s; f.yaw=f.lyaw+angDiff(f.lyaw,yaw+G.psi*.9*G.A+(i?-1:1)*lerp(.13,.05,run))*q;
       { const O=G.f[1-i], dx=f.x-O.x, dz=f.z-O.z, d=Math.hypot(dx,dz), mn=.052*h; if(O.st&&d<mn&&w<.98){ const sx=(i?-1:1)*c, sz=-(i?-1:1)*s, k=(mn-d)*Math.sin(Math.PI*w); f.x+=sx*k; f.z+=sz*k; } }   // past the other foot, not through it
       if(st&&w>=1){ f.st=true; const F=m.feet[i]; F.lx=f.x; F.lz=f.z; touchFoot(p,F); f.sx=F.lx-f.x; f.sz=F.lz-f.z; f.x=F.lx; f.z=F.lz; if(p===game.user&&sp>1.2) sStep(Math.min(1,sp/6),{x:f.x,y:0,z:f.z}); G.land=1; }
@@ -115,7 +115,7 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
 const FREE=.8;   // how much of the middle of a swing is the captured one
 function gaitFoot(p,m,i,L,F,rt,dy,kd,h){
   const f=gaitFeet(m)[i], A=m.ga&&m.ga.on?m.ga.A:0, k=kd>0?1/kd:0; let X=f.x, Z=f.z;
-  if(!f.st&&m.ga&&m.ga.on&&A>.3){ const q=FREE*A*(smooth((f.w-.05)/.42)*smooth((.91-f.w)/.42)); X+=clamp(F.px-X,-.3*h,.3*h)*q; Z+=clamp(F.pz-Z,-.3*h,.3*h)*q; }   // half way he swings it as the captured man did: thigh and shin stay in time
+  if(!f.st&&m.ga&&m.ga.on&&A>.3){ const q=FREE*A*(smooth((f.w-.10)/.38)*smooth((.90-f.w)/.40)); X+=clamp(F.px-X,-.3*h,.3*h)*q; Z+=clamp(F.pz-Z,-.3*h,.3*h)*q; }   // half way he swings it as the captured man did: thigh and shin stay in time
   F.vx=F.ox!==undefined?clamp((X-F.ox)*k,-14,14):0; F.vz=F.oz!==undefined?clamp((Z-F.oz)*k,-14,14):0; F.ox=X; F.oz=Z; F.lock=f.st; F.lx=X; F.lz=Z; F.ex=F.ez=F.ux=F.uz=0; F.k=1; F.up=0; F.ah=0; F.cool=false;
   if(f.st) return rt; const w=f.w, e=f.up?smooth(w/.85):smooth(w/.22)*(f.hi>0&&f.hi<.1?1-smooth((w-.25)/.75):smooth((1-w)/.30)); return rt+Math.max(.26*h*(1-Math.exp(-Math.max(0,L.to.y+dy-rt)/(.26*h)))*e,(f.hi>0&&f.hi<.1?f.hi:A<.6?.030:.022)*h*Math.sin(Math.PI*w)**2,(m.ga&&m.ga.on?.016*clamp(m.ga.v/3.5,.3,1):.016)*h*smooth(Math.min(1,w/.13,(1-w)/.13)),(f.h0||0)*(1-w)*(1-w)*(1+2*w));
 }
