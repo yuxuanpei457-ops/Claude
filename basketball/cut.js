@@ -59,5 +59,5 @@ function cutCam(cam,dt){   // after the game camera has found its place, which i
   GFX.near=.1; GFX.clear=null; GFX.soft=S.soft; CUT.fx=S.hall?0:tx; CUT.fz=S.hall?14:tz;
 }
 function cutHUD(top){   // the score stays; who it is stands below
-  if(CUT.S&&CUT.S.hall){ const t=game.banner&&(game.banner.text||game.banner.t); if(typeof t==='string') hudPlate(t,W/2,H-SAFE.b-58,{size:16,h:36,edge:HUD.gold}); return; }   // the score hangs in the picture itself drawScore(top); const S=CUT.S, p=S&&S.who; if(p&&CUT.u>.15&&(CUT.kind==='score'||CUT.kind==='foul'||CUT.kind==='end')){ const s=p.stats||{}; hudPlate((p.num?p.num+'号  ':'')+p.name+(CUT.kind==='foul'&&RX.ev&&RX.ev.cam&&RX.ev.cam[0]===p?`   犯规 ${p.pf||s.pf||1}`:`   本场 ${s.pts||0} 分`),W/2,H-SAFE.b-54,{size:14,h:32,edge:TEAMS[p.team].color}); }
+  if(CUT.S&&CUT.S.hall){ const t=game.banner&&(game.banner.text||game.banner.t); if(typeof t==='string') hudPlate(t,W/2,H-SAFE.b-58,{size:16,h:36,edge:HUD.gold}); return; }   /* the score hangs in the picture itself */ drawScore(top); const S=CUT.S, p=S&&S.who; if(p&&CUT.u>.15&&(CUT.kind==='score'||CUT.kind==='foul'||CUT.kind==='end')){ const s=p.stats||{}; hudPlate((p.num?p.num+'号  ':'')+p.name+(CUT.kind==='foul'&&RX.ev&&RX.ev.cam&&RX.ev.cam[0]===p?`   犯规 ${p.pf||s.pf||1}`:`   本场 ${s.pts||0} 分`),W/2,H-SAFE.b-54,{size:14,h:32,edge:TEAMS[p.team].color}); }
 }
