@@ -42,17 +42,17 @@ add('heqing', '贺擎', 2.09, (1.0, .60, .75, .70), (0, 1, 0), ('dark', 'light1'
 # hard and angular: cheekbones, an eagle's nose, a cleft chin, light eyes
 add('hanxiao', '韩啸', 1.91, (.82, .45, .55, .58), (.6, .05, .35), ('light1', 'dark', .12, '#cf9c7f'), ('groom', 'crop', '#2a1c12'), fade=.55, line='soft', brow='straight', iris='hazel', beard=dict(shade=.95),
     face={'head/head-diamond': .5, 'chin/chin-prominent-incr': .4, 'chin/chin-cleft-incr': .7, 'nose/nose-hump-incr': .6, 'nose/nose-width2-decr': .4, 'nose/nose-point-down': .3, 'nose/nose-scale-depth-incr': .3, 'mouth/mouth-scale-horiz-incr': .3, 'mouth/mouth-lowerlip-volume-decr': .2, 'mouth/mouth-upperlip-volume-decr': .3},
-    sym={'cheek/cheek-bones-incr': .8, 'cheek/cheek-volume-decr': .5, 'eyes/eye-push1-in': .3}, body={'torso/torso-vshape-incr': .12})
+    sym={'cheek/cheek-bones-incr': .45, 'cheek/cheek-volume-decr': .5, 'eyes/eye-push1-in': .3}, body={'torso/torso-vshape-incr': .12})
 # long and narrow: hollow cheeks, almond eyes, a long nose; a moustache and a beard round the chin
 add('luyuan', '陆远', 2.03, (.93, .47, .68, .62), (.05, .95, 0), ('dark', 'light1', .22, '#82502f'), ('fur', .030), fade=.8, line='round', brow='arched', beard=dict(must=.8, chin=.95, long=.0042, tip=1.7, shade=.6), man=.9,
     face={'head/head-oval': .6, 'head/head-scale-horiz-decr': .15, 'head/head-scale-vert-incr': .1, 'nose/nose-scale-vert-incr': .5, 'nose/nose-width2-decr': .5, 'nose/nose-width3-decr': .4, 'nose/nose-hump-incr': .3, 'nose/nose-point-down': .4, 'chin/chin-triangle': .5, 'chin/chin-height-incr': .4},
     sym={'cheek/cheek-bones-incr': .9, 'cheek/cheek-inner-decr': .6, 'eyes/eye-corner2-up': .5}, body={'torso/torso-vshape-incr': .18, **LONG})
 # a giant with the face of a boxer
-add('baotie', '包铁', 2.13, (.92, .64, .85, .60), (1, 0, 0), ('light1', 'light3', .2, '#e6bca5'), ('groom', 'buzz', '#3d281a'), fade=.35, line='back', brow='bushy', iris='blue', beard=dict(shade=1),
+add('baotie', '包铁', 2.13, (.92, .64, .85, .60), (1, 0, 0), ('light1', 'light3', .2, '#e6bca5'), ('groom', 'buzz', '#3d281a'), fade=.35, line='soft', brow='natural', iris='blue', beard=dict(shade=.9),
     face={'head/head-square': .9, 'chin/chin-width-incr': .5, 'chin/chin-prominent-incr': .35, 'nose/nose-hump-incr': .9, 'nose/nose-scale-depth-incr': .4, 'nose/nose-width1-incr': .5, 'nose/nose-point-width-incr': .4, 'nose/nose-trans-in': .25, 'eyebrows/eyebrows-trans-forward': .6, 'mouth/mouth-lowerlip-volume-decr': .2},
     sym={'eyes/eye-push2-in': .3, 'eyes/eye-scale-decr': .1, 'ears/ear-scale-incr': .5, 'ears/ear-wing-incr': .6}, body={'torso/torso-vshape-incr': .12, **LONG})
 # wide cheekbones over a narrow chin, slanting narrow eyes, a low broad nose
-add('chengfeng', '程锋', 1.96, (.86, .46, .62, .58), (.12, .0, .88), ('light3', 'light1', .4, '#d6a98c'), ('groom', 'part', '#1b130e'), line='soft', brow='arched', beard=dict(patch=.55, must=.62, long=.0024, tip=1, shade=.45), man=.7,
+add('chengfeng', '程锋', 1.96, (.86, .46, .62, .58), (.12, .0, .88), ('light3', 'light1', .4, '#d6a98c'), ('groom', 'part', '#1b130e'), line='soft', brow='arched', beard=dict(shade=.40), man=.7,
     face={'head/head-invertedtriangular': .45, 'nose/nose-greek-decr': .3, 'nose/nose-width1-incr': .4, 'nose/nose-width3-incr': .5, 'nose/nose-curve-concave': .4, 'chin/chin-height-incr': .1, 'mouth/mouth-scale-horiz-incr': .4, 'mouth/mouth-lowerlip-volume-incr': .4, 'eyebrows/eyebrows-angle-up': .4},
     sym={'eyes/eye-corner2-up': .6, 'eyes/eye-eyefold-down': .3, 'cheek/cheek-bones-incr': .5}, body={'torso/torso-vshape-incr': .15})
 # bald with a long full beard: a long skull, a strong brow, deep eyes, a big straight nose
@@ -104,7 +104,7 @@ def strong(k):
         **way(measure__measure_wrist_circ=.36*f, measure__measure_ankle_circ=.10*l, torso__torso_muscle_dorsi=.15*t, torso__torso_muscle_pectoral=.35*t, measure__measure_neck_circ=.5*t-.40)}
 # the faces that come out of the general sliders are boyish: a heavier brow, a broader jaw, leaner cheeks and thinner lips. p['man'] scales it
 MAN = {'eyebrows/eyebrows-trans-forward': .24, 'eyebrows/eyebrows-trans-down': .06, 'chin/chin-bones-incr': .34, 'chin/chin-prominent-incr': .20, 'mouth/mouth-lowerlip-volume-decr': .15, 'mouth/mouth-upperlip-volume-decr': .10,
-    'mouth/mouth-scale-horiz-incr': .12, 'head/head-age-incr': .12, 'forehead/forehead-scale-vert-decr': .30, **both({'cheek/cheek-volume-decr': .24, 'cheek/cheek-bones-incr': .22, 'eyes/eye-scale-incr': .26, 'eyes/eye-height2-incr': .30, 'eyes/eye-push1-in': .10})}
+    'mouth/mouth-scale-horiz-incr': .12, 'head/head-age-incr': .12, 'forehead/forehead-scale-vert-decr': .30, **both({'cheek/cheek-volume-decr': .24, 'cheek/cheek-bones-incr': .10, 'eyes/eye-scale-incr': .26, 'eyes/eye-height2-incr': .30, 'eyes/eye-push1-in': .10})}
 def man(k): p = P[k]; return {} if 'head' in p else {n: w*p.get('man', 1) for n, w in MAN.items()}
 def uneven(k):
     """no face is the same on both sides"""
