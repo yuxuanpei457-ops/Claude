@@ -613,8 +613,7 @@ function endQuarter(){
   if(!game.full){ stopBall();
     if(game.score[0]!==game.score[1]){ game.over=true; game.dead=3.6; banner(TEAMS[game.score[0]>game.score[1]?0:1].name+' 时间到 · 获胜!',2.8); rxEnd(); return; }
     game.sudden=true; game.suddenBase=[...game.score]; game.dead=2.2; game.next=Math.random()<0.5?0:1; banner('平局 · 加时：先得2分者获胜',2.2); return; }
-  if(b.holder){ const h=b.holder; b.holder=null; b.vy=1; if(h.state==='move'){h.state='idle';h.mv=null;} }
-  b.state='dead'; endPlay();
+  stopBall();
   const q=game.quarter;
   if(q>=4&&game.score[0]!==game.score[1]){ game.over=true; game.dead=3.6; banner(TEAMS[game.score[0]>game.score[1]?0:1].name+' 赢得比赛!',2.8); rxEnd(); return; }
   game.quarter++; game.qBreak=true; game.dead=2.4;
@@ -842,6 +841,7 @@ function startJumper(p,user){
 function releaseShot(p){
   const b=game.ball; p.released=true; p.followT=0.95; p.relAtT=p.t;
   if(b.holder!==p) return;
+  if(b.state==='dead'){ deadThrow(p); return; }
   if(p.ftShot){ p.ftShot=false;   // free throw: unguarded set shot from 4.2 m, its own timing window
     const err=p.t-p.idealT, win=0.05, perfect=Math.abs(err)<=win;
     const sig=jumperSigma(ftRating(p),4.2,err,1,win)*0.72*(1+0.3*tiredK(p,0.5));
@@ -861,7 +861,7 @@ function releaseShot(p){
   const ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set;
   const ci=contestInfo(p,p.x,p.z), win=CONTEST[ci.level].win;
   const cf=1+(ci.cf-1)*(p.fade?0.7:ss.cmul);
-  const sig=jumperSigma(rating,dist,err,cf,win)*(p.fade?1.1:1)*(1+0.55*tiredK(p,0.6));   // tired legs = short/long misses
+  const sig=jumperSigma(rating,dist,err,cf,win)*(p.fade?1.1:1)*(1+0.55*tiredK(p,0.6))*(hurt(p)?2.5:1);   // tired legs = short/long misses
   const green=isUser(p)&&p.userShot&&Math.abs(err)<=greenWin(ci.level), perfect=green||Math.abs(err)<=win;
   game.lastContest={level:ci.level,t:game.time,p};
   if(isUser(p)) floatText(CONTEST[ci.level].name,p.x,p.y+p.h+0.95,p.z,CONTEST[ci.level].color,14);
@@ -972,14 +972,14 @@ function overIron(pos,aim,a0){
   return v;
 }
 function releaseLayup(p){
-  const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return;
+  const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return; if(b.state==='dead'){ deadThrow(p); return; }
   const D=distHoop(p)||1; const ux=(p.x-RIM.x)/D; let uz=(p.z-RIM.z)/D;
   if(uz<-0.2) uz=Math.abs(uz);
   // the ball leaves from the hand; never from right under the ring
   const bl=ballLocal(p), hw=localToWorld(p,bl.x,bl.y,bl.z), hd=Math.hypot(hw.x-RIM.x,hw.z-RIM.z)||1, rd=Math.max(hd,0.55);
   const pos={x:RIM.x+(hw.x-RIM.x)/hd*rd,y:hw.y,z:RIM.z+(hw.z-RIM.z)/hd*rd};
   if(pos.z<BOARD.z+0.2) pos.z=BOARD.z+0.2;
-  const cf=contestAt(p,p.x,p.z), s=layupSigma(p,cf)*(1+0.35*tiredK(p,0.5));
+  const cf=contestAt(p,p.x,p.z), s=layupSigma(p,cf)*(1+0.35*tiredK(p,0.5))*(hurt(p)?2.4:1);
   const green=layGreen(p), along=-0.02+(green?0:gauss()*s), lat=green?0:gauss()*s*0.6;
   const aim={x:RIM.x-ux*along-uz*lat,y:RIM.y,z:RIM.z-uz*along+ux*lat};
   launch(p,pos,overIron(pos,aim,62),inPts()); b.green=green; b.how=LAYUPS[p.lay?p.lay.k:'std'].n||null;
@@ -1000,9 +1000,9 @@ function startDunk(p,kind){
   const v1=clamp((dh-d0+0.1)/p.dkT,0.8,5.6); p.lv={x:ux*v1,z:uz*v1};
 }
 function slam(p){
-  const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return;
+  const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return; if(b.state==='dead'){ deadThrow(p); return; }
   const cf=contestAt(p,p.x,p.z);
-  const fail=Math.random()<clamp(0.02+(cf-1)*0.055-(p.a.dunk-80)*0.002,0.01,0.3);   // nine out of ten go in, as in the NBA
+  const fail=Math.random()<(hurt(p)?0.5:0)+clamp(0.02+(cf-1)*0.055-(p.a.dunk-80)*0.002,0.01,0.3);   // nine out of ten go in, as in the NBA
   const D=distHoop(p)||1, ux=(p.x-RIM.x)/D, uz=Math.abs((p.z-RIM.z)/D);
   launch(p,{x:RIM.x,y:RIM.y+0.3,z:RIM.z},{vx:0,vy:-4.5,vz:0,wx:0,wy:0,wz:0},inPts());
   b.slam=true; if(fail){ b.x=RIM.x+ux*(RIM.r+0.04); b.z=RIM.z+uz*(RIM.r+0.04); b.y=RIM.y+0.22; b.vx=-ux*0.6; b.vz=-uz*0.6; b.vy=-3.2; }
@@ -1116,7 +1116,7 @@ function doGestureMove(p,mv){
   startMove(p,mv.type,side);
 }
 function pokeSteal(d,h){
-  const b=game.ball; b.holder=null; b.state='loose'; b.fromShot=false; b.lastTeam=d.team; game.crossed=false;
+  const b=game.ball; if(b.state==='dead') return; b.holder=null; b.state='loose'; b.fromShot=false; b.lastTeam=d.team; game.crossed=false;
   const ax=d.x-h.x, az=d.z-h.z, l=Math.hypot(ax,az)||1;
   b.vx=ax/l*rand(1.5,3)+rand(-1,1); b.vz=az/l*rand(1.5,3)+rand(-1,1); b.vy=rand(0.5,2); b.y=0.9;
   if(h.state==='move'){ h.state='idle'; h.mv=null; }
@@ -1228,7 +1228,7 @@ function passAim(p,t,type){ const c=Math.cos(p.yaw), sn=Math.sin(p.yaw), dx=t.x-
 const PASS_WIND=0.075;
 // the ball is first pulled to the release point for a few hundredths of a second so the hands are on it when it leaves
 function doPass(p,t,type){
-  const b=game.ball; if(b.holder!==p||!t||p.passW) return;
+  const b=game.ball; if(b.holder!==p||!t||p.passW||b.state==='dead') return;
   if(type==='auto') type=smartType(p,t);
   type=type||'chest';
   if(type==='oop'||(game.inb&&game.inb.p===p)||(p.state!=='idle'&&p.state!=='move')){ doPassNow(p,t,type); return; }
@@ -1236,7 +1236,7 @@ function doPass(p,t,type){
 }
 function passRelLocal(p){ const d=p.passDir, fz=Math.max(d.z,-0.2); return V(d.x*0.2*p.h,d.ry,0.12+fz*0.2*p.h); }
 function doPassNow(p,t,type){
-  const b=game.ball; if(b.holder!==p||!t) return;
+  const b=game.ball; if(b.holder!==p||!t||b.state==='dead') return;
   const wound=!!p.passDir&&p.passWdone===game.time;
   if(game.inb&&game.inb.p===p){ game.inb=null; p.inbounder='back'; if(type==='oop') type='lob'; }
   b.holder=null; b.state='pass'; b.passTo=t; b.passFrom=p; b.passT=game.time; b.lastTeam=p.team; b.fromShot=false;
@@ -1302,7 +1302,7 @@ function resolveSteal(d){
   if(Math.random()<clamp(pr,0.02,0.7)){ d.stealRes='hit'; pokeSteal(d,h); }
   else { sSwipe(0.5); }
 }
-function tryStealUser(p){ const h=game.ball.holder; if(!h||h.team===p.team) return; attemptSteal(p,h); }
+function tryStealUser(p){ const h=game.ball.holder; if(!h||h.team===p.team||game.ball.state==='dead') return; attemptSteal(p,h); }
 function switchUser(){
   const b=game.ball; let best=null,bd=1e9;
   for(const p of game.teams[0]){ if(p===game.user) continue; const d=Math.hypot(p.x-b.x,p.z-b.z); if(d<bd){bd=d;best=p;} }
@@ -1335,8 +1335,7 @@ function gain(p,how){
 function turnover(team,text,delay=1.4,spot=null,opts=null){
   const b=game.ball; game.shotFoul=null; game.inb=null; game.runDead=false;
   game.nextSpot=spot&&game.full?Object.assign(toPhys(spot),{phys:true}):null; game.nextOpts=opts;
-  const h=b.holder; if(h){ b.holder=null; b.vx=h.vx*0.3; b.vz=h.vz*0.3; b.vy=1.2; h.meter=null; if(h.state==='move'){h.state='idle';h.mv=null;} }
-  b.state='dead'; game.dead=delay; game.next=team; banner(text,delay); endPlay();
+  const h=b.holder; deadBall(!!h&&h.team!==team); game.dead=delay; game.next=team; banner(text,delay); endPlay();
   const F=RX.foul; RX.foul=null; if(F&&/犯规/.test(text)) rxWhistle('foul',F); else rxWhistle(/24秒/.test(text)?'24':/三秒/.test(text)?'3s':/无效/.test(text)?'no':/出界/.test(text)?'out':/暂停/.test(text)?'time':'stop',{loser:/暂停/.test(text)?null:h,to:team===game.off});
 }
 function onMake(){
@@ -1433,7 +1432,16 @@ function registerFoul(d,kind){
   floatText(FOUL_TAG[kind]+(game.full&&d.pf>=3?'（'+d.pf+'犯）':''),d.x,d.h+0.7,d.z,'#ffd34d',17);
   if(game.full&&d.pf>=6&&!d.fouledOut){ d.fouledOut=true; banner(d.name+' 六次犯规离场',1.8); }
 }
-function stopBall(){ const b=game.ball; if(b.holder){ const h=b.holder; b.holder=null; b.vy=1; if(h.state==='move'){h.state='idle';h.mv=null;} } b.state='dead'; endPlay(); }
+// The whistle: whoever has the ball keeps it for the moment. He finishes what he is in the middle of (it counts for nothing), and if the ball is no longer his team's he lets it go.
+function deadBall(lose){ const b=game.ball, h=b.holder; b.state='dead'; if(!h) return; h.meter=null; h.passW=null; if(h.state==='move'){ h.state='idle'; h.mv=null; } h.letGo=lose?game.time+rand(0.35,0.6):0; }
+function deadThrow(p){   // after the whistle he lets it fly all the same
+  const b=game.ball, bl=ballLocal(p), q=localToWorld(p,bl.x,bl.y,bl.z), d=Math.hypot(q.x-RIM.x,q.z-RIM.z)||1, s=0.09+0.012*d; b.holder=null; b.touched=b.rimHit=b.scored=b.green=b.slam=b.ftShot=false; b.shooter=p;
+  if(p.state==='dunk'){ q.x=RIM.x; q.y=RIM.y+0.3; q.z=RIM.z; p.hang=0.05; game.rimShake=1; sSlam(); }
+  else if(d<0.55){ q.x=RIM.x+(q.x-RIM.x)/d*0.55; q.z=Math.max(BOARD.z+0.2,RIM.z+(q.z-RIM.z)/d*0.55); }
+  const aim={x:RIM.x+gauss()*s,y:RIM.y,z:RIM.z+gauss()*s}, v=p.state==='dunk'?{vx:0,vy:-4.5,vz:0,wx:0,wy:0,wz:0}:d<2.6?overIron(q,aim,62):solveShot(q,aim,52,13); b.x=q.x; b.y=q.y; b.z=q.z; for(const k of ['vx','vy','vz','wx','wy','wz']) b[k]=v[k];
+}
+const hurt=p=>!!game.shotFoul&&game.shotFoul.o===p;   // he was hit while he goes up: the shot may still count, but it is a lot harder
+function stopBall(lose){ deadBall(lose); endPlay(); }
 // a foul on the ball handler in transition, past the backcourt tip of the centre circle, with no defender ahead of him
 function clearPath(d,o){
   if(!game.full||game.time-game.transT>8||game.ball.holder!==o||o.z>15.83||o.state==='shoot'||o.state==='layup'||o.state==='dunk') return false;
@@ -1760,6 +1768,7 @@ function userControl(p,dt){
   if(input.keep) doPress(p);
   if(to) return;
   if(p.state!=='idle'||p.stumbleT>0||p.fall>0||p.biteT>0){ if(b.holder!==p&&input.aDown) input.keepJ=game.time+0.3; return; }
+  if(b.holder===p&&b.state==='dead') return;
   if(b.holder===p){
     if(input.dDown&&game.size>1){ game.ipOpen=game.ipOpen>0?0:5; }   // icon pass: numbers over every teammate, pick one
     else if(input.cDown){ if(game.size>1&&game.mode==='game') callPlay(0,'pnr'); else startMove(p,'stepback',null); }
@@ -2315,7 +2324,7 @@ function updateBall(dt){
     if(ev.rim&&b.y>RIM.y-0.03){ b.vy=1.7; b.vx=dx/0.42; b.vz=dz/0.42; b.wx=b.wy=b.wz=0; }   // a friendly bounce off the iron
     else if(b.vy<0&&b.y>RIM.y){ const tt=Math.max(0.03,(b.vy+Math.sqrt(b.vy*b.vy+2*G*(b.y-RIM.y)))/G), k=Math.min(1,dt*18), sp=Math.min(1,14/(Math.hypot(dx,dz)/tt||1)); b.vx+=(dx/tt*sp-b.vx)*k; b.vz+=(dz/tt*sp-b.vz)*k; }
   }
-  if(ev.through&&b.state==='shot'&&!b.scored) onMake();
+  if(ev.through&&b.state==='shot'&&!b.scored) onMake(); else if(ev.through&&b.state==='dead'&&!b.scored){ b.scored=true; game.netSwish=1; sSwish(); }
   if(ev.floor&&(b.state==='shot'||(b.state==='pass'&&!(b.bouncePass&&ev.floorV>1.0&&b.y<0.5&&!b._bounced)))) b.state='loose';
   if(ev.floor&&b.state==='pass'&&b.bouncePass) b._bounced=true;
   if(game.mode==='game'&&b.state!=='dead'&&b.y<0.6&&(b.x<COURT.x0-0.05||b.x>COURT.x1+0.05||b.z<-0.05||b.z>courtLen()+0.05)){ const to=1-b.lastTeam, kept=to===game.off&&!game.jbLive, spot={x:clamp(b.x,-7.6,7.6),z:clamp(b.z,-0.1,courtLen()+0.1)};
@@ -2420,7 +2429,7 @@ function rules(dt){
       if(game.over) endGame(); else if(game.pendingFT) startFT(game.pendingFT); else if(game.full&&game.qBreak) startQuarter();
       else if(game.full){ if(ns) sideInbound(game.next,ns,no); else setupInbound(game.next); } else setupCheck(game.next,no); if(!game.over) snapCamera(); } return; }   // the wipe hides the cut
   // shooting foul: the shot is allowed to finish, then free throws
-  if(game.shotFoul&&!b.scored&&(b.state==='loose'||b.state==='held'||(b.state==='shot'&&((b.touched&&b.y<2.6)||(b.y<1.2&&b.vy<0))))){
+  if(game.shotFoul&&!b.scored&&(b.state==='loose'||b.state==='held'&&!(b.holder===game.shotFoul.o&&(b.holder.state==='shoot'||b.holder.state==='layup'||b.holder.state==='dunk'))||(b.state==='shot'&&((b.touched&&b.y<2.6)||(b.y<1.2&&b.vy<0))))){
     const f=game.shotFoul; game.shotFoul=null; stopBall(); game.dead=1.5; game.pendingFT=shotFoulFTs(f,false); banner(FOUL_TAG.shoot+' · '+f.d.name+' · 罚球',1.5); rxWhistle('foul',{d:f.d,q:f.o}); return; }
   // free throws in progress
   if(game.ft){ const F=game.ft; F.t+=dt;
@@ -4014,6 +4023,7 @@ function updateZone(){
   for(const m of [zoneFan,zoneEdge,zoneBack]) m.visible=false;
   if(!u||game.auto||game.mode==='menu') return;
   let who=null, mine=false;
+  if(b.state==='dead') return;
   if(b.holder===u&&(u.state==='idle'||u.state==='move'||u.state==='shoot'||u.state==='layup')){ who=u; mine=true; }
   else if(game.mode==='game'&&b.holder&&b.holder.team!==u.team) who=b.holder;   // show the shooter's zone so you know where to stand
   if(!who) return;
@@ -4200,7 +4210,7 @@ function drawRuleStatus(y0){
   ctx.fillStyle='rgba(12,14,20,.86)'; rr(W/2-tw/2,yy,tw,22,11); ctx.fill(); ctx.fillStyle=col; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(msg,W/2,yy+11);
 }
 function drawContestPill(){
-  const u=game.user, b=game.ball; if(!u||game.auto||game.mode!=='game') return;
+  const u=game.user, b=game.ball; if(!u||game.auto||game.mode!=='game'||b.state==='dead') return;
   let who=null;
   if(b.holder===u&&(u.state==='idle'||u.state==='move'||u.state==='shoot')) who=u;
   else if(b.holder&&b.holder.team!==u.team) who=b.holder;
