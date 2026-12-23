@@ -137,7 +137,8 @@ def single_hairs(M, size=2048):
     return np.stack([np.clip(F*1.25, 0, 1)*np.clip(sb*1.5+F*.35, 0, 1), np.clip(G*1.25, 0, 1)*np.clip(sb*1.5+G*.35, 0, 1), S*np.clip(ss*(.95-.35*S)+.18+.62*S, 0, 1)], 2)
 def sample_mask(a, uv, size=2048):
     from scipy.ndimage import map_coordinates
-    q = mask_uv(uv, size); return map_coordinates(a, [(1-q[:, 1])*a.shape[0]-.5, q[:, 0]*a.shape[1]-.5], order=1, mode='constant')
+    q = mask_uv(uv, size); u, v = uv[:, 0], 1-uv[:, 1]; own = np.any([(u > c[0]) & (u < c[2]) & (v > c[1]) & (v < c[3]) for c in (HEAD_BOX, NECK_BOX)], 0)          # the palms lie right below the head: nothing grows there
+    return map_coordinates(a, [(1-q[:, 1])*a.shape[0]-.5, q[:, 0]*a.shape[1]-.5], order=1, mode='constant')*own
 
 REF = np.array([.36, .205, .135])                            # every stored skin has cheeks of this colour (linear); the game multiplies by target / REF
 def neutral(root, key, size=2048):
