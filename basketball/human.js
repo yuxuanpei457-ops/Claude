@@ -317,7 +317,7 @@ function kitNumbers(p,T){   // left half: chest (word mark, number); right half:
   const F=(w,s)=>`${w} ${s}px Oswald, "Arial Narrow", Impact, sans-serif`, put=(t,x,y,f,lw,mw)=>{ g.font=f; const m=g.measureText(t).width, k=mw&&m>mw?mw/m:1; g.save(); g.translate(x,y); g.scale(k,1); if(lw){ g.lineWidth=lw; g.strokeStyle=K.dark; g.strokeText(t,0,0); } g.fillStyle=K.trim; g.fillText(t,0,0); g.restore(); };
   g.clearRect(0,0,1024,512);
   { const w=T.word||'', cx=256; g.font=F(700,86); const W0=g.measureText(w).width+w.length*4, k=Math.min(1,330/W0); let x=cx-W0*k/2; for(const ch of w){ const cw=(g.measureText(ch).width+4)*k, u=(x+cw/2-cx)/165; g.save(); g.translate(x+cw/2,174+u*u*16); g.rotate(u*.10); g.scale(k,1); g.lineWidth=12; g.strokeStyle=K.dark; g.strokeText(ch,0,0); g.fillStyle=K.trim; g.fillText(ch,0,0); g.restore(); x+=cw; } }
-  put(String(p.num),256,294,F(700,166),16,222); put(p.name,768,128,'800 56px "PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif',0,300); put(String(p.num),768,292,F(700,244),20,310);
+  put(String(p.num),256,294,F(700,166),16,222); put(p.name,768,124,'900 74px "PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif',6,236); put(String(p.num),768,292,F(700,244),20,310);
   const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.anisotropy=8; t.premultiplyAlpha=false; return _num[key]=t;
 }
 
