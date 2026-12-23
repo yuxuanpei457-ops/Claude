@@ -38,12 +38,13 @@ def relief(m, hv, k):
     out = hv.copy(); out[b] = v+n*(k*np.clip(w, 0, 1)*np.clip(d, -.12, .12))[:, None]; return out
 
 class Person:
-    def __init__(self, root, targets, H, shoes='clothes/shoes06', muscle=0.0, head=None):
+    def __init__(self, root, targets, H, shoes='clothes/shoes06', muscle=0.0, head=None, dome=0.0):
         m = self.m = load(root); self.root, self.H = root, H
         self.hv = m.shape(targets); self.shoes = shoes
         if muscle: self.hv = relief(m, self.hv, muscle)
         low = Proxy(root, shoes).fit(self.hv)[:, 1].min() if shoes else self.hv[m.bodyv, 1].min()
         if head: self.hv = shape.head(m, self.hv, H, low, head)
+        if dome: self.hv = shape.dome(m, self.hv, dome)
         self.y0 = low; self.seat = None; self.settle()
     def settle(self):
         """everything that follows from the shape hv"""

@@ -116,7 +116,7 @@ def _part(x, nr, g, r, lng=.050, vol=.009):          # parted on his left, combe
     t = sm(.46, .74, x[:, 1]); w = np.where(x[:, 0] > .36, 1., -1.); f = sm(.3, .9, x[:, 2]); s = _lie(g*.5-_Y*.8-_Z*.50, nr); c = _lie(_X*_c(w)-_Z*_c(.42+.20*f), nr); near = np.exp(-((x[:, 0]-.36)/.45)**2)
     return .0085+t*lng*np.where(w > 0, .55, 1.), _c(1-t)*(nr*.40+s*.85)+_c(t)*(nr*_c(.50+.30*near)+_Y*_c(.25*f)+c*.75), _c(1-t)*(nr*.05+s)+_c(t)*(c-_Y*.10), .0018+t*vol*(.55+.45*near)
 STYLES = dict(buzz=dict(f=_buzz, base=.85, long=(11, .0024), short=(11, .0024), rows=3, under=.0020, wild=.10), crew=dict(f=_crew, long=(11, .0018), short=(11, .0025), rows=3, under=.0026, wild=.16, clump=.25), crop=dict(f=_crop, long=(9, .0021), short=(11, .0025), rows=4, under=.0030, wild=.22, uneven=.30, clump=.5),
-    quiff=dict(f=_quiff, long=(8.5, .0030), short=(11, .0026), rows=5, under=.0028, wild=.13, uneven=.20), fringe=dict(f=_fringe, long=(8.5, .0031), short=(11, .0026), rows=5, under=.0030, wild=.13, uneven=.20), part=dict(f=_part, long=(8.5, .0030), short=(11, .0026), rows=5, under=.0028, wild=.09),
+    quiff=dict(f=_quiff, long=(8.5, .0030), short=(11, .0026), rows=5, under=.0028, wild=.13, uneven=.20), fringe=dict(f=_fringe, long=(12.5, .0046), short=(12, .0032), rows=5, under=.0100, wild=.11, uneven=.16), part=dict(f=_part, long=(8.5, .0030), short=(11, .0026), rows=5, under=.0028, wild=.09),
     neat=dict(f=lambda x, nr, g, r: _part(x, nr, g, r, .024, .005), long=(9, .0026), short=(11, .0025), rows=4, under=.0026, wild=.08))
 
 def twists(P, masks, length=.034, spacing=.0098, radius=.0043, seed=2, band=None):

@@ -2,8 +2,9 @@
 // Every character: skin, uniform, shoes and bands, hair, eyes, brows. 66 bones bend the mesh; the game animates 22 joints and
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
-const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:17,build:15,loaded:0,total:32.47e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:17,build:15,loaded:0,total:33.82e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
+  NEW:new Set('gaoxiang maxiao songyu heqing hanxiao luyuan baotie chengfeng ouyang jiangbei leiming'.split(' ')),   // made anew for version 17, under a new file name: who has the other files does not load them again
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
 
 // ---------- files ----------
@@ -48,7 +49,8 @@ function humTex(file,o={}){
 
 // ---------- the shared look of skin, cloth and hair ----------
 const HUM_BUMP=`
-vec3 humSlope(vec3 N,vec3 vp,vec2 d){ vec3 sx=dFdx(vp),sy=dFdy(vp); vec3 r1=cross(sy,N),r2=cross(N,sx); float det=dot(sx,r1); vec3 g=sign(det)*(d.x*r1+d.y*r2); float a=abs(det); g*=min(1.,.55*a/max(length(g),1e-12)); return normalize(a*N-g); }   // never steeper than 29 degrees: seen from the side, cloth would sparkle. d: how much higher the next pixel is, to the right and above
+vec3 humSlope(vec3 N,vec3 vp,vec2 d,float most){ vec3 sx=dFdx(vp),sy=dFdy(vp); vec3 r1=cross(sy,N),r2=cross(N,sx); float det=dot(sx,r1); vec3 g=sign(det)*(d.x*r1+d.y*r2); float a=abs(det); g*=min(1.,most*a/max(length(g),1e-12)); return normalize(N-g/max(a,1e-20)); }   // d: how much higher the next pixel is, to the right and above
+vec3 humSlope(vec3 N,vec3 vp,vec2 d){ return humSlope(N,vp,d,.55); }   // never steeper than 29 degrees: seen from the side, skin and cloth would sparkle
 vec3 humBump(vec3 N,vec3 vp,float h){ return humSlope(N,vp,vec2(dFdx(h),dFdy(h))); }
 float humBrush(sampler2D t,vec2 uv){ return texture2D(t,uv).r; }`;
 // light that enters the skin and leaves it a little further on: the shadow side turns warm instead of grey
@@ -90,6 +92,8 @@ void RE_Direct_Hair(const in IncidentLight L,const in GeometricContext g,const i
 const HUM_AO_FRAG=`
   reflectedLight.indirectDiffuse*=mix(pow(vec3(hAO),vec3(.86,1.03,1.08)),vec3(hAO),uAoGrey); reflectedLight.indirectSpecular*=hAO*hAO; reflectedLight.directSpecular*=smoothstep(.12,.6,hAO); reflectedLight.directDiffuse*=mix(.45,1.,smoothstep(.0,.55,hAO));`;
 
+// Lamps hang high over the floor: what faces down gets little of the light that bounces about, and at the outline a body turns away and darkens. From the stands this is what makes an arm round and a chest a chest
+const HUM_FORM=(low,edge)=>` { float fy=dot(geometry.normal,viewMatrix[1].xyz), fe=1.-saturate(dot(geometry.normal,geometry.viewDir)); vec3 fk=vec3(1.)-${edge}*fe*fe; reflectedLight.indirectDiffuse*=fk*mix(${low},vec3(1.10),smoothstep(-.75,.80,fy)); reflectedLight.directDiffuse*=mix(vec3(1.),fk,fe); }`;
 function humPatch(m,key,uni,vPars,vMain,fPars,fMap,opt={}){
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,uni,{uAoGrey:{value:opt.grey?1:0}}); m.userData.shader=s;
@@ -121,25 +125,25 @@ function skinMaterial(M){   // M: meta of the character
     float lip=smoothstep(2.15,3.0,s0.r/max(s0.g,.01)); s0=mix(s0,dot(s0,vec3(.3,.6,.1))*vec3(1.50,.86,.70),lip*.55); vec3 sk=s0*uTint; sk=mix(vec3(dot(sk,vec3(.3,.6,.1))),sk,.88); vec3 sm=pow(s5,vec3(2.2))*uTint; sk=mix(sm*pow(clamp(sk/max(sm,vec3(.004)),.2,3.),vec3(1.45)),sk,hnd);   // veins, folds and freckles a little clearer than in the picture
     vec2 hb=(vec2(hUv.x,1.-hUv.y)-uBox.xy)/(uBox.zw-uBox.xy); float inH=step(0.,hb.x)*step(hb.x,1.)*step(0.,hb.y)*step(hb.y,1.); vec2 hsc; vec3 hp=hairPlace(hUv,hsc), mk=textureGrad(tMask,hp.xy,dFdx(hUv)*hsc,dFdy(hUv)*hsc).rgb*hp.z;
     // hair on the skin: where it grows densely it closes, towards the edge single hairs are left, and shaved hair is seen as a shadow in the skin
-    float dB=mk.r*uBeard.x, dH=hairEdge(mk.b,uFade)*step(.5,uScalp), dS=max(mk.g*uBeard.y*(1.-dB),mk.b*uScalp*step(uScalp,.5)*2.2), dT=max(dB,dH); vec3 sb0=texture2D(tStub,hUv*vec2(30.)).rgb; float sp=max(length(dFdx(hUv)),length(dFdy(hUv)))*30.*512., nearS=smoothstep(3.2,.9,sp);
+    float dB=pow(mk.r,1.7)*uBeard.x, dH=hairEdge(mk.b,uFade)*step(.5,uScalp), dS=max(mk.g*uBeard.y*(1.-dB),mk.b*uScalp*step(uScalp,.5)*2.2), dT=max(dB,dH); vec3 sb0=texture2D(tStub,hUv*vec2(30.)).rgb; float sp=max(length(dFdx(hUv)),length(dFdy(hUv)))*30.*512., nearS=smoothstep(3.2,.9,sp);
     float hl=mix(dT,smoothstep(-.16,.16,sb0.r-(1.-dT)),nearS)*smoothstep(.0,.10,dT), st=dS*mix(.50,.30+.62*smoothstep(.0,.25,sb0.b-(1.-dS)),smoothstep(2.4,.8,sp));   // shaved: a shadow, and right in front of the eye a dot for every hair
     float hr=max(hl*.93,smoothstep(.55,.95,dT)*.97);
-    float pore=texture2D(tFur,hUv*vec2(46.)).b, lum=dot(sk,vec3(.3,.6,.1)); sk*=mix(vec3(1.),vec3(.88,.80,.73),smoothstep(.26,.60,lum));   // fair skin under arena light is still skin, not paper
+    float pore=texture2D(tFur,hUv*vec2(46.)).b, lum=dot(sk,vec3(.3,.6,.1)); sk*=mix(vec3(1.),vec3(.80,.70,.62),smoothstep(.20,.52,lum));   // fair skin under arena light is still skin, not paper
     sk=mix(sk,sk*vec3(.50,.47,.48)+uHair*.10,clamp(st+dT*.55*(1.-hr),0.,1.)*.85); diffuseColor.rgb=mix(sk*(.95+.10*pore),(uHair+HAIR_LIFT)*(.42+.40*sb0.g),hr);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.085,.075)*mix(.25,1.,uOpen),step(.766,hUv.x)*step(hUv.y,.142));   // the inside of the cheeks
     float seam=smoothstep(.0048,.0012,abs(hUv.x-.9110))*smoothstep(.0195,.0145,abs(hUv.y-.4832))*(1.-uOpen); diffuseColor.rgb*=1.-.72*seam;   // where closed lips meet, the upper one keeps the light off
     vec2 ux=dFdx(hUv), uy=dFdy(hUv); if(dot(ux,ux)+dot(uy,uy)>1e-3) ux=uy=vec2(0.); vec4 pr=texture2D(tPore,hUv*95.), dw=texture2D(tPore,hUv*23.); vec2 slope=(pr.rg-.5)*.62+(dw.rg-.5)*.16, bead=(dw.ba-.5)*2.; float wet=texture2D(tFur,hUv*vec2(9.)).b, drop=smoothstep(.03,.25,length(bead))*smoothstep(.75,1.05,uSweat*.75+wet*.55)*smoothstep(1.3,.5,length(vec4(ux,uy))*900.)*(1.-hr); diffuseColor.rgb*=1.-.16*drop*smoothstep(.2,.8,length(bead));   // fine creases and pores, softer ones four times as large, drops of sweat`,
-    {fx:faceUni(M),place:'mvPosition.xyz*=1.+aCut*.03/max(.4,-mvPosition.z); gl_Position=projectionMatrix*mvPosition;',light:HUM_SKIN_LIGHT,rough:`float oil=inH*smoothstep(.30,.0,length((hb-vec2(.50,.5))*vec2(1.,1.6))), run=smoothstep(.35,.75,wet); roughnessFactor=mix(mix(mix(.68,.58,oil)-(.08+.16*run)*uSweat+(pore-.5)*.10,.94,hr),.16,drop); roughnessFactor=mix(roughnessFactor,.95,seam);`,
+    {fx:faceUni(M),place:'mvPosition.xyz*=1.+aCut*(position.y<.57?.080:.045)/max(.4,-mvPosition.z); gl_Position=projectionMatrix*mvPosition;',light:HUM_SKIN_LIGHT,rough:`float oil=inH*smoothstep(.30,.0,length((hb-vec2(.50,.5))*vec2(1.,1.6))), run=smoothstep(.35,.75,wet); roughnessFactor=mix(mix(mix(.68,.58,oil)-(.08+.16*run)*uSweat+(pore-.5)*.10,.94,hr),.16,drop); roughnessFactor=mix(roughnessFactor,.95,seam);`,after:HUM_FORM('vec3(.56,.48,.44)','vec3(.32,.46,.52)'),
      normal:`{ float fd=smoothstep(2.2,.5,length(vViewPosition)*.25); slope*=1.-hr; vec3 flat0=normal; normal=humSlope(flat0,-vViewPosition,vec2(dot(slope,ux),dot(slope,uy))*.9+vec2(dFdx(sb0.r),dFdy(sb0.r))*hr*.0002*fd); wetN=drop>.01?humSlope(flat0,-vViewPosition,mix(vec2(dot(slope,ux),dot(slope,uy)),vec2(dot(bead,ux),dot(bead,uy)),drop)*.9):normal; }`});
 }
 // the uniform: every line on it is drawn from distances on the cloth, so it stays sharp at any zoom; only names and numbers are a picture
 function kitMaterial(p,T){
   const S=HUM.S.meta, K=T.cloth||T, u={tNum:hU(kitNumbers(p,T)),uC:hU(humColor(K.color)),uD:hU(humColor(K.dark)),uT:hU(humColor(K.trim)),uAtlas:hU(new THREE.Vector2(...S.atlas)),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),tWeave:hU(weaveTex()),tFold:hU(foldTex()),uSss:hU(new THREE.Vector3(.10,.08,.08)),uSway:hU([new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]),
-    bJF:hU(new THREE.Vector2(...S.box.jf)),bJB:hU(new THREE.Vector2(...S.box.jb)),bSF:hU(new THREE.Vector2(...S.box.sf)),bSB:hU(new THREE.Vector2(...S.box.sb))};
-  const m=new THREE.MeshStandardMaterial({roughness:.86,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.55}); m.userData.sway=u.uSway.value;
-  return humPatch(m,'kit',u,'attribute vec4 aKit; uniform vec3 uSway[3]; uniform vec2 uAtlas,bJF; varying vec3 vKit; varying vec2 hUv;','hUv=uv; vKit=aKit.xyz;',`varying vec2 hUv; varying vec3 vKit; uniform sampler2D tNum,tWeave,tFur,tFold; uniform vec3 uC,uD,uT,uSss; uniform vec2 uAtlas,bJF,bJB,bSF,bSB;
+    bJF:hU(new THREE.Vector2(...S.box.jf)),bJB:hU(new THREE.Vector2(...S.box.jb)),bSF:hU(new THREE.Vector2(...S.box.sf)),bSB:hU(new THREE.Vector2(...S.box.sb)),uFd:hU(new THREE.Vector4(0,0,1,1)),tFd:FOLD.U.tFd,uFdOn:FOLD.U.uFdOn};
+  const m=new THREE.MeshStandardMaterial({roughness:.86,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.55}); m.userData.sway=u.uSway.value; m.userData.tile=u.uFd.value;
+  return humPatch(m,'kit',u,'attribute vec4 aKit,aFold; uniform vec3 uSway[3]; uniform vec2 uAtlas,bJF; uniform vec4 uFd; uniform sampler2D tFd; uniform float uFdOn; varying vec3 vKit; varying vec2 hUv;','hUv=uv; vKit=aKit.xyz;',`varying vec2 hUv; varying vec3 vKit; uniform sampler2D tNum,tWeave,tFur,tFold; uniform vec3 uC,uD,uT,uSss; uniform vec2 uAtlas,bJF,bJB,bSF,bSB; uniform vec4 uFd; uniform sampler2D tFd; uniform float uFdOn;
     float band(float x,float a,float b){ float w=fwidth(x)*.75+1e-5; return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }`+HUM_BUMP,`
-    vec2 mUv=hUv*uAtlas; bool jersey=mUv.y>bJF.y-.055; bool back=mUv.x>uAtlas.x*.5; float trim=vKit.x*.25, seam=vKit.y*.25; vec2 c=mUv-(jersey?(back?bJB:bJF):(back?bSB:bSF)); vec3 col=uC; float raise=0.,fold=0.;
+    vec2 mUv=hUv*uAtlas; bool jersey=mUv.y>bJF.y-.055; bool back=mUv.x>uAtlas.x*.5; float trim=vKit.x*.25, seam=vKit.y*.25; vec2 c=mUv-(jersey?(back?bJB:bJF):(back?bSB:bSF)); vec3 col=uC; float raise=0.,fold=0.; hAO=.24+.76*hAO; vec4 fd=texture2D(tFd,uFd.xy+clamp(hUv,.003,.997)*uFd.zw); vec2 fs=(fd.gb-.5)*4.3*uFdOn; float cv=(fd.a-.5)*.024*uFdOn;   // folds.js: how steep the cloth stands here, and how deep in a fold this place lies. A crease that is closed when he stands opens when he bends: it is never quite black
     if(jersey){ float pw=mix(.050,.022,smoothstep(.0,.42,c.y)); col=mix(col,uD,band(seam,-1.,pw)); col=mix(col,uT,band(seam,pw+.0030,pw+.0068));      // a dark panel down the side with a fine line next to it
       col=mix(col,uD,band(trim,-1.,.0110)); col=mix(col,uT,band(trim,.0135,.0168)); raise=.0007*(1.-smoothstep(.0100,.0120,trim)); col*=mix(.50,1.,smoothstep(.004,.030,c.y));   // the roll of cloth over the waistband turns away from the light
       vec2 q=vec2(c.x/.44+.5,(c.y-.115)/.44); if(q.x>.004&&q.x<.996&&q.y>.004&&q.y<.996){ vec2 g=vec2((q.x+(back?1.:0.))*.5,q.y); vec4 n=textureGrad(tNum,g,dFdx(c)*vec2(1.136,2.273),dFdy(c)*vec2(1.136,2.273)); float na=clamp((n.a-.5)/max(fwidth(n.a),.04)+.5,0.,1.); na=mix(n.a,na,.7); col=mix(col,n.rgb,na); raise+=.0005*na; }
@@ -148,10 +152,11 @@ function kitMaterial(p,T){
       fold=(f0-.35)*w0*.0085+(f1-.35)*.0052*smoothstep(.02,.16,abs(c.x))*(1.-w0)*smoothstep(.54,.36,c.y)+(f2-.35)*.0060*smoothstep(.40,.16,c.y)*(1.-.6*w0); }
     else { float pw=.047; col=mix(col,uD,band(seam,-1.,pw)); col=mix(col,uT,band(seam,pw+.0030,pw+.0070)); col=mix(col,uD,band(trim,-1.,.0105)); col=mix(col,uT,band(trim,.0130,.0162)); float wb=smoothstep(.4335,.4355,c.y); col=mix(col,uD*.8,wb); raise=wb*.0006*(.5+.5*sin(c.x*620.))*(1.-smoothstep(.5,1.5,fwidth(c.x*620.)))+.0006*band(trim,-1.,.0100);
       float f0=texture2D(tFold,vec2(c.x*1.5+.2,c.y*.45)).r, w1=exp(-(c.y-.43)*(c.y-.43)*70.), f1=texture2D(tFold,vec2(c.x*1.05+(c.y-.30)*sign(c.x)*.9+(back?.5:0.),c.y*.5)).r, f2=texture2D(tFold,vec2(c.x*.80+(back?.1:.6),c.y*.30+.2)).r; fold=((f0-.35)*.0070*w1+((f1-.35)*.0060+(f2-.35)*.0060*smoothstep(.34,.10,c.y))*(1.-w1))*(1.-wb); }
-    float se=band(seam,-1.,.0016); col*=1.-.35*se; raise+=fold-.0008*se; col*=1.+clamp(fold*46.,-.24,.07);
+    float se=band(seam,-1.,.0016); col*=1.-.35*se; fold*=mix(1.,.22,uFdOn); raise+=fold-.0008*se; col*=1.+clamp(fold*46.,-.24,.07)+clamp(cv*62.,-.38,.10); hAO*=clamp(1.+cv*120.,.34,1.08);
     vec3 wv=texture2D(tWeave,mUv*46.).rgb; float vd=length(vViewPosition), nearF=smoothstep(9.,1.5,vd); col*=mix(1.,.80+.34*wv.r,nearF*(jersey?.85:.55)); diffuseColor.rgb=gl_FrontFacing?col:col*.55;`,
-    {grey:true,place:`{ vec3 o=uv.y*uAtlas.y>bJF.y-.055?uSway[2]:position.x>0.?uSway[0]:uSway[1]; float ol=length(o); if(ol>1e-4){ o*=aKit.z*mix(.30,1.,smoothstep(-.5,.6,dot(normalize(objectNormal),o/ol))); mvPosition=modelViewMatrix*vec4(transformed+o,1.); gl_Position=projectionMatrix*mvPosition; } }`,   // cloth lags behind the limb: it stands off on the lee side and lies on the skin on the other
-     light:HUM_SKIN_LIGHT,normal:`normal=humBump(normal,-vViewPosition,raise+wv.r*.00045*nearF*(jersey?1.:.6)+(texture2D(tFur,mUv*3.1).b-.5)*.0010);`,rough:'roughnessFactor=jersey?.88:.84;',
+    {grey:true,place:`{ vec3 o=uv.y*uAtlas.y>bJF.y-.055?uSway[2]:position.x>0.?uSway[0]:uSway[1]; float ol=length(o); vec3 on=normalize(objectNormal); if(ol>1e-4) o*=aKit.z*mix(.30,1.,smoothstep(-.5,.6,dot(on,o/ol))); float fh=((texture2D(tFd,uFd.xy+clamp(aFold.xy,.003,.997)*uFd.zw).r+texture2D(tFd,uFd.xy+clamp(aFold.zw,.003,.997)*uFd.zw).r)*.5-.5)*.09*uFdOn; if(fh<0.) fh=fh*mix(.10,1.,smoothstep(.10,.42,aKit.x))*.6; o+=on*fh; mvPosition=modelViewMatrix*vec4(transformed+o,1.); gl_Position=projectionMatrix*mvPosition; }`,   // cloth lags behind the limb: it stands off on the lee side and lies on the skin on the other
+     light:HUM_SKIN_LIGHT,normal:`{ float hb=raise+wv.r*.00045*nearF*(jersey?1.:.6)+(texture2D(tFur,mUv*3.1).b-.5)*.0010; vec2 ux=dFdx(mUv),uy=dFdy(mUv); normal=humSlope(normal,-vViewPosition,(vec2(dFdx(hb),dFdy(hb))+vec2(dot(fs,ux),dot(fs,uy)))*faceDirection,.55+.55*uFdOn); vec3 to=normalize(vViewPosition); normal=normalize(normal+to*max(0.,.12-dot(normal,to))); }`,after:' reflectedLight.directSpecular*=.45; reflectedLight.indirectSpecular*=.6;'+HUM_FORM('vec3(.50)','vec3(.30)'),rough:'roughnessFactor=jersey?.88:.84;',   // what one sees does not face away, and cloth is not wet: no white glare along a crease
+     
      end:`{ float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.); gl_FragColor.rgb+=diffuseColor.rgb*fz*.16*hAO; }`});
 }
 // socks, sleeves and bands are knitted; the shoes are painted from their own coordinates (tools/human/shoe.py): metres outwards, up from the floor and forwards from the heel
@@ -187,7 +192,7 @@ function gearMaterial(M){
     if(knit<.5){ vec3 sc; shoePaint(sp,floor(vCol.g*6.375+.5),clamp(length(dp)*.7,1e-4,.02),step(dp.y,.35*length(dp.xz)),kn,smoothstep(5.,1.5,vd),sc,gh,gr); diffuseColor.rgb=sc; }
     else if(terry>.5){ float fp=length(fwidth(vP0))*600., lod=log2(max(fp/.146,1.)), k=textureLod(tCurl,vP0*71.,lod).r, soft=textureLod(tCurl,vP0*19.,2.).r; const vec2 e=vec2(.0095,0.); tg=(vec3(textureLod(tCurl,vP0*71.+e.xyy,lod).r,textureLod(tCurl,vP0*71.+e.yxy,lod).r,textureLod(tCurl,vP0*71.+e.yyx,lod).r)-k)*(71./.0095*.00042)*smoothstep(1.3,.3,fp); diffuseColor.rgb=(gc+.0035)*(.48+.74*k)*(.90+.20*soft); gr=.96; }   // towelling: loops of thread, a millimetre each
     else { float fr=smoothK>.5?1.:1.-smoothstep(.5,1.6,fwidth(hUv.x*2100.)); rib=smoothK>.5?texture2D(tWeave,hUv*34.).r*.5:mix(.5,.5+.5*sin(hUv.x*2100.),fr); float ter=texture2D(tWeave,hUv*vec2(37.,41.)).g; gh=(rib*.0005+ter*.0004*(1.-smoothK))*knf; diffuseColor.rgb=gc*mix(.88,.76+.24*rib,knf)*mix(1.,mix(.84+.24*ter,1.,smoothK),knf); }`,
-    {grey:true,light:HUM_SKIN_LIGHT,normal:'normal=terry>.5?humSlope(normal,-vViewPosition,vec2(dot(tg,dFdx(vP0)),dot(tg,dFdy(vP0)))):humBump(normal,-vViewPosition,gh);',rough:'roughnessFactor=gr;',after:' reflectedLight.directSpecular*=1.-.75*terry; reflectedLight.indirectSpecular*=1.-.75*terry;',end:'gl_FragColor.rgb+=diffuseColor.rgb*pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.)*.40*hAO*terry;'});
+    {grey:true,light:HUM_SKIN_LIGHT,normal:'normal=terry>.5?humSlope(normal,-vViewPosition,vec2(dot(tg,dFdx(vP0)),dot(tg,dFdy(vP0)))):humBump(normal,-vViewPosition,gh);',rough:'roughnessFactor=gr; diffuseColor.rgb*=mix(1.,.74,smoothstep(.35,.75,dot(diffuseColor.rgb,vec3(.3,.6,.1))));',after:' reflectedLight.directSpecular*=1.-.75*terry; reflectedLight.indirectSpecular*=1.-.75*terry;'+HUM_FORM('vec3(.50)','vec3(.34)'),end:'gl_FragColor.rgb+=diffuseColor.rgb*pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.)*.40*hAO*terry;'});
 }
 function hairMaterial(M){
   const m=new THREE.MeshStandardMaterial({roughness:.62,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.30,transparent:true});   // the edge of a beard is a soft one: real transparency, from the skin outwards
@@ -197,7 +202,7 @@ function hairMaterial(M){
   return humPatch(m,'fur',u,'attribute vec4 aFur; attribute vec2 aHead; uniform vec3 uGrow; varying vec4 vFur; varying vec2 vHd; varying vec3 vP0,vN0,vE0;','vFur=aFur; vHd=aHead; vP0=position*uGrow.z; vN0=normal;',
     'varying vec4 vFur; varying vec2 vHd; varying vec3 vP0,vN0,vE0; uniform sampler2D tMask; uniform vec3 uHair,uGrow; uniform vec2 uBase; vec3 hT,hN; float hOcc; uniform mediump sampler3D tCurl;'+HAIR_LIFT+HUM_BUMP,`
       vec3 n0=normalize(vNormal), eyeV=normalize(vViewPosition); if(dot(n0,eyeV)<0.) n0=-n0; float shade=1., tone=.5, bd=step(.15,vFur.w); hOcc=1.; diffuseColor.a=1.;
-      vec3 hm=texture2D(tMask,vHd).rgb; float den=mix(hairEdge(hm.b,uGrow.y),hm.r,bd), T=vFur.y*.05, slab=vFur.z; if(vFur.w>.5) den=1.; if(den<.03) discard;
+      vec3 hm=texture2D(tMask,vHd).rgb; float den=mix(hairEdge(hm.b,uGrow.y),pow(hm.r,1.9),bd), T=vFur.y*.05, slab=vFur.z; if(vFur.w>.5) den=1.; if(den<.03) discard;
       vec3 bn=normalize(vN0), be=normalize(vE0), gx=dFdx(vP0), gy=dFdy(vP0), at=vP0, ns, b2=normalize(be-bn*dot(be,bn)+1e-5), b3=cross(bn,b2), v2=normalize(eyeV-n0*dot(eyeV,n0)+1e-5), v3=cross(n0,v2);   // b.., v..: the same three directions in the pose of the model and in the eye of the camera
       float nv=abs(dot(bn,be)), l0=length(gx), l1=length(gy), fp=max(min(l0,l1),max(l0,l1)*.4)*1000., lod=log2(max(fp/.292,1.)), far=max(max(smoothstep(.45,1.5,fp),smoothstep(1.,.55,den)),uGrow.x*(1.-bd));   // fp: millimetres of hair in one pixel
       float tf=textureLod(tCurl,vP0*vec3(5.3)+.37,2.6).r, tg=textureLod(tCurl,vP0*vec3(13.)+.11,1.8).r, tuft=clamp((tf-.5)*1.5+(tg-.5)*1.5+.5,0.,1.);
@@ -236,7 +241,7 @@ const IRIS={brown:[[.026,.010,.004],[.150,.066,.025]],hazel:[[.042,.026,.008],[.
 function eyeMaterial(M){   // both eyes of the picture have their middle at a known place: the iris is coloured from there, the lid shades the top, a lamp is reflected in it
   const X=faceUni(M), m=new THREE.MeshStandardMaterial({roughness:.22,metalness:0,skinning:true,envMapIntensity:.35});
   const ir=(M&&IRIS[M.iris]||IRIS.brown).map(c=>hU(new THREE.Vector3(...c))); return humPatch(m,'eye',{uIris0:ir[0],uIris1:ir[1],tEye:hU(humTex('eye.jpg')),uGaze:X.uGaze,uEye:X.uEye},'varying vec2 hUv; uniform vec2 uGaze; uniform vec3 uEye; vec3 gazeTurn(vec3 v){ float c=cos(uGaze.y),s=sin(uGaze.y); v=vec3(v.x,v.y*c+v.z*s,v.z*c-v.y*s); c=cos(uGaze.x); s=sin(uGaze.x); return vec3(v.x*c+v.z*s,v.y,v.z*c-v.x*s); }','hUv=uv; { vec3 ec=vec3(position.x>0.?uEye.x:-uEye.x,uEye.yz); transformed=ec+gazeTurn(transformed-ec); }','varying vec2 hUv; uniform sampler2D tEye; uniform vec3 uIris0,uIris1;',`
-    vec2 ec=hUv.x+hUv.y>1.?vec2(.705,.703):vec2(.291,.291), e=(hUv-ec)/.113; float e0=length(e); e*=(e0<.82?1.2195:e0<1.7?(1.+(e0-.82)*.7955)/e0:1.);   // a real iris is a little smaller than the one in the picture
+    hAO=.42+.58*hAO; vec2 ec=hUv.x+hUv.y>1.?vec2(.705,.703):vec2(.291,.291), e=(hUv-ec)/.113; float e0=length(e); e*=(e0<.82?1.2195:e0<1.7?(1.+(e0-.82)*.7955)/e0:1.);   // a real iris is a little smaller than the one in the picture
     vec3 ey=pow(texture2D(tEye,ec+e*.113).rgb,vec3(2.2)); float er=length(e), fib=clamp(dot(ey,vec3(.55,.30,.15))*9.,0.,1.), lid=mix(.46,1.,smoothstep(1.15,-.10,e.y));
     vec3 iris=mix(uIris0,uIris1,fib)*mix(1.25,.40,smoothstep(.45,1.,er)); iris*=smoothstep(.30,.40,er); vec3 white=mix(vec3(dot(ey,vec3(.3,.6,.1))),ey,.7)*vec3(.90,.88,.87)*(1.-.30*smoothstep(1.2,2.0,er));
     diffuseColor.rgb=mix(iris,white,smoothstep(.95,1.06,er))*lid*mix(.55,1.,hAO); float glint=smoothstep(.20,.10,length((e-vec2(-.30,.30))*vec2(1.,1.15)))*smoothstep(.15,.5,hAO);`,{grey:true,end:'gl_FragColor.rgb+=vec3(.95,.93,.90)*glint;'}); }
@@ -312,7 +317,7 @@ function kitNumbers(p,T){   // left half: chest (word mark, number); right half:
   const F=(w,s)=>`${w} ${s}px Oswald, "Arial Narrow", Impact, sans-serif`, put=(t,x,y,f,lw,mw)=>{ g.font=f; const m=g.measureText(t).width, k=mw&&m>mw?mw/m:1; g.save(); g.translate(x,y); g.scale(k,1); if(lw){ g.lineWidth=lw; g.strokeStyle=K.dark; g.strokeText(t,0,0); } g.fillStyle=K.trim; g.fillText(t,0,0); g.restore(); };
   g.clearRect(0,0,1024,512);
   { const w=T.word||'', cx=256; g.font=F(700,86); const W0=g.measureText(w).width+w.length*4, k=Math.min(1,330/W0); let x=cx-W0*k/2; for(const ch of w){ const cw=(g.measureText(ch).width+4)*k, u=(x+cw/2-cx)/165; g.save(); g.translate(x+cw/2,174+u*u*16); g.rotate(u*.10); g.scale(k,1); g.lineWidth=12; g.strokeStyle=K.dark; g.strokeText(ch,0,0); g.fillStyle=K.trim; g.fillText(ch,0,0); g.restore(); x+=cw; } }
-  put(String(p.num),256,294,F(700,166),16,222); put(p.name,768,128,'800 56px "PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif',0,300); put(String(p.num),768,292,F(700,244),20,310);
+  put(String(p.num),256,294,F(700,166),16,222); put(p.name,768,124,'900 74px "PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif',6,236); put(String(p.num),768,292,F(700,244),20,310);
   const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.anisotropy=8; t.premultiplyAlpha=false; return _num[key]=t;
 }
 
@@ -368,7 +373,7 @@ function fineBody(C){
   G.setIndex(new THREE.BufferAttribute(T.index,1)); G.boundingSphere=g.boundingSphere; G.boundingBox=g.boundingBox; FINE.live.push(C); return G;
 }
 // ---------- lighter from afar ----------
-// lod.json (tools/human/lod.mjs) holds two shorter lists of triangles for every part of every person, over the same corner points. 1: nowhere more than 1.6 mm from the full model, for the distance
+// lod_18.json (tools/human/lod.mjs; a new name with every new build, so that nobody goes on using an old copy) holds two shorter lists of triangles for every part of every person, over the same corner points. 1: nowhere more than 1.6 mm from the full model, for the distance
 // of a normal game. 2: 6.5 mm, for the far end of the court, the reflection and the shadows. A list that does not belong to its model any more is left out; without the file the full models are drawn.
 const LOD={full:330,far:90,cast:220};   // pixels per metre: above full the whole model, below far level 2; above cast the shadow comes from level 1 as well
 function humSum(a){ let s=a.length|0; for(let i=0;i<a.length;i++) s=Math.imul(s^a[i],16777619)+i|0; return s>>>0; }
@@ -397,17 +402,17 @@ function humLevel(least){   // puts the lists in place for the next pass. least:
 
 function humLoadChar(key){
   const C=HUM.ch[key]||(HUM.ch[key]={}); if(C.p) return C.p;
-  return C.p=humGet(key).then(F=>{ C.M=F.meta; C.key=key; C.sum={}; for(const n of ['body','kit','gear','suit','hair','crown','star','eyes','face','mouth']) if(F.has(n+'_p')) C.sum[n]=humSum(F.raw(n+'_p')); C.fx=faceTable(F); C.B=humBody(F); C.geo={body:humGeo(F,'body',HUM.S,F.meta.index)}; { const g=C.geo.body, n=g.attributes.position.count; g.setAttribute('aCut',new THREE.BufferAttribute(F.has('body_c')?F.raw('body_c'):new Uint8Array(n),1,true)); }   // under cloth the skin steps back a little from the eye
+  return C.p=humGet(HUM.NEW.has(key)?key+'_17':key).then(F=>{ C.M=F.meta; C.key=key; C.sum={}; for(const n of ['body','kit','gear','suit','hair','crown','star','eyes','face','mouth']) if(F.has(n+'_p')) C.sum[n]=humSum(F.raw(n+'_p')); C.fx=faceTable(F); C.B=humBody(F); C.geo={body:humGeo(F,'body',HUM.S,F.meta.index)}; { const g=C.geo.body, n=g.attributes.position.count; g.setAttribute('aCut',new THREE.BufferAttribute(F.has('body_c')?F.raw('body_c'):new Uint8Array(n),1,true)); }   // under cloth the skin steps back a little from the eye
     for(const n of ['kit','gear','suit','hair','crown','star','eyes','face','mouth']) if(F.has(n+'_p')){ const g=C.geo[n]=humGeo(F,n); if(n==='crown') g.setAttribute('aCut',new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count),1,true));
-      if(n==='kit') g.setAttribute('aKit',new THREE.BufferAttribute(F.raw('kit_k'),4,true)); if(n==='gear'||n==='mouth') g.setAttribute('aCol',new THREE.BufferAttribute(F.raw(n+'_c'),4,true));
+      if(n==='kit'){ g.setAttribute('aKit',new THREE.BufferAttribute(F.raw('kit_k'),4,true)); foldGeo(g); } if(n==='gear'||n==='mouth') g.setAttribute('aCol',new THREE.BufferAttribute(F.raw(n+'_c'),4,true));
       if(n==='hair'&&F.has('hair_f')){ g.setAttribute('aFur',new THREE.BufferAttribute(F.raw('hair_f'),4,true)); g.setAttribute('aHead',new THREE.BufferAttribute(F.raw('hair_h'),2,true)); } if(n==='star') g.setAttribute('aFade',new THREE.BufferAttribute(F.raw('star_f'),4,true)); }
     if(F.meta.strips) C.geo.strips=stripGeo(F); C.ready=true; return C; });
 }
 async function humLoad(){   // fails as a whole, and only where the real people cannot be used at all
   if(typeof DecompressionStream==='undefined') throw new Error('no gzip support');
-  const keys=Object.values(HUM.KEY).concat(['ref0','ref1']), mot=humGet('motion'), light=humGet('lod').catch(()=>null); mot.catch(()=>{}); HUM.S=await humGet('shared'); await Promise.all(keys.map(humLoadChar)); humLighter(await light);
+  const keys=Object.values(HUM.KEY).concat(['ref0','ref1']), mot=humGet('motion'), light=humGet('lod_18').catch(()=>null); mot.catch(()=>{}); HUM.S=await humGet('shared'); const folds=foldLoad(); await Promise.all(keys.map(humLoadChar)); humLighter(await light);
   for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.star) starMaterial(M); else hairMaterial(M); if(M.strips) stripMaterial(M); } eyeMaterial(); suitMaterial(HUM.ch.ref0.M); suitMaterial(HUM.ch.ref1.M); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
-  await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); motInit(await mot); await Promise.race([faceReady(),new Promise(f=>setTimeout(f,3000))]); HUM.ready=true;   // names and numbers are painted with the right typeface
+  await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); motInit(await mot); await folds; await Promise.race([faceReady(),new Promise(f=>setTimeout(f,3000))]); HUM.ready=true;   // names and numbers are painted with the right typeface
 }
 function humKey(p){ return p.ref?(p.idx?'ref1':'ref0'):HUM.KEY[p.name]; }
 function makeHumanRig(p){
@@ -452,7 +457,7 @@ function humSolve(p,R,pos,Q){   // pos (metres, player frame) and Q (rotation aw
 // The shorts hang from the thighs and the jersey from the shoulders: each is a weight on a soft spring that is pulled along, swings past and is held back by the air.
 const CLOTH=[[54,56,.85],[60,62,.85],[4,2,.7]];
 function humCloth(p,R,dt){
-  const K=R.meshes.kit; if(!K||!K.material.userData.sway) return; const g=R.g.position, yaw=R.g.rotation.y, c=Math.cos(yaw), s=Math.sin(yaw), S=R.cloth||(R.cloth=CLOTH.map(()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,tx:0,ty:0,tz:0,on:false})));
+  const K=R.meshes.kit; if(!K||!K.material.userData.sway) return; R.foldT=(R.foldT||0)+Math.max(0,dt); const g=R.g.position, yaw=R.g.rotation.y, c=Math.cos(yaw), s=Math.sin(yaw), S=R.cloth||(R.cloth=CLOTH.map(()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,tx:0,ty:0,tz:0,on:false})));
   CLOTH.forEach(([a,b,k],i)=>{ const A=R.p66[a], B=R.p66[b], o=S[i], lx=A.x+(B.x-A.x)*k, ly=A.y+(B.y-A.y)*k, lz=A.z+(B.z-A.z)*k, tx=g.x+c*lx+s*lz, ty=g.y+ly, tz=g.z-s*lx+c*lz, u=K.material.userData.sway[i];
     if(dt<=0){ if(!o.on) u.set(0,0,0); return; }
     if(!o.on||Math.hypot(tx-o.tx,ty-o.ty,tz-o.tz)>.6){ Object.assign(o,{x:tx,y:ty,z:tz,vx:0,vy:0,vz:0,on:true}); }

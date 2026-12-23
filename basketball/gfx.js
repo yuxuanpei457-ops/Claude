@@ -153,7 +153,7 @@ function gfxShadows(rn,scene,cam,fx,fz){   // the shadow map in a pass of its ow
 function gfxRender(rn,scene,cam,fx,fz){
   if(!GFX.ready||GFX.plain){ cam.layers.enableAll(); rn.setRenderTarget(null); rn.render(scene,cam); return; }
   scene.updateMatrixWorld(); scene.autoUpdate=false; cam.updateMatrixWorld(); gfxTargets(rn); humNear(rn,cam); gfxUploads(rn); const R=GFX.rt, bg=scene.background; scene.background=null; rn.setClearColor(0x000000,0);
-  gfxShadows(rn,scene,cam,fx,fz); softRender(rn,ballMesh); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH);
+  gfxShadows(rn,scene,cam,fx,fz); softRender(rn,ballMesh); foldRender(rn); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH);
   if(R.r){ humLevel(2); rn.setRenderTarget(R.r); rn.render(scene,gfxMirror(cam)); gfxDrop(rn,R.r); const w=1/R.a.width, h=1/R.a.height; gfxQuad(rn,R.r.texture,R.a0,w*.55,0,0); gfxQuad(rn,R.a0.texture,R.a,0,h*1.1,0); gfxQuad(rn,R.a.texture,R.b0,2.2/R.b.width,0,0); gfxQuad(rn,R.b0.texture,R.b,0,5.5/R.b.height,0); GFX.U.tRefl.value=R.a.texture; GFX.U.tReflB.value=R.b.texture; GFX.U.uRefl.value=1; }
   else GFX.U.uRefl.value=0;
   for(const o of GFX.far) o.layers.set(L_STANDS); if(near) for(const o of GFX.mid) o.layers.set(L_STANDS);
