@@ -112,11 +112,12 @@ function marksUpdate(){   // once a picture, after the players have been placed
 }
 
 // ---------- how closely the man with the ball is guarded ----------
+let pillA=0;   // the bars over the other side's man are only there while somebody bothers him
 function drawContestPill(){
   const u=game.user, b=game.ball, g=ctx; if(!u||game.auto||game.mode!=='game'||b.state==='dead') return; let who=null;
   if(b.holder===u&&(u.state==='idle'||u.state==='move'||u.state==='shoot')) who=u; else if(b.holder&&b.holder.team!==u.team) who=b.holder; if(!who) return;
-  const ci=contestInfo(who,who.x,who.z), C=CONTEST[ci.level], mp=project3(who.rx??who.x,headY(who)+(who===u?.52:.40),who.rz??who.z); if(!mp) return; const own=who===u;
-  g.save(); g.globalAlpha*=own?.96:.72; g.font=`700 11px ${FONT}`; const tw=own?g.measureText(C.name).width+5:0, w=26+tw+10, x=mp.x-w/2, y=mp.y-9; hudClip(g,x,y,w,18,4.6); g.fillStyle=`rgba(${HUD.ink},.76)`; g.fill();
+  const ci=contestInfo(who,who.x,who.z), C=CONTEST[ci.level], mp=project3(who.rx??who.x,headY(who)+(who===u?.52:.40),who.rz??who.z); if(!mp) return; const own=who===u; pillA+=((own?.96:ci.level?.72:0)-pillA)*.2; if(pillA<.03) return;
+  g.save(); g.globalAlpha*=pillA; g.font=`700 11px ${FONT}`; const tw=own?g.measureText(C.name).width+5:0, w=26+tw+10, x=mp.x-w/2, y=mp.y-9; hudClip(g,x,y,w,18,4.6); g.fillStyle=`rgba(${HUD.ink},.76)`; g.fill();
   for(let i=0;i<4;i++){ const h=4+i*2; hudClip(g,x+7+i*5.6,y+13.8-h,4,h,.9*h/6); g.fillStyle=i<ci.level?C.color:'rgba(255,255,255,.22)'; g.fill(); }
   if(own){ g.textAlign='left'; g.textBaseline='middle'; g.fillStyle=ci.level?'#fff':C.color; g.fillText(C.name,x+33,y+9.5); } g.restore();
 }
