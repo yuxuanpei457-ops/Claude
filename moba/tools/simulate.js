@@ -1,5 +1,5 @@
 // 无画面跑完整对局，用来查错和看平衡：node tools/simulate.js [局数] [难度]
-for (const f of ['map', 'data', 'heroes', 'sim', 'ai', 'plan']) require(`../js/${f}.js`);
+for (const f of ['map', 'data', 'heroes', 'sim', 'ai', 'fight', 'plan']) require(`../js/${f}.js`);
 const M = globalThis.M, N = +process.argv[2] || 6, diff = process.argv[3] === undefined ? 1 : +process.argv[3];
 const A = ['tieyun', 'caiyue', 'yanqiu', 'yuanfei', 'taoyuan'], B = ['zuichuan', 'xiuli', 'dengye', 'yantang', 'lingshuang'];
 const OFF = (+process.argv[5] || 0) * N, agg = {}; const wins = [0, 0]; let tot = 0; const evs = {}, used = {};

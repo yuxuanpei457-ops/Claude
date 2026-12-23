@@ -1,18 +1,18 @@
 // 两个版本的电脑英雄对打，看谁更强：
 //   node tools/train/arena.js 甲目录 乙目录 [局数 32] [从第几组开始 0] [难度 2] [输出.json]
-// 目录里放 ai.js 和 plan.js，可以再放一个 weights.json 覆盖部分参数。每组阵容打两局，两边互换红蓝，抵消阵容和先手的影响。
+// 目录里放 ai.js、fight.js、plan.js，可以再放一个 weights.json 覆盖部分参数。每组阵容打两局，两边互换红蓝，抵消阵容和先手的影响。
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const JS = path.join(__dirname, '../../js/');
 for (const f of ['map', 'data', 'heroes', 'sim']) require(JS + f + '.js');
 const M = globalThis.M, A = ['tieyun', 'caiyue', 'yanqiu', 'yuanfei', 'taoyuan'], B = ['zuichuan', 'xiuli', 'dengye', 'yantang', 'lingshuang'];
 
-// 把一份 ai.js + plan.js 读成独立的一套，互不影响
+// 把一份电脑英雄的代码读成独立的一套，互不影响
 function load(dir, w) {
-  const keep = M.AI; for (const f of ['ai', 'plan']) { const p = path.join(dir, f + '.js'); if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p }); }
+  const keep = M.AI; for (const f of ['ai', 'fight', 'plan']) { const p = path.join(dir, f + '.js'); if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p }); }
   const ai = M.AI; M.AI = keep; const j = path.join(dir, 'weights.json'); if (ai.tune) { if (fs.existsSync(j)) ai.tune(JSON.parse(fs.readFileSync(j, 'utf8'))); if (w) ai.tune(w); } return ai;
 }
 // 对局里按队伍分派给各自的版本
-M.AI = { think: (S, u, dt) => S.ais[u.team].think(S, u, dt), brain: (S, t) => S.ais[t].brain(S, t), shop: (S, u) => S.ais[u.team].shop(S, u), levels: (S, u) => S.ais[u.team].levels(S, u) };
+M.AI = { think: (S, u, dt) => S.ais[u.team].think(S, u, dt), brain: (S, t) => S.ais[t].brain(S, t), shop: (S, u) => S.ais[u.team].shop(S, u), levels: (S, u) => S.ais[u.team].levels(S, u), onCast: (S, u, i, t) => S.ais[t].onCast && S.ais[t].onCast(S, u, i, t) };
 
 function lineup(g, diff) { const pick = (r, k) => ((g >> r & 1) ^ k ? B[r] : A[r]); return [0, 1].flatMap((t) => [0, 1, 2, 3, 4].map((r) => ({ id: pick(r, t), team: t, diff }))); }
 // 打一局。side：甲方在哪边。返回从甲方看的结果

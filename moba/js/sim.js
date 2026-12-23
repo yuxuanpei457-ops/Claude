@@ -10,6 +10,17 @@
   function angLerp(a, b, k) { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return a + d * k; }
   M.angLerp = angLerp;
 
+  // 所有单位共用一套字段，先全部列出来：字段中途才加的话，引擎读写会慢好几倍
+  class Unit {
+    constructor() {
+      this.uid = 0; this.kind = ''; this.id = undefined; this.type = undefined; this.team = 0; this.lane = undefined; this.name = ''; this.x = 0; this.z = 0; this.px = 0; this.pz = 0; this.r = 0.5; this.face = 0; this.alive = true; this.hp = 0; this.mp = 0; this.S = {}; this.base = undefined; this.shield = 0; this.buffs = [];
+      this.vis = [true, true]; this.bush = 0; this.reveal = 0; this.hitT = 9; this.cmbT = 99; this.combatT = undefined; this.deadT = 0; this.moving = false; this.lastSrc = undefined; this.jump = 0; this.range = 0; this.target = null; this.atkCd = 0; this.wind = null; this.act = null; this.actT = 0; this.actD = 0; this.dash = null; this.casting = null; this.path = null; this.goal = undefined; this.repath = 0; this.joy = null;
+      this.tier = undefined; this.gold = 0; this.ramp = 0; this.lockT = 0; this.aggroT = 0; this.pw = 0; this.xp = 0; this.wp = 0; this.emp = false; this.proj = undefined; this.acq = 0; this.tauntT = undefined; this.lit = undefined; this.epic = undefined; this.big = undefined; this.camp = undefined; this.hx = 0; this.hz = 0; this.resetT = 0; this.n = 0; this.flee = undefined; this.fleeT = 0;
+      this.D = undefined; this.player = false; this.bot = false; this.diff = 1; this.spot = undefined; this.handicap = undefined; this.lv = 0; this.tgold = 0; this.items = undefined; this.pas = undefined; this.sk = undefined; this.cd = undefined; this.cdm = undefined; this.pts = 0; this.spell = undefined; this.spell2 = undefined; this.k = 0; this.d = 0; this.a = 0; this.cs = 0; this.streak = 0; this.dstreak = 0; this.multi = 0; this.multiT = 0; this.best = 0; this.dHero = 0; this.dTaken = 0; this.dTower = 0; this.healed = 0; this.log = undefined; this.st = undefined;
+      this.recall = 0; this.recallMax = 0; this.regenCd = 0; this.regenT = 0; this.idx = 0; this.build = undefined; this.jgs = 0; this.respawn = 0; this.respMax = 0; this.home = false; this.buf = null; this.ai = undefined; this.mg = null; this.mq = null; this.autoBuy = true; this.holdAtk = undefined; this.tapT = undefined; this.swing = 0; this.hitN = 0; this.hitHeroT = undefined; this.auraMs = undefined; this.chMove = undefined; this.rx = undefined; this.rz = undefined;
+    }
+  }
+
   class Sim {
     constructor(o) {
       this.opt = o; this.rand = M.rng(o.seed || 1); this.time = 0; this.dt = 1 / 30; this.frame = 0;
@@ -27,10 +38,7 @@
     }
 
     // ———————————————— 生成 ————————————————
-    unit(o) {
-      const u = Object.assign({ uid: UID++, x: 0, z: 0, face: 0, r: 0.5, alive: true, buffs: [], bush: 0, vis: [true, true], reveal: 0, atkCd: 0, wind: null, act: null, actT: 0, dash: null, casting: null, path: null, joy: null, target: null, shield: 0, S: {}, hitT: 9, cmbT: 99, moving: false, deadT: 0 }, o);
-      u.px = u.x; u.pz = u.z; this.units.push(u); return u;
-    }
+    unit(o) { const u = Object.assign(new Unit(), o); u.uid = UID++; u.px = u.x; u.pz = u.z; this.units.push(u); return u; }
     spawnTower(t) {
       const d = M.TOWER[t.tier]; const u = this.unit({ kind: t.tier === 'core' ? 'core' : 'tower', tier: t.tier, lane: t.lane, team: t.team, x: t.x, z: t.z, r: t.tier === 'core' ? 2.4 : 1.35, name: d.name, gold: d.gold, range: CFG.towerRange, face: t.team ? Math.PI : 0, ramp: 0 });
       u.S = { hp: d.hp, ad: d.ad, ap: 0, arm: d.arm, mr: d.mr, as: d.as, ms: 0 }; u.hp = d.hp; u.vis = [true, true]; this.towers.push(u); return u;
@@ -246,7 +254,7 @@
       aim = aim || { x: u.x + Math.sin(u.face), z: u.z + Math.cos(u.face) }; let dx = aim.x - u.x, dz = aim.z - u.z, l = hyp(dx, dz); if (l < 0.01) { dx = Math.sin(u.face); dz = Math.cos(u.face); l = 0.01; } else { dx /= l; dz /= l; } const R = sk.range || 0; if (sk.aim === 'point' && l > R) { aim = { x: u.x + dx * R, z: u.z + dz * R, u: aim.u }; l = R; }
       const A = { x: aim.x, z: aim.z, dx, dz, d: l, u: aim.u }; const alt = u.st.alt && u.st.alt[i]; u.mp -= this.mpOf(u, i); if (!alt) { u.cd[i] = u.cdm[i] = this.cdOf(u, i); } if (alt) u.st.alt[i] = null;
       if (u.recall) this.interrupt(u); u.wind = null; if (sk.aim !== 'self') u.face = Math.atan2(dx, dz); if (!sk.mobile) u.path = null; if (u.pas.spellblade) u.st.sb = this.time + 5; if (!sk.quiet && this.stealth(u)) this.unbuff(u, 'stealth');
-      u.casting = { sk, i, A, t: sk.cast || 0, lv: u.sk[i] }; u.act = sk.act || 's' + i; u.actT = 0; u.actD = (sk.cast || 0) + (sk.rec || 0.25); u.combatT = this.time - 3; this.ev('cast', { u, i, sk, A }); if (sk.pre) sk.pre(this, u, A, u.sk[i]); if (!sk.cast) this.fire(u); return true;
+      u.casting = { sk, i, A, t: sk.cast || 0, lv: u.sk[i] }; u.act = sk.act || 's' + i; u.actT = 0; u.actD = (sk.cast || 0) + (sk.rec || 0.25); u.combatT = this.time - 3; this.ev('cast', { u, i, sk, A }); if (M.AI && M.AI.onCast && !alt) for (const k of [0, 1]) M.AI.onCast(this, u, i, k); if (sk.pre) sk.pre(this, u, A, u.sk[i]); if (!sk.cast) this.fire(u); return true;
     }
     fire(u) { const c = u.casting; u.casting = null; c.sk.fire(this, u, c.A, c.lv); this.ev('fired', { u, i: c.i, A: c.A }); }
     castSpell(u, which, aim) {
