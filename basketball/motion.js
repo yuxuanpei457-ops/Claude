@@ -323,7 +323,7 @@ function poseHuman(p,dt,tp,P){
     const ua=_c1.subVectors(pos[th+1],pos[th]), fo=_c2.subVectors(pos[th+2],pos[th+1]), hn=_c3.crossVectors(ua,fo), sn=hn.length()/(L1*L2), w=smooth(sn/.3); if(sn>1e-5) hn.multiplyScalar((hn.dot(L.hn)<0?-1:1)/hn.length()); hn.multiplyScalar(w).addScaledVector(L.hn,1-w); if(hn.lengthSq()<1e-6) hn.set(1,0,0);
     aimQ(Q[th],th,ua,hn); aimQ(Q[th+1],th+1,fo,hn); Q[th+2].copy(L.q); Q[th+3].copy(L.qt); { const a=Q[th+1].angleTo(L.q), m2=motSoft(a,1.08); if(a>m2+1e-4){ Q[th+2].copy(Q[th+1]).slerp(L.q,m2/a); Q[th+3].copy(L.q).invert().multiply(L.qt).premultiply(Q[th+2]); } } fk(th+3); }
   const kf=dt>0?ex(14):1; if(p.gs&&p.gs.hand&&!has) for(let i=0;i<2;i++) fg[i]=p.gs.hand[i]||fg[i]; if(p.rc&&!has) for(let i=0;i<2;i++) if(p.rc[i]&&p.rc[i].hand) fg[i]=p.rc[i].hand;
-  for(let i=0;i<2;i++) humFingers(R,i,fg[i],kf); humSolve(p,R,pos,Q); humCloth(p,R,kd); { const y=pos[5].y+(1-B.rest[5].y)*h; p.hy=p.hy===undefined||kd>.2?y:p.hy+(y-p.hy)*ex(7); }   // hy: where the top of his head is, for what the display hangs over it
+  for(let i=0;i<2;i++) humFingers(R,i,fg[i],kf); humSolve(p,R,pos,Q); humCloth(p,R,kd); humFace(p,R,kd); { const y=pos[5].y+(1-B.rest[5].y)*h; p.hy=p.hy===undefined||kd>.2?y:p.hy+(y-p.hy)*ex(7); }   // hy: where the top of his head is, for what the display hangs over it
 }
 const _ex=new THREE.Vector3(), _en=new THREE.Vector3(), _pp=[new THREE.Vector3(),new THREE.Vector3()], _X=[{},{}], _dk=[0,1].map(()=>({palm:{x:0,y:0,z:0},pole:{x:0,y:0,z:0},n:{x:0,y:0,z:0}})); _dk.w=[0,0];
 // the dunk: ball up with both hands, over the head, down through the ring; then he holds on to it. Straight from the clock of the game, nothing lags behind the ball

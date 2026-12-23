@@ -57,13 +57,13 @@ class MH:
         return ('targets/' + name + '.index') in self._t.files
 
     def macro(self, gender='male', age=0.5, muscle=0.5, weight=0.5, height=0.5, proportions=0.5, race=(1/3, 1/3, 1/3)):
-        """MakeHuman's own macro sliders -> {target: weight}. age 0.5 is 25 years, 1.0 is 90"""
+        """MakeHuman's own macro sliders -> {target: weight}. age 0.19 is 11 years, 0.5 is 25, 1.0 is 90"""
         tri = lambda x: (max(0.0, 1-2*x), 1-abs(2*x-1), max(0.0, 2*x-1))
         mu = dict(zip(('minmuscle', 'averagemuscle', 'maxmuscle'), tri(muscle)))
         we = dict(zip(('minweight', 'averageweight', 'maxweight'), tri(weight)))
         hi = dict(zip(('minheight', None, 'maxheight'), tri(height)))
         pr = dict(zip(('uncommonproportions', None, 'idealproportions'), tri(proportions)))
-        old = max(0.0, 2*age-1); ages = {'young': 1-old, 'old': old}
+        old = max(0.0, 2*age-1); child = min(1.0, max(0.0, (.5-age)/.3125)); ages = {'child': child, 'young': 1-old-child, 'old': old}
         out = {}
         def add(n, w):
             if w > 1e-6 and self.has(n): out[n] = out.get(n, 0)+w

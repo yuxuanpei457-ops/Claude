@@ -8,7 +8,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from people import *
 from scipy.spatial import cKDTree
-import roster, skin, hair, stars, gear, shoe, kit, cloth, settle
+import roster, skin, hair, stars, starface, gear, shoe, kit, cloth, settle, face
 from garments import *
 from pack import Pack, weights8
 from textures import BROWS
@@ -39,6 +39,14 @@ def cell(q, i):
     """move the texture coordinates into cell i of the face atlas"""
     q.uv = np.stack([(np.clip(q.uv[:, 0], .004, .996)+i % 4)/4, (np.clip(q.uv[:, 1], .004, .996)+1-i//4)/2], 1)
 
+def locks(P, p, masks, band=None):
+    """hair and beard that grow out of the skin"""
+    kind, a = p['hair'][0], []
+    if kind == 'fur': a.append(hair.fur(P, masks[1], scalp=p['hair'][1], beard=0, curl=1.0 if p['hair'][1] > .015 else 0.0))
+    elif kind == 'twists': a += [hair.fur(P, masks[1], scalp=.0034), hair.twists(P, masks[1], p['hair'][1], band=band)]          # cut short round the ears, long on top
+    if p['beard'][0] > .5: a.append(hair.fur(P, masks[1], scalp=0, beard=.0055, name='beard'))
+    return a
+
 def character(root, key, masks):
     p = roster.P[key]; ref = key.startswith('ref'); T = roster.targets(load(root), key); P = Person(root, T, p['h'], 'clothes/shoes01' if ref else roster.SHOES, roster.relief(key)); k = P.H/1.98; out = dict(key=key, P=P); L = kit_levels(P.J, P.H); solid = []
     hid = np.zeros(len(P.bv), bool); team = roster.TEAM.get(key); C = roster.KIT[team] if team is not None else None
@@ -62,12 +70,9 @@ def character(root, key, masks):
     if 'head' in p: s, tone, cut = stars.head(P, p['head'], HEADS, (skin.neutral(root, p['skin'][0], 1024), skin.neutral(root, p['skin'][1], 1024), p['skin'][2])); out['star'] = s; u = p.get('photo', .5); out['tone'] = tone*u+skin.lin(skin.hexc(p['skin'][3]))*(1-u); hid_head = cut['cut'](P.bv); out['starcut'] = hid_head
     else:
         out['eyes'] = e = P.wear('eyes/high-poly'); e = out['eyes'] = e.sub(~(np.hypot(*(e.uv[e.t]-[.9355, .0664]).transpose(2, 0, 1)) < .075).all(1))       # without the clear front of the eye, which has no picture of its own
-        b = P.wear('eyebrows/'+p['brow'], .0004); l = P.wear('eyelashes/eyelashes01'); cell(b, BROWS.index(p['brow'])); cell(l, len(BROWS)); out['face'] = Part('face', *[np.concatenate([getattr(b, a), getattr(l, a)]) for a in ('v', 'n', 'uv', 'w')], np.concatenate([b.t, l.t+len(b.v)])); parts = []
-        sl = None
+        b = P.wear('eyebrows/'+p['brow'], .0004); l = P.wear('eyelashes/eyelashes01'); cell(b, BROWS.index(p['brow'])); cell(l, len(BROWS)); out['face'] = Part('face', *[np.concatenate([getattr(b, a), getattr(l, a)]) for a in ('v', 'n', 'uv', 'w')], np.concatenate([b.t, l.t+len(b.v)])); out['mouth'] = face.mouth(P); parts = []
         if hk == 'card': h = P.wear('hair/'+p['hair'][1]); h.tag['card'] = p['hair'][1]; out['hair'] = gear.weld_normals(h)
-        elif hk == 'fur': parts.append(hair.fur(P, masks[1], scalp=p['hair'][1], beard=0, curl=1.0 if p['hair'][1] > .015 else 0.0))
-        elif hk == 'twists': parts.append(hair.twists(P, masks[1], p['hair'][1], band=band))
-        if p['beard'][0] > .5: q = hair.fur(P, masks[1], scalp=0, beard=.0055, name='beard'); parts.append(q)
+        else: parts = locks(P, p, masks, band)
         if parts: out['hair'] = parts[0] if len(parts) == 1 else hair.join('hair', *parts)
     if band: out['gear'].append(gear.headband(P, out['star'].v if 'star' in out else P.bv, band, press=[out[n] for n in ('star', 'hair') if n in out], share=45 if 'star' in out else 90, flare=.0035 if 'star' in out else .014))
     tight = [q for q in out['gear'] if 'depth' in q.tag] if isinstance(out['gear'], list) else []; wide = out['gear']
@@ -99,6 +104,10 @@ def beneath(c, h):
     ok = (f[it] > .22) & (d < .045); deep = np.full(len(near), np.inf); fd = np.zeros(len(near)); o = np.argsort(-d[ok]); deep[ir[ok][o]] = d[ok][o]; fd[ir[ok][o]] = f[it[ok][o]]; hit = np.isfinite(deep)          # the first surface below the skin counts
     push = np.zeros(len(B.v)); push[near] = np.where(hit, np.maximum(deep, 0)+.0045, .010)*np.where(hit, cloth.sm(.22, .42, fd), cloth.sm(.10, .17, h[near])); gone = np.zeros(len(B.v), bool); gone[near] = hit & (fd > .62); gone |= h > .45; return push, gone
 
+def split_of(root, rel):
+    """which point of a fitted piece every one of its corners is"""
+    M = Proxy(root, rel).mesh; return split(M.q, M.quv)[0]
+
 def export(root, dst, chars):
     m = load(root); B = next(iter(chars.values()))['body']; src = B.tag['src']; inv = -np.ones(len(m.base.v), int); inv[m.bodyv] = np.arange(len(m.bodyv)); pl = [c for k, c in chars.items() if 'kit' in c]; rf = [c for k, c in chars.items() if 'suit' in c]
     idx = {}; full = B.t; bi = inv[src]
@@ -128,11 +137,17 @@ def export(root, dst, chars):
         if 'push' in c: bv -= c['body'].n[used]*c['push'][bi[used]][:, None]
         geo('body', bv, c['body'].n[used], c['ao']['body'][used])
         if 'step' in c: K.add('body_c', c['step'][bi[used]]/.03, 'u1', 1, 1.0)
-        for n in ('kit', 'gear', 'suit', 'hair', 'star', 'eyes', 'face'):
+        if 'star' in c: c = dict(c); c['star'], a, c['mouth'], D, X = starface.rig(P, c['star'], c['ao']['star'], p['head'], HEADS); c['ao'] = dict(c['ao'], star=a); names = starface.NAMES
+        else: names = list(face.SHAPES); D, X = face.table(P, c, used, [('eyebrows/'+p['brow'], split_of(root, 'eyebrows/'+p['brow'])), ('eyelashes/eyelashes01', split_of(root, 'eyelashes/eyelashes01'))])
+        if len(D):          # what the face can do
+            D[:, :, :3] /= H; far = np.abs(D[:, :, :3]).max((0, 2)); K.h['meta']['fx'] = dict(n=len(D), names=names, far=far.round(6).tolist(), eye=(P.N(P.m.joints(P.hv)['eye.L____head'])/H).round(6).tolist())
+            q8 = np.round(np.concatenate([D[:, :, :3]/far[None, :, None]*127, np.round(D[:, :, 3:]/1.6*127/4)*4], 2)).clip(-127, 127).astype(np.int8).transpose(1, 2, 0); K.add('fx', np.diff(q8, axis=2, prepend=np.int8(0)), 'i1'); [K.add(n+'_x', x, 'u2', 1) for n, x in X.items()]          # each number as the step from the one before: neighbours move alike
+        for n in ('kit', 'gear', 'suit', 'hair', 'star', 'eyes', 'face', 'mouth'):
             if n not in c: continue
-            q = c[n]; geo(n, q.v, q.n, c['ao'].get(n, np.ones(len(q.v)))); i, x = weights8(q.w); K.add(n+'_si', i, 'u1', 4); K.add(n+'_sw', x, 'u1', 4); K.add(n+'_i', q.t, 'u2' if len(q.v) < 65536 else 'u4', 1)
-            if n == 'hair' and 'fur' in q.tag: K.add(n+'_uv', q.uv, 'i2', 2, 12.0); K.add(n+'_f', q.tag['fur'], 'u1', 4, 1.0)
+            q = c[n]; geo(n, q.v, q.n, c['ao'].get(n, q.tag.get('ao', np.ones(len(q.v))))); i, x = weights8(q.w); K.add(n+'_si', i, 'u1', 4); K.add(n+'_sw', x, 'u1', 4); K.add(n+'_i', q.t, 'u2' if len(q.v) < 65536 else 'u4', 1)
+            if n == 'hair' and 'fur' in q.tag: K.add(n+'_uv', q.uv, 'i2', 2, 12.0); K.add(n+'_f', q.tag['fur'], 'u1', 4, 1.0); K.add(n+'_h', q.tag['head'], 'u2', 2, 1.0)
             elif n == 'gear': K.add(n+'_uv', q.uv, 'i2', 2, 2.0); K.add(n+'_c', q.tag['col'], 'u1', 4)
+            elif n == 'mouth': K.add(n+'_c', q.tag['col'], 'u1', 4, 1.0)
             else: K.add(n+'_uv', q.uv, 'u2', 2, 1.0)
             if n == 'kit': K.add(n+'_k', np.concatenate([np.clip(q.tag['k']/[.25, .25, 1], 0, 1), np.zeros((len(q.v), 1))], 1), 'u2', 4, 1.0)
             if n == 'star': K.add(n+'_f', np.clip(np.concatenate([q.tag['own']/2, q.tag['fade'][:, None]], 1), 0, 1), 'u1', 4, 1.0)
@@ -141,5 +156,5 @@ def export(root, dst, chars):
 
 if __name__ == '__main__':
     root, dst = sys.argv[1:3]; keys = sys.argv[3].split(',') if len(sys.argv) > 3 else list(roster.P); os.makedirs(CACHE, exist_ok=True); mf = CACHE+'/masks.pkl'
-    if not os.path.exists(mf): P0 = Person(root, load(root).macro(muscle=.7, weight=.5, height=.6, proportions=.8, race=(.34, .33, .33)), 2.0); pickle.dump(skin.make_masks(root, P0), open(mf, 'wb'))
+    if not os.path.exists(mf): pickle.dump(skin.make_masks(root, skin.average(root)), open(mf, 'wb'))
     save_all(root, dst, keys, pickle.load(open(mf, 'rb')))

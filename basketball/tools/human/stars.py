@@ -48,7 +48,7 @@ def turned(n, a, b):
     c = np.cross(a, b); d = (a*b).sum(1)[:, None]; return n*d+np.cross(c, n)+c*((c*n).sum(1)[:, None]/np.maximum(1+d, .05))
 def head(P, key, folder, sk):
     """sk: (texture A, texture B, share of B): what the skin of this body looks like, for the join"""
-    d = json.load(open(os.path.join(folder, key+'_head.json'))); F = FIT[key]; p = np.array(d['pos']).reshape(-1, 3); n = np.array(d['nor']).reshape(-1, 3); uv = np.array(d['uv']).reshape(-1, 2); t = np.array(d['idx']).reshape(-1, 3)
+    d = json.load(open(os.path.join(folder, key+'_head.json'))); F = FIT[key]; p = np.array(d['pos']).reshape(-1, 3); n = np.array(d['nor']).reshape(-1, 3); uv = np.array(d['uv']).reshape(-1, 2); t = np.array(d['idx']).reshape(-1, 3); im = np.asarray(Image.open(os.path.join(folder, key+'_head.jpg')).convert('RGB'))/255; p, n = trimmed(key, p, n, uv, t, im)
     L = skin.landmarks(P); s = (L['eye'][1]-L['chin'][1])/(F['eye']-F['chin'])*F['size']; k = L['k']
     off = np.array([0, L['eye'][1]-F['eye']*s, L['eye'][2]+.016*k-F['ze']*s]); v = p*s+off
     # the lower rim: everything below the tilted cut goes, the band above it melts into the body's own neck
@@ -71,10 +71,19 @@ def head(P, key, folder, sk):
     bu = at(B.uv, i); own = tex(sk[0], bu)*(1-sk[2])+tex(sk[1], bu)*sk[2]; near = h < .06*k
     if near.any(): tr = cKDTree(v1[near]); own[near] = own[near][tr.query(v1[near], k=min(24, near.sum()))[1]].mean(1)          # its colour there, without the pores
     # tone of the neck in the photo -> the body gets the same
-    im = skin.lin(np.asarray(Image.open(os.path.join(folder, key+'_head.jpg')).convert('RGB'))/255); H, W = im.shape[:2]; m = (h > .012) & (h < .05) & (p_front(v1, L) > 0) ; px = tex(im, uv[m]); lum = px.mean(1); tone = np.median(px[lum > np.median(lum)], 0)          # the brighter half: skin, not beard or shadow
+    im = skin.lin(im); H, W = im.shape[:2]; m = (h > .012) & (h < .05) & (p_front(v1, L) > 0) ; px = tex(im, uv[m]); lum = px.mean(1); tone = np.median(px[lum > np.median(lum)], 0)          # the brighter half: skin, not beard or shadow
     cut = lambda pt: (pt[:, 1]-off[1])/s-(F['cut'][1]+(F['cut'][0]-F['cut'][1])*np.clip(((pt[:, 2]-off[2])/s-z0)/(z1-z0), 0, 1))
     return Part('star', v1, nn, uv, w, t0, fade=np.clip(h/(.040*k), 0, 1), own=own/skin.REF, base=(bt[ti[i]], b[bi[i]]), soft=1-a[:, 0]), tone, dict(cut=cut, s=s)
 def p_front(v, L): return v[:, 2]-L['eye'][2]+.09
+# hair of a head model that stands out like the brim of a hat is cut closer: at these heights (its own units) how far it may reach to the sides and to the back
+TRIM = dict(wemby=((.10, .28, .45, .65, .85, 1.05, 1.30), (.74, .72, .75, .77, .73, .62, .40), (.92, .92, .92, .88, .80, .66, .45)))
+def trimmed(key, p, n, uv, t, im, zc=.10, front=1.5, a=.84):
+    """the hair of a head model drawn in to the outline in TRIM; its curls keep their depth, the face is not touched"""
+    if key not in TRIM: return p, n
+    y, wx, wz = TRIM[key]; H, W = im.shape[:2]; dark = im[np.clip(((1-uv[:, 1])*H).astype(int), 0, H-1), np.clip((uv[:, 0]*W).astype(int), 0, W-1)].mean(1) < .2
+    z = p[:, 2]-zc; X = np.interp(p[:, 1], y, wx); Z = np.where(z < 0, np.interp(p[:, 1], y, wz), front); r = np.hypot(p[:, 0]/X, z/Z); r1 = np.where(r > a, a+(1-a)*(1-np.exp(-(r-a)/(1-a))), r)
+    go = np.c_[p[:, 0], z]*(r1/np.maximum(r, 1e-6)-1)[:, None]; T = cKDTree(p); d, j = T.query(p, k=90); w = np.exp(-(d/.13)**2); w /= w.sum(1)[:, None]
+    hairy = sm(.45, .80, (dark[j]*w).sum(1))*sm(.12, .30, p[:, 1]); go = (go[j]*w[:, :, None]).sum(1)*hairy[:, None]; q = p.copy(); q[:, [0, 2]] += go; return q, turned(n, vnorm(p, t), vnorm(q, t))
 def clip_all(v, t, f, attrs):
     """clip on f >= 0, interpolating every attribute"""
     keys = list(attrs); A = np.concatenate([v]+[attrs[k].reshape(len(v), -1) for k in keys], 1); B, tt = cloth.clip(A, t, f); o = 3; out = {}
