@@ -354,30 +354,30 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=28"></script>
-<script src="folds.js?v=28"></script>
-<script src="human.js?v=28"></script>
-<script src="face.js?v=28"></script>
-<script src="gait.js?v=28"></script>
-<script src="motion.js?v=28"></script>
-<script src="handling.js?v=28"></script>
-<script src="touch.js?v=28"></script>
-<script src="team.js?v=28"></script>
-<script src="coach.js?v=28"></script>
-<script src="crowd.js?v=28"></script>
-<script src="gfx.js?v=28"></script>
-<script src="look.js?v=28"></script>
-<script src="cut.js?v=28"></script>
-<script src="hoop.js?v=28"></script>
-<script src="courtside.js?v=28"></script>
-<script src="arena.js?v=28"></script>
-<script src="stage.js?v=28"></script>
-<script src="hud.js?v=28"></script>
-<script src="replay.js?v=28"></script>
-<script src="react.js?v=28"></script>
-<script src="life.js?v=28"></script>
-<script src="sound.js?v=28"></script>
-<script src="news.js?v=28"></script>
+<script src="type.js?v=29"></script>
+<script src="folds.js?v=29"></script>
+<script src="human.js?v=29"></script>
+<script src="face.js?v=29"></script>
+<script src="gait.js?v=29"></script>
+<script src="motion.js?v=29"></script>
+<script src="handling.js?v=29"></script>
+<script src="touch.js?v=29"></script>
+<script src="team.js?v=29"></script>
+<script src="coach.js?v=29"></script>
+<script src="crowd.js?v=29"></script>
+<script src="gfx.js?v=29"></script>
+<script src="look.js?v=29"></script>
+<script src="cut.js?v=29"></script>
+<script src="hoop.js?v=29"></script>
+<script src="courtside.js?v=29"></script>
+<script src="arena.js?v=29"></script>
+<script src="stage.js?v=29"></script>
+<script src="hud.js?v=29"></script>
+<script src="replay.js?v=29"></script>
+<script src="react.js?v=29"></script>
+<script src="life.js?v=29"></script>
+<script src="sound.js?v=29"></script>
+<script src="news.js?v=29"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -636,7 +636,7 @@ function resetP(p,x,z){
     jumped:false,released:false,meter:null,decT:0.6,holdT:0,mv:null,biteT:0,fall:0,screenSet:false,screenedT:0,
     euro:null,firstStep:0,combo:0,isoSpot:null,inbounder:false,lane3:0,lane3D:0,ftShot:false,jw:0,jw0:0});
   p.yaw=p.team===game.off?Math.atan2(RIM.x-x,RIM.z-z):Math.atan2(x-RIM.x,z-RIM.z);
-  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; rxClear(p);
+  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; rxClear(p);
 }
 function giveBall(p){ const b=game.ball; b.holder=p; b.state='held'; b.fromShot=false; b.scored=false; b.touched=false; b.passTo=null; b.lastTeam=p.team; p.holdT=0; }
 function resetAssign(){ for(const t of [0,1]) game.assign[t]=game.teams[t].map((p,i)=>game.teams[1-t][i]); brMatch(); }
@@ -1099,7 +1099,7 @@ function doJump(p,kind,lx=0,lz=0){
 
 // ----- dribble moves -----
 function startMove(p,type,side){
-  if(p.state!=='idle'||game.ball.holder!==p||p.moveCool>0) return false;
+  if(p.state!=='idle'||p.passW||game.ball.holder!==p||p.moveCool>0) return false;   // a pass that is on its way out of his hands is not broken off by a move
   const M=MOVES[type];
   const dh=distHoop(p)||1, fx=(RIM.x-p.x)/dh, fz=(RIM.z-p.z)/dh;
   const lx=-fz, lz=fx;
@@ -1115,7 +1115,7 @@ function startMove(p,type,side){
   p.state='move';
   p.mv={type,t:0,dur:M.dur,fx,fz,lx:lx*s,lz:lz*s,s,fired:false,s0:p.ballSideCur,
     s1:(type==='cross'||type==='btl'||type==='btb')?localSide:(type==='spin'?-p.ballSide:p.ballSide),yaw0:yawF,vx:0,vz:0};
-  p.mv.cap=motMove(p); p.yawJ=(p.yawJ||0)+angDiff(yawF,p.yaw); p.yaw=yawF;
+  p.mv.cap=motMove(p); { const j=angDiff(yawF,p.yaw); p.yawJ=(p.yawJ||0)+j; if(p.syaw!==undefined) p.syaw-=j; } p.yaw=yawF;   // what is drawn turns into it (yawEase). It is drawn between two steps, so the last step has to turn as well, or he twitches for one picture
   p.combo=p.comboT>0?Math.min(4,p.combo+1):1;
   drain(p,({cross:5,btl:4,btb:4.5,hesi:4.5,spin:7,stepback:6,jab:2.5,inout:4.5})[type]||4);
   sSqueak(0.7,{x:p.x,y:0,z:p.z});
