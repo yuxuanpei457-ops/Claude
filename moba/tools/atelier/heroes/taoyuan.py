@@ -53,14 +53,13 @@ def celadon(g, t=None, sc=11, seed=3, gold=1.0, c=(TEAL, SEA, PALE)):
 
 def build(quick=False):
     def facep(g):  # 泥胎的脸：彩陶脸谱线、额心一点火
-        P = g.P; J = me.J; e = me.ey; m = J['mouth']; x = np.abs(P[:, 0]); fr = P[:, 2] > m[2] - 0.05; mud(g, CLAY, 0.5); y = P[:, 1] - e
-        g.mix(ss(0.0042, 0.0028, np.abs(y + 0.020 + 0.30 * (x - 0.030) + 0.6 * np.maximum(0, x - 0.04))) * (x > 0.020) * (x < 0.072) * fr, DARK, h=-0.0005); g.mix(ss(0.0036, 0.0024, np.abs(y + 0.032 + 0.34 * (x - 0.030) + 0.6 * np.maximum(0, x - 0.04))) * (x > 0.026) * (x < 0.066) * fr, PALE, h=-0.0005); g.mix(ss(0.0040, 0.0026, x) * (y > 0.012) * (y < 0.060) * fr, PALE, h=-0.0004)
-        for y0 in (0.034, 0.046): g.mix(ss(0.0030, 0.0018, np.abs(y - y0 - 0.25 * x)) * (x > 0.008) * (x < 0.044) * fr, DARK, h=-0.0005)
-        c, _ = crack(g, 26, 5, 0.09); fire(g, c * ss(0.040, 0.075, x) * (noise(P, 16, 3, 2) > 0.56), 0.8); g.mix(ss(0.030, 0.012, np.linalg.norm((P[:, :2] - np.stack([np.sign(P[:, 0]) * 0.034, np.full(g.n, e)], 1)) / [1.2, 0.8], axis=1)) * fr * 0.55, '#d8501a', emit=0.25)
-    me = Look(1, quick, skin='#b0633a', skinfn=facep, curl=(1.0, 1.0), hands=False, hum=dict(muscle=1.0, weight=0.95, height=1.86, head=1.02, hand=1.62, foot=1.30, neck=0.55, neckr=1.45, shoulder=1.30, chest=1.26, waist=1.20, hips=1.12, armr=1.42, legr=1.30, legs=0.86, torso=1.02, arm=1.02, abd=0.66, elbow=0.62), targets={'head/head-square': 1.0, 'head/head-oval': 0.0, 'chin/chin-triangle': 0.0, 'chin/chin-bones-out': 0.8, 'chin/chin-width-max': 0.6, 'nose/nose-point-width-less': 0.0, 'nose/nose-width1-min': 0.0, 'nose/nose-width2-min': 0.0, 'nose/nose-width3-min': 0.0, 'nose/nose-flaring-decr': 0.0, 'nose/nose-scale-horiz-decr': 0.0},
-              face=dict(w=0.0200, hu=0.0074, hl=0.0046, lift=0.0050, nosew=1.12, mouthw=1.02, jaw=1.10, smile=-0.0030, lipu=0.8, lipl=0.8), paint=dict(brow='#5a2c18', browt=0.0010, lip='#8a4426', lipk=0.7, shadow='#5a2a18', liner='#2a120a', blushk=0.0, linerk=1.0, browa=0.2), iris=dict(col=('#ff7a10', '#ffc040', '#fff6c0')), lash='#2a120a')
+        P = g.P; x0, y, z = me.f.loc(P).T; x = np.abs(x0); fr = z > 0.062; mud(g, CLAY, 0.35); me.features(g)
+        g.mix(ss(0.0042, 0.0028, np.abs(y + 0.028 + 0.30 * (x - 0.036) + 0.6 * np.maximum(0, x - 0.046))) * (x > 0.030) * (x < 0.076) * fr, DARK, h=-0.0005); g.mix(ss(0.0036, 0.0024, np.abs(y + 0.039 + 0.34 * (x - 0.036) + 0.6 * np.maximum(0, x - 0.046))) * (x > 0.034) * (x < 0.070) * fr, PALE, h=-0.0005); g.mix(ss(0.0040, 0.0026, x) * (y > 0.018) * (y < 0.066) * fr, PALE, h=-0.0004)
+        for y0 in (0.040, 0.052): g.mix(ss(0.0030, 0.0018, np.abs(y - y0 - 0.25 * x)) * (x > 0.008) * (x < 0.044) * fr, DARK, h=-0.0005)
+        c, _ = crack(g, 26, 5, 0.09); fire(g, c * ss(0.040, 0.075, x) * (noise(P, 16, 3, 2) > 0.56), 0.8); g.mix(ss(0.036, 0.018, np.hypot((x - 0.038) / 1.2, y / 0.8)) * fr * 0.30, '#d8622a', emit=0.12)
+    me = Look('taoyuan', quick, skinfn=facep, curl=(1.0, 1.0), hands=False)
     H, D, J, P = me.H, me.D, me.J, me.P; ny = me.ny; yw = J['spine'][1] - 0.030; cy_ = J['chest'][1]; hipy = J['hip'][1]; cz = me.cz
-    P[1 if P[1].name == 'eyes' else 0].paint = P[1 if P[1].name == 'eyes' else 0].paint; [setattr(p, 'paint', (lambda f: lambda g: (f(g), g.emit.__setitem__(slice(None), 0.85)))(p.paint)) for p in P if p.name == 'eyes']
+    [setattr(p, 'paint', (lambda f: lambda g: (f(g), g.mix(ss(0.45, 0.75, g.col[:, 0] - g.col[:, 2]), emit=0.5)))(p.paint)) for p in P if p.name == 'eyes']  # 眼珠里有炉火
     # —— 泥身：旋涡彩绘，裂缝里透火 ——
     hd = sum(H.W[:, H.ix[n]] for n in H.names if n[:4] in ('hand', 'thum') or n[0] == 'f' and n[1:2].isdigit()); fc = np.array([0, cy_ + 0.030])
     def body(g):

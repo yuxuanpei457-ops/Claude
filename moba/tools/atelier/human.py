@@ -44,8 +44,17 @@ class Human:
         self.pose_arms(kw_pose[0], kw_pose[1])
         # 站到地面，缩放到指定身高
         k = height / (self.J['headtop'][1] - self.V[np.unique(B.faces_of('body')[0])][:, 1].min()); mn = self.V[np.unique(B.faces_of('body')[0])][:, 1].min()
-        o = np.array([0, mn, 0]); self.V = (self.V - o) * k; self.J = {n: (p - o) * k for n, p in self.J.items()}; self.J['root'] = np.zeros(3); self.k = k
+        o = np.array([0, mn, 0]); self.V = (self.V - o) * k; self.J = {n: (p - o) * k for n, p in self.J.items()}; self.J['root'] = np.zeros(3); self.k = k; self._plain()
         self.frames()
+
+    def _plain(self):
+        """胸前两处细密的小凸起抹平，衣服贴上去才不会印出形状"""
+        from scipy.sparse import coo_matrix
+        F = B.faces_of('body')[0]; V = self.V; cy, cz = self.J['chest'][1:]; n = len(V); i, j = F.ravel(), np.roll(F, -1, 1).ravel(); A = coo_matrix((np.ones(len(i) * 2), (np.r_[i, j], np.r_[j, i])), shape=(n, n)).tocsr(); A.data[:] = 1; deg = np.maximum(np.asarray(A.sum(1)).ravel(), 1)
+        el = np.linalg.norm(V[F] - V[np.roll(F, -1, 1)], axis=2).mean(1); c = V[F].mean(1)
+        for _, k in SIDE:
+            q = np.where((np.abs(c[:, 1] - cy) < 0.20) & (c[:, 0] * k > 0.03) & (c[:, 0] * k < 0.17) & (c[:, 2] > cz + 0.03))[0]; o = c[q[np.argsort(el[q])[:12]]].mean(0); w = ss(0.046, 0.022, np.linalg.norm(V - o, axis=1)) * (V[:, 2] > cz); u = np.where(w > 0)[0]; Au = A[u]; du = deg[u, None]
+            for _ in range(400): V[u] += (Au @ V / du - V[u]) * w[u, None] * 0.8
 
     # —— 五官：眼睛放大、鼻子嘴巴收小、下颌收窄（平滑过渡，眼球和睫毛一起动）
     def _face(self, eye, nose, mouth, jaw, eyey, eyex, tilt):

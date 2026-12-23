@@ -23,17 +23,15 @@ def vessel(rows, n=36): return K.lathe(rows, n)
 def build(quick=False):
     JI = jiu()
     def ruddy(g):  # 醉意：鼻头、两颊、肚皮和胸口泛红；额头和眼角的皱纹
-        P = g.P; J = me.J; e = me.ey; m = J['mouth']; fz_ = P[:, 2] > m[2] - 0.045
-        for i, y0 in enumerate((0.040, 0.049, 0.058)): x = P[:, 0]; yl = e + y0 - 0.10 * x * x / 0.03 + 0.0012 * np.sin(x * 120 + i); g.mix(ss(0.0016, 0.0004, np.abs(P[:, 1] - yl)) * ss(0.040, 0.026, np.abs(x)) * fz_ * 0.55, '#9a5a3e', h=-0.0012)
+        x, y, z = me.f.loc(g.P).T; q = np.stack([x, y, z], 1); fz_ = z > 0.075; tip = me.f.nose['tip']
+        for i, y0 in enumerate((0.046, 0.054, 0.062)): yl = y0 - 0.10 * x * x / 0.03 + 0.0012 * np.sin(x * 120 + i); g.mix(ss(0.0018, 0.0004, np.abs(y - yl)) * ss(0.040, 0.026, np.abs(x)) * fz_ * 0.42, '#9a5a3e', h=-0.0010)
         for k in (1, -1):
-            for a in (-0.35, 0.05, 0.42): q = P[:, :2] - [k * 0.056, e]; t = q[:, 0] * k * math.cos(a) + q[:, 1] * math.sin(a); s_ = -q[:, 0] * k * math.sin(a) + q[:, 1] * math.cos(a); g.mix(ss(0.0013, 0.0003, np.abs(s_)) * ss(0.0, 0.004, t) * ss(0.020, 0.010, t) * (P[:, 2] > m[2] - 0.075) * 0.55, '#9a5a3e', h=-0.0010)
-        nz = np.linalg.norm((P - [0, m[1] + 0.036, m[2] + 0.020]) / [0.020, 0.017, 0.030], axis=1); g.mix(ss(1.25, 0.35, nz) * 0.62, '#d8503c')
-        for k in (1, -1): d = np.linalg.norm((P - [k * 0.044, e - 0.032, m[2] - 0.010]) / [0.026, 0.017, 0.040], axis=1); g.mix(ss(1.3, 0.2, d) * 0.46, '#dc5a42')
+            for a in (-0.45, -0.05, 0.36): dx, dy = x * k - 0.0625, y + 0.0015; t = dx * math.cos(a) + dy * math.sin(a); s_ = -dx * math.sin(a) + dy * math.cos(a) + 6.0 * t * t; g.mix(ss(0.0014, 0.0003, np.abs(s_)) * ss(0.0, 0.004, t) * ss(0.019, 0.009, t) * (z > 0.040) * 0.42, '#9a5a3e', h=-0.0008)
+        nz = np.linalg.norm((q - tip) / [0.019, 0.014, 0.030], axis=1); g.mix(ss(1.35, 0.25, nz) * 0.52, '#dc5a42')
+        for k in (1, -1): d = np.hypot((x * k - 0.046) / 0.024, (y + 0.037) / 0.015); g.mix(ss(1.4, 0.1, d) * (z > 0.05) * 0.34, '#dc5a42')
     def pot(H):  # 圆滚滚的肚皮
         V, J = H.V, H.J; t = sum(H.W[:, H.ix[n]] for n in ('hip', 'spine', 'chest')); y0 = J['spine'][1] + 0.075; c = np.array([0, y0, J['spine'][2] + 0.01]); d = V - c; r = np.hypot(d[:, 0], d[:, 2]) + 1e-6; f = np.clip(d[:, 2] / r * 0.62 + 0.42, 0, 1); k = np.exp(-(np.where(d[:, 1] > 0, d[:, 1] / 0.165, d[:, 1] / 0.120)) ** 2) * f * t; V[:, 0] += d[:, 0] / r * 0.060 * k; V[:, 2] += d[:, 2] / r * 0.105 * k; V[:, 1] -= 0.012 * k
-    me = Look(1, quick, skin='#eab48c', skinfn=ruddy, mold=pot, curl=(1.0, 0.95), hum=dict(muscle=0.55, weight=1.22, old=0.45, height=1.66, head=1.20, hand=1.16, neck=0.72, neckr=1.02, shoulder=1.04, legs=0.92, torso=1.0, armr=1.06, legr=0.92, abd=0.62, elbow=0.55, waist=1.0),
-              targets={'stomach/stomach-pregnant-incr': 1.05, 'head/head-round': 0.6, 'head/head-oval': 0.0, 'chin/chin-triangle': 0.0, 'nose/nose-point-width-less': 0.0, 'nose/nose-width1-min': 0.0, 'nose/nose-width2-min': 0.0, 'nose/nose-width3-min': 0.0, 'nose/nose-scale-horiz-decr': 0.0, 'nose/nose-point-width-more': 0.55, 'cheek/l-cheek-volume-inflate': 0.6, 'cheek/r-cheek-volume-inflate': 0.6, 'mouth/mouth-laugh-lines-in': 0.5},
-              face=dict(w=0.0192, hu=0.0086, hl=0.0054, lift=0.0020, nosew=1.02, mouthw=0.96, jaw=1.02, smile=0.0060, nosey=0.10), paint=dict(brow='#e6e0d4', browt=0.0030, lip='#c06a58', shadow='#a85a44', liner='#33201a', blush='#e0604a', blushk=0.30, linerk=0.6), iris=dict(col=('#3a2412', '#a87434', '#f0cf90')), lash='#4a3830')
+    me = Look('zuichuan', quick, skinfn=ruddy, mold=pot, curl=(1.0, 0.95))
     H, D, J, P = me.H, me.D, me.J, me.P; ny = me.ny; yw = J['spine'][1] - 0.030; cy_ = J['chest'][1]; cz = me.cz
     ed = lambda g: np.minimum((1 - g.v) * g.part.size[1], np.minimum(g.u, 1 - g.u) * g.part.size[0])
     # —— 圆肚皮、胸口、手臂 ——
@@ -45,7 +43,7 @@ def build(quick=False):
     def pt(g):
         P_ = g.P; A.silk(g, GREEN, rough=0.58); g.col = g.ramp(np.clip((ny - P_[:, 1]) / (ny - yw), 0, 1), MOSS, GREEN, '#4c6a30'); folds(g, 0.7, 8); g.mix(g.tile(pat.bamboo(), 0.24) * 0.55, '#c8d884', rough=0.45, h=0.0004); fr = (P_[:, 2] > cz + 0.03) * 1.0; d = np.where(fr > 0, np.abs(P_[:, 0]) - ow(P_[:, 1]), 9.0); d = np.minimum(d, np.where((P_[:, 1] > ny - 0.05) & (np.abs(P_[:, 0]) < 0.14), g.A['bd'], 9.0)); w_ = 0.044
         g.mix(ss(w_, w_ - 0.0015, d), DEEP, rough=0.45); g.mix(A.sample(pat.scrollband(), (P_[:, 1] + np.abs(P_[:, 0]) * 0.4) / 0.13, np.clip(d / w_, 0, 1)) * ss(w_ - 0.004, w_ - 0.006, d) * ss(0.006, 0.008, d), GOLD, metal=0.85, rough=0.32, h=0.0007); g.mix(ss(0.0050, 0.0038, d) + ss(0.0028, 0.0016, np.abs(d - w_)), GOLD, metal=1, rough=0.28, h=0.0014)
-    top = me.top('top', yw - 0.06, up=0.016, arm=0.52, off=0.019, paint=pt, tris=1150, dens=1.15, cut=lambda V: np.where(V[:, 2] > cz, np.abs(V[:, 0]) - ow(V[:, 1]), 0.2)); W.thick(top, 0.005); St = me.surf(top)
+    top = me.top('top', yw - 0.06, up=0.016, arm=0.52, off=0.019, paint=pt, tris=1150, dens=1.15, drape=0, cut=lambda V: np.where(V[:, 2] > cz, np.abs(V[:, 0]) - ow(V[:, 1]), 0.2)); W.thick(top, 0.005); St = me.surf(top)
     def pc(g): A.silk(g, DEEP, '#1f2e1a', rough=0.5); d = (0.5 - np.abs(g.v - 0.5)) * g.part.size[1]; g.mix(A.sample(pat.scrollband(), g.mu / 0.12, g.v) * ss(0.007, 0.009, d), GOLD, metal=0.85, rough=0.32, h=0.0007); g.mix(ss(0.0046, 0.0034, d), GOLD, metal=1, rough=0.28, h=0.0014)
     ra = np.linspace(0.62, TAU - 0.62, 20); P.append(D.bind(W.band(St, D.ring(ny + 0.012 - 0.030 * np.cos(ra) * (np.cos(ra) > 0), ra, off=0.014), w=0.040, h=0.006, off=0.022, name='collar', paint=pc, tris=230)))
     # —— 腿：深绿灯笼裤，白布绑腿，圆口布鞋 ——

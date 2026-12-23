@@ -11,11 +11,11 @@ INK, INK2, RED, DEEP, HOT, PAPER, GOLD = '#211a22', '#3a2c36', '#c9202c', '#6e0f
 
 def build(quick=False):
     def mark(fc, c, pt):  # 眉心剪一枚小月
-        y = fc.c[1] + 0.037; q = [(0.0060 * math.cos(t), y + 0.0060 * math.sin(t)) for t in np.linspace(math.pi * 1.12, math.pi * 1.88, 9)]; c.drawPath(fc._taper(q, [0.0002, 0.0011, 0.0016, 0.0011, 0.0002]), pt('#d8202e', 1.0)); [c.drawPath(fc._taper([(k * 0.0255, fc.c[1] - 0.0165), (k * 0.0300, fc.c[1] - 0.0190)], [0.0009, 0.0002]), pt('#d8202e', 0.9)) for k in (1, -1)]
+        y = 0.0475; q = [(0.0060 * math.cos(t), y + 0.0060 * math.sin(t)) for t in np.linspace(math.pi * 1.12, math.pi * 1.88, 9)]; c.drawPath(fc._taper(q, [0.0002, 0.0011, 0.0016, 0.0011, 0.0002]), pt('#d8202e', 1.0)); [c.drawPath(fc._taper([(k * 0.0505, -0.0190), (k * 0.0560, -0.0222)], [0.0009, 0.0002]), pt('#d8202e', 0.9)) for k in (1, -1)]
     def glove(g):
         J = me.J
         for sd in 'LR': d = nrm(J['hand' + sd] - J['fore' + sd]); t = (g.P - J['hand' + sd]) @ d; m = (np.linalg.norm(g.P - J['hand' + sd], axis=1) < 0.30) * (t > -0.09); g.mix(m * ss(0.098, 0.094, t), INK, rough=0.5); g.mix(m * ss(0.004, 0.0025, np.abs(t - 0.095)), RED, rough=0.4)
-    me = Look(0, quick, skin='#fbe2d4', skinfn=glove, curl=(1.0, 1.0), hum=dict(muscle=0.50, weight=0.33, legs=1.11, shoulder=0.98), face=dict(lift=0.0050, hu=0.0116, browy=0) if False else dict(lift=0.0050, hu=0.0116), paint=dict(lip='#c8202e', lipk=0.95, shadow='#c8283a', shadowk=0.70, brow='#241820', liner='#1c1016', blush='#f07a7a', blushk=0.18, browa=0.16, mark=mark, wing=1.35), iris=dict(col=('#4a0a14', '#d02a34', '#ff9a80')), lash='#1c1016')
+    me = Look('caiyue', quick, skinfn=glove, curl=(1.0, 1.0), mark=mark)
     H, D, J, P = me.H, me.D, me.J, me.P; ny = me.ny; yw = J['spine'][1] - 0.005; hipy = J['hip'][1]
     ed = lambda g: np.minimum((1 - g.v) * g.part.size[1], np.minimum(g.u, 1 - g.u) * g.part.size[0])
     def lace(g, d, c=PAPER, w=0.060, h=0.0004):  # 剪纸花边：外沿一线、一排镂空的月牙和小孔
@@ -80,13 +80,14 @@ def build(quick=False):
     # —— 头发：齐刘海、高马尾，发梢染红 ——
     hr = me.hair('#120d13', '#2a1c26', '#a3202e', coll=[top], fr=0.062, vol=0.011, rough=0.30); base = hr.C + hr.dirv(math.pi, 0.95) * 0.126; dk = lambda g: A.hair(g, '#120d13', '#2e2028', rough=0.30); P.append(hr.sweep('front', (-1.85, 1.85), base, dk, lift=0.017, nu=130, tris=820, freq=30, seed=2)); P.append(hr.sweep('rear', (1.7, TAU - 1.7), base, dk, start=lambda a: -0.60, lift=0.006, nu=90, tris=420, freq=24, seed=5))
     me.ph = dk
-    me.fringe(n=8, span=0.66, L=0.050, w=0.0170, sweep=0.10, jag=0.5); me.lock('L', 0.96, 0.36, w=0.0150, wide=0.085, front=0.22, curl=0.03); me.lock('R', 0.96, 0.36, w=0.0150, wide=0.085, front=0.22, curl=0.03); me.lock('L', 1.12, 0.26, w=0.0110, wide=0.100, front=0.18, curl=0.05); me.lock('R', 1.12, 0.26, w=0.0110, wide=0.100, front=0.18, curl=0.05)
+    me.over(base, n=11, w=0.020); me.fringe(n=7, span=0.74, L=0.052, w=0.0185, sweep=0.04, jag=0.40); me.lock('L', 0.96, 0.37, w=0.0165, wide=0.085, front=0.22, curl=0.04); me.lock('R', 0.96, 0.37, w=0.0165, wide=0.085, front=0.22, curl=0.04); me.lock('L', 1.14, 0.26, w=0.0140, wide=0.100, front=0.18, curl=0.07, wisp=False); me.lock('R', 1.14, 0.26, w=0.0140, wide=0.100, front=0.18, curl=0.07, wisp=False)
     me.tail(base + np.array([0, 0.012, -0.012]), n=10, L=1.02, w=0.0250, h=0.011, up=0.55, back=-1.0, spread=0.26, rad=0.017, grav=0.12, keep=0.05, curl=0.05, cf=5, rag=0.30, seg=24); hb = [base + np.array([0, 0.02, -0.05]), base + np.array([0, -0.22, -0.19]), base + np.array([0, -0.50, -0.22])]; me.hairdone(hb=hb, seg=0.046, back=lambda g: (dk(g), g.mix(ss(0.40, 0.95, g.v + 0.10 * (g.n2(260, 3, 3) - 0.5)) * 0.92, '#c02632')))
     a = np.linspace(0, TAU, 20); P.append(Part('hring', *K.tube(base + np.stack([np.cos(a) * 0.024, np.sin(a) * 0.022 + 0.008, np.sin(a) * 0.010 - 0.010], 1)[:-1], 0.0105, 8, close=True), (0.06, 0.15), X.pgold(GOLD, pat.scrollband(), 0.04), tris=120, cls=3).rigid('head'))
     def prb(g): A.silk(g, RED, '#f04a44'); d = np.minimum(g.u, 1 - g.u) * g.part.size[0]; g.mix(ss(0.0042, 0.0030, d), PAPER); g.mix(ss(0.0016, 0.0008, np.abs(d - 0.0085)), GOLD, metal=0.8, h=0.0005)
+    P += X.bow(base + np.array([0, 0.040, 0.004]), 0.142, z=(0, 0.30, 1), c='#a81a26', c2='#ecd2b4', tilt=0.52, puff=0.34, name='bow')
     for k in (1, -1):
-        b0 = base + np.array([k * 0.014, 0.012, -0.016]); lp = [b0, b0 + np.array([k * 0.075, 0.075, -0.010]), b0 + np.array([k * 0.140, 0.050, -0.020]), b0 + np.array([k * 0.080, -0.012, -0.018]), b0]; P.append(X.ribbon(lp, 0.046, (0, 0, -1), 'bow', prb, tris=110, bone='head', curlx=0.05))
-        Q = [b0 + np.array([k * (0.05 + 0.13 * t + 0.03 * math.sin(t * 6)), 0.03 * math.sin(t * 3) - 0.66 * t, -0.03 - 0.12 * t]) for t in np.linspace(0, 1, 11)]; r = X.ribbon(Q, 0.044, (0, 0, -1), 'hrib', prb, tris=150, curlx=0.05); y = r.V[:, 1]; t = ss(base[1] - 0.02, base[1] - 0.25, y); r.W = {'head': 1 - t, 'hair': t * (1 - ss(0.5, 1, t)), 'hair2': t * ss(0.5, 1, t)}; P.append(r)
+        b0 = base + np.array([k * 0.014, 0.020, -0.012])
+        Q = [b0 + np.array([k * (0.03 + 0.10 * t + 0.042 * math.sin(t * 7.5)), 0.02 * math.sin(t * 3) - 0.66 * t, -0.035 - 0.11 * t - 0.028 * math.sin(t * 9 + k)]) for t in np.linspace(0, 1, 15)]; r = X.ribbon(Q, 0.032, (0, 0, -1), 'hrib', prb, tris=150, curlx=0.05); y = r.V[:, 1]; t = ss(base[1] - 0.02, base[1] - 0.25, y); r.W = {'head': 1 - t, 'hair': t * (1 - ss(0.5, 1, t)), 'hair2': t * ss(0.5, 1, t)}; P.append(r)
     # 发侧一朵剪纸团花
     o = hr.on(1.02, 0.52, 0.030); nz = nrm(o - hr.C); pf = [((0.042 + 0.010 * math.cos(6 * t)) * math.sin(t), (0.042 + 0.010 * math.cos(6 * t)) * math.cos(t)) for t in np.linspace(0, TAU, 37)[:-1]]
     def pfw(g): r = g.A['r']; x, y = (g.u - 0.5) * g.part.size[0], (g.v - 0.5) * g.part.size[1]; th = np.arctan2(x, y); q = np.hypot(x, y); g.fill('#e02a34', 0.4); g.mix(ss(0.0015, 0.0008, np.abs(np.sin(th * 3)) * q) * (q > 0.012), '#8e1420'); g.mix(ss(0.90, 0.94, r) + ss(0.0016, 0.0008, np.abs(q - 0.026 - 0.006 * np.cos(6 * th))), PAPER)

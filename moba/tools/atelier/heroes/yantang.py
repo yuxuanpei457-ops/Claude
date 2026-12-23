@@ -23,8 +23,8 @@ def rocket(o, y, r, h, name, c, bone):
 
 
 def build(quick=False):
-    def mark(fc, c, pt): y = fc.c[1] + 0.037; [c.drawPath(fc._taper([(0.0010 * math.sin(a), y + 0.0010 * math.cos(a)), (0.0052 * math.sin(a), y + 0.0052 * math.cos(a))], [0.0003, 0.0022]), pt('#f0486a', 1.0)) for a in np.arange(5) * TAU / 5]; c.drawPath(fc._taper([(0, y + 0.0008), (0, y - 0.0008)], [0.0011, 0.0011]), pt('#ffd070', 1.0))
-    me = Look(0, quick, skin='#fde2d2', curl=(1.0, 0.9), hum=dict(muscle=0.44, weight=0.36, height=1.72, legs=1.10, shoulder=0.96), face=dict(w=0.0216, hu=0.0132, hl=0.0064, lift=0.0028, jaw=0.85, chin=0.006, smile=0.0060), paint=dict(lip='#e0506a', shadow='#e0709a', shadowk=0.50, brow='#8a3a5a', liner='#4a2036', blush='#ff8a90', blushk=0.46, browa=0.05, mark=mark, wing=1.1), iris=dict(col=('#8a1a4a', '#ff5a90', '#ffd0a0')), lash='#4a2036')
+    def mark(fc, c, pt): y = 0.0475; [c.drawPath(fc._taper([(0.0010 * math.sin(a), y + 0.0010 * math.cos(a)), (0.0052 * math.sin(a), y + 0.0052 * math.cos(a))], [0.0003, 0.0022]), pt('#f0486a', 1.0)) for a in np.arange(5) * TAU / 5]; c.drawPath(fc._taper([(0, y + 0.0008), (0, y - 0.0008)], [0.0011, 0.0011]), pt('#ffd070', 1.0))
+    me = Look('yantang', quick, curl=(1.0, 0.9), mark=mark)
     H, D, J, P = me.H, me.D, me.J, me.P; ny = me.ny; yw = J['spine'][1] - 0.004; hipy = J['hip'][1]; cy_ = J['chest'][1]; ba = lambda a: np.abs((a + math.pi) % TAU - math.pi)
     ed = lambda g: np.minimum((1 - g.v) * g.part.size[1], np.minimum(g.u, 1 - g.u) * g.part.size[0])
     # —— 海棠短袄：对襟，云纹，立领 ——
@@ -65,9 +65,9 @@ def build(quick=False):
     b0 = D.ring(yw + 0.030, [math.pi], off=0.045)[0]
     def pbow(g): A.silk(g, TEAL, '#2cc0b8', rough=0.42); g.h += 0.0022 * np.sin(g.u * 26 + 3 * np.sin(g.v * 8)); g.mix(ss(0.0060, 0.0046, np.minimum(g.u, 1 - g.u) * g.part.size[0]), CREAM); g.mix(ss(0.0024, 0.0012, np.abs(np.minimum(g.u, 1 - g.u) * g.part.size[0] - 0.0085)), GOLD, metal=0.9)
     for k in (1, -1):
-        lp = [b0, b0 + np.array([k * 0.10, 0.075, -0.050]), b0 + np.array([k * 0.205, 0.050, -0.055]), b0 + np.array([k * 0.190, -0.035, -0.035]), b0 + np.array([k * 0.080, -0.020, -0.020]), b0]; P.append(X.ribbon(lp, 0.092, lambda q: nrm(np.array([0, 0.25, -1.0])), 'bow', pbow, tris=170, bone='spine', curlx=0.10, m=5))
         Q = [b0 + np.array([k * (0.03 + 0.15 * t), 0.015 * math.sin(t * 6) - 0.60 * t, -0.03 - 0.16 * t + 0.02 * math.sin(t * 8)]) for t in np.linspace(0, 1, 11)]; r = X.ribbon(Q, 0.080, (0, 0, -1), 'btail', pbow, tris=170, curlx=0.08, m=4); r.vv = np.clip((yw - r.V[:, 1]) / (yw - 0.04), 0, 1); W.skirt_w(r, D, v0=0.02); P.append(r)
-    P.append(X.flower(b0 + np.array([0, 0, -0.024]), (0, 0, -1), 0.042, '#fff0e8', '#f0506e', GOLD, n=5, layers=2, bone='spine', cup=0.20, name='bowf'))
+    P += X.bow(b0 + np.array([0, 0.006, -0.012]), 0.200, z=(0, 0.12, -1), c='#138a8c', c2='#f3e3cf', tilt=0.20, puff=0.36, droop=0.10, bone='spine', tris=520)
+    P.append(X.flower(b0 + np.array([0, 0.004, -0.052]), (0, 0, -1), 0.042, '#fff0e8', '#f0506e', GOLD, n=5, layers=2, bone='spine', cup=0.20, name='bowf'))
     # —— 斜挂的一串鞭炮 ——
     Sb = me.surf(top); cp = [(ny - 0.055, 0.92), (cy_ + 0.105, 0.52), (cy_ + 0.005, 0.02), (yw + 0.105, -0.62), (yw + 0.075, -1.15)]; cb = [(yw + 0.075, -1.15), (yw + 0.12, -2.0), (cy_ + 0.05, -2.85), (ny - 0.075, -4.0), (ny - 0.048, 1.75 - TAU), (ny - 0.055, 0.92 - TAU)]
     pst = lambda g: (A.leather(g, LEA, rough=0.5), A.stitch(g, (0.5 - np.abs(g.v - 0.5)) * g.part.size[1], 0.005, g.mu, '#f0d090', 0.009, 0.0010))
@@ -85,6 +85,7 @@ def build(quick=False):
         P.append(hr.sweep('sw' + str(k), (-0.02 if k > 0 else -math.pi, math.pi if k > 0 else 0.02), b, me.ph, lift=0.016, nu=96, tris=480, freq=26, seed=3 + k, start=lambda t: hr.line(t) if abs((t + math.pi) % TAU - math.pi) < 2.0 else -0.62)); P.append(hr.sweep('md' + str(k), (0.0, 1e-3), b, me.ph, lift=0.016, nu=72, tris=360, freq=18, seed=9 + k, start=lambda t: hr.line(0.0) + (math.pi + 0.62 - hr.line(0.0)) * t * 1e3))
     me.fringe(n=7, span=0.70, L=0.046, w=0.0195, sweep=0.0, jag=0.34, top=1.20)
     for q in 'LR': me.lock(q, 1.02, 0.25, w=0.0150, wide=0.090, front=0.21, curl=0.06)
+    for k, b in ((1, bL), (-1, bR)): me.over(b, n=6, th=0.72, mid=k * 0.80, w=0.020, lift=0.011)
     rg = me.rng
     for k, b in ((1, bL), (-1, bR)):
         ax = nrm(b - hr.C); c = b + ax * 0.030; u_ = nrm(np.cross(ax, [0, 0, 1])); w_ = np.cross(ax, u_)

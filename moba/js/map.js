@@ -93,12 +93,22 @@
   const field = new Float32Array(NX * NZ);
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) field[j * NX + i] = rawField(i * CELL - HX, j * CELL - HZ);
 
-  function at(x, z) {
+  // 太薄的墙立不起来，看着像草地却走不过去：薄于一米的整段打通
+  const disc = (r) => { const k = Math.ceil(r / CELL), L = []; for (let b = -k; b <= k; b++) for (let a = -k; a <= k; a++) { const l = hyp(a, b) * CELL; if (l <= r) L.push([a, b, l]); } return L; };
+  const scan = (D, o, f) => { const i = o % NX, j = (o / NX) | 0; for (const [a, b, l] of D) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < NX && v < NZ) f(v * NX + u, l); } };
+  const thick = (r) => { const D = disc(r), T = new Float32Array(NX * NZ); for (let o = 0; o < T.length; o++) { let m = 0; if (field[o] < 0) { m = -field[o]; if (m < 1.2) scan(D, o, (q) => { if (-field[q] > m) m = -field[q]; }); } T[o] = m; } return T; };
+  { const T = thick(0.8), near = new Set(), D = disc(3), D2 = disc(2.2); for (let o = 0; o < T.length; o++) if (field[o] < 0 && T[o] < 0.5) scan(D2, o, (q) => near.add(q));
+    const wall = field.map((d, o) => (d < 0 && T[o] >= 0.5 ? d : 1)); for (const o of near) { if (wall[o] < 0) continue; let d = 2.4; scan(D, o, (q, l) => { if (wall[q] < 0) d = Math.min(d, l + wall[q]); }); if (d > field[o]) field[o] = d; } }
+  // 画面用的墙深：窄墙按自己的厚度拉伸，照样能立到该有的高度
+  const deep = field.slice(); { const T = thick(2); for (let o = 0; o < T.length; o++) if (T[o] > 0 && T[o] < 1.2) deep[o] *= 1.2 / T[o]; }
+
+  const pick = (F) => (x, z) => {
     const fx = (x + HX) / CELL, fz = (z + HZ) / CELL;
     if (fx < 0 || fz < 0 || fx >= NX - 1 || fz >= NZ - 1) return -9;
     const i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, k = j * NX + i;
-    return (field[k] * (1 - a) + field[k + 1] * a) * (1 - b) + (field[k + NX] * (1 - a) + field[k + NX + 1] * a) * b;
-  }
+    return (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + NX] * (1 - a) + F[k + NX + 1] * a) * b;
+  };
+  const at = pick(field), look = pick(deep);
   // 把点推回可行走区域，沿墙滑动就靠它
   function resolve(p, r) {
     for (let n = 0; n < 5; n++) {
@@ -161,7 +171,7 @@
   function bushAt(x, z) { for (const b of bushes) if ((x - b.x) * (x - b.x) + (z - b.z) * (z - b.z) < b.r * b.r) return b.id; return 0; }
 
   M.map = {
-    W, H, HX, HZ, CELL, NX, NZ, field, at, resolve, los, path, bushAt, bushes, polyD, LANE_R,
+    W, H, HX, HZ, CELL, NX, NZ, field, at, look, resolve, los, path, bushAt, bushes, polyD, LANE_R,
     lanes: [TOP, MID, BOT], river: RIVER, paths: both(half.paths, (p, t) => (t ? p.map(flipP) : p)),
     clear: half.clear.concat(half.clear.map(flipP)), pillars: half.pillars.concat(half.pillars.map(flipP)),
     // 敌方的上路塔由我方下路塔旋转得到，路的编号要对调

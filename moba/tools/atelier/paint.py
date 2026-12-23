@@ -111,10 +111,10 @@ def skin(g, base, H=None, warm=0.35, seed=0, pores=1.0, decal=None, fuv=None, fm
     g.aok = 0.55; g.cav = 0.18; return g
 
 
-def hair(g, c0, c1, c2=None, seed=0, lines=1.0, rough=0.36, wl=0.0040, hi=0.35):
-    """发丝：沿长度方向的细丝，根部深、发梢浅"""
-    u = g.mu / wl; q = np.stack([u, g.mv * 3.0], 1); s = noise(q, 1, seed, 2); s2 = noise(np.stack([u * 2.4, g.mv * 5.0], 1), 1, seed + 5, 2); s3 = noise(np.stack([u * 0.33, g.mv * 2.0], 1), 1, seed + 9, 2); f = np.clip((s * 0.45 + s2 * 0.25 + s3 * 0.30 - 0.5) * 1.5 + 0.5, 0, 1)
-    g.fill(g.ramp(np.clip(g.v * 1.0 + (f - 0.5) * 0.35, 0, 1), *([c0, c1] if c2 is None else [c0, c1, c2])), rough); g.mul(0.66 + 0.66 * f * lines + (1 - lines) * 0.33); g.h += 0.0016 * f * lines; band = np.exp(-((g.v - 0.22) / 0.12) ** 2) * hi; g.mul(1 + band * (0.4 + f)); g.rough += 0.12 * (0.5 - f); g.aok = 0.85; g.cav = 0.7; return g
+def hair(g, c0, c1, c2=None, seed=0, lines=1.0, rough=0.36, wl=0.0052, hi=0.30):
+    """发丝：沿长度方向的细丝，根部深、发梢浅；明暗差压得柔和，远看是一片头发，近看才见丝"""
+    u = g.mu / wl; q = np.stack([u, g.mv * 3.0], 1); s = noise(q, 1, seed, 2); s2 = noise(np.stack([u * 2.4, g.mv * 5.0], 1), 1, seed + 5, 2); s3 = noise(np.stack([u * 0.28, g.mv * 2.0], 1), 1, seed + 9, 2); f = np.clip((s * 0.40 + s2 * 0.20 + s3 * 0.40 - 0.5) * 1.5 + 0.5, 0, 1)
+    g.fill(g.ramp(np.clip(g.v * 1.0 + (f - 0.5) * 0.30, 0, 1), *([c0, c1] if c2 is None else [c0, c1, c2])), rough); g.mul(0.80 + 0.42 * f * lines + (1 - lines) * 0.21); g.h += 0.0011 * f * lines; band = np.exp(-((g.v - 0.24) / 0.13) ** 2) * hi; g.mul(1 + band * (0.4 + f)); g.rough += 0.12 * (0.5 - f); g.aok = 0.85; g.cav = 0.55; return g
 
 
 def mountains(g, x, y, H=0.40, c=('#c3ccd8', '#8a96a8', '#4c5668', '#1c222e'), seed=3, period=None, k=1.0, mist='#f4f6f8'):

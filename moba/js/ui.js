@@ -69,6 +69,8 @@
       if (this.annT > 0) { this.annT -= dt; if (this.annT <= 0) $('#ann', g).innerHTML = ''; } if (this.annT <= 0 && this.annQ.length) { const a = this.annQ.shift(); const n = el(`<div class="an ${a.foe ? 'foe' : ''}">${a.l ? face(a.l, a.lr ? 'r' : '') : ''}<div><b class="au">${a.b}</b>${a.s ? `<small>${a.s}</small>` : ''}</div>${a.r ? face(a.r, a.rr ? 'r' : '') : ''}</div>`); $('#ann', g).append(n); this.faces(n); this.annT = this.annQ.length > 1 ? 1.3 : 2.3; if (a.say) A.say(a.say); }
       this.coach(dt); const sb = $('#score'); if (sb && Math.floor(sim.time * 2) !== this.sbT) { this.sbT = Math.floor(sim.time * 2); this.scoreBody(sb); }
     }
+    // 普攻打中：攻击键外圈弹一下
+    hitMark(lv) { const b = $('.ab.atk', this.root); if (!b) return; const n = b.dataset.h === '1' ? '2' : '1'; b.dataset.h = n; b.style.setProperty('--hk', lv > 1 ? 1.5 : 1.3); }
     ann(a) { if (this.annQ.length > 4) this.annQ.shift(); this.annQ.push(a); }
     feed(k, u) { const f = $('#feed'); if (!f) return; const n = el(`<div>${k ? face(k.id, k.team ? 'r' : '') : ''}<i>${ic('pAtk')}</i>${face(u.id, u.team ? 'r' : '')}</div>`); f.append(n); this.faces(n); while (f.children.length > 3) f.firstChild.remove(); setTimeout(() => n.remove(), 6000); }
     toast(t) { const o = $('#toast'); if (o) o.remove(); const e = this.add(`<div id="toast">${t}</div>`); clearTimeout(this.tt); this.tt = setTimeout(() => e.remove(), 1500); }

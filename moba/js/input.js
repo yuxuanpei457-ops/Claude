@@ -32,14 +32,21 @@
     }
     joy(p) {
       let dx = p.x - this.jc.x, dy = p.y - this.jc.y, l = hyp(dx, dy); if (l > 68 && !this.app.save.joyFix) { const f = 1 - 68 / l; this.placeJoy(this.jc.x + dx * f, this.jc.y + dy * f); dx *= 1 - f; dy *= 1 - f; l = 68; } // 手指拖远了，底盘跟过来，回头时不用拖一大段
-      const k = Math.min(l, 46) / (l || 1); $('#joy i').style.transform = `translate(${dx * k}px,${dy * k}px)`; const me = this.me; if (l < 9) { me.joy = null; return; } me.joy = { x: dx / l, z: dy / l }; if (!me.holdAtk) me.target = null;
+      const k = Math.min(l, 46) / (l || 1); $('#joy i').style.transform = `translate(${dx * k}px,${dy * k}px)`; const me = this.me; if (l < 9) { me.joy = null; return; } me.joy = { x: dx / l, z: dy / l }; this.letGo(me);
     }
 
     // —— 目标选择 ——
     score(t, me) { return this.app.save.prio === 'low' ? t.hp / t.S.hp * 10 + dist(t, me) * 0.05 : dist(t, me) + t.hp / t.S.hp * 0.5; }
     pick(R, kinds) { const me = this.me, L = this.sim.foes(me.team, me.x, me.z, R, { vis: true, tower: true }); for (const k of kinds) { const c = L.filter(k); if (c.length) return c.sort((a, b) => this.score(a, me) - this.score(b, me))[0]; } return null; }
+    // 推着摇杆走就放掉目标；刚按过普攻的那一小会儿留着，等攻击间隔一到就打出去，不会白按
+    letGo(me) { if (!me.holdAtk && !(me.tapT > this.sim.time)) me.target = null; }
     attackBtn(kind, first) {
-      const me = this.me, sim = this.sim; if (!me || !me.alive) return; me.holdAtk = true; if (first) this.app.view.tapReach(); const R = sim.atkRange(me), cur = me.target; const hero = (u) => u.kind === 'hero', creep = (u) => u.kind === 'minion' || u.kind === 'monster', tow = (u) => u.kind === 'tower' || u.kind === 'core'; if (kind === 'auto') { if (cur && cur.alive && !first && dist(cur, me) < R + cur.r + 2.5) return; if (cur && first && hero(cur) && cur.alive && dist(cur, me) < R + 2) return; const t = this.pick(R + 0.4, [hero, creep, tow]) || this.pick(R + 3, [hero, creep, tow]); if (t) sim.attack(me, t); } else if (kind === 'creep') { const L = sim.foes(me.team, me.x, me.z, R + 2.5, { vis: true, creep: true }).sort((a, b) => (dist(a, me) > R + a.r ? 1e5 : 0) + a.hp - ((dist(b, me) > R + b.r ? 1e5 : 0) + b.hp)); if (L[0] && (first || !cur || !cur.alive || !creep(cur))) sim.attack(me, L[0]); } else { const t = this.pick(R + 5, [tow]) || this.pick(R + 3, [(u) => u.epic, (u) => u.kind === 'monster']); if (t && cur !== t) sim.attack(me, t); }
+      const me = this.me, sim = this.sim; if (!me || !me.alive) return; me.holdAtk = true; if (first) { me.tapT = sim.time + 0.45; this.app.view.tapReach(); } this.aimAt(kind, first, me, sim);
+      // 附近没人，或者推着摇杆还够不着：照样挥一下，按下去就有反应
+      const t = me.target; if (!(t && t.alive && (!me.joy || dist(t, me) <= sim.atkRange(me) + t.r))) this.app.view.whiff(me);
+    }
+    aimAt(kind, first, me, sim) {
+      const R = sim.atkRange(me), cur = me.target; const hero = (u) => u.kind === 'hero', creep = (u) => u.kind === 'minion' || u.kind === 'monster', tow = (u) => u.kind === 'tower' || u.kind === 'core'; if (kind === 'auto') { if (cur && cur.alive && !first && dist(cur, me) < R + cur.r + 2.5) return; if (cur && first && hero(cur) && cur.alive && dist(cur, me) < R + 2) return; const t = this.pick(R + 0.4, [hero, creep, tow]) || this.pick(R + 3, [hero, creep, tow]); if (t) sim.attack(me, t); } else if (kind === 'creep') { const L = sim.foes(me.team, me.x, me.z, R + 2.5, { vis: true, creep: true }).sort((a, b) => (dist(a, me) > R + a.r ? 1e5 : 0) + a.hp - ((dist(b, me) > R + b.r ? 1e5 : 0) + b.hp)); if (L[0] && (first || !cur || !cur.alive || !creep(cur))) sim.attack(me, L[0]); } else { const t = this.pick(R + 5, [tow]) || this.pick(R + 3, [(u) => u.epic, (u) => u.kind === 'monster']); if (t && cur !== t) sim.attack(me, t); }
     }
 
     // —— 施法 ——
@@ -70,7 +77,7 @@
       if (W && 'wasd'.includes(k)) { this.wasd(); return; } if (k in map) { const i = map[k]; if (dn) { if (e.ctrlKey && i < 3) { this.levelUp(i); return; } this.startAim(i); } else if (this.aim && this.aim.id === 'key' && this.aim.i === i) this.endAim(); return; }
       if (k === 'a' || (W && k === 'space')) { if (dn) { this.hold = { id: 'k', kind: 'auto', el: $('.atk'), t: 0 }; this.attackBtn('auto', true); } else if (this.hold && this.hold.id === 'k') { this.hold = null; me.holdAtk = false; } return; } if (k === 'space') { this.app.view.free = null; return; } if (!dn) return; if (k === 's' && !W) this.sim.stop(me); if (k === 'b') this.recall(); if (k === 'g') this.sim.startRegen(me);
     }
-    wasd() { const K = this.keys, x = (K.has('d') ? 1 : 0) - (K.has('a') ? 1 : 0), z = (K.has('s') ? 1 : 0) - (K.has('w') ? 1 : 0), me = this.me; if (!x && !z) me.joy = null; else { const l = hyp(x, z); me.joy = { x: x / l, z: z / l }; if (!me.holdAtk) me.target = null; } }
+    wasd() { const K = this.keys, x = (K.has('d') ? 1 : 0) - (K.has('a') ? 1 : 0), z = (K.has('s') ? 1 : 0) - (K.has('w') ? 1 : 0), me = this.me; if (!x && !z) me.joy = null; else { const l = hyp(x, z); me.joy = { x: x / l, z: z / l }; this.letGo(me); } }
     tick(dt) {
       const me = this.me; if (!me) return null; if (this.hold) { this.hold.t += dt; if (this.hold.t > 0.12) { this.hold.t = 0; this.attackBtn(this.hold.kind, false); } } const a = this.aim; if (!a) return null; if (!me.alive) { this.endAim(true); return null; } if (a.id !== 'key' && !a.drag && !this.info && performance.now() - a.t > 480) { this.info = true; this.app.ui.skillInfo(a.i); } if (a.i === 3) return { sk: this.skOf(3), R: this.skOf(3).range || 7, x: me.x, z: me.z, dx: 0, dz: 1 }; const p = this.aimPoint(), dx = p.x - me.x, dz = p.z - me.z, l = hyp(dx, dz) || 1; const sk = this.skOf(a.i), R = sk.range || 0, k = sk.aim === 'point' && l > R ? R / l : 1; return { sk: a.i === 4 ? { ...sk, aim: 'point', radius: 0.7 } : sk, x: me.x + dx * k, z: me.z + dz * k, dx: dx / l, dz: dz / l, cancel: a.cancel, drag: a.drag };
     }

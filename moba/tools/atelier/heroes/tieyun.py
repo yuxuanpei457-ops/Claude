@@ -11,14 +11,13 @@ IRON, GOLD, HOT, LEA = '#4c525f', '#dca044', '#ff9a34', '#4a2c1c'
 
 def build(quick=False):
     def stub(g):  # 胡茬和星轨纹身
-        P = g.P; J = me.J; m = J['mouth']; d = np.hypot((P[:, 0]) / 0.060, (P[:, 1] - m[1] + 0.026) / 0.040); w = ss(1.15, 0.55, d) * ss(m[2] - 0.075, m[2] - 0.035, P[:, 2]) * (1 - ss(1.0, 0.7, np.hypot(P[:, 0] / 0.030, (P[:, 1] - m[1]) / 0.0095))); g.mix(w * (0.22 + 0.30 * (noise(P, 900, 3, 1) > 0.52)), '#2a1c16', rough=0.7)
+        x, y, z = me.f.loc(g.P).T; d = np.hypot(x / 0.064, (y + 0.100) / 0.038); w = ss(1.15, 0.55, d) * ss(0.040, 0.080, z) * (1 - ss(1.0, 0.7, np.hypot(x / 0.028, (y + 0.081) / 0.0095))); g.mix(w * (0.16 + 0.24 * (noise(g.P, 900, 3, 1) > 0.52)), '#4a2c20', rough=0.7)
     def tattoo(g):  # 左胸到肩头的星图：同心弧、星点和连线，微微发光
         P = g.P; J = me.J; c = np.array([0.095, J['chest'][1] + 0.085]); p = P[:, :2] - c; r = np.hypot(p[:, 0], p[:, 1]); a = np.arctan2(p[:, 1], p[:, 0]); fr = (g.N[:, 2] > 0.0) & (P[:, 0] > -0.02); m = np.zeros(g.n)
         for R, w_, dash in ((0.030, 0.0016, 0), (0.052, 0.0013, 18), (0.078, 0.0018, 0), (0.104, 0.0012, 30)): m = np.maximum(m, ss(w_, w_ * 0.4, np.abs(r - R)) * ((np.sin(a * dash) > -0.2) if dash else 1))
         for k in range(8): b = k * TAU / 8 + 0.2; R = (0.052, 0.078, 0.104)[k % 3]; q = np.hypot(p[:, 0] - math.cos(b) * R, p[:, 1] - math.sin(b) * R); m = np.maximum(m, ss(0.0052, 0.0030, q)); m = np.maximum(m, ss(0.0011, 0.0005, np.abs(p[:, 0] * -math.sin(b) + p[:, 1] * math.cos(b))) * (p[:, 0] * math.cos(b) + p[:, 1] * math.sin(b) > 0.030) * (r < R))
         g.mix(m * fr, '#ffb060', rough=0.35, emit=0.55)
-    me = Look(1, quick, skin='#c08456', skinfn=stub, curl=(1.0, 1.0), hands=False, hum=dict(muscle=0.98, weight=0.55, height=1.84, head=1.10, hand=1.14, neck=0.96, neckr=1.10, shoulder=1.10, chest=1.05, armr=1.08, waist=0.96, legs=1.03), face=dict(w=0.0180, hu=0.0080, hl=0.0042, jaw=1.0), targets={'head/head-square': 0.35, 'head/head-oval': 0.0, 'chin/chin-triangle': 0.0, 'chin/chin-bones-out': 0.3},
-              paint=dict(brow='#1c1210', browt=0.0046, lip='#9a5a44', shadow='#6a3a24', liner='#1a100c', blushk=0.0), iris=dict(col=('#4a2208', '#d07820', '#ffd070')), lash='#1a100c')
+    me = Look('tieyun', quick, skinfn=stub, curl=(1.0, 1.0), hands=False, seam=0.004)
     H, D, J, P = me.H, me.D, me.J, me.P; ny = me.ny; yw = J['spine'][1] - 0.012; body = lambda g: (A.skin(g, me.skin, H, warm=0.25), tattoo(g), setattr(g, 'cav', 0.55))
     # —— 上身：赤膊，纹身 ——
     me.bare('torso', lambda V: np.where((V[:, 1] > yw - 0.05) & (sum(H.W[:, H.ix[n]] for n in H.names if n[:4] in ('hand', 'thum') or n[0] == 'f' and n[1:2].isdigit()) < 0.5), 1, -1), tris=3000, dens=1.15, paint=body)

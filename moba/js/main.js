@@ -1,7 +1,6 @@
 // 主流程：加载 → 首页 → 选英雄 → 对局 → 结算；以及对局事件到特效、声音、播报的转接。
 (function (G) {
   const M = G.M, { $ } = M, A = M.audio; const PAIR = { tieyun: 'zuichuan', caiyue: 'xiuli', yanqiu: 'dengye', yuanfei: 'yantang', taoyuan: 'lingshuang' }; for (const k of Object.keys(PAIR)) PAIR[PAIR[k]] = k; const LANES = ['top', 'jg', 'mid', 'adc', 'sup'];
-  const SW = { tieyun: '#ff6a18', caiyue: '#ff2440', xiuli: '#a840ff', zuichuan: '#ff9c10', taoyuan: '#e8862c' };
   const mobile = matchMedia('(pointer:coarse)').matches;
 
   class App {
@@ -60,22 +59,20 @@
         case 'fx': { const o = e.u || e; if (vis(o) || (e.x2 !== undefined && vis({ x: e.x2, z: e.z2 }))) { F.fx(e); const S = { eruption: 'boom', firepop: 'boom', firework: 'crack', inkburst: 'ink', inkmount: 'ink', impact: 'heavy', slam: 'heavy', firebreath: 'fire', thousand: 'paper', blink: 'blink', mend: 'heal', ring: 'bell', echo: 'bell', smite: 'boom', reap: 'metal', spark: 'metal', splash: 'splash', revive: 'heal' }[e.name]; if (S) snd(S, o); } break; }
         case 'proj': if (vis(e.p)) F.addProj(e.p); break; case 'projHit': F.endProj(e.p, vis(e) ? e : null); break; case 'projEnd': F.endProj(e.p, null); break; case 'zone': F.addZone(e.z); break; case 'zoneEnd': F.endZone(e.z); break; case 'shake': if (vis(e)) V.shake = Math.min(0.6, Math.max(V.shake, e.a)); break;
         case 'swing': {
-          if (!vis(e.u)) break; const u = e.u, wind = Math.min(0.32, 0.28 / u.S.as); if (u.kind !== 'hero') break;
-          if (u.range < 3) { const c = SW[u.id] || '#ffd8a0', big = u.id === 'tieyun' || u.id === 'taoyuan'; F.slashArc(u.rx, u.rz, u.face, big ? 2.35 : 2, c, 1.1, u.id === 'tieyun' ? 0 : u.swing % 2 ? 0.28 : -0.28, u.id === 'tieyun' ? 1 : u.swing % 2, { dl: wind * 0.78, dur: 0.27, h: 2.6, u, roll: u.id === 'tieyun' ? 1.2 : 0 }); } else F.p(M.PK.GLOW, u.rx + Math.sin(u.face) * 0.5, 1.3, u.rz + Math.cos(u.face) * 0.5, { s: 0.8, life: 0.2, dl: wind * 0.6, c: M.GLOWC[u.id], h: 2 });
-          const v = u === me ? 1 : 0.4; if (u.range < 3) F.after(wind * 0.55, () => snd(A.SWING[u.id], u, v)); else F.after(wind, () => snd(A.SWING[u.id], u, v)); break;
+          const u = e.u; if (u.kind !== 'hero' || !vis(u)) break; const wind = Math.min(0.32, 0.28 / u.S.as); F.after(wind * (u.range < 3 ? 0.55 : 1), () => snd(A.SWING[u.id], u, u === me ? 1 : 0.4)); break;
         }
         case 'cast': if (vis(e.u)) { snd(A.SK[e.u.id][e.i], e.u); F.cast(e.u, e.i, M.GLOWC[e.u.id]); if (e.u === me && e.i === 2) V.shake = Math.max(V.shake, 0.28); } break;
         case 'dmg': {
           if (!play || e.amt < 1) break; const u = e.u, S = e.src, mine = S === me, hero = S && S.kind === 'hero', seen = vis(u);
           if (S && !e.dot && seen) {
             const h = V.strike(u, S, e, mine), kind = e.basic ? M.HITK[S.id] : { p: 'cut', m: 'orb', t: 'smash' }[e.type], c = e.crit ? '#ffc030' : e.basic ? M.GLOWC[S.id] : e.type === 'm' ? '#b080ff' : e.type === 't' ? '#ffffff' : '#ffb060';
-            if (hero && (mine || u === me || Math.random() < 0.5)) F.hit(u, S, c, h.lv, kind);
+            if (hero && (mine || u === me || Math.random() < 0.5)) F.hit(u, S, c, h.lv, kind, mine); if (mine && e.basic) this.ui.hitMark(h.lv);
             // 声音：打击方式一层，被打的东西一层，暴击再加一层
-            if (hero && (mine || u === me || h.lv)) { const v = mine ? 1 : u === me ? 0.75 : 0.38; snd(e.basic ? A.HIT[S.id] : h.lv > 2 ? 'heavy' : e.type === 'm' ? 'orb' : 'cut', u, v, e.basic ? 1 : 0.86); if (u.kind === 'tower' || u.kind === 'core') snd('stone', u, v * 0.6); else if (u.kind === 'minion' && mine) snd('clay', u, 0.35, 1.25); if (e.crit) snd('crit', u, v); }
+            if (hero && (mine || u === me || h.lv)) { const v = mine ? 1 : u === me ? 0.75 : 0.38; snd(e.basic ? A.HIT[S.id] : h.lv > 2 ? 'heavy' : e.type === 'm' ? 'orb' : 'cut', u, v, h.end ? 0.8 : e.basic ? 1 : 0.86); if (h.end && mine) snd('heavy', u, 0.5, 1.1); if (u.kind === 'tower' || u.kind === 'core') snd('stone', u, v * 0.6); else if (u.kind === 'minion' && mine) snd('clay', u, 0.35, 1.25); if (e.crit) snd('crit', u, v); }
             if (u === me && e.amt > 8) snd('hurt', u, M.clamp(e.amt / u.S.hp * 9, 0.35, 1));
           }
           if (mine && !e.basic && !e.dot && u.kind === 'hero') V.shake = Math.max(V.shake, 0.18);
-          if (mine && u.vis[0]) { if (e.dot && e.amt < 25) break; V.text(u, Math.round(e.amt) + (e.crit ? '!' : ''), e.crit ? '#ffc21a' : e.type === 'p' ? '#ffa860' : e.type === 'm' ? '#c08cff' : '#ffffff', e.crit ? 27 : e.dot ? 14 : e.basic ? 18 : 21, { dy: Math.random() * 8, crit: e.crit, dir: Math.sign(u.x - me.x) || 1 }); }
+          if (mine && u.vis[0]) { if (e.dot && e.amt < 25) break; V.text(u, Math.round(e.amt) + (e.crit ? '!' : ''), e.crit ? '#ffc21a' : e.type === 'p' ? '#ffa860' : e.type === 'm' ? '#c08cff' : '#ffffff', e.crit ? 30 : e.dot ? 14 : e.basic ? 21 : 25, { dy: Math.random() * 8, crit: e.crit, dir: Math.sign(u.x - me.x) || 1 }); }
           else if (u === me && e.amt > 8) { V.text(u, '-' + Math.round(e.amt), '#ff5040', 16, { dy: -14 }); if (!e.dot) V.hurt = Math.min(0.55, Math.max(V.hurt || 0, e.amt / u.S.hp * 3.2)); if (S && S.kind === 'tower') V.shake = Math.max(V.shake, 0.3); }
           if (S && S.kind === 'tower' && near(u)) snd('bolt', u, 0.8); break;
         }

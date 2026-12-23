@@ -330,10 +330,10 @@
     // 普攻：前摇 → 出手 → 后摇可被移动取消
     combat(u, dt) {
       u.atkCd -= dt; if (u.target && (!u.target.alive || this.untar(u.target) || (!u.target.vis[u.team] && !(u.target.bush && M.dist(u, u.target) < 1.5)))) { u.target = null; u.wind = null; }
-      if (u.wind) { u.wind.t -= dt; const t = u.wind.tgt; if (!t.alive || M.dist(u, t) > u.range + t.r + 2.2) { u.wind = null; } else { u.face = angLerp(u.face, Math.atan2(t.x - u.x, t.z - u.z), 0.5); if (u.wind.t <= 0) { u.wind = null; this.strike(u, t); } return; } }
+      if (u.wind) { u.wind.t -= dt; const t = u.wind.tgt; if (!t.alive || M.dist(u, t) > u.range + t.r + 2.2) { u.wind = null; } else { u.face = angLerp(u.face, Math.atan2(t.x - u.x, t.z - u.z), 0.5); if (u.wind.t <= 0) { u.wind = null; u.hitN = u.swing; this.strike(u, t); } return; } }
       if (u.act === 'channel') return this.walk(u, dt, u.chMove || 0.5);
       const j = u.joy && (u.joy.x || u.joy.z); const t = u.target;
-      if (t && !(j && !u.holdAtk)) { const d = M.dist(u, t), R = this.atkRange(u) + t.r; if (d <= R) { u.path = null; if (u.atkCd <= 0) { const per = 1 / u.S.as; u.wind = { t: Math.min(0.32, per * 0.28), tgt: t }; u.atkCd = per; u.act = 'atk'; u.actT = 0; u.actD = Math.min(0.75, per); u.swing = (u.swing || 0) + 1; this.stealth(u) && this.unbuff(u, 'stealth'); this.ev('swing', { u, tgt: t }); return; } if (j) return this.walk(u, dt); u.face = angLerp(u.face, Math.atan2(t.x - u.x, t.z - u.z), 0.35); return; }
+      if (t && !(j && !u.holdAtk && !(u.tapT > this.time))) { const d = M.dist(u, t), R = this.atkRange(u) + t.r; if (d <= R) { u.path = null; if (u.atkCd <= 0) { const per = 1 / u.S.as; u.wind = { t: Math.min(0.32, per * 0.28), tgt: t }; u.atkCd = per; u.act = 'atk'; u.actT = 0; u.actD = Math.min(0.75, per); u.swing = (u.swing || 0) + 1; this.stealth(u) && this.unbuff(u, 'stealth'); this.ev('swing', { u, tgt: t }); return; } if (j) return this.walk(u, dt); u.face = angLerp(u.face, Math.atan2(t.x - u.x, t.z - u.z), 0.35); return; }
         if (j) return this.walk(u, dt); // 目标在攻击范围外：追击
         if (!this.cc(u, 'root')) { if (map.los(u.x, u.z, t.x, t.z, 0.2)) { u.path = null; this.moveDir(u, t.x - u.x, t.z - u.z, dt); } else { if (!u.path || this.time > (u.repath || 0)) { u.repath = this.time + 0.5; u.path = map.path(u.x, u.z, t.x, t.z); } this.follow(u, dt); } } return; }
       this.walk(u, dt);

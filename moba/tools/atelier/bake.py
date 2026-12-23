@@ -136,7 +136,7 @@ def build_low(p, tris, isl):
 
 
 def assemble(parts, size=2048, final=1024, lods=(1.0, 0.45), pad=5, log=print, aodist=0.22, cull=True, floor=1.0, samples=48):
-    t0 = time.time(); names = set()
+    t0 = time.time(); names = set(); ek = 0
     for p in parts:
         while p.name in names: p.name += '_'
         names.add(p.name)
@@ -150,15 +150,16 @@ def assemble(parts, size=2048, final=1024, lods=(1.0, 0.45), pad=5, log=print, a
             if k.sum() > 20 and (~k).sum() > 0:
                 p.F, p.uv = T[k], U[k]; T, U = p.F, p.uv
         M = U * np.array(p.size); n, lab = islands(T, U) if p.sel is None else (p.nvar, np.clip((U[..., 0].mean(1) * p.nvar).astype(int), 0, p.nvar - 1)); L = []; a3 = np.linalg.norm(np.cross(p.V[T[:, 1]] - p.V[T[:, 0]], p.V[T[:, 2]] - p.V[T[:, 0]]), axis=1); a2 = np.abs((M[:, 1, 0] - M[:, 0, 0]) * (M[:, 2, 1] - M[:, 0, 1]) - (M[:, 2, 0] - M[:, 0, 0]) * (M[:, 1, 1] - M[:, 0, 1]))
-        for i in range(n): m = lab == i; q = M[m].reshape(-1, 2); lo, hi = q.min(0), q.max(0); k = math.sqrt(max(a3[m].sum(), 1e-9) / max(a2[m].sum(), 1e-9)); k = min(max(k, 0.2), 8) if (p.size == (1, 1) or n > 1) and p.sel is None else 1.0; L.append((lo, hi, k)); rects.append(((hi - lo) * k * p.dens)); fix.append(p.cls == 2)
+        for i in range(n): m = lab == i; q = M[m].reshape(-1, 2); lo, hi = q.min(0), q.max(0); k = math.sqrt(max(a3[m].sum(), 1e-9) / max(a2[m].sum(), 1e-9)); k = min(max(k, 0.2), 8) if (p.size == (1, 1) or n > 1) and p.sel is None else 1.0; L.append((lo, hi, k)); rects.append(((hi - lo) * k * p.dens)); fix.append(p.cls in (2, 5))
         info.append((T, U, n, lab, L))
+        if p.cls == 5: ek = L[0][2] * p.dens
     lo, hi = 50.0, 6000.0
     for _ in range(16):
         mid = (lo + hi) / 2; r = pack([(max(2, a * mid), max(2, b * mid)) for a, b in rects], size, pad, fix)
         if r: lo, best = mid, r
         else: hi = mid
     d = lo; log('density %.0f px/m, %d rects' % (d, len(rects))); H = size
-    A = dict(col=np.zeros((H, H, 3), np.float32), nx=np.zeros((H, H), np.float32), ny=np.zeros((H, H), np.float32), rough=np.full((H, H), 0.6, np.float32), metal=np.zeros((H, H), np.float32), emit=np.zeros((H, H), np.float32), ok=np.zeros((H, H), bool)); lows = [[] for _ in lods]; ri = 0
+    A = dict(eu=round(float(ek * d / size), 5), col=np.zeros((H, H, 3), np.float32), nx=np.zeros((H, H), np.float32), ny=np.zeros((H, H), np.float32), rough=np.full((H, H), 0.6, np.float32), metal=np.zeros((H, H), np.float32), emit=np.zeros((H, H), np.float32), ok=np.zeros((H, H), bool)); lows = [[] for _ in lods]; ri = 0
     for p, (T, U, n, lab, L) in zip(parts, info):
         def atlas(U, lab, ri=ri, p=p, L=L):
             M = U * np.array(p.size); X = np.zeros_like(M)
@@ -195,7 +196,7 @@ def assemble(parts, size=2048, final=1024, lods=(1.0, 0.45), pad=5, log=print, a
         # 棱线提亮、凹处压暗（按法线散度）
         NN[ok] = n2; pm = 1.0 / (d * p.dens); cv = ((grad(NN, 1)[ok] * Px).sum(1) / np.maximum((Px ** 2).sum(1), 1e-12) + (grad(NN, 0)[ok] * Py).sum(1) / np.maximum((Py ** 2).sum(1), 1e-12)) * pm; cm = np.zeros((h, w), np.float32); cm[ok] = np.clip(cv, -1, 1); wt = gaussian_filter(ok.astype(np.float32), 1.2) + 1e-6; c1 = (gaussian_filter(cm, 1.2) / wt)[ok]; wt2 = gaussian_filter(ok.astype(np.float32), 4) + 1e-6; c2 = (gaussian_filter(cm, 4) / wt2)[ok]; e = np.clip(c1 * 3.2 + c2 * 4.5, -1, 1); up = np.maximum(e, 0) * g.cav; dn = np.maximum(-e, 0) * g.cav; wr = g.wear
         col = g.col * (1 - dn[:, None] * (0.42 + 0.25 * wr) * np.array([0.9, 1.0, 1.02])) ; col = col + (np.minimum(col * 1.55 + 0.05, 1.0) - col) * (up * (0.34 + 0.5 * wr))[:, None]; g.rough = g.rough - up * 0.10 * wr + dn * 0.18
-        a = np.clip(ao, 0, 1) ** 0.72; k = (1 - g.aok * 0.70 * (1 - a)); tint = np.array([1.0, 0.90, 0.88]) if p.cls == 1 else np.array([0.90, 0.97, 1.09]) if p.cls == 0 else np.array([0.98, 0.985, 1.03]); sat = 1 + 0.30 * (1 - a) * g.aok; mx = col.max(1, keepdims=True) + 1e-6; col = mx * (col / mx) ** sat[:, None]; col = col * (k[:, None] ** (1 / tint)); 
+        a = np.clip(ao, 0, 1) ** 0.72; a = a + (1 - a) * 0.48 * np.clip(col.mean(1), 0, 0.8) if p.cls == 2 else a; k = (1 - g.aok * 0.70 * (1 - a)); tint = np.array([1.0, 0.90, 0.88]) if p.cls == 1 else np.array([0.90, 0.97, 1.09]) if p.cls == 0 else np.array([0.98, 0.985, 1.03]); sat = 1 + 0.30 * (1 - a) * g.aok; mx = col.max(1, keepdims=True) + 1e-6; col = mx * (col / mx) ** sat[:, None]; col = col * (k[:, None] ** (1 / tint)); 
         A['col'][y0:y1, x0:x1][ok] = np.clip(col, 0.004, 1); A['rough'][y0:y1, x0:x1][ok] = np.clip(g.rough, 0.05, 1); A['metal'][y0:y1, x0:x1][ok] = np.clip(g.metal, 0, 1); A['emit'][y0:y1, x0:x1][ok] = np.clip(g.emit, 0, 1); A['ok'][y0:y1, x0:x1] |= ok
         Nl = (q.N[t2] * bb).sum(1); Nl /= np.linalg.norm(Nl, axis=1)[:, None] + 1e-9; Tl = (q.Tg[t2][..., :3] * bb).sum(1); Tl /= np.linalg.norm(Tl, axis=1)[:, None] + 1e-9; sg = q.Tg[t2][:, 0, 3:]; Bl = np.cross(Nl, Tl) * sg; Bl /= np.linalg.norm(Bl, axis=1)[:, None] + 1e-9; Mx = np.stack([Tl, Bl, Nl], 2)
         dt = np.linalg.det(Mx); bad = np.abs(dt) < 1e-3; Mx[bad] = np.eye(3); nt = np.linalg.solve(Mx, n2[..., None])[..., 0]; nt[bad] = (0, 0, 1); nt[:, 2] = np.maximum(nt[:, 2], 0.12); nt /= np.linalg.norm(nt, axis=1)[:, None]

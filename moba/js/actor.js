@@ -46,7 +46,7 @@
   const picture = (s) => new Promise((ok, no) => { const im = new Image(); im.onload = () => (im.decode ? im.decode().then(() => ok(im), () => ok(im)) : ok(im)); im.onerror = no; im.src = 'data:image/webp;base64,' + s; });
   const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => { s.remove(); ok(); }; s.onerror = () => { s.remove(); no(new Error('没能取到 ' + src)); }; document.head.append(s); });
   // 素材大小（兆），只给加载条估进度用
-  const SIZE = { land: 5.4, beast: 3.4, tower: 2.04, props: 1.9, taoyuan: 1.33, lingshuang: 0.87, tieyun: 0.92, zuichuan: 1.01, caiyue: 0.91, xiuli: 0.99, yanqiu: 0.83, dengye: 0.98, yuanfei: 1, yantang: 0.93 }, NET = {}, SUM = Object.values(SIZE).reduce((a, b) => a + b, 0);
+  const SIZE = { land: 5.4, beast: 3.4, tower: 2.04, props: 1.9, taoyuan: 1.32, lingshuang: 0.92, tieyun: 0.92, zuichuan: 1, caiyue: 0.92, xiuli: 1.03, yanqiu: 0.8, dengye: 0.96, yuanfei: 1.04, yantang: 0.93 }, NET = {}, SUM = Object.values(SIZE).reduce((a, b) => a + b, 0);
   M.netDone = () => Object.keys(SIZE).reduce((a, k) => a + SIZE[k] * (NET[k] || 0), 0) / SUM;
   // 边下边数字节，加载条才知道走到哪了。文件里只有几段字符串，直接切开用；本地打开或被拦住时退回普通脚本
   let direct = typeof fetch === 'function' && typeof TextDecoder === 'function' && /^https?:/.test(location.protocol) && self.origin !== 'null';
@@ -80,26 +80,29 @@
   // —— 材质：在标准光照上加皮肤透光、头发高光、布料绒光 ——
   M.actorMat = function (o = {}) {
     const m = new T.MeshStandardMaterial({ metalness: 1, roughness: 1, side: T.DoubleSide }), hi = !o.cheap, war = o.war && M.WARF, soft = (m.userData.soft = !!(war && M.msaa));
-    const U = (m.userData.U = { uFlash: { value: 0 }, uRim: { value: new T.Color(o.rim || '#bfe0ff') }, uTint: { value: new T.Color('#ffffff') }, uFade: { value: 1 }, uTime: M.uTime, uA: { value: o.tex.A.texture }, uB: { value: o.tex.B.texture } });
+    const U = (m.userData.U = { uFlash: { value: 0 }, uRim: { value: new T.Color(o.rim || '#bfe0ff') }, uTint: { value: new T.Color('#ffffff') }, uFade: { value: 1 }, uTime: M.uTime, uA: { value: o.tex.A.texture }, uB: { value: o.tex.B.texture }, uWep: { value: new T.Vector3(-1, -1, -1) }, uGlow: { value: new T.Vector4(1, 1, 1, 0) }, uGaze: { value: new T.Vector2() } });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, U, war ? M.WU : null);
-      s.vertexShader = `attribute vec4 aTan; attribute float aCls; varying vec4 vTan; varying float vCls; varying vec2 vT; varying float vOy; ${war ? 'varying vec3 vWP;' : ''}\n` + s.vertexShader.replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n vTan=vec4(normalMatrix*(skinMatrix*vec4(aTan.xyz,0.)).xyz,aTan.w); vCls=aCls; vT=uv; vOy=position.y;').replace('#include <fog_vertex>', '#include <fog_vertex>' + (war ? '\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;' : ''));
-      s.fragmentShader = `varying vec4 vTan; varying float vCls; varying vec2 vT; varying float vOy; uniform float uFlash,uFade,uTime; uniform vec3 uRim,uTint; uniform sampler2D uA,uB; vec4 gA,gB; vec3 gBt; float isC(float k){ return step(abs(vCls-k),.5); }\n${war ? M.WARF : ''}` + s.fragmentShader
+      s.vertexShader = `attribute vec4 aTan; attribute float aCls; varying vec4 vTan; varying float vCls; varying vec2 vT; varying float vOy; varying float vGl; uniform vec3 uWep; uniform vec2 uGaze; ${war ? 'varying vec3 vWP;' : ''}\n` + s.vertexShader.replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n vTan=vec4(normalMatrix*(skinMatrix*vec4(aTan.xyz,0.)).xyz,aTan.w); vCls=aCls; vT=uv+uGaze*step(4.5,aCls); vOy=position.y; vGl=dot(skinWeight,vec4(equal(skinIndex,vec4(uWep.x)))+vec4(equal(skinIndex,vec4(uWep.y)))+vec4(equal(skinIndex,vec4(uWep.z))));').replace('#include <fog_vertex>', '#include <fog_vertex>' + (war ? '\n vWP=(modelMatrix*vec4(transformed,1.)).xyz;' : ''));
+      s.fragmentShader = `varying vec4 vTan; varying float vCls; varying vec2 vT; varying float vOy; varying float vGl; uniform vec4 uGlow; uniform float uFlash,uFade,uTime; uniform vec3 uRim,uTint; uniform sampler2D uA,uB; vec4 gA,gB; vec3 gBt; float isC(float k){ return step(abs(vCls-k),.5); }\n${war ? M.WARF : ''}` + s.fragmentShader
         .replace('#include <color_fragment>', `${soft ? '' : 'if(uFade<.995){ vec2 q=floor(mod(gl_FragCoord.xy,4.)); float b=mod(q.x*2.+q.y*3.+mod(q.x*q.y,2.)*5.,8.)/8.; if(b>=uFade) discard; }'} gA=texture2D(uA,vT); gB=texture2D(uB,vT); { vec3 c=gA.rgb; diffuseColor.rgb=c*(c*(c*.305306+.682171)+.012523); }`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gB.b,.06,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gB.a;')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(mix(gB.b,.72,isC(2.)),.06,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gB.a;')
         .replace('#include <normal_fragment_maps>', '{ vec3 n0=normalize(vNormal), t=normalize(vTan.xyz-n0*dot(vTan.xyz,n0)); gBt=cross(n0,t)*sign(vTan.w); vec2 n2=(gB.rg*2.-1.)*1.08; normal=normalize(t*n2.x+gBt*n2.y+n0*sqrt(max(.02,1.-dot(n2,n2)))*faceDirection); }')
-        .replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition), base=diffuseColor.rgb; float nv=saturate(dot(normal,V)), fr=pow(1.-nv,3.), sk=isC(1.), hr=isC(2.), cl=isC(0.);
+        .replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition), base=diffuseColor.rgb; float nv=saturate(dot(normal,V)), fr=pow(1.-nv,3.), sk=isC(1.), hr=isC(2.), cl=isC(0.), ey=isC(5.), mt=gB.a, top=dot(normal,viewMatrix[1].xyz)*.5+.5;
+          vec3 dif=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse, spc=reflectedLight.directSpecular+reflectedLight.indirectSpecular; outgoingLight=dif+spc*(1.-.50*sk-.86*hr);
           ${hi ? `#if NUM_DIR_LIGHTS > 0
-          { vec3 L=directionalLights[0].direction, Lc=directionalLights[0].color; float nl=dot(normal,L); float sh=saturate(dot(reflectedLight.directDiffuse,vec3(1.))/(dot(base*Lc,vec3(.3183))*max(nl,.06)+.0005));
-            outgoingLight+=base*Lc*sk*vec3(.115,.030,.014)*smoothstep(-.5,.05,nl)*smoothstep(.7,.1,nl);
-            vec3 H=normalize(L+V), b1=normalize(gBt+normal*(gB.r-.42)*1.1), b2=normalize(gBt+normal*(gB.r-.62)*1.1); float d1=dot(b1,H), d2=dot(b2,H); outgoingLight+=Lc*hr*sh*saturate(nl*1.3+.25)*(vec3(.075)*pow(max(0.,1.-d1*d1),70.)+base*.30*pow(max(0.,1.-d2*d2),16.)); }
+          { vec3 L=directionalLights[0].direction, Lc=directionalLights[0].color; float nl=dot(normal,L), sh=saturate(dot(reflectedLight.directDiffuse,vec3(1.))/(dot(base*Lc,vec3(.3183))*max(nl,.06)+.0005)), in0=mix(1.,sh,smoothstep(.0,.35,nl));
+            float wr=saturate((nl+.42)/1.42); outgoingLight+=base*Lc*(sk*in0*max(0.,wr*wr-max(nl,0.))*vec3(.36,.150,.105)+(cl+hr)*(1.-mt)*in0*max(0.,wr*wr-max(nl,0.))*.10);
+            vec3 H=normalize(L+V), b1=normalize(gBt+normal*(gB.r-.42)*1.2), b2=normalize(gBt+normal*(gB.r-.64)*1.2); float d1=dot(b1,H), d2=dot(b2,H), lk=hr*(.25+.75*sh)*saturate(nl*1.2+.3); outgoingLight+=Lc*lk*((base*.10+.012)*pow(max(0.,1.-d1*d1),46.)+base*.34*pow(max(0.,1.-d2*d2),10.)); }
           #endif` : ''}
-          outgoingLight+=base*sk*vec3(.13,.045,.03)*(1.-nv); outgoingLight=mix(outgoingLight,base*vec3(1.12,.99,.94),sk*.22); outgoingLight+=base*cl*(1.-gB.a)*pow(1.-nv,2.2)*.42;
-          outgoingLight+=uRim*pow(1.-nv,3.2)*${(o.rimK === undefined ? 0.55 : o.rimK).toFixed(2)}*(.35+.65*saturate(normal.y*.6+.5))*(1.-.45*sk);
-          ${war ? 'outgoingLight+=(base*(1.-.8*gB.a)*vec3(.40,.385,.37)+base*gB.a*vec3(.55,.5,.42))*pow(nv,1.5)*' + (o.fill || 1).toFixed(2) + ';' : ''}
+          outgoingLight+=base*sk*vec3(.105,.030,.020)*(1.-nv); outgoingLight+=base*cl*(1.-mt)*pow(1.-nv,2.2)*.36;
+          outgoingLight+=uRim*pow(1.-nv,3.2)*${(o.rimK === undefined ? 0.55 : o.rimK).toFixed(2)}*(.30+.70*top)*(1.-.55*sk-.35*hr);
+          ${war ? `outgoingLight+=(base*(1.-.8*mt)*mix(vec3(.050,.055,.075),vec3(.42,.41,.41),top*top)+base*mt*vec3(.50,.46,.40)*nv)*${(o.fill || 1).toFixed(2)}; outgoingLight*=mix(.70,1.05,smoothstep(.0,1.45,vOy));` : 'outgoingLight+=base*(sk*vec3(.34,.285,.26)+hr*.07)*smoothstep(-.15,.85,normal.z)*(.45+.55*top);'}
           outgoingLight*=mix(.55,1.,step(0.,faceDirection));
+          { float l=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)), x=max(0.,l-.40); outgoingLight*=mix((min(l,.40)+x/(1.+x*1.15))/max(l,.001),1.,mt); } // 亮处压一压：白衣白发也看得出明暗
+          { float e=dot(dif,vec3(.35,.5,.15))/max(dot(base,vec3(.35,.5,.15)),.02); outgoingLight=mix(outgoingLight,base*(.42+.78*min(e,1.25))+reflectedLight.directSpecular*.5,ey); }
           outgoingLight=mix(outgoingLight,base*(1.9+.35*sin(uTime*2.3+vOy*3.))+base*fr*1.2,gA.a);
-          outgoingLight*=uTint; outgoingLight=outgoingLight*(1.+uFlash*.6)+vec3(1.2,.72,.42)*uFlash*(.03+.55*fr); ${war ? 'outgoingLight=warMix(outgoingLight);' : ''} }
+          if(uGlow.w>.004) outgoingLight+=uGlow.rgb*(uGlow.w*vGl)*(.07+1.0*fr+.42*dot(base,vec3(.4))); outgoingLight*=uTint; outgoingLight=mix(outgoingLight*(1.+uFlash*.4),vec3(1.7,1.28,.95),uFlash*(.24+.5*fr)); ${war ? 'outgoingLight=warMix(outgoingLight);' : ''} }
         ${soft ? 'gl_FragColor=vec4(outgoingLight,uFade);' : '#include <opaque_fragment>'}`);
     };
     m.customProgramCacheKey = () => ['a', hi ? 'h' : '', war ? 'w' : '', soft ? 'm' : '', o.rimK, o.fill].join('|'); return m;
@@ -113,7 +116,9 @@
     if (!big) { B.head.scale.setScalar(D.heavy ? 1.05 : 1.13); B.handL.scale.setScalar(1.1); B.handR.scale.setScalar(1.1); }
     // 裙骨：每条的朝向，以及到膝盖的高度
     const sk_ = []; for (let k = 0; B[`sk${k}a`]; k++) sk_.push({ a: B[`sk${k}a`], b: B[`sk${k}b`] }); const n = sk_.length; sk_.forEach((c, k) => { const q = k / n * TAU; c.dx = sin(q); c.dz = cos(q); c.v = [0, 0, 0, 0]; c.p = [0, 0, 0, 0]; }); const L = (x) => abs(B[x].userData.o.y);
-    return { group, mesh, mat, U: mat.userData.U, B, names: Object.keys(B), def: { ...D, y: a.y }, atk: D.atk, carry: D.carry, phase: Math.random() * 6, s, y: a.y * s, kind: 'h', actor: a, sk: sk_, l1: L('shinL'), l2: L('footL'), lx: B.legL.userData.o.x, yaw: 0, yr: 0 };
+    const g_ = { group, mesh, mat, U: mat.userData.U, B, names: Object.keys(B), def: { ...D, y: a.y }, atk: D.atk, carry: D.carry, phase: Math.random() * 6, s, y: a.y * s, kind: 'h', actor: a, sk: sk_, l1: L('shinL'), l2: L('footL'), lx: B.legL.userData.o.x, yaw: 0, yr: 0, ws: 1, glow: 0 }; M.moRig(g_);
+    // 出招时会亮起来的部位：兵器，空手的就是两只拳头
+    const at = (n) => a.bones.findIndex((b) => b.name === n), W = B.wep || B.off ? ['wep', 'off', 'lamp'] : ['handR', 'handL', 'foreR']; g_.U.uWep.value.set(...W.map(at)); const c = M.GLOWC && M.GLOWC[id]; if (c) { const q = new T.Color(c); g_.U.uGlow.value.set(q.r * 2.2, q.g * 2.2, q.b * 2.2, 0); } return g_;
   };
 
   // —— 动作：把通用姿势换算到这副骨架上，再算裙摆、长发、衣袖的跟随 ——
@@ -127,9 +132,18 @@
     put('spine', z * e * 0.26, w * e * 0.12, -x * e * 0.24); put('chest', z * e * 0.30, w * e * 0.24, -x * e * 0.28); put('neck', z * (d * 0.42 - e * 0.30), w * d * 0.12, -x * (d * 0.36 - e * 0.26)); put('head', z * (d * 0.46 - e * 0.34), w * d * 0.20, -x * (d * 0.40 - e * 0.30));
     const u = abs(e); put('armL', -z * e * 0.30 + u * 0.10, 0, u * 0.42 - x * e * 0.2); put('armR', -z * e * 0.30 + u * 0.10, 0, -u * 0.42 - x * e * 0.2); put('foreL', -u * 0.35, 0, 0); put('foreR', -u * 0.35, 0, 0);
   }
+  // 脸：隔几秒眨一下眼，出招时压眉眯眼，挨打时闭眼皱眉；眼珠先转、头再跟上
+  function face(rig, st, dt, time) {
+    const B = rig.B; if (!B.lidL) return; const F = rig.fc || (rig.fc = { n: 0.8 + Math.random() * 3, t: 9, c: 0, b: 0, r: 0, sx: 0, sy: 0, sn: 1 }), H = rig.actor.meta;
+    if ((F.n -= dt) <= 0) { F.t = 0; F.n = Math.random() < 0.2 ? 0.30 : 2 + Math.random() * 3.6; } F.t += dt; const bl = F.t < 0.18 ? sqrt(sin(F.t / 0.18 * PI)) : 0;
+    const hurt = min(1, abs(st.hit || 0) * 1.7), at = st.act || rig.mo ? 1 : 0, dead = st.dead > 0, k = min(1, dt * (hurt ? 26 : 13)); F.c += ((dead ? 1 : st.stun ? 0.6 : hurt > 0.12 ? 0.82 * hurt : at ? 0.17 : st.win ? 0.42 : 0.03) - F.c) * k;
+    F.b += ((dead ? 0 : hurt > 0.12 ? 0.5 : at ? -1 : st.win ? 0.9 : 0.12 * sin(time * 0.7 + rig.s * 9)) - F.b) * k; F.r += ((hurt > 0.12 || st.stun ? -0.9 : at ? 1 : 0) - F.r) * k;
+    const L = H.lid * min(1, max(bl, F.c)); for (let i = 0; i < 2; i++) { const s = i ? 'R' : 'L', g = i ? -1 : 1, a = B['lid' + s], b = B['brow' + s], o = a.userData.o, q = b.userData.o; a.position.y = o.y - L; a.position.z = o.z + L * 0.09; b.position.y = q.y + F.b * 0.0034; b.position.x = q.x - g * max(0, F.r) * 0.0016; b.rotation.z = g * F.r * 0.15; }
+    if (st.eye === undefined || !H.eu) return; if ((F.sn -= dt) <= 0) { F.sn = 0.5 + Math.random() * 1.6; F.sx = (Math.random() - 0.5) * 0.0018; F.sy = (Math.random() - 0.5) * 0.0010; } let y = st.eye; for (const n of ['hip', 'spine', 'chest', 'neck', 'head']) y -= B[n].rotation.y; y = lim(y * 0.013, -0.0040, 0.0040) + F.sx; const G_ = rig.U.uGaze.value, e = 1 - exp(-dt * 22); G_.x += (-y * H.eu - G_.x) * e; G_.y += (F.sy * H.eu - G_.y) * e;
+  }
   M.actorPose = function (rig, t, hx, hy, hz, slide, st, dt, time) {
     jolt(rig, st, 0);
-    const B = rig.B, kf = 1 - exp(-dt * (st.act ? 34 : 17)), sd = min(dt, 0.034), run = st.move || 0, dead = st.dead || 0; const rot = (n, x, y, z, k = kf) => { const b = B[n]; if (!b) return; const r = b.rotation; r.set(r.x + (x - r.x) * k, r.y + (y - r.y) * k, r.z + (z - r.z) * k); };
+    const B = rig.B, kf = 1 - exp(-dt * (st.act ? 34 : 17)), sd = min(dt, 0.034), run = st.move || 0, dead = st.dead || 0; const rot = (n, x, y, z, k = kf) => { const b = B[n]; if (b) b.quaternion.slerp(q1.setFromEuler(e1.set(x, y, z)), k); };
     const sp = t.spine, hd = t.head, H = t.hip; rot('hip', H[0], H[1], H[2]); rot('spine', sp[0] * 0.45, sp[1] * 0.4, sp[2] * 0.5); rot('chest', sp[0] * 0.55, sp[1] * 0.6, sp[2] * 0.5); rot('neck', hd[0] * 0.4, hd[1] * 0.4, hd[2] * 0.4); rot('head', hd[0] * 0.6, hd[1] * 0.6, hd[2] * 0.6);
     for (let i = 0; i < 2; i++) { const s = i ? 'R' : 'L', g = i ? -1 : 1, a = t['arm' + s], up = max(0, -a[0] - 1.3) * 0.22 + max(0, a[2] * g - 0.9) * 0.3; rot('clav' + s, 0, -g * lim(-a[0], -0.6, 1.6) * 0.10, g * up); rot('arm' + s, a[0], a[1], a[2] - g * up); const f = t['fore' + s], h = t['hand' + s]; rot('fore' + s, f[0], f[1], f[2]); rot('hand' + s, h[0], h[1], h[2]); }
     // 腿：脚掌跟地面找平，胯的高度按着地的那只脚来定
@@ -139,8 +153,10 @@
     // 武器
     for (const n of WEP) { const b = B[n]; if (!b || (n === 'wep' && rig.atk === 'punch')) continue; const q = t[n], soft = n === 'lamp' || n === 'back'; if (!soft) { rot(n, q[0], q[1], q[2]); continue; } const v = b.userData.v, r = b.rotation, K = n === 'lamp' ? 45 : 120, C = n === 'lamp' ? 4 : 14; v[0] += ((q[0] - r.x) * K - v[0] * C) * sd; v[1] += ((q[1] - r.y) * K - v[1] * C) * sd; v[2] += ((q[2] - r.z) * K - v[2] * C) * sd; r.set(r.x + v[0] * sd, r.y + v[1] * sd, r.z + v[2] * sd); }
     if (B.wep && (slide || rig.slide)) { const w = B.wep, o = w.userData.o; rig.slide = (rig.slide || 0) + (slide - (rig.slide || 0)) * kf; if (abs(rig.slide) < 0.002) rig.slide = 0; v1.set(0, 0, -rig.slide).applyEuler(w.rotation); w.position.set(o.x + v1.x, o.y + v1.y, o.z + v1.z); }
+    // 出招：手脚和兵器按 moves.js 里的关键姿势走
+    const mv = rig.mo ? M.moApply(rig, dt, ss(0.15, 0.7, run)) : 0; if (mv && rig.slide) { rig.slide = 0; B.wep && B.wep.position.copy(B.wep.userData.o); }
     // 转身速度带动布料
-    let dy = rig.group.rotation.y - rig.yaw; dy = atan2(sin(dy), cos(dy)); rig.yaw = rig.group.rotation.y; rig.yr += (lim(dt > 0 ? dy / dt : 0, -9, 9) - rig.yr) * min(1, dt * 14); const yr = rig.yr * 0.05, dash = st.dash ? 1 : 0, trail = run * 0.26 + dash * 0.75, w1 = sin(time * 2.1 + rig.s * 7), w2 = sin(time * 1.3 + 1.7);
+    let dy = rig.group.rotation.y + B.root.rotation.y - rig.yaw; dy = atan2(sin(dy), cos(dy)); rig.yaw = rig.group.rotation.y + B.root.rotation.y; rig.yr += (lim(dt > 0 ? dy / dt : 0, -9, 9) - rig.yr) * min(1, dt * 14); const yr = rig.yr * 0.05, dash = st.dash ? 1 : 0, trail = run * 0.26 + dash * 0.75, w1 = sin(time * 2.1 + rig.s * 7), w2 = sin(time * 1.3 + 1.7);
     // 裙摆：大腿顶出去的地方外扬，其余随风往后
     if (rig.sk.length) {
       const LG = rig.lg || (rig.lg = [[0, 0, 0, 0], [0, 0, 0, 0]]); for (let i = 0; i < 2; i++) { const s = i ? 'R' : 'L', r = B['leg' + s].rotation, k = B['shin' + s].rotation; v1.set(0, -rig.l1, 0).applyEuler(r); v2.set(0, -rig.l2, 0).applyEuler(k).applyEuler(r); LG[i][0] = v1.x; LG[i][1] = v1.z; LG[i][2] = v1.x + v2.x; LG[i][3] = v1.z + v2.z; }
@@ -159,10 +175,13 @@
     if (B.pigL) for (let i = 0; i < 2; i++) { const s = i ? 'R' : 'L', g = i ? -1 : 1; chain('pig' + s, max(-(hp + lean) * 0.8, -0.35) + tl * 0.8 + w1 * 0.02, -hyw * 0.4 - yr * 0.6, -hzz * 0.8 + yr * 0.9 + g * run * 0.16 + w2 * 0.02 * g, 85, 8); chain('pig' + s + '2', tl * 0.55 + w2 * 0.04, 0, yr * 1.4 + g * run * 0.10 + w1 * 0.04, 60, 6.5); }
     if (B.hoop) { const b = B.hoop, v = b.userData.v, want = st.act ? 7 : 0.35 + run * 0.9; v[2] += (want - v[2]) * min(1, dt * 5); b.rotation.z = (b.rotation.z + v[2] * sd) % TAU; b.rotation.x += (trail * 0.14 + w1 * 0.02 - b.rotation.x) * kf; }
     // 提灯、酒坛：顺着重力往下吊，走动时来回荡
-    for (const n of HANG) { const b = B[n]; if (!b || (n === 'wep' && rig.atk !== 'punch')) continue; const e = b.parent.matrixWorld.elements, sc = rig.group.scale.y || 1; g1.set(-e[1] / sc, -e[5] / sc, -e[9] / sc); if (g1.lengthSq() < 0.2) continue; const v = b.userData.v, p = b.userData.s, sw = n === 'wep' ? (st.act ? 1 - ss(0.1, 0.3, st.k) + ss(0.75, 1, st.k) : 1) : 1; v[0] += ((sin(time * 2.0 + rig.s) * 0.05 + trail * 0.9 + (st.act ? sin(st.k * PI) * 0.4 : 0) - p[0]) * 42 - v[0] * 3.6) * sd; v[1] += ((yr * 2.2 + sin(time * 1.5) * 0.04 - p[1]) * 42 - v[1] * 3.6) * sd; p[0] = lim(p[0] + v[0] * sd, -0.9, 0.9); p[1] = lim(p[1] + v[1] * sd, -0.9, 0.9); g1.normalize(); g1.x += p[1] * 0.6; g1.y += p[0] * 0.6; if (sw < 1) { g1.multiplyScalar(sw); g1.y -= (1 - sw) * 1.5; } g1.normalize(); q1.setFromUnitVectors(g0.set(0, 0, -1), g1); b.quaternion.slerp(q1, 1 - exp(-dt * (sw < 1 ? 26 : 14))); }
+    for (const n of HANG) { const b = B[n]; if (!b || (n === 'wep' && (rig.atk !== 'punch' || rig.mo))) continue; const e = b.parent.matrixWorld.elements, sc = rig.group.scale.y || 1; g1.set(-e[1] / sc, -e[5] / sc, -e[9] / sc); if (g1.lengthSq() < 0.2) continue; const v = b.userData.v, p = b.userData.s, sw = n === 'wep' ? (st.act ? 1 - ss(0.1, 0.3, st.k) + ss(0.75, 1, st.k) : 1) : 1; v[0] += ((sin(time * 2.0 + rig.s) * 0.05 + trail * 0.9 + (st.act ? sin(st.k * PI) * 0.4 : 0) - p[0]) * 42 - v[0] * 3.6) * sd; v[1] += ((yr * 2.2 + sin(time * 1.5) * 0.04 - p[1]) * 42 - v[1] * 3.6) * sd; p[0] = lim(p[0] + v[0] * sd, -0.9, 0.9); p[1] = lim(p[1] + v[1] * sd, -0.9, 0.9); g1.normalize(); g1.x += p[1] * 0.6; g1.y += p[0] * 0.6; if (sw < 1) { g1.multiplyScalar(sw); g1.y -= (1 - sw) * 1.5; } g1.normalize(); q1.setFromUnitVectors(g0.set(0, 0, -1), g1); b.quaternion.slerp(q1, 1 - exp(-dt * (sw < 1 ? 26 : 14))); }
+    face(rig, st, dt, time);
     // 每位英雄自己的附件
     if (rig.extra) rig.extra(rig, st, dt, time);
     jolt(rig, st, 1);
-    const h = B.hip, o = h.userData.o; h.position.y += (o.y + Y - h.position.y) * min(1, kf * 1.15); h.position.z += (o.z + hz - h.position.z) * kf; h.position.x += (o.x + hx - h.position.x) * kf; const r = B.root, d = dead; r.rotation.x = -ss(0, 0.45, d) * 1.5; r.position.y = d > 0 ? 0.12 * min(1, d * 3) - max(0, d - 0.6) * 1.8 : 0;
+    const h = B.hip, o = h.userData.o, p = h.position; p.y += (o.y + Y - p.y) * min(1, kf * 1.15); p.z += (o.z + hz - p.z) * kf; p.x += (o.x + hx - p.x) * kf; const r = B.root, d = dead; const jh = st.hit ? st.hit * 0.2 : 0; r.rotation.x = -ss(0, 0.45, d) * 1.5 + jh * (st.hz || 0); r.rotation.z = -jh * (st.hx || 0); r.position.y = d > 0 ? 0.12 * min(1, d * 3) - max(0, d - 0.6) * 1.8 : 0;
+    if (mv) { const m = rig.mo, w = 1 - ss(0.15, 0.7, run); p.x += (m.px - p.x) * w; p.y += (m.py - p.y) * w; p.z += (m.pz - p.z) * w; r.position.x = m.ox; r.position.y += m.oy; r.position.z = m.oz; r.rotation.y = m.tn; r.scale.set(1 - m.sq * 0.5, 1 + m.sq, 1 - m.sq * 0.5); if (B.wep) B.wep.scale.setScalar(rig.ws * (1 + 0.25 * m.gl)); rig.U.uGlow.value.w = rig.glow = m.gl; }
+    else { const q = exp(-dt * 14), t = r.rotation.y; r.position.x *= q; r.position.z *= q; r.rotation.y = abs(t) < 0.002 ? 0 : atan2(sin(t), cos(t)) * q; if (r.scale.y !== 1) r.scale.set(1, 1, 1); if (rig.glow) { rig.U.uGlow.value.w = rig.glow = rig.glow * q < 0.01 ? 0 : rig.glow * q; if (B.wep) B.wep.scale.setScalar(rig.ws * (1 + 0.25 * rig.glow)); } }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

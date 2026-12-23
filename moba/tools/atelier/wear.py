@@ -48,6 +48,19 @@ class Doll:
     def bind(self, part, **k): part.W = self.weights(part.V, **k); return part
 
 
+def slack(D, p, waist, k=1.0, blouse=0.011, gather=0.0044, ng=21, slope=0.50, off=0.006):
+    """上身的衣服从胸口、肩背垂下来：每个高度取外轮廓，凹进去的地方被布撑平，腰上收出一圈细褶"""
+    from scipy.spatial import ConvexHull
+    from scipy.ndimage import gaussian_filter, map_coordinates
+    y0, y1 = waist - 0.12, D.H.J['neck'][1] + 0.01; n, m = 60, 72; ys = np.linspace(y0, y1, n); th = np.arange(m) / m * TAU - math.pi; dr = np.stack([np.sin(th), np.cos(th)], 1); R = np.zeros((n, m))
+    for i, y in enumerate(ys): c = D.axis(y); q = D.ring(np.full(m, y), th)[:, [0, 2]] - c[[0, 2]]; e = ConvexHull(q).equations; d = dr @ e[:, :2].T; R[i] = np.where(d > 1e-6, -e[:, 2] / np.maximum(d, 1e-6), 9).min(1)
+    dy = ys[1] - ys[0]
+    for i in range(n - 2, -1, -1): R[i] = np.maximum(R[i], R[i + 1] - slope * dy)
+    R = gaussian_filter(R, (1.6, 2.2), mode=('nearest', 'wrap')); V = p.V; c = np.array([D.axis(y)[2] for y in V[:, 1]]); x, z = V[:, 0], V[:, 2] - c; r = np.hypot(x, z) + 1e-9; a = np.arctan2(x, z); lim = D.limb[D.used][D.tree.query(V, k=3)[1]].mean(1)
+    t = map_coordinates(R, [np.clip((V[:, 1] - y0) / dy, 0, n - 1), (a + math.pi) / TAU * m], order=1, mode='grid-wrap') + off; w = k * (1 - ss(0.12, 0.42, lim)) * ss(D.H.J['neck'][1] - 0.015, D.H.J['neck'][1] - 0.085, V[:, 1])
+    y = V[:, 1] - waist; t = t + blouse * np.exp(-((y - 0.060) / 0.034) ** 2) + gather * ss(0.20, 0.035, y) * ss(-0.10, -0.02, y) * np.cos(a * ng + 1.7 * np.sin(a * 3 + 0.6) + 9 * y); nr = r + (np.maximum(t, r) - r) * w; p.V = V + np.stack([x / r, 0 * x, z / r], 1) * (nr - r)[:, None]; return p
+
+
 def fold(n): return 'hand' + n[-1] if n.startswith('thumb') or (n[0] == 'f' and n[1:2].isdigit()) else n
 def norm(W): s = sum(W.values()); s = np.maximum(s, 1e-9); return {k: v / s for k, v in W.items()}
 def mixw(A, B_, t):
@@ -196,8 +209,8 @@ def drape(surf, P0, dirs, S, off, down=0.25, sm=2):
 
 def head_part(D, f, paint, dens=4.2, tris=2600, cut=-0.10, name='face', a=0.22):
     """头和脖子：柱面展开，脸部正面占的贴图更多"""
-    H = D.H; J = H.J; HV = H.V; y0 = J['neck'][1] + cut; limb = D.limb; F = D.F[((HV[:, 1] > y0) & (limb < 0.4))[D.F].all(1)]; u, iv = np.unique(F, return_inverse=True); V = HV[u]; F = iv.reshape(-1, 4); zc = J['head'][2] - 0.004; th = np.arctan2(V[:, 0], V[:, 2] - zc); t = np.abs(th) / math.pi; w = a * t + (1 - a) * t * (2 - t); U = 0.5 + 0.5 * np.sign(th) * w; ey = f.c[1]; ys = np.linspace(y0, V[:, 1].max(), 200); d = 0.45 + 1.25 * ss(ey - 0.125, ey - 0.095, ys) * ss(ey + 0.085, ey + 0.05, ys); c = np.concatenate([[0], np.cumsum((d[1:] + d[:-1]) / 2 * np.diff(ys))]); tot = c[-1]; W_ = np.interp(V[:, 1], ys, c / tot); q = U[F]; bk = (V[F, 2] < zc).all(1) & (np.ptp(q, axis=1) > 0.5); q = np.where(bk[:, None] & (q < 0.5), q + 1, q); uv = np.stack([q, W_[F]], -1); k = 0.5 * (2 - a) / (math.pi * 0.086)
-    p = Part(name, V, F, uv, (1 / k, tot / 1.70), paint, tris=tris, dens=dens, cls=1); p.zkey = lambda V: np.hypot(V[:, 0], V[:, 2] - zc); D.bind(p); p.W = mixw(p.W, {'head': np.ones(len(V))}, ss(J['head'][1] - 0.03, J['head'][1] + 0.05, V[:, 1] - 0.35 * np.maximum(0, V[:, 2] - J['head'][2]))); return p
+    H = D.H; J = H.J; HV = H.V; y0 = J['neck'][1] + cut; limb = D.limb; F = D.F[((HV[:, 1] > y0) & (limb < 0.4) & ~f.drop)[D.F].all(1)]; u, iv = np.unique(F, return_inverse=True); V = HV[u]; F = iv.reshape(-1, 4); zc = J['head'][2] - 0.004; th = np.arctan2(V[:, 0], V[:, 2] - zc); t = np.abs(th) / math.pi; w = a * t + (1 - a) * t * (2 - t); U = 0.5 + 0.5 * np.sign(th) * w; ey = f.c[1]; ys = np.linspace(y0, V[:, 1].max(), 200); d = 0.45 + 1.25 * ss(ey - 0.125, ey - 0.095, ys) * ss(ey + 0.085, ey + 0.05, ys); c = np.concatenate([[0], np.cumsum((d[1:] + d[:-1]) / 2 * np.diff(ys))]); tot = c[-1]; W_ = np.interp(V[:, 1], ys, c / tot); q = U[F]; bk = (V[F, 2] < zc).all(1) & (np.ptp(q, axis=1) > 0.5); q = np.where(bk[:, None] & (q < 0.5), q + 1, q); uv = np.stack([q, W_[F]], -1); k = 0.5 * (2 - a) / (math.pi * 0.086)
+    p = Part(name, V, F, uv, (1 / k, tot / 1.70), paint, tris=tris, dens=dens, cls=1); p.zkey = lambda V: np.hypot(V[:, 0], V[:, 2] - zc); D.bind(p); p.W = mixw(p.W, {'head': np.ones(len(V))}, ss(J['head'][1] - 0.03, J['head'][1] + 0.05, V[:, 1] - 0.35 * np.maximum(0, V[:, 2] - J['head'][2]))); p.W = lively(p.W, f, V); return p
 
 
 def hands(D, paint, dens=1.7, tris=520, up=0.05):
@@ -208,8 +221,16 @@ def hands(D, paint, dens=1.7, tris=520, up=0.05):
     return out
 
 
-def eyes(D, f, iris, lash='#2a1a18', up=0.0058, lo=0.0016, wing=1.0):
-    ev, ef = f.eyeballs(); q = f.uv(ev); uv = np.array([[q[i] for i in t] for t in ef]); import paint as A; img = iris[..., :3].astype(np.float32) / 255; a = Part('eyes', ev, np.array(ef), uv, (0.3, 0.3), lambda g: (g.fill(A.sample(img, g.u, g.v, False), 0.08), setattr(g, 'aok', 0.40), setattr(g, 'cav', 0.0)), tris=200, dens=6.0, cls=4, keep=True).rigid('head'); a.size = (0.3001, 0.3); lv, lf, lu = f.lashes(up=up, lo=lo, wing=wing); b = Part('lash', lv, np.array(lf), lu[np.array(lf)], (0.12, 0.008), lambda g: g.fill(lash, 0.6), tris=300, dens=0.6, cls=0, keep=True).rigid('head'); return [a, b]
+def lively(W, f, V):
+    """给脸部顶点加上眼皮和眉毛的权重，从头骨那一份里分出来"""
+    l, b = f.lidw(V), f.browk(V) * 0.9; b = b * (1 - l.sum(1, keepdims=True)); k = 1 - l.sum(1) - b.sum(1); return {**{n: w * k for n, w in W.items()}, 'lidL': l[:, 0], 'lidR': l[:, 1], 'browL': b[:, 0], 'browR': b[:, 1]}
+
+
+def eyes(D, f, iris, lash='#2a1a18', **k):
+    """眼球和睫毛；上睫毛跟着眼皮走"""
+    import paint as A
+    ev, ef = f.eyeballs(); q = f.uv(ev); img = iris[..., :3].astype(np.float32) / 255; a = Part('eyes', ev, ef, q[ef], (0.3, 0.3), lambda g: (g.fill(A.sample(img, g.u, g.v, False), 0.10), setattr(g, 'aok', 0.30), setattr(g, 'cav', 0.0)), tris=220, dens=6.0, cls=5, keep=True).rigid('head'); a.size = (0.3001, 0.3)
+    lv, lf, lu, lw = f.lashes(**k); b = Part('lash', lv, lf, 0.5 + (lu[lf] - 0.5) * 0.2, (0.05, 0.05), lambda g: g.fill(lash, 0.6), tris=300, dens=1.0, cls=0, keep=True); b.W = {'head': 1 - lw.sum(1), 'lidL': lw[:, 0], 'lidR': lw[:, 1]}; return [a, b]
 
 
 # —— 头发：沿头皮和空间生长的发束 ——
@@ -233,7 +254,7 @@ class Hair:
             t = i / n; g = np.array([0, -1., 0]); d = nrm(d * (1 - grav) + g * grav + (outw * np.array([p[0], 0, p[2]]) if outw else 0))
             if pull is not None: d = nrm(d + nrm(pull[0] - p) * pull[1])
             q = d + (np.array([math.cos(ph + t * cf), 0.25 * math.sin(ph + t * cf * 1.3), math.sin(ph + t * cf)]) * curl if curl else 0); p = p + nrm(q) * st; c, m = self.body.near(p); m2 = p - c; dist = np.linalg.norm(m2); sg = np.dot(m2, m); 
-            if sg < 0 or dist < keep: p = c + m * keep; d = nrm(d - m * min(0, np.dot(d, m)))
+            if (sg < 0 or dist < keep) and np.linalg.norm(c + m * keep - p) < max(st * 2.5, keep * 1.6): p = c + m * keep; d = nrm(d - m * min(0, np.dot(d, m)))  # 离得太远说明找到的是眼窝里面，不理它
             P.append(p.copy())
         return np.array(P)
     def path(self, a, b, n=12, off=None, lift=0.0):

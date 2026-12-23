@@ -1,4 +1,4 @@
-"""做一个角色：python make.py 名字 [--quick] [--view 目录]"""
+"""做一个角色：python make.py 名字 [--quick] [--view=full,back,bust] [--out=目录]；--view= 留空就不出图"""
 import sys, os, time, importlib, json, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, scene as S, bake
@@ -13,7 +13,9 @@ def run(hid, out='/tmp/at/out', quick=False, views=('full', 'back', 'bust')):
         if not p.W or bad: raise SystemExit(f'{p.name}: 权重缺失或骨头不存在 {bad}')
     S_ = 1024 if quick else 2048; tex, lows, A = bake.assemble(parts, S_, S_ // 2, lods=(1.0,) if quick else (1.0, r.get('lod', 0.45)))
     print('tris', [sum(len(q.T) * (2 if q.p.mir else 1) for q in L) for L in lows], sorted([(len(q.T), q.p.name) for q in lows[0]], reverse=True)[:14])
-    sz, lods = bake.export(f'{out}/{hid}', lows, rig.json(), tex, r.get('meta', {}), S_, hid); print(sz, [(a, b // 3) for a, b in lods]); obs = bake.preview(lows[0], tex, S_)
+    sz, lods = bake.export(f'{out}/{hid}', lows, rig.json(), tex, {**r.get('meta', {}), 'eu': A['eu']}, S_, hid); print(sz, [(a, b // 3) for a, b in lods])
+    if not views: return print('total %.0fs' % (time.time() - t))
+    bake.preview(lows[0], tex, S_)
     H = rig.H; y = H.J['headtop'][1]; eye = H.J['eyeL'][1]; from PIL import Image; ims = []
     for v in views:
         if v == 'full': S.camera((0, y * 0.50, 0), 4.7, 0.35, 0.06, 26); wh = (620, 860)
@@ -32,4 +34,4 @@ def run(hid, out='/tmp/at/out', quick=False, views=('full', 'back', 'bust')):
 
 
 if __name__ == '__main__':
-    a = [x for x in sys.argv[1:] if not x.startswith('--')]; vs = next((x[7:].split(',') for x in sys.argv if x.startswith('--view=')), ('full', 'back', 'bust')); run(a[0], quick='--quick' in sys.argv, views=vs)
+    opt = lambda k, d: next((x[len(k) + 3:] for x in sys.argv if x.startswith(f'--{k}=')), d); run(next(x for x in sys.argv[1:] if not x.startswith('--')), opt('out', '/tmp/at/out'), '--quick' in sys.argv, [v for v in opt('view', 'full,back,bust').split(',') if v])

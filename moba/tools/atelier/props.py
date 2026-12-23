@@ -2,7 +2,7 @@
 import math, numpy as np
 import kit as K, paint as A, pat
 from kit import Part, TAU, lathe, tube, curve, grid, merge
-from human import nrm, rot
+from human import nrm, rot, ss
 
 
 def place(V, o, y=(0, 1, 0), z=(0, 0, 1), s=1.0):
@@ -64,6 +64,12 @@ def ribbon(P, w=0.03, up=(0, 0, 1), name='ribbon', paint=None, n=None, sag=0.0, 
     def fn(u, v): i = np.round(v * n).astype(int); s = u - 0.5; return Q[i] + X[i] * (s * W[i])[:, None] + N[i] * ((0.25 - s * s) * curlx * W[i] * 4)[:, None]
     V, F, uv = grid(fn, m, n); p = Part(name, V, F, uv, (float(np.mean(W)), K.length(Q)), paint, tris=tris, **k); p.vv = np.repeat(t, m + 1); return p.rigid(bone) if bone else p
 
+def crescent(o, R=0.05, w=0.012, z=(0, 0, 1), y=(0, 1, 0), span=2.15, th=0.5, c='#ecb95a', name='moon', bone=None, tris=260):
+    """弯月：中间厚、两头尖的一道弧，开口朝 y"""
+    z = nrm(np.asarray(z, float)); y = np.asarray(y, float); y = nrm(y - z * np.dot(y, z)); x = np.cross(y, z); a = np.linspace(-span, span, 29); f = np.sin(np.linspace(0.015, 0.985, 29) * math.pi) ** 0.85; P = np.asarray(o, float) + (x * np.sin(a)[:, None] - y * np.cos(a)[:, None]) * (R - w * f * 0.8)[:, None]
+    p = Part(name, *K.tube(P, w * (0.04 + 0.96 * f), 10, up=z, flat=th), (TAU * w * 0.8, 2 * span * R), lambda g: (A.gold(g, c), g.mix(ss(0.040, 0.022, np.abs((g.u * 2) % 1 - 0.5)) * 0.8, '#fff0c0', metal=1, rough=0.24, h=0.0008)), tris=tris, cls=3); return p.rigid(bone) if bone else p
+
+
 def flower(o, z=(0, 0, 1), r=0.03, c0='#ffe0ec', c1='#f07aa8', heart='#f0c040', n=5, layers=2, y=(0, 1, 0), name='flower', bone=None, cup=0.30, wide=0.78, notch=0.0, tris=None):
     """绢花：一层层花瓣，花心一点金"""
     z = nrm(np.asarray(z, float)); y = np.asarray(y, float); y = nrm(y - z * np.dot(y, z)); x = np.cross(y, z); o = np.asarray(o, float)
@@ -80,5 +86,25 @@ def flower(o, z=(0, 0, 1), r=0.03, c0='#ffe0ec', c1='#f07aa8', heart='#f0c040', 
     hi = make(6, 6); V, F, uv = K.merge(hi); m = len(hi); ns = {}
     def f(g):
         i = np.floor(g.u * m); u = (g.u * m) % 1; q = np.abs(u - 0.5) * 2; h = i > m - 1.5; g.fill(g.ramp(np.clip(g.v * 1.05 + 0.12 * (q - 0.5), 0, 1), c1, c0, c0, c1) if False else g.ramp(np.clip(g.v, 0, 1), c1, c0, c1), 0.55); vein = np.abs(np.sin(u * 22 + (u - 0.5) * g.v * 10)); g.mul(0.90 + 0.12 * vein); g.mix((q > 0.86) * 0.5 + (g.v > 0.93) * 0.5, '#ffffff'); g.mix(h * 1.0, heart, metal=0.8, rough=0.35, h=0.0004); g.aok = 0.45; g.cav = 0.2
-    lo = make(2, 3); L = K.merge(lo); lq = make(1, 2); L1 = K.merge(lq); p = Part(name, V, F, uv, (r * 0.9 * m, r * 1.1), f, tris=0, cls=0); nt = len(L[1]) * 2; p.tris = nt; p.lo = lambda t: L if t > nt * 0.75 else L1; p.noflip = True
+    lo = make(3, 4); L = K.merge(lo); lq = make(1, 2); L1 = K.merge(lq); p = Part(name, V, F, uv, (r * 0.9 * m, r * 1.1), f, tris=0, cls=0); nt = len(L[1]) * 2; p.tris = nt; p.lo = lambda t: L if t > nt * 0.75 else L1; p.noflip = True
     return p.rigid(bone) if bone else p
+
+
+def bow(o, s=0.10, z=(0, 0, 1), y=(0, 1, 0), c='#c9202c', c2=None, edge=None, name='bow', bone='head', tilt=0.35, puff=0.30, knot=None, tris=460, droop=0.0, paint=None):
+    """蝴蝶结：两片鼓起来的结环，褶子从中间的结往外放射，再扎一个小结"""
+    z = nrm(np.asarray(z, float)); y = np.asarray(y, float); y = nrm(y - z * np.dot(y, z)); x = np.cross(y, z); o = np.asarray(o, float); out = []
+    prof = lambda v: 0.13 + 0.42 * np.sin(np.clip(v, 0, 1) ** 0.85 * math.pi * 0.72) ** 1.15
+    for k in (1, -1):
+        dx = nrm(x * k * math.cos(tilt) + y * math.sin(tilt)); dy = nrm(np.cross(z, dx)) * k
+        def fn(u, v):  # u 绕截面一圈，v 从结到外缘
+            a = u * TAU; ca, sa = np.cos(a), np.sin(a); q = np.sin(np.clip(v, 0, 1) * math.pi / 2); w = prof(q) * np.sqrt(np.clip(1 - np.maximum(0, (v - 0.72) / 0.29) ** 2.4, 0, 1)); fold = 1 + 0.10 * np.cos(ca * 9.0 + 1.0) * (1 - v * 0.55); t = puff * (0.30 + 0.70 * np.sin(np.clip(v, 0, 1) ** 0.8 * math.pi * 0.80)) * np.sqrt(np.clip(1 - np.maximum(0, (v - 0.76) / 0.25) ** 2.6, 0, 1)) * fold; r = 1.0 * q; dip = -0.10 * np.exp(-(ca / 0.45) ** 2) * np.sin(np.clip(v, 0, 1) * math.pi) * (sa > 0)
+            return o + (dx * r[:, None] + dy * (ca * w)[:, None] + z * (np.sign(sa) * np.abs(sa) ** 0.80 * t * 0.52 + dip)[:, None] - np.array([0, 1.0, 0]) * (droop * r * r)[:, None]) * s
+        V, F, uv = grid(fn, 40, 26, closed=True); fnm = np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]]); m = V[F].mean(1) - (o + dx * s * 0.5)
+        if (fnm * m).sum() < 0: F, uv = F[:, ::-1], uv[:, ::-1]
+        def f(g, s_=s):
+            a = np.cos(g.u * TAU); (paint(g) if paint else A.silk(g, c, rough=0.46)); rd = np.cos(a * 15 + 1.4 * g.n3(26, 3, 2)); g.h += 0.0016 * rd * (1 - g.v * 0.6); g.mul(0.90 + 0.12 * rd * (1 - 0.5 * g.v)); g.mul(0.74 + 0.30 * np.clip(g.v * 2.2, 0, 1)); (g.mix(np.clip((np.abs(a) - 0.86) / 0.05, 0, 1) * (g.v > 0.1), c2, h=0.0004) if c2 else None); (g.mix(np.clip(1 - np.abs(np.abs(a) - 0.84) / 0.03, 0, 1) * (g.v > 0.1), edge, metal=0.9, rough=0.3, h=0.0006) if edge else None)
+        p = Part(name, V, F, uv, (s * 1.7, s * 1.05), f, tris=tris // 2 - 40, cls=0); out.append(p.rigid(bone) if bone else p)
+    def fk(u, v): a = u * TAU; q = (v - 0.5) * math.pi; return o + (x * (np.cos(a) * np.cos(q) * 0.17)[:, None] + y * (np.sin(q) * 0.21)[:, None] + z * (np.sin(a) * np.cos(q) * 0.19 + 0.04)[:, None]) * s
+    V, F, uv = grid(fk, 18, 12, closed=True); fnm = np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]])
+    if (fnm * (V[F].mean(1) - o)).sum() < 0: F, uv = F[:, ::-1], uv[:, ::-1]
+    q = Part(name + 'k', V, F, uv, (s * 1.0, s * 0.5), knot or (lambda g: (A.silk(g, c, rough=0.46), g.mul(0.88 + 0.14 * np.cos(g.u * TAU * 7)))), tris=80, cls=0); out.append(q.rigid(bone) if bone else q); return out

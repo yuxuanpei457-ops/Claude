@@ -1,29 +1,31 @@
 """成套穿着：皮肤、发型、袍服、裤靴、护甲、道具。每位角色先用这些工具搭好身形，再加自己的纹样和兵器。"""
 import math, numpy as np
 from scipy.spatial import cKDTree
-import kit as K, paint as A, pat, wear as W, props as X
+import faces, kit as K, paint as A, pat, wear as W, props as X
 from kit import Part, TAU
 from human import Human, ss, nrm, rot, SIDE
 from face import Face
 from rigx import Rig
 
-NOSE = {'nose/nose-point-width-less': 0.6, 'nose/nose-width1-min': 0.5, 'nose/nose-width2-min': 0.4, 'nose/nose-width3-min': 0.4, 'nose/nose-flaring-decr': 0.5, 'mouth/mouth-trans-backward': 0.35}
 NEXT = dict(arm='fore', fore='hand', leg='shin', shin='foot')
 F_ = lambda x, *a: x(*a) if callable(x) else x
+shade = lambda c, k: '#%02x%02x%02x' % tuple(min(255, int(int(c[i:i + 2], 16) * k)) for i in (1, 3, 5))
 WO = np.array([-3.0, 1.0, 0.0]); OO = np.array([3.0, 1.0, 0.0])  # 右手、左手兵器的摆放原点
 
 
 class Look:
-    def __init__(s, sex=0, quick=False, skin='#f8dfd0', hum=None, face=None, paint=None, iris=None, lash='#2a2024', curl=(1.0, 0.35), skinfn=None, hands=True, targets=None, mold=None):
-        h = dict(muscle=0.42, weight=0.36, height=1.76, head=1.18, legs=1.08, hand=1.02, neck=0.9, waist=0.9, abd=0.52, elbow=0.55, cup=0.22) if not sex else dict(muscle=0.60, weight=0.42, height=1.80, head=1.15, legs=1.06, hand=1.06, neck=0.9, waist=0.95, abd=0.52, elbow=0.50)
-        fc = dict(NOSE); fc.update({'chin/chin-triangle': 0.5, 'head/head-oval': 0.4} if not sex else {'nose/nose-scale-horiz-decr': 0.5, 'chin/chin-triangle': 0.3, 'head/head-oval': 0.3}); fc.update(targets or {}); h.update(hum or {}); s.sex = sex; s.quick = quick; s.fr = 20 if quick else 48; s.P = []; s.skin = skin
-        s.H = H = Human(sex, face=fc, **h); (mold(H) if mold else None); fk = dict(lift=0.0038, w=0.0212, hu=0.0122, hl=0.0058, jaw=0.83, nosey=0.17, mouthy=0.18, chin=0.004, nosew=0.70, cheek=0.99, smile=0.0042, mouthw=0.82, lipu=0.94, lipl=0.95) if not sex else dict(w=0.0188, hu=0.0088, hl=0.0046, lift=0.0034, nosew=0.78, mouthw=0.86, jaw=0.94, lipu=0.9, lipl=0.95, smile=0.0004, nosey=0.12, mouthy=0.12); fk.update(face or {}); s.f = f = Face(H, **fk); H.curl('R', curl[0]); H.curl('L', curl[1], 0.3 if curl[1] < 0.6 else 1.0); H.frames(); s.D = D = W.Doll(H); s.J = J = H.J; s.ny = J['neck'][1]; s.ey = f.c[1]; s.cz = D.axis(1.4)[2]
-        pk = dict(skin=skin, lip='#d0707c', shadow='#b87a8a', liner='#2c2226', brow='#4a3a38', blushk=0.26, shadowk=0.5, browt=0.0021, crease=0.5) if not sex else dict(skin=skin, lip='#b8685a', shadow='#8a5040', liner='#241a18', brow='#2e221e', shadowk=0.25, blushk=0.10, browt=0.0036, browy=0.0165, browa=0.07, male=True, lipk=0.5, wing=0.4, linerk=0.8, lowk=0.2); pk.update(paint or {}); s.dec = f.paint(**pk); ir = f.iris(**(iris or {}))
-        s.pskin = lambda g: (A.skin(g, skin, H), skinfn(g) if skinfn else None); fm = lambda g: np.clip((g.N[:, 2] + 0.05) / 0.25, 0, 1) * (g.P[:, 2] > J['head'][2] + 0.02)
-        s.P.append(W.head_part(D, f, lambda g: (A.skin(g, skin, H, decal=s.dec, fuv=f.uv(g.P), fm=fm(g)), skinfn(g) if skinfn else None))); s.P += W.eyes(D, f, ir, lash)
+    def __init__(s, hid, quick=False, curl=(1.0, 0.35), skinfn=None, hands=True, mold=None, mark=None, seam=None):
+        """hid 角色名，长相从 faces.py 取；curl 右手、左手握拳程度；skinfn 肤色上再画的东西；mold 捏体型；mark 额心等处的彩绘；seam 赤膊时脸和身体两块皮的接缝高度（相对颈根），要藏在围脖底下"""
+        L = faces.get(hid); sex = L['sex']; skin = L['skin']; s.sex = sex; s.quick = quick; s.seam = seam; s.fr = 20 if quick else 48; s.P = []; s.skin = skin
+        s.H = H = Human(sex, face=L['targets'], eye=1.0, nose=1.0, mouth=1.0, jaw=1.0, eyey=0, **L['hum']); (mold(H) if mold else None); s.f = f = Face(H, **L['face']); H.curl('R', curl[0]); H.curl('L', curl[1], 0.3 if curl[1] < 0.6 else 1.0); H.frames(); s.D = D = W.Doll(H); s.J = J = H.J; s.ny = J['neck'][1]; s.ey = f.c[1]; s.cz = D.axis(1.4)[2]
+        s.dec = f.paint(mark=mark, **L['paint']); ir = f.iris(**L['iris']); s.pskin = lambda g: (A.skin(g, skin, H), skinfn(g) if skinfn else None); fm = lambda g: np.clip((g.N[:, 2] + 0.05) / 0.25, 0, 1) * (g.P[:, 2] > J['head'][2] + 0.02)
+        s.P.append(W.head_part(D, f, lambda g: (A.skin(g, skin, H, decal=s.dec, fuv=f.uv(g.P), fm=fm(g)), skinfn(g) if skinfn else None), cut=-0.10 if seam is None else seam - 0.012)); s.P += W.eyes(D, f, ir, L['lashc'], **L['lash'])
         if hands: s.P += W.hands(D, s.pskin)
-        u = D.used; lim, lg = D.limb[u], D.legw[u]; s.aw = lambda V: lim[D.tree.query(V, k=3)[1]].mean(1); s.lw = lambda V: lg[D.tree.query(V, k=3)[1]].mean(1); s.rig = Rig(H); s.hr = None
+        u = D.used; lim, lg = D.limb[u], D.legw[u]; s.aw = lambda V: lim[D.tree.query(V, k=3)[1]].mean(1); s.lw = lambda V: lg[D.tree.query(V, k=3)[1]].mean(1); s.rig = Rig(H).face(f); s.hr = None
 
+    def features(s, g, k=1.0):
+        """底色换过以后（泥胎），把五官再画上去"""
+        d = A.sample(s.dec.astype(np.float32) / 255, *s.f.uv(g.P).T, False); g.mix(d[:, 3] * np.clip((g.N[:, 2] + 0.05) / 0.25, 0, 1) * (g.P[:, 2] > s.J['head'][2] + 0.02) * k, d[:, :3])
     def add(s, *ps):
         for p in ps: s.P += p if isinstance(p, list) else [p]
         return ps[0]
@@ -37,14 +39,14 @@ class Look:
     def ang(s, V): return np.arctan2(V[:, 0], V[:, 2] - s.cz)
 
     # —— 贴身衣物 ——
-    def top(s, name, lo, v=0.0, hw=0.05, arm=0.55, up=0.012, off=0.009, sub=1, sm=14, tris=900, paint=None, cut=None, **k):
-        """上衣：lo 下摆高度；v 领口从颈根往下开多深，hw 领口半宽；arm 袖窿位置；cut 额外的裁剪场"""
+    def top(s, name, lo, v=0.0, hw=0.05, arm=0.55, up=0.012, off=0.009, sub=1, sm=14, tris=900, paint=None, cut=None, drape=1.0, dk=None, **k):
+        """上衣：lo 下摆高度；v 领口从颈根往下开多深，hw 领口半宽；arm 袖窿位置；cut 额外的裁剪场；drape 衣料离身的程度，0 为紧身"""
         ny, cz = s.ny, s.cz
         def f(V):
             y = V[:, 1]; a = ny + up - y; g = np.minimum(a, y - F_(lo, V)); g = np.minimum(g, (arm - s.aw(V)) * 0.12)
             if v > 0: d = np.clip(1 - (ny + 0.02 - y) / v, 0, 1.5); g = np.where(V[:, 2] > cz, np.minimum(g, np.abs(V[:, 0]) - hw * d ** 0.8 - 0.0001 + (d <= 0) * 0.05), g)
             return np.minimum(g, cut(V)) if cut is not None else g
-        p = W.shell(s.D, name, f, off=off, sm=sm, sub=sub, paint=paint, tris=tris, **k); s.P.append(p); return p
+        p = W.shell(s.D, name, f, off=off, sm=sm, sub=sub, paint=paint, tris=tris, **k); (W.slack(s.D, p, s.J['spine'][1], drape, **(dk or {})) if drape else None); s.P.append(p); return p
     def pants(s, name, y1, y0, off=0.010, bag=0.030, paint=None, tris=1500, sim=True, sub=1, full=0.05, sm=10, **k):
         """裤子：y1 裤腰，y0 裤脚；bag 蓬松量，布料解算后在裤脚堆出褶"""
         D = s.D; mid = lambda V: np.sin(np.clip((V[:, 1] - y0) / max(1e-3, min(y1, s.J['legL'][1]) - y0), 0, 1) * math.pi) ** 0.6 * ss(0.3, 0.9, s.lw(V))
@@ -65,7 +67,7 @@ class Look:
 
     def bare(s, name, fld, tris=1500, dens=1.0, paint=None):
         """露出来的皮肤：身体上 fld>0 的部分"""
-        D = s.D; F = D.F; hv = (s.H.V[:, 1] > s.ny - 0.10) & (D.limb < 0.4); lo = (s.H.V[:, 1] > s.ny - 0.055) & (D.limb < 0.25); k = (fld(s.H.V) > 0)[F].any(1) & ~lo[F].all(1); u, iv = np.unique(F[k], return_inverse=True); V = s.H.V[u] - D.N[u] * (0.0007 * ss(0.0, 0.02, s.H.V[u, 1] - s.ny + 0.092) * hv[u])[:, None]; p = Part(name, V, iv.reshape(-1, 4), D.uv[k], paint=paint or s.pskin, tris=tris, dens=dens, cls=1); D.bind(p); s.P.append(p); return p
+        D = s.D; F = D.F; y1 = s.ny - 0.055 if s.seam is None else s.ny + s.seam + 0.008; hv = (s.H.V[:, 1] > y1 - 0.045) & (D.limb < 0.4); lo = (s.H.V[:, 1] > y1) & (D.limb < 0.25); k = (fld(s.H.V) > 0)[F].any(1) & ~lo[F].all(1); u, iv = np.unique(F[k], return_inverse=True); V = s.H.V[u] - D.N[u] * (0.0007 * ss(0.0, 0.02, s.H.V[u, 1] - y1 + 0.037) * hv[u])[:, None]; p = Part(name, V, iv.reshape(-1, 4), D.uv[k], paint=paint or s.pskin, tris=tris, dens=dens, cls=1); D.bind(p); s.P.append(p); return p
     def tab(s, name, y0, w, L, surf, a0=0.0, paint=None, tip=0.035, flare=0.15, off=0.012, tris=260, nu=14, nv=46, out=0.15, wave=0.0, v0=0.10, **k):
         """腰间垂下的长条（蔽膝、绶带、皮围裙）：a0 方位角，贴着下面的衣服垂"""
         D = s.D; d = np.array([math.sin(a0), 0, math.cos(a0)]); x = np.array([math.cos(a0), 0, -math.sin(a0)]); o = D.ring(y0, [a0], off=0.02)[0]
@@ -132,32 +134,51 @@ class Look:
     # —— 头发 ——
     def hair(s, c0, c1, c2=None, fr=0.060, vol=0.012, coll=(), rough=0.36, cap=True, low=-0.05, peak=0.005, roots=0.5, **k):
         s.hr = W.Hair(s.D, list(coll), fr=fr, vol=vol, peak=peak); s.dec = s.f.roots(s.dec, s.hr, c0, c1, a=roots) if roots else s.dec; s.ph = lambda g: A.hair(g, c0, c1, c2, rough=rough, **k)
-        if cap: s.P.append(s.hr.cap('cap', lambda g: (A.hair(g, c0, c1, rough=0.45, hi=0.0), None), off=0.005, low=low).rigid('head'))
+        if cap: s.P.append(s.hr.cap('cap', lambda g: (A.hair(g, shade(c0, 0.74), shade(c1, 0.70), rough=0.50, hi=0.0), None), off=0.005, low=low).rigid('head'))
         s.hb = None; s.lk = {}; s.rng = np.random.default_rng(7); return s.hr
     def crown(s, at=(math.pi, 1.15), th=(-math.pi, math.pi), lift=0.010, tris=900, nu=150, freq=34, groove=0.0020, name='crown_', start=None, **k):
         """满头的发面：从发际线拢到头顶 at 处"""
         p = s.hr.sweep(name, th, s.hr.C + s.hr.dirv(*at) * 0.12, s.ph, start=start, lift=lift, nu=nu, tris=tris, freq=freq, groove=groove, **k); s.P.append(p); return p
-    def bang(s, t0, p0, t1, L, w=0.016, h=0.005, out=0.35, fwd=0.35, keep=0.010, lift=0.024, tag='cap', grav=0.16, drop=0.12, curl=0.0, taper=(0.35, 0.95, 1, 0.72, 0.03), tw=0.0, n=9, pull=None):
+    def over(s, base, n=11, th=1.75, w=0.021, h=0.0065, lift=0.013, tag='cap', a0=0.10, end=0.93, mid=0.0):
+        """拢好的头发上再叠几缕宽窄不一的，头发才有厚度和走向"""
+        hr = s.hr; T_ = nrm(np.asarray(base, float) - hr.C)
+        for i in range(n):
+            r, r2 = s.rng.random(2); t = mid + ((i + 0.5 + 0.5 * (r - 0.5)) / n * 2 - 1) * th; A_ = hr.dirv(t, hr.line(t) + a0 + 0.12 * r2); wd = math.acos(np.clip(A_ @ T_, -0.999, 0.999)); Q = []
+            for q in np.linspace(0.0, end, 9): d = (A_ * math.sin((1 - q) * wd) + T_ * math.sin(q * wd)) / math.sin(wd); Q.append(hr.on(math.atan2(d[0], d[2]), math.asin(np.clip(d[1], -1, 1)), hr.vol + 0.003 + lift * math.sin(min(1, q * 1.25 + 0.10) * math.pi) ** 0.8 * (0.75 + 0.5 * r)))
+            hr.add(Q, w * (0.62 + 0.76 * r2), h * (0.8 + 0.5 * r), tag, up=lambda q: nrm(q - hr.C), taper=(0.18, 0.85, 1.0, 0.92, 0.55), col=r)
+        return s
+    def bang(s, t0, p0, t1, L, w=0.016, h=0.005, out=0.35, fwd=0.35, keep=0.010, lift=0.024, tag='cap', grav=0.16, drop=0.12, curl=0.0, taper=(0.45, 1.0, 1.0, 0.82, 0.46, 0.04), tw=0.0, n=9, pull=None):
         """一缕刘海或鬓发：从头顶 (t0,p0) 压到额头 t1 处，再往下垂 L"""
         hr = s.hr; sg = 1 if t1 >= 0 else -1; a = hr.on(t0, p0, 0.010); b = hr.on(t0 * 0.4 + t1 * 0.6, (p0 + hr.line(t1) + drop) / 2 + 0.12, lift * 0.8); c = hr.on(t1, hr.line(t1) + drop, lift); d = nrm(np.array([math.sin(t1) * (0.5 + out), -1.0, max(0.0, math.cos(t1)) * fwd])); g = hr.grow(c, d, L, n, grav=grav, keep=keep, curl=curl, ph=s.rng.random() * 6, pull=pull); hr.add(np.concatenate([[a, b], g]), w, h, tag, up=lambda q: nrm(q - hr.C + np.array([0, 0.02, 0])), taper=taper, col=s.rng.random(), twist=tw); return s
-    def strand(s, pts, L=0.0, w=0.016, h=0.0055, d=None, tag='cap', grav=0.10, keep=0.010, curl=0.0, cf=6, n=10, pull=None, taper=(0.45, 0.95, 1.0, 0.72, 0.03), outw=0.0, tw=0.0):
+    def strand(s, pts, L=0.0, w=0.016, h=0.0055, d=None, tag='cap', grav=0.10, keep=0.010, curl=0.0, cf=6, n=10, pull=None, taper=(0.45, 0.98, 1.0, 0.84, 0.48, 0.04), outw=0.0, tw=0.0):
         """沿头皮走 pts=[(方位, 仰角, 离头皮)]，再顺势垂下 L 米"""
         hr = s.hr; Q = K.curve(np.array([hr.on(*p) for p in pts]))(np.linspace(0, 1, len(pts) * 2)); dd = nrm(Q[-1] - Q[-2]) if d is None else nrm(np.asarray(d, float)); Q = np.concatenate([Q, hr.grow(Q[-1], dd, L, n, grav=grav, keep=keep, curl=curl, cf=cf, ph=s.rng.random() * 6, pull=pull, outw=outw)[1:]]) if L else Q; hr.add(Q, w, h, tag, up=lambda q: nrm(q - hr.C + np.array([0, 0.02, 0])) if tag == 'cap' else nrm(q - hr.C), taper=taper, col=s.rng.random(), twist=tw); return s
-    def parted(s, k, w=0.019, L=0.16, side=0.0):
-        """中分（或偏分）的刘海：从头缝斜着扫过额角，贴着脸颊垂下"""
-        a = lambda t: side + k * t
-        s.strand([(a(0.02), 1.20, 0.010), (a(0.24), 0.98, 0.021), (a(0.54), 0.66, 0.027), (a(0.86), 0.34, 0.026), (a(1.04), 0.06, 0.020)], L, w, grav=0.13, d=(k * 0.10, -1, 0.10), keep=0.010)
-        s.strand([(a(0.01), 1.12, 0.014), (a(0.17), 0.90, 0.026), (a(0.40), 0.62, 0.031), (a(0.62), 0.38, 0.030), (a(0.74), 0.20, 0.026)], L * 0.62, w * 0.82, grav=0.16, d=(k * 0.45, -1, 0.32), keep=0.013); s.strand([(a(0.01), 1.05, 0.016), (a(0.10), 0.82, 0.028), (a(0.25), 0.58, 0.033), (a(0.40), 0.40, 0.033)], L * 0.42, w * 0.40, h=0.003, grav=0.14, d=(k * 0.75, -1, 0.45), keep=0.013); return s
-    def fringe(s, n=7, span=0.62, L=0.055, w=0.0165, top=1.10, sweep=0.0, jag=0.35, lift=0.026, h=0.0055, seedless=False):
-        """齐刘海：一排发束盖住额头，发梢长短错开；sweep 整体往一边斜"""
+    def parted(s, k, w=0.019, L=0.16, side=0.0, h=0.0085):
+        """中分（或偏分）的刘海：从头缝斜着扫过额角，贴着脸颊垂下；宽窄几缕叠着，发梢往外翘一点"""
+        a = lambda t: side + k * t; tp = (0.40, 0.95, 1.0, 0.98, 0.74, 0.34, 0.04)
+        s.strand([(a(0.02), 1.20, 0.010), (a(0.24), 0.98, 0.020), (a(0.54), 0.66, 0.025), (a(0.86), 0.34, 0.024), (a(1.04), 0.06, 0.018)], L, w * 1.30, h, grav=0.13, d=(k * 0.10, -1, 0.10), keep=0.011, curl=0.10, cf=4, taper=tp)
+        s.strand([(a(0.01), 1.14, 0.013), (a(0.19), 0.92, 0.025), (a(0.44), 0.64, 0.031), (a(0.68), 0.38, 0.031), (a(0.82), 0.18, 0.027)], L * 0.74, w * 1.12, h, grav=0.16, d=(k * 0.42, -1, 0.26), keep=0.014, curl=0.12, cf=4, taper=tp)
+        s.strand([(a(0.01), 1.06, 0.015), (a(0.13), 0.86, 0.028), (a(0.32), 0.62, 0.035), (a(0.50), 0.42, 0.036), (a(0.60), 0.30, 0.034)], L * 0.52, w * 0.84, h * 0.85, grav=0.15, d=(k * 0.72, -1, 0.36), keep=0.015, curl=0.12, cf=4, taper=tp)
+        s.strand([(a(0.00), 1.02, 0.016), (a(0.08), 0.80, 0.030), (a(0.20), 0.58, 0.036), (a(0.32), 0.44, 0.037)], L * 0.36, w * 0.42, h * 0.5, grav=0.14, d=(k * 0.85, -1, 0.42), keep=0.015, curl=0.16, cf=4); return s
+    def fringe(s, n=7, span=0.72, L=0.055, w=0.0185, top=1.10, sweep=0.0, jag=0.35, lift=0.025, h=0.0085, part=0.16):
+        """刘海：底下一层铺满额头，上面几缕粗细不一地错开，在 part 处往两边分，两侧长一点收住脸型"""
+        hr = s.hr; R_ = s.rng
+        def one(e, l, w_, h_, lf, lean, c=0.10, tp=(0.45, 1.0, 1.0, 0.92, 0.62, 0.06)): s.strand([(e * 0.24 - sweep * 0.8, top, 0.010), (e * 0.62 - sweep * 0.3, 0.86, lf * 0.82), (e * 0.90 + sweep * 0.1, 0.60, lf), (e * 1.02 + sweep * 0.35, hr.line(e) + 0.05, lf * 1.02)], l, w_, h_, grav=0.20, d=(math.sin(e) * 0.42 + sweep * 0.7 + lean, -1, 0.14), keep=0.0110, n=8, curl=c, cf=3, taper=tp)
+        m = n + 2
+        for i in range(m): t = (i + 0.5) / m * 2 - 1; one(t * span * 1.04, L * (0.66 + 0.40 * abs(t) ** 1.8), w * 1.12, h * 0.7, lift * 0.60, 0.10 * np.sign(t - part), 0.04, (0.45, 1.0, 1.0, 1.0, 0.94, 0.52))
         for i in range(n):
-            t = (i + 0.5) / n * 2 - 1; r = s.rng.random(); e = t * span; l = L * (1 + jag * (r - 0.5) + 0.35 * abs(t)); s.strand([(e * 0.25 - sweep * 0.8, top, 0.010), (e * 0.62 - sweep * 0.3, 0.84, 0.020), (e * 0.90 + sweep * 0.1, 0.60, lift), (e * 1.02 + sweep * 0.4, s.hr.line(e) + 0.02, lift + 0.003 * (i % 2))], l, w * (0.9 + 0.25 * r), h, grav=0.20, d=(math.sin(e) * 0.55 + sweep * 0.7, -1, 0.10), keep=0.0105, n=7)
+            r, r2 = R_.random(2); t = (i + 0.5 + 0.45 * (r - 0.5)) / n * 2 - 1; g_ = np.sign(t - part) * (0.16 + 0.22 * math.exp(-((t - part) / 0.32) ** 2)); one(t * span, L * (0.90 + jag * (r2 - 0.5) + 0.46 * abs(t) ** 1.7), w * (1.30, 0.62, 1.05, 0.78)[i % 4], h * (1.0, 0.75, 1.1, 0.85)[i % 4], lift * (1.0 + 0.16 * (i % 2)), g_, 0.12)
         return s
-    def lock(s, sd, t0, L, w=0.016, h=0.0055, p0=0.42, front=0.24, wide=0.085, pull=0.16, keep=0.012, curl=0.05, cf=7, taper=(0.55, 1, 0.92, 0.62, 0.03), y=0.75):
-        """垂在胸前的鬓发，跟着 lockL / lockR 摆"""
-        hr, J = s.hr, s.J; k = 1 if sd == 'L' else -1; a = hr.on(k * t0, p0, 0.010); b = hr.on(k * (t0 + 0.12), 0.06, 0.015); g = hr.grow(b, np.array([k * 0.02, -1, 0.26]), L, 20, grav=0.08, keep=keep, curl=curl, cf=cf, ph=s.rng.random() * 6, pull=(np.array([k * wide, b[1] - y, J['chest'][2] + front]), pull)); hr.add(np.concatenate([[a], g]), w, h, 'lock' + sd, taper=taper, col=s.rng.random()); s.lk[sd] = 1; return s
-    def tail(s, o, n=7, L=0.75, w=0.022, h=0.009, up=0.35, back=-0.9, spread=0.35, rad=0.018, tag='back', grav=0.12, keep=0.03, curl=0.05, taper=(0.55, 1, 1.0, 0.78, 0.03), rag=0.25, side=0.0, cf=6, seg=24):
-        """马尾：从 o 处束起，先扬后垂"""
+    def lock(s, sd, t0, L, w=0.016, h=0.0100, p0=0.42, front=0.24, wide=0.085, pull=0.16, keep=0.014, curl=0.05, cf=7, taper=(0.55, 1, 1, 0.92, 0.72, 0.38, 0.04), y=0.75, wisp=True):
+        """垂在胸前的鬓发，跟着 lockL / lockR 摆：一粗一细叠着，旁边再带一小缕"""
+        hr, J = s.hr, s.J; k = 1 if sd == 'L' else -1; s.lk[sd] = 1
+        def one(t0, L, w, h, curl, ph): a = hr.on(k * t0, p0, 0.010); b = hr.on(k * (t0 + 0.12), 0.06, 0.016); g = hr.grow(b, np.array([k * 0.02, -1, 0.26]), L, 20, grav=0.08, keep=keep, curl=curl, cf=cf, ph=ph, pull=(np.array([k * wide, b[1] - y, J['chest'][2] + front]), pull)); hr.add(np.concatenate([[a], g]), w, h, 'lock' + sd, taper=taper, col=s.rng.random())
+        r = s.rng.random(); one(t0, L, w * 0.98, h, curl + 0.05, r * 6); one(t0 + 0.10, L * (0.80 + 0.12 * r), w * 0.76, h * 0.85, curl + 0.10, r * 6 + 0.9)
+        if wisp: one(t0 - 0.11, L * 0.62, w * 0.44, h * 0.55, curl + 0.13, r * 6 + 1.8)
+        return s
+    def tail(s, o, n=7, L=0.75, w=0.022, h=0.009, up=0.35, back=-0.9, spread=0.35, rad=0.018, tag='back', grav=0.12, keep=0.03, curl=0.05, taper=(0.55, 1, 1.0, 0.78, 0.03), rag=0.25, side=0.0, cf=6, seg=24, core=3):
+        """马尾：从 o 处束起，先扬后垂；中间几股粗的撑住体积，外面的细一些、散一些"""
+        for i in range(core): a = i / core * TAU + 0.5; d = nrm(np.array([math.sin(a) * spread * 0.42 + side, up + 0.12 * math.cos(a) * spread, back])); q = np.asarray(o, float) + np.array([math.sin(a) * rad, math.cos(a) * rad, 0]) * 0.55; g = s.hr.grow(q, d, L * (0.92 - 0.07 * i), seg, grav=grav, keep=keep, curl=curl * 0.6, cf=cf, ph=i * 0.7); s.hr.add(g, w * 1.75, h * 1.75, tag, taper=(0.5, 1, 1.0, 0.88, 0.50, 0.05), col=0.30 + 0.2 * i)
         for i in range(n): a = i / n * TAU; r = s.rng.random(); d = nrm(np.array([math.sin(a) * spread + side, up + 0.25 * math.cos(a) * spread, back])); q = np.asarray(o, float) + np.array([math.sin(a) * rad, math.cos(a) * rad, 0]); g = s.hr.grow(q, d, L * (1 - rag * r), seg, grav=grav, keep=keep + 0.012 * r, curl=curl, cf=cf + 2 * r, ph=r * 6); s.hr.add(g, w * (0.8 + 0.4 * r), h, tag, taper=taper, col=r)
         return s
     def braid(s, P, w=0.026, h=0.017, step=0.034, tag='cap', end=0.09, taper=0.45):
@@ -198,7 +219,7 @@ class Look:
     def w(s, name, mesh, size, paint, tris=120, cls=3, **k): return s.held(Part(name, *mesh, size, paint, tris=tris, cls=cls, **k))
     def slv(s): [s.rig.add('slv' + q, 'fore' + q, s.J['fore' + q] * 0.35 + s.J['hand' + q] * 0.65) for q in 'LR']; return s
     def skirtbones(s, y0, y1=0.06, r0=0.13, r1=0.36): s.rig.skirt(8, y0, y1, r0, r1); return s
-    def done(s, y=0.12, **k): return dict(parts=s.P, rig=s.rig, meta=dict(y=round(float(s.J['headtop'][1] + y), 3)), **k)
+    def done(s, y=0.12, **k): return dict(parts=s.P, rig=s.rig, meta=dict(y=round(float(s.J['headtop'][1] + y), 3), lid=round(float((s.f.hu + s.f.hl) * s.f.u), 5)), **k)
 
 
 # —— 常用画法 ——
