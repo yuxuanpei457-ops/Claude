@@ -47,11 +47,11 @@ def fur(P, masks, scalp=.005, beard=0.0, layers=None, name='fur', curl=0.0):
     if scalp > .02: c = (L['eye']*[0, 1, 0]+[0, .035*k, .045*k]); d = v-c; d /= np.linalg.norm(d, axis=1)[:, None]; nr = nr*.35+d*.65+[0, .12, 0]; nr /= np.linalg.norm(nr, axis=1)[:, None]
     # unroll around the crown so the strands keep their size
     c = np.array([0, L['top'][1]-.10*k, L['eye'][2]-.075*k]); d = v-c; th = np.arccos(np.clip(d[:, 1]/np.linalg.norm(d, axis=1), -1, 1)); ph = np.arctan2(d[:, 0], d[:, 2]); uv = np.stack([np.sin(ph), np.cos(ph)], 1)*(th*.098*k)[:, None]
-    uv = cloth.arap_uv(v, t, uv, 12)/TILE
-    N = layers or int(np.clip(np.ceil(max(scalp, beard)/.0016)+2, 4, 16)); V, F, S, TT = [], [], [], []; n = len(v)
+    uv = cloth.arap_uv(v, t, uv, 12)/TILE*(1.7 if not scalp else 1)          # a beard has finer hairs
+    N = layers or int(np.clip(np.ceil(max(scalp, beard)/.0016)+2, 4, 16)); V, F, S, TT, U = [], [], [], [], []; n = len(v); turns = max(scalp, beard)/.012
     for i in range(N):
-        s = (i+.6)/N; V.append(v+nr*(T*s+.0004+.0002*i)[:, None]); F.append(dens); S.append(np.full(n, s)); TT.append(t+i*n)
-    w = P.m.W[u]; q = Part(name, np.concatenate(V), np.tile(nr, (N, 1)), np.tile(uv, (N, 1)), np.tile(w, (N, 1)), np.concatenate(TT), fur=np.stack([np.concatenate(S), np.concatenate(F), np.full(n*N, curl), np.zeros(n*N)], 1)); return q
+        s = (i+.6)/N; V.append(v+nr*(T*s+.0004+.0002*i)[:, None]); F.append(dens); S.append(np.full(n, s)); TT.append(t+i*n); a = 2*np.pi*turns*s; U.append(uv+np.array([np.cos(a), np.sin(a)])*.0016/TILE*curl*min(1, s*4))          # curls wind upwards like springs
+    w = P.m.W[u]; q = Part(name, np.concatenate(V), np.tile(nr, (N, 1)), np.concatenate(U), np.tile(w, (N, 1)), np.concatenate(TT), fur=np.stack([np.concatenate(S), np.concatenate(F), np.full(n*N, curl), np.zeros(n*N)], 1)); return q
 
 def twists(P, masks, length=.034, spacing=.0135, radius=.0046, seed=2, band=None):
     """short two-strand twists standing off the scalp"""

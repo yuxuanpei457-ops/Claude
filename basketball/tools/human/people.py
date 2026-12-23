@@ -27,10 +27,19 @@ class Part:
         t = self.t[keep]; u, inv = np.unique(t, return_inverse=True)
         return Part(self.name, self.v[u], self.n[u], self.uv[u], self.w[u], inv.reshape(t.shape), **self.tag)
 
+def relief(m, hv, k):
+    """muscles stand out more: whatever rises above or falls below the average of its surroundings does so k times as much again
+    (arms, legs, shoulders; the trunk half as much; hands, feet and head stay as they are)"""
+    b, W = m.bodyv, m.W[m.bodyv]; mp = -np.ones(len(hv), int); mp[b] = np.arange(len(b)); t = mp[tri(m.bq)]; v = hv[b]; n = cloth.vnormals(v, t); g = lambda *a: sum(W[:, DI[x+s]] for x in a for s in ('.L', '.R'))
+    d = ((v-cloth.smooth(v, t, 5))*n).sum(1)[:, None]; d = cloth.smooth(d-cloth.smooth(d, t, 25), t, 1)[:, 0]
+    w = g('upperarm01', 'upperarm02', 'lowerarm01', 'upperleg01', 'upperleg02', 'lowerleg01')+.9*g('shoulder01', 'lowerleg02')+.7*g('clavicle', 'lowerarm02')+.5*sum(W[:, DI[x]] for x in ('spine05', 'spine04', 'spine03', 'spine02', 'spine01'))+.4*W[:, DI['neck01']]
+    out = hv.copy(); out[b] = v+n*(k*np.clip(w, 0, 1)*np.clip(d, -.12, .12))[:, None]; return out
+
 class Person:
-    def __init__(self, root, targets, H, shoes='clothes/shoes06'):
+    def __init__(self, root, targets, H, shoes='clothes/shoes06', muscle=0.0):
         m = self.m = load(root); self.root, self.H = root, H
         self.hv = m.shape(targets); self.shoes = shoes
+        if muscle: self.hv = relief(m, self.hv, muscle)
         low = Proxy(root, shoes).fit(self.hv)[:, 1].min() if shoes else self.hv[m.bodyv, 1].min()
         top = self.hv[m.bodyv, 1].max(); self.s = H/(top-low); self.y0 = low
         self.v = self.N(self.hv); r = self.rig = Rig(m, self.hv)

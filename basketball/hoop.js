@@ -35,7 +35,7 @@ function hoopPadTex(){   // lettering on the pads
 let hoopTex=null;
 function buildHoop(scene){
   const red=std('#8c1626',.62), dark=std('#1b1e26',.5,.35), cover=std('#15171d',.8), alu=std('#aeb4bd',.38,.75), white=std('#f4f6fa',.45), orange=std('#e0471a',.38,.35), add=(m,g,sh=true)=>{ const o=new THREE.Mesh(g,m); o.castShadow=sh; o.receiveShadow=true; scene.add(o); return o; };
-  hoopTex=hoopTex||hoopPadTex();
+  if(!hoopTex){ hoopTex=hoopPadTex(); WORDS.push(()=>{ hoopTex.image=hoopPadTex().image; hoopTex.needsUpdate=true; }); }
   // base: tall pad towards the court, low padded chassis behind it
   add(red,hoopMerge([hoopPad(1.06,1.98,.34,.07,0,1.03,-1.86,.045),hoopPad(1.24,.66,.30,.07,-0,.37,-1.95,.045),hoopPad(.24,.62,1.55,.06,-.55,.35,-2.82,.045),hoopPad(.24,.62,1.55,.06,.55,.35,-2.82,.045)]));
   { const m=new THREE.MeshStandardMaterial({map:hoopTex,transparent:true,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2}), p=new THREE.PlaneGeometry(.86,1.72); p.translate(0,1.05,-1.86+.17+.0015); const o=add(m,p,false); o.renderOrder=1;

@@ -1,4 +1,4 @@
-"""Shoes, socks, wristbands, sleeves, headbands: everything that is not skin, hair or the uniform."""
+"""Socks, wristbands, sleeves, headbands: everything that is not skin, hair or the uniform (shoes: shoe.py)."""
 import numpy as np
 from scipy.spatial import cKDTree
 import cloth, skin
@@ -6,7 +6,6 @@ from cloth import sm
 from people import Part, tri, split
 from rig import DI
 from stars import clip_all
-SHOE_WHITE = (.985, .02)                                     # a plain spot of the shoe texture for knitted things
 
 def shell(P, f, off, rgb, name, uvfun, rim=.004, kind=255):
     """copy of the skin where f(points) >= 0, lifted by `off`, cut exactly on f = 0, edges tucked down to the skin"""
@@ -24,14 +23,12 @@ def along(P, a, b):
 def limb_mask(P, names):
     return P.bw[:, [DI[n] for n in names]].sum(1)
 
-def sock(P, S, top, colour, cuff=None):
-    """crew sock from inside the shoe to `top` metres above the floor"""
+def sock(P, S, top, colour, above):
+    """crew sock from inside the shoe to `top` metres above the floor. above: height over the collar of the shoe (what is deeper inside is never seen)"""
     m = limb_mask(P, ['lowerleg01'+S, 'lowerleg02'+S, 'foot'+S, 'toe'+S]); fun, L = along(P, 'lowerleg01'+S, 'foot'+S); sd = 1 if S == '.L' else -1
-    def f(p): return np.where(p[:, 0]*sd > 0, np.minimum(top-p[:, 1], p[:, 1]-.035*P.H/2), -1)
+    def f(p): return np.where(p[:, 0]*sd > 0, np.minimum(top-p[:, 1], above(p)+.024), -1)
     def uv(p): s, a = fun(p); return np.stack([a*.055, s], 1)
-    q = shell(P, f, .0028, rgb(colour), 'sock'+S, uv)
-    if cuff: k = q.v[:, 1] > top-.030; k &= q.v[:, 1] < top-.012; q.tag['col'][k, :3] = rgb(cuff)
-    return q
+    return shell(P, f, .0028, rgb(colour), 'sock'+S, uv)
 def leg_sleeve(P, S, colour):
     fun, L = along(P, 'lowerleg01'+S, 'foot'+S); sd = 1 if S == '.L' else -1; lo, hi = P.J['foot'+S][1]+.06, P.J['lowerleg01'+S][1]+.115*P.H/2
     def f(p): return np.where(p[:, 0]*sd > 0, np.minimum(hi-p[:, 1], p[:, 1]-lo), -1)
@@ -70,7 +67,7 @@ def headband(P, pts, colour, press=(), share=92, width=.047, tilt=-.20, flare=.0
     if bare:            # bare skull: nothing of it may stand out of the band
         top = np.array([[max([0, *r[(np.abs((an-x+np.pi) % (2*np.pi)-np.pi) < .06) & (np.abs(h-y*width) < .0025)]]) for x in A] for y in rows]); ear = np.abs(np.abs((A+np.pi) % (2*np.pi)-np.pi)-np.pi/2) < .55; top[:, ear] = 0; prof = np.maximum(prof, top+.0008); prof = np.maximum(prof, uniform_filter1d(prof, 5, axis=1, mode='wrap'))
     for j, s in enumerate(rows):
-        bulge = .0010+.0034*np.sqrt(np.clip(1-(2*s)**2, 0, 1)); R = prof[j]+bulge; A1 = np.r_[A, 2*np.pi]+np.pi; R = np.roll(R, -N//2); R = np.r_[R, R[0]]; d = np.sin(A1)[:, None]*np.array([1, 0, 0])+np.cos(A1)[:, None]*fw       # the seam is at the back
+        bulge = .0010+.0022*np.clip(1-(2*s)**6, 0, 1); R = prof[j]+bulge; A1 = np.r_[A, 2*np.pi]+np.pi; R = np.roll(R, -N//2); R = np.r_[R, R[0]]; d = np.sin(A1)[:, None]*np.array([1, 0, 0])+np.cos(A1)[:, None]*fw       # the seam is at the back
         V.append(c+d*R[:, None]+ax*(s*width)); nn.append(d*np.sqrt(np.clip(1-(1.7*s)**2, .1, 1))+ax*1.7*s); uv.append(np.stack([A1*.1, np.full(N+1, s*width)], 1))
     t = [];
     for j in range(len(rows)-1):
@@ -87,13 +84,6 @@ def under(P, q, edge=.012):
     from garments import trim_distance
     d, i = cKDTree(q.v).query(P.bv); return (d < .009) & (trim_distance(q.v, q.t)[i] > edge)
 
-def shoes(P, rel, upper, accent, scale=1.05):
-    """fitted shoes, a little larger and with a thicker sole than the running shoe they come from"""
-    q = P.wear(rel); u = q.uv[q.t]; q = q.sub(~((u[:, :, 0] > .76) & (u[:, :, 1] < .16)).all(1)); v = q.v.copy()                       # without the sock that comes with the shoe
-    for S, sd in (('.L', 1), ('.R', -1)):
-        m = v[:, 0]*sd > 0; c = np.array([P.J['foot'+S][0], 0, P.J['foot'+S][2]+.045*P.H/2]); d = v[m]-c; low = 1-sm(.05, .11, v[m][:, 1])
-        d[:, 0] *= 1+(scale+.03-1)*low; d[:, 2] *= 1+(scale-1)*low; v[m] = c+d
-    q.v = v; q.n = cloth.vnormals(v, q.t); q.tag = dict(col=np.tile(np.r_[rgb(upper), 0], (len(v), 1)), accent=accent); return weld_normals(q)
 def weld_normals(q):
     """UV seams must not show in the shading: average the normals of vertices at the same place"""
     key = np.round(q.v*20000).astype(np.int64); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel(); a = np.zeros((inv.max()+1, 3)); np.add.at(a, inv, q.n); n = a[inv]; q.n = n/np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]; return q
@@ -101,11 +91,3 @@ def merge(name, ps):
     o = 0; t = []
     for p in ps: t.append(p.t+o); o += len(p.v)
     return Part(name, *[np.concatenate([getattr(p, a) for p in ps]) for a in ('v', 'n', 'uv', 'w')], np.concatenate(t), col=np.concatenate([p.tag['col'] for p in ps]))
-
-def shoe_texture(root, size=1024):
-    """photo of the shoe -> R: brightness, G: how much the team colour tints it. The maker's mark on the toe is painted out"""
-    from PIL import Image
-    im = np.asarray(Image.open(root+'/clothes/shoes06/shoes06_diffuse.png').convert('RGB')).astype(np.float64)/255; s = im.shape[0]
-    y0, y1, x0, x1 = [int(a*s) for a in (.785, .835, .450, .520)]; dy = int(.055*s); w = np.zeros((y1-y0, x1-x0)); yy, xx = np.mgrid[0:y1-y0, 0:x1-x0]; w = np.clip(np.minimum.reduce([yy, y1-y0-1-yy, xx, x1-x0-1-xx])/8, 0, 1)[..., None]; im[y0:y1, x0:x1] = im[y0:y1, x0:x1]*(1-w)+im[y0-dy:y1-dy, x0:x1]*w
-    l = (im*[.3, .55, .15]).sum(2); b = np.clip((im[..., 2]-im[..., 0]*1.15-.03)/.12, 0, 1); L = np.where(b > .5, np.clip(l*2.55, 0, 1), np.clip(l*1.12, 0, 1)); from scipy.ndimage import gaussian_filter; b = gaussian_filter(b, .8); L = L*(1-0)
-    out = np.stack([L, b, np.zeros_like(L)], 2); out[:int(.05*s), int(.955*s):] = [1, 0, 0]; return (np.clip(out, 0, 1)*255).astype(np.uint8)

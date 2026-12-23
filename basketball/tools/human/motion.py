@@ -21,6 +21,11 @@ TAKES = [
     ('16_41', 0, None, 'N'), ('16_43', 0, None, 'N'), ('16_45', 0, None, 'N'), ('16_46', 0, None, 'N'), ('16_48', 0, None, 'N'), ('16_49', 0, None, 'N'), ('16_51', 0, None, 'N'), ('16_53', 0, None, 'N'),
     ('16_55', 0, None, 'N'), ('16_56', 0, None, 'N'), ('16_57', 0, None, 'N'), ('16_08', 0, None, 'N'), ('35_17', 0, None, 'N'), ('35_19', 0, None, 'N'), ('35_20', 0, None, 'N'), ('02_03', 0, None, 'N'),
     ('102_10', 0, None, 'N'), ('38_03', 0, None, 'N'),
+    # sprints, starts from a stand, hard stops, cuts, side steps, running in circles, back-pedalling
+    ('141_01', 0, None, 'N', dict(cut=6.5)), ('141_02', 0, None, 'N', dict(cut=6.5)), ('141_03', 14, None, 'N', dict(cut=6.5)), ('127_03', 28, None, 'N'), ('127_04', 20, None, 'N'), ('127_05', 0, 48, 'N'), ('127_06', 0, None, 'N'), ('127_07', 0, None, 'N'),
+    ('127_08', 0, None, 'N'), ('127_09', 0, None, 'N'), ('127_10', 0, None, 'N'), ('127_11', 0, None, 'N'), ('127_12', 0, None, 'N'), ('127_13', 0, None, 'N'), ('127_14', 0, None, 'N'), ('127_15', 0, None, 'N'), ('127_16', 0, None, 'N'),
+    ('127_17', 0, None, 'N'), ('127_18', 0, None, 'N'), ('127_19', 0, None, 'N'), ('127_20', 0, None, 'N'), ('128_02', 0, None, 'N'), ('128_03', 0, None, 'N'), ('128_05', 0, None, 'N'), ('128_06', 0, None, 'N'), ('128_07', 0, None, 'N'),
+    ('16_38', 0, None, 'N'), ('16_40', 0, None, 'N'), ('16_42', 0, None, 'N'), ('16_44', 0, None, 'N'), ('16_50', 0, None, 'N'), ('16_52', 0, None, 'N'), ('16_54', 0, None, 'N'), ('35_22', 0, None, 'N'), ('35_24', 0, None, 'N'), ('141_31', 6, None, 'N'),
     # walking and standing
     ('35_01', 0, None, 'N'), ('02_01', 0, None, 'N'), ('16_11', 0, None, 'N'), ('16_13', 0, None, 'N'), ('16_17', 0, None, 'N'), ('16_19', 0, None, 'N'), ('16_31', 0, None, 'N'), ('16_33', 0, None, 'N'), ('16_34', 0, None, 'N'),
     ('38_04', 0, 900, 'N'), ('137_28', 60, 860, 'I'), ('82_08', 0, None, 'I'), ('@ready', 0, None, 'R'),
@@ -31,7 +36,7 @@ TAKES = [
     ('102_11', 0, None, 'D'), ('102_12', 0, None, 'D'), ('102_13', 0, None, 'D'), ('102_14', 0, None, 'D'), ('102_15', 0, None, 'D'), ('102_16', 0, None, 'D'), ('102_17', 0, None, 'D'), ('102_18', 0, None, 'D'),
     ('102_19', 0, None, 'D'), ('102_20', 80, None, 'D'), ('102_21', 80, None, 'D'), ('102_30', 0, None, 'D'), ('102_31', 0, None, 'D'), ('102_32', 0, None, 'D'), ('102_33', 0, None, 'D'), ('78_09', 0, None, 'D'),
     # defending
-    ('102_22', 0, None, 'G'), ('102_23', 0, None, 'G'), ('102_24', 0, None, 'G'), ('102_25', 0, None, 'G'), ('102_26', 0, None, 'G'), ('102_27', 0, None, 'G'), ('102_28', 0, None, 'G'), ('@stance', 0, None, 'G'),
+    ('102_22', 0, None, 'G'), ('102_23', 0, None, 'G'), ('102_24', 0, None, 'G'), ('102_25', 0, None, 'G'), ('102_26', 0, None, 'G'), ('102_27', 0, None, 'G'), ('102_28', 0, None, 'G'), ('@stance', 0, None, 'G'), ('@low_back', 0, None, 'G'), ('@low_slide', 0, None, 'G'), ('@low_cross', 0, None, 'G'),
     # holding the ball
     ('102_29', 0, None, 'H'), ('102_20', 0, 90, 'H'), ('102_21', 0, 90, 'H'),
     # single actions: 'yaw' = the direction of the basket (or of the pass) in the take, in degrees; frames of the take-off, release and landing
@@ -150,6 +155,26 @@ def ready():
     a, b = mocap.load(find('102_24'), fps=FPS), mocap.load(find('137_28'), fps=FPS); t = np.arange(180)/FPS; qa, ha = take_of(a, 65.5+3.6*np.sin(2*np.pi*t/3+.4)+2.4*np.sin(2*np.pi*t/2)); qb, hb = take_of(b, 300+18*np.sin(2*np.pi*t/6))
     q = np.stack([slerp(qa[:, j], qb[:, j], np.full(len(t), .52 if j < 14 else .42)) for j in range(22)], 1); hip = ha*.55+hb*.45; hip[:, 1] += .004*np.sin(2*np.pi*t/1.0); return still(q, hip)
 
+def crouched(name, a, b, drop, lean):
+    """a captured walk backwards or sideways as a defender does it: hips lower, knees bent more, chest forward, arms from the captured stance; the feet stay where they were"""
+    c = mocap.load(find(name), fps=FPS); s = mocap.load(find('102_24'), fps=FPS); n = c.n; q = c.q.copy(); hip = c.hip.copy(); P = {k: v.copy() for k, v in c.P.items()}; y = c.root[:, 2]; v = np.gradient(c.root[:, :2], 1/FPS, axis=0); w = np.gradient(y, 1/FPS); cy, sy = np.cos(y), np.sin(y)
+    rv = np.stack([v[:, 0]*cy-v[:, 1]*sy, v[:, 0]*sy+v[:, 1]*cy, w], 1); L, R = contacts(c); nrm = lambda x: x/np.linalg.norm(x, axis=-1, keepdims=True)
+    dy = np.maximum(hip[:, 1]-(1-drop), 0)*.55+drop*.45; hip[:, 1] -= dy; tilt = Rot.from_euler('x', np.radians(np.full(n, lean))[:, None])
+    def turn(j, u, w2):   # joint j: its bone lay along u and now lies along w2
+        ax = np.cross(u, w2); sn = np.linalg.norm(ax, axis=1); an = np.arctan2(sn, (u*w2).sum(1)); q[:, j] = (Rot.from_rotvec(ax/np.maximum(sn, 1e-9)[:, None]*an[:, None])*Rot.from_quat(q[:, j])).as_quat()
+    for sd, j in (('Left', 14), ('Right', 18)):
+        A0, K0, F = P[sd+'UpLeg'], P[sd+'Leg'], P[sd+'Foot']; A = A0-np.stack([np.zeros(n), dy, np.zeros(n)], 1); l1, l2 = np.linalg.norm(K0-A0, axis=1), np.linalg.norm(F-K0, axis=1); D = F-A; d = np.minimum(np.linalg.norm(D, axis=1), (l1+l2)*.998); e = nrm(D)
+        pole = K0-A0-((K0-A0)*nrm(F-A0)).sum(1)[:, None]*nrm(F-A0); pole = pole+np.array([0, 0, .06]); pole -= (pole*e).sum(1)[:, None]*e; pole = nrm(pole); x = (l1**2-l2**2+d**2)/(2*d); K = A+e*x[:, None]+pole*np.sqrt(np.maximum(l1**2-x**2, 0))[:, None]
+        turn(j, nrm(K0-A0), nrm(K-A)); turn(j+1, nrm(F-K0), nrm(F-K))
+    for j, m in ((0, .35), (1, .7), (2, .9), (3, 1), (4, .55), (5, .15)): q[:, j] = (Rot.from_euler('x', np.radians(np.full(n, lean*m))[:, None])*Rot.from_quat(q[:, j])).as_quat()
+    t = np.arange(n)/FPS; qs, _ = take_of(s, 65.5+3.6*np.sin(2*np.pi*t/2.5)); rel = lambda z, j: (Rot.from_quat(z[:, 3]).inv()*Rot.from_quat(z[:, j]))
+    for j in range(6, 14): own = (Rot.from_quat(c.q[:, 3]).inv()*Rot.from_quat(c.q[:, j])).as_quat(); q[:, j] = (Rot.from_quat(q[:, 3])*Rot.from_quat(slerp(own, rel(qs, j).as_quat(), np.full(n, .72)))).as_quat()
+    for j in range(22): q[:, j] = mocap.qcont(q[:, j])
+    return tuple(x[a:b] for x in (q, hip, rv, L, R))+({},)
+def low_back(): return crouched('141_31', 6, 162, .15, 17)
+def low_slide(): return crouched('141_33', 14, 250, .17, 15)
+def low_cross(): return crouched('141_32', 24, 212, .13, 14)
+
 def delta(x):
     """time differences per channel (16 bit, wrapping): packs to about half"""
     x = x.reshape(len(x), -1); d = np.diff(x, axis=0, prepend=np.zeros((1, x.shape[1]), x.dtype)); return d.T.copy()
@@ -159,7 +184,7 @@ if __name__ == '__main__':
     for name, a, b, tag, *opt in TAKES:
         if name.startswith('@'):
             q, hip, rv, L, R, o = globals()[name[1:]](); n = len(q); Q.append(q); HP.append(hip); RV.append(rv); CT.append((L*1+R*2).astype(np.uint8)); BL.append(np.zeros((n, 3))); BS.append(np.full(n, 4, np.uint8)); meta.append([name, at, n, tag, o]); at += n; continue
-        o = dict(opt[0]) if opt else {}; c = mocap.load(find(name), fps=FPS, face=o.pop('yaw', None)); b = min(b or c.n, c.n); y = c.root[:, 2]; v = np.gradient(c.root[:, :2], 1/FPS, axis=0); w = np.gradient(y, 1/FPS); cy, sy = np.cos(y), np.sin(y)
+        o = dict(opt[0]) if opt else {}; c = mocap.load(find(name), fps=FPS, face=o.pop('yaw', None), cut=o.pop('cut', 9.0)); b = min(b or c.n, c.n); y = c.root[:, 2]; v = np.gradient(c.root[:, :2], 1/FPS, axis=0); w = np.gradient(y, 1/FPS); cy, sy = np.cos(y), np.sin(y)
         rv = np.stack([v[:, 0]*cy-v[:, 1]*sy, v[:, 0]*sy+v[:, 1]*cy, w], 1)[a:b]; L, R = contacts(c); n = b-a
         if tag == 'G':   # only the low part of a slide: he does not stand up again between two of them
             low = np.where((c.hip[:, 1] < .90) | (np.hypot(rv[:, 0], rv[:, 1]) > 1.6))[0]; a2, b2 = max(a, int(low[0])), min(b, int(low[-1])+1); rv = rv[a2-a:b2-a]; a, b = a2, b2; n = b-a
