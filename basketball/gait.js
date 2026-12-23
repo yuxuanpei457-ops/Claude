@@ -96,8 +96,8 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
   for(let i=0;i<2;i++){ const f=G.f[i], u=((G.ph-.5*i)%1+1)%1; let st=!G.mv||u<D;
     if(f.st&&st&&G.mv){ const o=home(i,_gv,yaw,G.psi), e=Math.hypot(f.x-px-o.x,f.z-pz-o.z); if(e>(.5*D*T*sp+.13*h)&&e>.24*h&&(G.f[1-i].st||G.v>2)&&(vx*(f.x-px)+vz*(f.z-pz)<0||sp<.5)){ jump(lift(i)); st=false; } }   // left too far behind: it has to come along now
     if(f.st&&!st){ f.st=false; f.lx=f.x; f.lz=f.z; f.lyaw=f.yaw; f.w=0; f.nw=true; f.hi=G.fix?.45:1; }
-    if(!f.st){
-      const w=st?Math.min(1,f.w+Math.max(dt/.11,f.w>.88?1:0)):Math.max(f.w,Math.min(f.w+dt/.12,clamp((u-D)/(1-D),0,1))), left=st?(1-w)*.11:(1-w)*(1-D)*T; f.w=w;
+    if(!f.st){ f.md=f.nw?.13:clamp(Math.hypot(f.tx-f.lx,f.tz-f.lz)/5.5,.12,.22);   // a foot can only go so fast
+      const w=st?Math.min(1,f.w+Math.max(dt/f.md,f.w>.88?1:0)):Math.max(f.w,Math.min(f.w+dt/f.md,clamp((u-D)/(1-D),0,1))), left=st?(1-w)*.11:(1-w)*(1-D)*T; f.w=w;
       let ax=W.x-vx, az=W.z-vz; const l=Math.hypot(ax,az), mx=9*left; if(l>mx&&l>0){ ax*=mx/l; az*=mx/l; } const lx=vx+ax, lz=vz+az, yv=clamp((p.yawV||0)*left*.6,-.6,.6), o=home(i,_gv,yaw+yv,G.psi);   // his speed and heading when it comes down
       let rx=o.x+lx*T*D*.5, rz=o.z+lz*T*D*.5; const r=Math.hypot(rx,rz), M=.40*h; if(r>M){ rx*=M/r; rz*=M/r; } let X=px+(vx+lx)*.5*left+rx, Z=pz+(vz+lz)*.5*left+rz;
       { const O=G.f[1-i], dx=X-O.x, dz=Z-O.z, l=Math.hypot(dx,dz), m=(.44+.05*sp)*h; if(O.st&&l>m){ X=O.x+dx*m/l; Z=O.z+dz*m/l; } }   // no step so long that he sinks into a split
@@ -112,12 +112,13 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
   const go=G.mv&&!G.fix?smooth((Math.max(G.v,Math.min(1,ws/HLm*.5))-.1)/.8):0; motFollow(G,'A',go,go>G.A?13:9,dt); G.A=clamp(G.A,0,1);
 }
 // the place, the height and the direction of one foot for the picture; F is the old memory of that foot, kept up so that a shot or a jump can carry on from here
+const CLEAR=.045;
 const FREE=.8;   // how much of the middle of a swing is the captured one
 function gaitFoot(p,m,i,L,F,rt,dy,kd,h){
   const f=gaitFeet(m)[i], A=m.ga&&m.ga.on?m.ga.A:0, k=kd>0?1/kd:0; let X=f.x, Z=f.z;
   if(!f.st&&m.ga&&m.ga.on&&A>.3){ const q=FREE*A*(smooth((f.w-.10)/.38)*smooth((.90-f.w)/.40)); X+=clamp(F.px-X,-.3*h,.3*h)*q; Z+=clamp(F.pz-Z,-.3*h,.3*h)*q; }   // half way he swings it as the captured man did: thigh and shin stay in time
   F.vx=F.ox!==undefined?clamp((X-F.ox)*k,-14,14):0; F.vz=F.oz!==undefined?clamp((Z-F.oz)*k,-14,14):0; F.ox=X; F.oz=Z; F.lock=f.st; F.lx=X; F.lz=Z; F.ex=F.ez=F.ux=F.uz=0; F.k=1; F.up=0; F.ah=0; F.cool=false;
-  if(f.st) return rt; const w=f.w, e=f.up?smooth(w/.85):smooth(w/.22)*(f.hi>0&&f.hi<.1?1-smooth((w-.25)/.75):smooth((1-w)/.30)); return rt+Math.max(.26*h*(1-Math.exp(-Math.max(0,L.to.y+dy-rt)/(.26*h)))*e,(f.hi>0&&f.hi<.1?f.hi:A<.6?.030:.022)*h*Math.sin(Math.PI*w)**2,(m.ga&&m.ga.on?.016*clamp(m.ga.v/3.5,.3,1):.016)*h*smooth(Math.min(1,w/.13,(1-w)/.13)),(f.h0||0)*(1-w)*(1-w)*(1+2*w));
+  F.cl=0; if(f.st) return rt; const w=f.w; F.cl=f.hi>0&&f.hi<.1?0:CLEAR*h*smooth(Math.hypot(f.tx-f.lx,f.tz-f.lz)/(.45*h))*smooth(w/.26)*smooth((1-w)/.24); const e=f.up?smooth(w/.85):smooth(w/.22)*(f.hi>0&&f.hi<.1?1-smooth((w-.25)/.75):smooth((1-w)/.30)); return rt+Math.max(.26*h*(1-Math.exp(-Math.max(0,L.to.y+dy-rt)/(.26*h)))*e,(f.hi>0&&f.hi<.1?f.hi:A<.6?.030:.022)*h*Math.sin(Math.PI*w)**2,(m.ga&&m.ga.on?.016*clamp(m.ga.v/3.5,.3,1):.016)*h*smooth(Math.min(1,w/.13,(1-w)/.13)),F.cl,(f.h0||0)*(1-w)*(1-w)*(1+2*w));   // the longer the step, the clearer the foot comes off the floor: nobody skates
 }
 // ---------- a hard stop or a cut: he sits down into it over the braking leg and comes up again ----------
 function gaitSink(p,m,air,dt,Q,hip){
