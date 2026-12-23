@@ -96,13 +96,13 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
     if(f.st&&st&&G.mv){ const o=home(i,_gv,yaw,G.psi), e=Math.hypot(f.x-px-o.x,f.z-pz-o.z); if(e>(.5*D*T*sp+.13*h)&&e>.24*h&&(G.f[1-i].st||G.v>2)&&(vx*(f.x-px)+vz*(f.z-pz)<0||sp<.5)){ jump(lift(i)); st=false; } }   // left too far behind: it has to come along now
     if(f.st&&!st){ f.st=false; f.lx=f.x; f.lz=f.z; f.lyaw=f.yaw; f.w=0; f.nw=true; f.hi=G.fix?.45:1; }
     if(!f.st){
-      const w=st?1:Math.max(f.w,clamp((u-D)/(1-D),0,1)), left=(1-w)*(1-D)*T; f.w=w;
+      const w=st?Math.min(1,f.w+Math.max(dt/.11,1-f.w<.12?1:0)):Math.max(f.w,clamp((u-D)/(1-D),0,1)), left=st?(1-w)*.11:(1-w)*(1-D)*T; f.w=w;
       let ax=W.x-vx, az=W.z-vz; const l=Math.hypot(ax,az), mx=9*left; if(l>mx&&l>0){ ax*=mx/l; az*=mx/l; } const lx=vx+ax, lz=vz+az, yv=clamp((p.yawV||0)*left*.6,-.6,.6), o=home(i,_gv,yaw+yv,G.psi);   // his speed and heading when it comes down
       let rx=o.x+lx*T*D*.5, rz=o.z+lz*T*D*.5; const r=Math.hypot(rx,rz), M=.40*h; if(r>M){ rx*=M/r; rz*=M/r; } const X=px+(vx+lx)*.5*left+rx, Z=pz+(vz+lz)*.5*left+rz;
       if(f.nw){ f.tx=X; f.tz=Z; f.nw=false; } else { const k=1-Math.exp(-dt*26); f.tx+=(X-f.tx)*k; f.tz+=(Z-f.tz)*k; }
       const q=w*w*w*(w*(w*6-15)+10)*.45+w*w*(3-2*w)*.55, ot=G.k==='S'?0:(i?-1:1)*.040*h*run*Math.sin(Math.PI*w)**2; f.x=f.lx+(f.tx-f.lx)*q+ot*c; f.z=f.lz+(f.tz-f.lz)*q-ot*s; f.yaw=f.lyaw+angDiff(f.lyaw,yaw+G.psi*.9*G.A+(i?-1:1)*lerp(.13,.05,run))*q;
       { const O=G.f[1-i], dx=f.x-O.x, dz=f.z-O.z, d=Math.hypot(dx,dz), mn=.052*h; if(O.st&&d<mn&&w<.98){ const sx=(i?-1:1)*c, sz=-(i?-1:1)*s, k=(mn-d)*Math.sin(Math.PI*w); f.x+=sx*k; f.z+=sz*k; } }   // past the other foot, not through it
-      if(st){ f.st=true; const F=m.feet[i]; F.lx=f.x; F.lz=f.z; touchFoot(p,F); f.sx=F.lx-f.x; f.sz=F.lz-f.z; f.x=F.lx; f.z=F.lz; if(p===game.user&&sp>1.2) sStep(Math.min(1,sp/6),{x:f.x,y:0,z:f.z}); G.land=1; }
+      if(st&&w>=1){ f.st=true; const F=m.feet[i]; F.lx=f.x; F.lz=f.z; touchFoot(p,F); f.sx=F.lx-f.x; f.sz=F.lz-f.z; f.x=F.lx; f.z=F.lz; if(p===game.user&&sp>1.2) sStep(Math.min(1,sp/6),{x:f.x,y:0,z:f.z}); G.land=1; }
     } else { const a=angDiff(yaw,f.yaw); if(Math.abs(a)>.95) f.yaw=yaw+Math.sign(a)*.95; }   // on the ball of the foot, when the body has turned far past it
   }
   if(G.mv&&G.f[0].st&&G.f[1].st){ if(G.fix&&ws<.3&&sp<.45||!(ws>.25)&&sp<.55&&Math.max(err(0),err(1))<.13){ G.mv=false; G.fix=false; G.t=0; } else if(G.fix) G.fix=false; }
