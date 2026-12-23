@@ -195,6 +195,7 @@ table.box th{color:var(--muted);font-weight:600}
         <li><b>左半屏拖动</b>移动，推到底冲刺</li>
         <li><b>投篮</b>：按住起跳，绿条涨到绿区时松开=<b>必进</b>（被包夹也进，但绿区会变窄）；没松在绿区按正常命中率算；轻点是假投。篮下按投篮自动上篮，冲刺中按=扣篮</li>
         <li><b>上篮/抛投</b>也有绿条：按住投篮键，出手瞬间松开，绿了必进</li>
+        <li><b>花样看你怎么冲</b>：助跑长、身边没人贴，弹跳好的球员会战斧、大风车、反身扣；沿底线冲到篮下是反手上篮；正面有人封是拉杆；没人封是挑篮。上一个动作还没做完就按下一个键也算数</li>
         <li><b>右半屏滑动</b>=运球招式。防守人上当会失位，连招更容易把人晃倒：</li>
       </ul>
       <div class="gtable">
@@ -208,6 +209,7 @@ table.box th{color:var(--muted);font-weight:600}
       </div>
       <ul>
         <li><b>传球</b>：<b>点一下</b>=传球键周围弹出队友号码，点几号=精准传给几号（再点一下传球键=普通传球）；<b>长按</b>=号码弹出，手指不松开滑到几号再松手=传给几号；<b>快速上划</b>=高吊，队友切向篮下时自动变<b>空中接力</b>；<b>切换</b>（防守/无球时）：点一下=右上角弹出1-5号，点几号就换成控制几号；再点一次「切换」=换成离球最近的人；<b>自动防守</b>（防守时出现）：按住=电脑帮你防，松开=你自己防；<b>边线/底线发球</b>：你控制接球人，用摇杆跑位甩开防守，按「传球」（或「要球」）发球队员就把球传给你，传球路线上有人照样可能被断</li>
+        <li><b>精彩回放</b>：扣篮、盖帽、关键球后自动放慢镜头，点一下屏幕就跳过；在“设置”里可以关掉</li>
         <li><b>战术板</b>：挡拆顺下/外弹、单打、无球掩护；防守可选换防、联防、包夹、紧逼、收缩内线</li>
         <li><b>规则：NBA 现行规则</b>（所有模式都是两分/三分制）。<b>进攻时间</b>：24秒；投篮碰到篮筐后抢到前场篮板重置为14秒；出手时球在空中进攻时间继续走，没碰到篮筐又被进攻方拿到且时间已到=24秒违例；前场被犯规不足14秒补到14秒，后场发球重置24秒；对方碰出界、叫暂停时进攻时间不变</li>
         <li><b>犯规</b>：6犯离场；每节全队第5次犯规起罚两球（加时第4次起），每节最后两分钟内第2次犯规也罚球；投篮犯规罚2/3球，打进加罚1球；进攻犯规不罚球、不计全队犯规；快攻中前方无人防守时被犯规=<b>进攻通畅犯规</b>（两罚一掷）；罚球要在10秒内出手</li>
@@ -298,13 +300,13 @@ table.box th{color:var(--muted);font-weight:600}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="human.js?v=10"></script>
-<script src="motion.js?v=10"></script>
-<script src="crowd.js?v=10"></script>
-<script src="gfx.js?v=10"></script>
-<script src="hoop.js?v=10"></script>
-<script src="replay.js?v=10"></script>
-<script src="react.js?v=10"></script>
+<script src="human.js?v=11"></script>
+<script src="motion.js?v=11"></script>
+<script src="crowd.js?v=11"></script>
+<script src="gfx.js?v=11"></script>
+<script src="hoop.js?v=11"></script>
+<script src="replay.js?v=11"></script>
+<script src="react.js?v=11"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -880,7 +882,7 @@ function launch(p,pos,v,pts){
   b.holder=null; b.state='shot'; b.shooter=p; b.pts=pts; b.releaseT=game.time; b.touched=false; b.rimHit=false; b.scored=false;
   b.fromShot=true; b.blockTried=[]; b.lastTeam=p.team; b.noClear=game.needClear&&game.mode==='game';
   b.x=pos.x;b.y=pos.y;b.z=pos.z;b.vx=v.vx;b.vy=v.vy;b.vz=v.vz;b.wx=v.wx;b.wy=v.wy;b.wz=v.wz;
-  b.ftShot=false; b.green=false; b.how=null; b.three=pts===3; b.sx0=pos.x; b.sz0=pos.z; if(b.three){ p.try3=(p.try3||0)+1; rxShot(true); }
+  b.ftShot=false; b.slam=false; b.green=false; b.how=null; b.three=pts===3; b.sx0=pos.x; b.sz0=pos.z; if(b.three){ p.try3=(p.try3||0)+1; rxShot(true); }
   // heave rule: a miss from 36 feet or more in the last 3 seconds of the first three quarters is not charged to the shooter
   b.heave=game.mode==='game'&&game.full&&game.quarter<=3&&game.gameClock<=3&&Math.hypot(pos.x-RIM.x,pos.z-RIM.z)>=10.97;
   if(!b.heave){ p.stats.fga++; if(b.three)p.stats.tpa++; }
@@ -997,10 +999,10 @@ function startDunk(p,kind){
 function slam(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return;
   const cf=contestAt(p,p.x,p.z);
-  const fail=Math.random()<clamp(0.03+(cf-1)*0.17-(p.a.dunk-80)*0.004,0.01,0.7);
+  const fail=Math.random()<clamp(0.02+(cf-1)*0.055-(p.a.dunk-80)*0.002,0.01,0.3);   // nine out of ten go in, as in the NBA
   const D=distHoop(p)||1, ux=(p.x-RIM.x)/D, uz=Math.abs((p.z-RIM.z)/D);
   launch(p,{x:RIM.x,y:RIM.y+0.3,z:RIM.z},{vx:0,vy:-4.5,vz:0,wx:0,wy:0,wz:0},inPts());
-  if(fail){ b.x=RIM.x+ux*(RIM.r+0.04); b.z=RIM.z+uz*(RIM.r+0.04); b.y=RIM.y+0.22; b.vx=-ux*0.6; b.vz=-uz*0.6; b.vy=-3.2; }
+  b.slam=true; if(fail){ b.x=RIM.x+ux*(RIM.r+0.04); b.z=RIM.z+uz*(RIM.r+0.04); b.y=RIM.y+0.22; b.vx=-ux*0.6; b.vz=-uz*0.6; b.vy=-3.2; }
   else { b.x=RIM.x+ux*0.03; b.z=RIM.z+uz*0.03; }
   const K=DUNKS[p.dk]||DUNKS.one; p.hang=fail?0.05:K.hang; game.rimShake=1; sSlam();
   if(!fail){ game.cheer=Math.max(game.cheer,1.4); rpNote('dunk',p,p.dk==='one'||p.dk==='two'?3:3.6,{text:K.n}); }
@@ -2334,7 +2336,7 @@ function updateBall(dt){
   }
   // basket interference: nobody may touch the ball above the rim cylinder
   const nearRim=Math.hypot(b.x-RIM.x,b.z-RIM.z)<0.62&&b.y>2.55;
-  if(game.mode==='game'&&b.state==='shot'&&!b.touched&&!b.scored&&!b.ftShot&&b.vy<0&&b.y>RIM.y+0.05&&Math.hypot(b.x-RIM.x,b.z-RIM.z)<0.9){
+  if(game.mode==='game'&&b.state==='shot'&&!b.slam&&!b.touched&&!b.scored&&!b.ftShot&&b.vy<0&&b.y>RIM.y+0.05&&Math.hypot(b.x-RIM.x,b.z-RIM.z)<0.9){
     if(b.gtT!==b.releaseT){ b.gtT=b.releaseT; b.gtSeen=[]; }
     for(const d of game.players){ if(d.team===b.shooter.team||d.y<0.1) continue; const top=d.h*1.33+d.y+0.12;
       if(Math.hypot(b.x-d.x,b.z-d.z)<0.38&&b.y<top&&Math.hypot(b.x-RIM.x,b.z-RIM.z)<0.6&&!b.gtSeen.includes(d)){ b.gtSeen.push(d); if(Math.random()>0.22) continue;   /* one chance per player per shot; most pull their hand back */ sWhistle(); floatText('干扰球!',d.x,top+0.3,d.z,'#ffd34d',20); b.vx=(b.x-RIM.x)*3+rand(-1,1); b.vz=Math.abs(b.z-RIM.z)*3+1; b.vy=1.5; b.scored=true; scoreFG(b.shooter,b.pts,'干扰球 · 进球有效'); return; } }
