@@ -347,24 +347,24 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=19"></script>
-<script src="folds.js?v=19"></script>
-<script src="human.js?v=19"></script>
-<script src="face.js?v=19"></script>
-<script src="gait.js?v=19"></script>
-<script src="motion.js?v=19"></script>
-<script src="handling.js?v=19"></script>
-<script src="touch.js?v=19"></script>
-<script src="team.js?v=19"></script>
-<script src="coach.js?v=19"></script>
-<script src="crowd.js?v=19"></script>
-<script src="gfx.js?v=19"></script>
-<script src="look.js?v=19"></script>
-<script src="hoop.js?v=19"></script>
-<script src="arena.js?v=19"></script>
-<script src="hud.js?v=19"></script>
-<script src="replay.js?v=19"></script>
-<script src="react.js?v=19"></script>
+<script src="type.js?v=20"></script>
+<script src="folds.js?v=20"></script>
+<script src="human.js?v=20"></script>
+<script src="face.js?v=20"></script>
+<script src="gait.js?v=20"></script>
+<script src="motion.js?v=20"></script>
+<script src="handling.js?v=20"></script>
+<script src="touch.js?v=20"></script>
+<script src="team.js?v=20"></script>
+<script src="coach.js?v=20"></script>
+<script src="crowd.js?v=20"></script>
+<script src="gfx.js?v=20"></script>
+<script src="look.js?v=20"></script>
+<script src="hoop.js?v=20"></script>
+<script src="arena.js?v=20"></script>
+<script src="hud.js?v=20"></script>
+<script src="replay.js?v=20"></script>
+<script src="react.js?v=20"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -2579,7 +2579,8 @@ function update(dt){
   updateIconPass(dt); updateNumRow(dt); updateLabels(); audioTick(dt);
   clearEdges();
 }
-function floatText(text,x,y,z,color,size){ for(const f of floats) if(f.t<1&&Math.hypot(f.x-x,f.z-z)<1.2&&Math.abs(f.y+f.t*.6-y)<.7) f.t=Math.max(f.t,1.22); floats.push({text,x,y,z,color,size,t:0}); }
+function floatText(text,x,y,z,color,size){ if(floats.some(f=>f.text===text&&f.t<.6&&Math.hypot(f.x-x,f.z-z)<5)) return;   // two men beaten by one move: said once
+  for(const f of floats) if(f.t<1&&Math.hypot(f.x-x,f.z-z)<1.2&&Math.abs(f.y+f.t*.6-y)<.7) f.t=Math.max(f.t,1.22); floats.push({text,x,y,z,color,size,t:0}); }
 function banner(text,dur){ game.banner={text,dur,t:0}; }
 let lastLabelsKey='';
 function updateLabels(){
@@ -4049,7 +4050,7 @@ function syncScene(dt){
 // ===== HUD (2D overlay, its parts are in hud.js) =====
 function hudOpening(){   // true while the opening shot runs: only the line-up stands in the picture
   const on=INTRO.t<INTRO.T&&game.mode==='game', now=performance.now(); if(on!==HUD.open){ HUD.open=on; HUD.at=now; document.body.classList.toggle('intro',on); }
-  if(on){ drawLineup(INTRO.t,INTRO.T); return true; } const u=(now-(HUD.at||0))/380; if(u<1&&u>=0&&game.mode==='game'&&!game.auto){ ctx.save(); ctx.translate(0,-(1-smooth(u))*(SAFE.t+72)); drawScore(SAFE.t+8); ctx.restore(); return true; } return false;
+  if(on){ drawLineup(INTRO.t); return true; } const u=(now-(HUD.at||0))/380; if(u<1&&u>=0&&game.mode==='game'&&!game.auto){ ctx.save(); ctx.translate(0,-(1-smooth(u))*(SAFE.t+72)); drawScore(SAFE.t+8); ctx.restore(); return true; } return false;
 }
 const FONT='-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';
 function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
