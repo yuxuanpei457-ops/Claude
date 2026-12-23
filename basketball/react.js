@@ -14,18 +14,22 @@ function rxPlay(p,name,o={}){   // start a gesture; false when the library does 
   p.gs={T,f0:f[0],f1:Math.min(T.n-2,f[1]),t0:game.time+(o.wait||0),rate:o.rate||g.rate||1,mir:o.mir?1:0,full:!!o.full,stay:!!o.stay,k:'gs'+(++RX.n),kb:o.kb??g.kb,al:g.al,ar:g.ar,out:g.out,osc:g.osc,t1:game.time+(o.T||9),hand:typeof h==='string'?[h,h]:h,name}; if(p.gs.mir&&p.gs.hand) p.gs.hand=[p.gs.hand[1],p.gs.hand[0]]; return true;
 }
 const rxBusy=p=>!!p.gs&&motGestOn(p.gs), rxFree=p=>p.state==='idle'&&!(p.y>0.02)&&!(p.hang>0)&&!(p.fall>0)&&!(p.stumbleT>0)&&!p.passW;
-// places for a hand, seen from him, in body heights: path = [time, side, height, front, ...]
-const RXP={ pump:[[0,.19,.66,.17],[.20,.16,.93,.25],[.27,.16,.95,.25],[.40,.20,.63,.12],[.52,.20,.60,.10],[.80,.21,.60,.11]], pump2:[[0,.19,.64,.16],[.16,.17,.86,.25],[.28,.20,.64,.13],[.44,.17,.86,.25],[.56,.20,.62,.12],[.85,.21,.60,.11]],
-  fists:[[0,.18,.62,.17],[.22,.170,1.13,.07],[.32,.165,1.19,.04],[.52,.175,1.11,.07],[.66,.165,1.19,.04],[1.30,.175,1.15,.05]], crowd:[[0,.21,.50,.17],[.26,.26,.80,.18],[.46,.24,.56,.18],[.74,.26,.82,.18],[.94,.24,.58,.18],[1.30,.26,.82,.18]], chest:[[0,.12,.62,.22],[.17,-.022,.765,.108],[.31,.02,.76,.20],[.45,-.022,.765,.108],[.60,.02,.75,.20],[.90,.13,.62,.17]] };
+// places for a hand, seen from him, in body heights: [time, side, height, front, the way the palm looks, the way the elbow points]
+const RXP={ pump:[[0,.16,.64,.10,-.9,.1,0,.3,-.7,-.7],[.20,.13,.92,.25,-.5,.1,-.85,.35,-.9,-.1],[.28,.13,.93,.25,-.5,.1,-.85,.35,-.9,-.1],[.43,.155,.70,.115,-.85,.35,-.2,.25,-.55,-.8],[.56,.15,.725,.14,-.85,.35,-.2,.25,-.6,-.75],[.86,.15,.71,.13,-.85,.35,-.2,.25,-.6,-.75]], pump2:[[0,.16,.64,.10,-.9,.1,0,.3,-.7,-.7],[.16,.135,.86,.235,-.6,.2,-.75,.35,-.9,-.2],[.29,.155,.70,.115,-.85,.35,-.2,.25,-.55,-.8],[.44,.135,.86,.235,-.6,.2,-.75,.35,-.9,-.2],[.58,.155,.70,.115,-.85,.35,-.2,.25,-.55,-.8],[.86,.15,.71,.13,-.85,.35,-.2,.25,-.6,-.75]],
+  fists:[[0,.18,.62,.17],[.22,.170,1.13,.07],[.32,.165,1.19,.04],[.52,.175,1.11,.07],[.66,.165,1.19,.04],[1.30,.175,1.15,.05]], crowd:[[0,.21,.50,.17],[.26,.26,.80,.18],[.46,.24,.56,.18],[.74,.26,.82,.18],[.94,.24,.58,.18],[1.30,.26,.82,.18]], chest:[[0,.13,.66,.20,0,.1,-1,.5,-.8,-.2],[.17,-.022,.765,.108,0,.05,-1,.75,-.65,.05],[.31,.03,.755,.20,0,.05,-1,.70,-.70,0],[.45,-.022,.765,.108,0,.05,-1,.75,-.65,.05],[.60,.04,.745,.20,0,.05,-1,.65,-.75,0],[.90,.13,.70,.18,-.6,.2,-.6,.35,-.8,-.4]] };
 // both hands at once: fists up over the head, palms that lift the crowd, hands on the head of one who cannot believe it
-const RXB={ fists:{path:'fists',nx:-.45,ny:.05,nz:.85,pole:[.95,.05,.05],hand:'fist',T:1.35,up:.18,dn:.42}, crowd:{path:'crowd',nx:-.05,ny:1,nz:.12,pole:[.8,-.7,-.3],hand:'open',T:1.35,up:.2,dn:.40}, head:{head:1,x:.046,y:.105,z:-.004,nx:-.62,ny:-.78,nz:-.05,pole:[.96,.10,.22],hand:'flat',T:1.5,up:.34,dn:.44} };
-function rxBoth(p,name,o={}){ const g=RXB[name]; for(let i=0;i<2;i++) rxHand(p,i,{loc:!g.head,head:g.head,path:g.path,x:g.x,y:g.y,z:g.z,nx:g.nx,ny:g.ny,nz:g.nz,pole:g.pole,hand:g.hand,w:1,up:g.up,dn:g.dn,t1:game.time+(o.T||g.T)}); }
+const RXB={ fists:{firm:true,path:'fists',nx:-.45,ny:.05,nz:.85,pole:[.95,.05,.05],hand:'fist',T:1.35,up:.18,dn:.42}, crowd:{firm:.7,path:'crowd',nx:-.05,ny:1,nz:.12,pole:[.8,-.7,-.3],hand:'open',T:1.35,up:.2,dn:.40}, head:{head:1,x:.046,y:.105,z:-.004,nx:-.62,ny:-.78,nz:-.05,pole:[.96,.10,.22],hand:'flat',T:1.5,up:.34,dn:.44} };
+function rxBoth(p,name,o={}){ const g=RXB[name]; for(let i=0;i<2;i++) rxHand(p,i,{loc:!g.head,head:g.head,firm:g.firm,path:g.path,x:g.x,y:g.y,z:g.z,nx:g.nx,ny:g.ny,nz:g.nz,pole:g.pole.slice(),hand:g.hand,w:1,up:g.up,dn:g.dn,t1:game.time+(o.T||g.T)}); }
 function rxShow(p,g){   // by its name: with one hand, with both, or with the whole body
-  if(g==='pump') rxHand(p,1,{loc:true,path:Math.random()<.3?'pump2':'pump',nx:.5,ny:.1,nz:-.4,pole:[.45,-.9,-.35],w:1,up:.16,dn:.34,hand:'fist',t1:game.time+.85});
-  else if(g==='chest') rxHand(p,1,{loc:true,path:'chest',nx:.15,ny:.05,nz:-1,pole:[.75,-.65,.05],w:1,up:.16,dn:.34,hand:'fist',t1:game.time+.86});
+  if(g==='pump') rxHand(p,0,{loc:true,firm:true,x:.17,y:.585,z:.12,nx:-.85,ny:.1,nz:-.5,pole:[.25,-.6,-.8],w:.62,up:.22,dn:.42,hand:'fist',t1:game.time+.80});   // the other fist closes with it
+  if(g==='pump') rxHand(p,1,{loc:true,firm:true,path:Math.random()<.3?'pump2':'pump',nx:0,ny:0,nz:-1,pole:[.3,-.7,-.7],w:1,up:.16,dn:.38,hand:'fist',t1:game.time+.86});
+  else if(g==='chest') rxHand(p,1,{loc:true,firm:true,path:'chest',nx:0,ny:0,nz:-1,pole:[.75,-.65,.05],w:1,up:.16,dn:.38,hand:'fist',t1:game.time+.86});
   else if(g==='three') rxUp(p,1,'three',1.35); else if(g==='crowd') rxBoth(p,'crowd'); else if(g==='up') rxBoth(p,'fists',{T:1.05}); else if(g==='clap') rxPlay(p,'clap');
   else if(g==='fists'){ rxPlay(p,'wide',{full:true,rate:.72,hand:'fist'}); rxBoth(p,'fists'); } else if(g==='leap'){ rxPlay(p,'leap',{full:true}); rxBoth(p,'fists',{T:1.25}); } else if(g==='hands'){ rxPlay(p,'damn',{full:true}); rxBoth(p,'head'); } else rxPlay(p,g,{full:true});
 }
+// what the back does with it: [time, bend forward, turn towards the left]
+const RXT={ pump:[[0,0,0],[.20,-.05,.10],[.43,.17,-.05],[.62,.12,-.04],[.95,0,0]], pump2:[[0,0,0],[.16,-.03,.08],[.29,.13,-.04],[.44,-.01,.07],[.58,.17,-.05],[.95,0,0]], chest:[[0,0,0],[.17,-.07,.05],[.31,.02,.02],[.45,-.08,.05],[.62,0,0],[.95,0,0]], fists:[[0,.05,0],[.24,-.10,0],[.52,-.04,0],[.68,-.11,0],[1.3,-.05,0]], crowd:[[0,.10,0],[.26,-.03,0],[.46,.08,0],[.74,-.04,0],[.94,.07,0],[1.3,-.03,0]] }, _rxt=[0,0];
+function rxTrunk(p){ const q=p.rc&&(p.rc[1]&&p.rc[1].path?p.rc[1]:p.rc[0]), B=q&&RXT[q.path]; if(!B||p.gs&&p.gs.full) return null; motBend(B,game.time-q.t0,_rxt); return _rxt; }
 function rxHand(p,i,q){ const R=p.rc||(p.rc=[null,null]); q.t0=game.time; R[i]=q; }
 function rxUp(p,i,hand,T){ rxHand(p,i,{loc:true,x:.115,y:1.21,z:.03,nx:0,ny:.05,nz:1,pole:[.9,-.2,.25],w:1,up:.26,dn:.40,hand,t1:game.time+T}); }
 function rxClear(p){ p.gs=null; p.rc=null; p.re=null; p.face=null; p.eye=null; }
@@ -95,7 +99,7 @@ function rxFocus(){   // whom the camera looks at while play is stopped; near: h
   const E=RX.ev; if(!E||!E.cam||!E.cam.length||!game.ball||game.ball.state!=='dead'||game.time-E.t0<.16||!game.over&&game.dead<.30) return null; E.near=E.win?.46:E.what==='stop'?.58:E.big>=1||game.pendingFT?.44:.56; return E;
 }
 const rxEye=q=>({x:q.x,z:q.z,y:(q.y||0)+.92*q.h});
-function rxPoint(p,i,sx,sz,y,up){ const l=.35*p.h, q=p.rc&&p.rc[i]&&p.rc[i].pt?p.rc[i]:null, o=q||{pt:true,w:1,up:.24,dn:.36,hand:'point',pole:[.8,-.45,-.1]}; o.x=sx+Math.sin(y)*l; o.z=sz+Math.cos(y)*l; o.y=(.84+up)*p.h; o.nx=-Math.cos(y)*.25; o.nz=Math.sin(y)*.25; o.ny=-.95; o.t1=game.time+.06; if(!q) rxHand(p,i,o); }
+function rxPoint(p,i,sx,sz,y,up){ const l=.35*p.h, q=p.rc&&p.rc[i]&&p.rc[i].pt?p.rc[i]:null, o=q||{pt:true,firm:1,w:1,up:.24,dn:.36,hand:'point',pole:[.8,-.45,-.1]}; o.x=sx+Math.sin(y)*l; o.z=sz+Math.cos(y)*l; o.y=(.84+up)*p.h; o.nx=-Math.cos(y)*.25; o.nz=Math.sin(y)*.25; o.ny=-.95; o.t1=game.time+.06; if(!q) rxHand(p,i,o); }
 function rxPick(p){ const b=game.ball, c=Math.cos(p.yaw), s=Math.sin(p.yaw), dx=b.x-p.x, dz=b.z-p.z; rxClear2(p); p.grab={x:clamp(dx*c-dz*s,-.6,.6),y:clamp(b.y-p.y,.2,1.3*p.h),z:clamp(dx*s+dz*c,-.2,.75),t:game.time}; p.catchT=Math.max(p.catchT||0,.4); p.passAnim=0; b.holder=p; p.holdT=0; p.letGo=0; }   // for the eye only: whose ball it is next was decided by the whistle
 function rxClear2(p){ p.gs=null; p.rc=null; }
 // Two men walk towards each other, each keeps the other on his right, and the right hands meet. Both arms follow the two halves of one captured high five.
@@ -111,7 +115,7 @@ function rxFive(){
     F.st=1; F.tc=now+T; F.ux=dx/D; F.uz=dz/D; const w=.5; F.cx=a.x+dx*w; F.cz=a.z+dz*w; for(const [p,g] of [[a,'fiveA'],[b,'fiveB']]){ p.rc=null; const G=RXG[g]; rxPlay(p,g,{f:[Math.max(0,G.hit-30*T),G.f[1]],rate:Math.min(1,G.hit/(30*T))}); } return; }
   const T=F.tc-now; for(const p of [a,b]) if(!rxFree(p)||isUser(p)&&input.mag>.5){ F.st=9; for(const q of [a,b]) q.rc=null; return; }
   const sh=p=>{ const c=Math.cos(p.yaw), s=Math.sin(p.yaw); return [p.x-.10*p.h*c,p.z+.10*p.h*s]; }, A=sh(a), B=sh(b), X=(A[0]+B[0])/2, Z=(A[1]+B[1])/2, y=.965*Math.min(a.h,b.h)+.01, L=Math.hypot(B[0]-A[0],B[1]-A[1])||1, nx=(B[0]-A[0])/L, nz=(B[1]-A[1])/L;
-  if(F.st===1&&T<.2){ F.st=2; for(const p of [a,b]) rxHand(p,1,{w:1,up:.19,dn:.26,hand:'flat',pole:[.55,-.8,-.05]}); }
+  if(F.st===1&&T<.2){ F.st=2; for(const p of [a,b]) rxHand(p,1,{firm:.6,w:1,up:.19,dn:.26,hand:'flat',pole:[.55,-.8,-.05]}); }
   if(F.st===2){ const e=.014+(T>0?T*1.7:-T*2.2); for(const [p,k] of [[a,1],[b,-1]]){ const o=p.rc&&p.rc[1]; if(o){ o.x=X-nx*k*e; o.z=Z-nz*k*e; o.y=y-(T<0?-T*1.2:T*.35); o.nx=nx*k; o.nz=nz*k; o.ny=.05; } } if(T<=0&&!F.hit){ F.hit=true; if(L<1.45) sSlap({x:X,y,z:Z}); } if(T<-.05){ F.st=3; for(const p of [a,b]) p.rc=null; } }   // the hands come together from a quarter of a metre apart, meet, and part again at once
 }
 function rxTick(dt){   // after everybody has moved
