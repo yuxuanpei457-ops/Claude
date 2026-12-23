@@ -1551,7 +1551,7 @@ function startFT(F){
 }
 function startFreeThrow(p,user){
   const y0=ballLocal(p).y;
-  Object.assign(p,{state:'shoot',t:0,jumped:false,released:false,userShot:user,ftShot:true,fade:false,pump:null});
+  Object.assign(p,{state:'shoot',t:0,jumped:false,released:false,userShot:user,ftShot:true,fade:false,pump:null,hdV:null});
   p.shotW=0; p.gather=0.78; p.jumpV=0.32; p.idealT=p.gather+0.8*p.jumpV/G; p.shotY0=y0;   // a free throw takes its time
   p.aiRelease=p.idealT+gauss()*(0.07-ftRating(p)*0.0005)*DIFF[game.diff].noise;
   p.shotX=p.x; p.shotZ=p.z; p.meter=user?{fill:0,res:null,t:0,win:0.05,span:p.idealT}:null; p.sbWindow=0;
@@ -2236,7 +2236,7 @@ function movePlayer(p,dt){
     else if(p.state==='jump'&&p.jvT>0){ p.jvT-=dt; const k=1-Math.exp(-dt*22); p.vx+=(p.jv.x-p.vx)*k; p.vz+=(p.jv.z-p.vz)*k; }
     p.x+=p.vx*dt; p.z+=p.vz*dt;
     hoopCollide(p);
-    if(p.y<=0){ p.y=0; if(p.vy<-1.5) p.landT=0.22; p.vy=0; if(p.state==='shoot'&&p.ftHold&&p.released&&p.t-p.relAtT<.75){} else if(p.state==='shoot'||p.state==='layup'||p.state==='dunk'||p.state==='jump'||p.state==='oop'){ p.state='idle'; p.oop=null; p.vx*=0.5; p.vz*=0.5; if(p.meter&&!p.meter.res)p.meter=null; } }
+    if(p.y<=0){ p.y=0; if(p.vy<-1.5) p.landT=0.22; p.vy=0; if(p.state==='shoot'&&p.ftShot&&!p.released&&game.ball.holder===p) releaseShot(p); if(p.state==='shoot'&&p.ftHold&&p.released&&p.t-p.relAtT<.75){} else if(p.state==='shoot'||p.state==='layup'||p.state==='dunk'||p.state==='jump'||p.state==='oop'){ p.state='idle'; p.oop=null; p.vx*=0.5; p.vz*=0.5; if(p.meter&&!p.meter.res)p.meter=null; } }
   } else {
     if(p.exh) p.desire.sprint=false;                                     // gassed: no sprint
     const fk=1-0.2*tiredK(p,0.7);                                        // top speed falls off below 70% energy
@@ -3672,7 +3672,7 @@ function targetPose(p){
     const side=p.stealSide, hit=p.stealRes==='hit', t=p.t;
     const a=clamp(t/STEAL_T,0,1), snap=a*a*(3-2*a)*a, thru=smooth((t-STEAL_T)/0.13), rec=smooth((t-(hit?0.24:0.27))/0.24), step=smooth(t/0.12);
     const by=clamp((tgt.y??0.8)-p.y,0.25,0.95*h), bz=clamp(bl.z,0.25,0.66*h), bx=clamp(bl.x,-0.5,0.5);
-    const cock=V(side*0.34*S,0.62*h-crouch,0.26), at=V(bx,by+0.05,bz), past=V(bx-side*(hit?0.34:0.26),by-(hit?0.06:0.16),bz-(hit?0.1:0.02)), home=V(side*0.3*S,0.56*h-crouch,0.3);
+    const cock=V(side*0.34*S,0.62*h-crouch,0.26), at=V(bx,by+0.05,bz), past=V(bx-side*(hit?0.24:0.20),by-(hit?0.06:0.16),bz-(hit?0.1:0.02)), home=V(side*0.32*S,0.56*h-crouch,0.40);
     let r=V3L(cock,at,snap); r=V3L(r,past,thru); r=V3L(r,home,rec);
     const sw=Math.sin(Math.min(1,t/0.3)*Math.PI), bal=V3L(V(-side*0.44*S,(0.62-0.04*sw)*h-crouch,0.02-0.12*sw),V(-side*0.3*S,0.64*h-crouch,0.28),rec);
     if(side>0){ hL=r; hR=bal; poleL=V(0.45,-0.9,-0.3); } else { hR=r; hL=bal; poleR=V(-0.45,-0.9,-0.3); } hm='reach';
