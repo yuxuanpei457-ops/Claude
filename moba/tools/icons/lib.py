@@ -223,7 +223,8 @@ def put(o, p=None, r=None, s=None):
 
 
 def swoosh(P, w, c, c2, s=5, n=None, **k):
-    """一道动势：P 从尾到头"""
+    """一道动势：P 从尾到头，头上收成圆尖"""
+    w = (lambda f: lambda t: f(t) * (1 - min(1, t) ** 9) ** .55 + .002)(w if callable(w) else (lambda t, q=w: q))
     kw = {q: k.pop(q) for q in ('streak', 'soft', 'occ', 'tail') if q in k}; o = ribbon(smooth_path(P, 80) if len(P) < 40 else P, w, swoosh_mat(c, c2, s, **kw), n, nv=6, **k); o.visible_shadow = False; return o
 
 

@@ -188,15 +188,15 @@
       if (g0 === 's') this.burst(ROCK, 1 + r * 3, { ...o, sp0: 1, sp: 2.6 + r * 1.6, up0: 1.6, up: 3.6 + r * 1.6, g: 16, life: 0.7, s: 0.095 + r * 0.02, vr: 11, c: STONE }); else { this.burst(LEAF, 3 + r * 5, { ...o, sp0: 0.8, sp: 2.4 + r * 1.4, up0: 1.6, up: 3.6 + r * 1.3, g: 7, drag: 1.4, life: 0.85, s: 0.13, vr: 8, c: g0 === 'd' ? ['#7a6040', '#5c8a34', '#9a7c50'] : ['#5f9a36', '#9ccb52', '#3f7a2c'] }); if (g0 === 'd') this.burst(CLOD, 1 + r * 1.6, { ...o, sp0: 0.8, sp: 2.2 + r, up0: 1.6, up: 3.4 + r, g: 15, life: 0.6, s: 0.16, vr: 5, c: '#8a6a48' }); }
     }
     // 命中。lv 0 轻 1 普通 2 暴击或技能 3 重击；kind 打击方式，见 HITK。英雄自己的样子在 SPELL[id].hit
-    hit(u, src, c, lv = 1, kind = 'cut', mine) {
+    hit(u, src, c, lv = 1, kind = 'cut', mine, sk) {
       const A0 = at(u), S0 = src ? at(src) : A0, x0 = A0.x, z0 = A0.z, sm = u.kind === 'minion', st = u.kind === 'tower' || u.kind === 'core', dir = src ? Math.atan2(x0 - S0.x, z0 - S0.z) : R() * TAU, fx = sin(dir), fz = cos(dir);
       const back = st ? 1.1 : sm ? 0.15 : 0.35, x = x0 - fx * back, z = z0 - fz * back, y = (sm ? 0.75 : st ? 1.5 : 1.15) + rr(-0.12, 0.12), q = [0.72, 1.1, 1.32, 1.6][lv] * (sm ? 0.9 : 1) * (mine ? 1.08 : 0.92), o = { x, z, y, dir };
       // 主色光刺垫底，白芯压在上面，一闪就没
-      this.p(GLOW, x, y, z, { s: 2.3 * q, life: 0.22, c, h: 0.8 }); this.p(SPIKE, x, y, z, { s: 2.6 * q, life: 0.18 + lv * 0.015, c, h: 1.6, grow: 0.3 }); this.p(SPIKE, x, y, z, { s: 1.25 * q, life: 0.13 + lv * 0.015, c: '#fff0d0', h: 2, grow: 0.25 }); if (lv) this.p(LINES, x, y, z, { s: 1.7 * q, life: 0.2, c, h: 1.5, grow: 0.8 });
+      const g = sk ? 0.62 : 1; this.p(GLOW, x, y, z, { s: 2.1 * q * g, life: 0.2, c, h: 0.75 }); this.p(SPIKE, x, y, z, { s: 2.6 * q * g, life: 0.18 + lv * 0.015, c, h: 1.6, grow: 0.3 }); this.p(SPIKE, x, y, z, { s: 1.25 * q * g, life: 0.13 + lv * 0.015, c: '#fff0d0', h: 2, grow: 0.25 }); if (lv) this.p(LINES, x, y, z, { s: 1.7 * q, life: 0.2, c, h: 1.5, grow: 0.8 });
       const H = src && SPELL[src.id] && SPELL[src.id].hit; if (H) H(this, { x, y, z, x0, z0, dir, fx, fz, q, lv, kind, mine, sm, st, u, c, src });
       if (kind === 'cut') { const a = (R() < 0.5 ? 1 : -1) * rr(0.35, 0.95); this.p(CUT, x, y, z, { s: 3.3 * q, life: 0.26, c, h: 2.2, r: a, grow: 0.35 }); this.p(CUT, x, y, z, { s: 2.1 * q, life: 0.18, c: '#ffffff', h: 2.4, r: a, grow: 0.4 }); if (lv > 1) this.p(CUT, x, y, z, { s: 3 * q, life: 0.26, c, h: 2.2, r: a + 1.35, grow: 0.4, dl: 0.03 }); }
       else if (kind === 'stab') { const a = Math.atan2(-fz * 0.79, fx); this.p(CUT, x + fx * 0.2, y, z + fz * 0.2, { s: 3.6 * q, life: 0.24, c, h: 2.4, r: a, grow: 0.4 }); this.p(CUT, x + fx * 0.2, y, z + fz * 0.2, { s: 2.2 * q, life: 0.16, c: '#ffffff', h: 2.4, r: a, grow: 0.4 }); this.p(RING, x, y, z, { s: 0.45 * q, grow: 2.4, life: 0.24, c, h: 1.7 }); }
-      else if (kind === 'smash' || kind === 'punch') { this.p(HALO, x, y, z, { s: 0.8 * q, grow: 1.9, life: 0.27, c, h: 1.8 }); if (lv && !st) { this.p(STAR, x, y, z, { s: 1.9 * q, life: 0.18, c: '#ffe8c0', h: 2.2, grow: 0.3 }); if (kind === 'smash') this.cracks(x0, z0, 0.85 + lv * 0.25, c, 1.1); } }
+      else if (kind === 'smash' || kind === 'punch') { this.p(RING, x, y, z, { s: 0.55 * q, grow: 2.3, life: 0.24, c, h: 1.9 }); if (lv && !st) { this.p(STAR, x, y, z, { s: 1.9 * q, life: 0.18, c: '#ffe8c0', h: 2.2, grow: 0.3 }); if (kind === 'smash') this.cracks(x0, z0, 0.85 + lv * 0.25, c, 1.1); } }
       else if (kind === 'ink') this.burst(TEAR, 7 + lv * 3, { ...o, fan: 1.1, sp0: 1, sp: 5 * q, up0: 0, up: 4, g: 13, life: 0.55, s: 0.2, st: 0.02, c: ['#1c3050', '#101a30'], c2: '#05080f' });
       else if (kind === 'orb') { this.p(HALO, x, y, z, { s: 0.6 * q, grow: 2.4, life: 0.25, c, h: 1.8 }); this.burst(GLOW, 6 + lv * 3, { ...o, dir: undefined, sp0: 1, sp: 4.5 * q, up0: -1, up: 3, drag: 3, life: 0.4, s: 0.2, c: [c, '#ffffff'], h: 3 }); }
       // 顺着力道飞出去的火花
@@ -280,5 +280,7 @@
   }
   M.FX = FX; M.projGeo = pgeo; M.TC = TC; M.FXU = { rr, pick, col, at, lerp, hyp, TC, STONE, CHIPS };
   // 每位英雄的打击方式
+  // 技能打中时的颜色，和普攻不一样的才写
+  M.HITC = { zuichuan: '#ff7a18' };
   M.HITK = { tieyun: 'smash', zuichuan: 'punch', taoyuan: 'punch', caiyue: 'cut', xiuli: 'stab', yanqiu: 'ink', dengye: 'orb', lingshuang: 'orb', yuanfei: 'stab', yantang: 'spark' };
 })(typeof window !== 'undefined' ? window : globalThis);

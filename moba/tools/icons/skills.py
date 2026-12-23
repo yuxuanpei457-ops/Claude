@@ -10,6 +10,7 @@ def icon(k):
 
 # —————————————————— 常用材质 ——————————————————
 iron = lambda **k: metal('#5a6274', '#272b36', .38, noise=5, amt=.9, edge='#d4e4ff', bump=.30, **k)
+edgem = lambda c='#eaf0ff', c2='#8c9cc0', **k: surf(c, c2, .20, metal=.35, noise=4, amt=.5, edge='#ffffff', ek=1.2, coat=1, bump=.05, dirt=.35, **k)
 steel = lambda c='#b4bece', **k: metal(c, '#5e687a', .20, noise=4, amt=.6, edge='#ffffff', bump=.10, **k)
 brass = lambda **k: metal('#eaa83a', '#8a4e14', .24, noise=5, amt=.7, edge='#fff2b8', bump=.14, **k)
 bronze = lambda **k: metal('#c08a34', '#4e3a1c', .34, noise=4, amt=.85, edge='#ffe6a0', bump=.28, **k)
@@ -39,12 +40,20 @@ def boom(i, c='#ff7a14', c2='#4a3a34', hot='#ffd890'):
 def tear(c='#ff8a20', mid='#ffd060', core='#fff8d0', dk='#c02808', bend=.12, seed=1):
     """一朵灯火：水滴形，外红里黄，芯子最亮"""
     n = 256; y, x = np.mgrid[0:n, 0:n]; x, y = x / 127.5 - 1, 1 - y / 127.5; t = np.clip((y + .92) / 1.84, 0, 1); cx = bend * np.sin(t * 3.0 + seed) * t; w = .46 * np.sin(np.clip(t, 0, 1) ** .62 * PI) ** .9 * (1 - .35 * t); d = np.abs(x - cx) / np.maximum(w, .004); a = np.clip((1 - d) / .16, 0, 1) * (np.abs(y) < .92); u = np.clip(1 - d, 0, 1) * np.clip(1.25 - t * 1.05, 0, 1); b = np.clip(1 - np.hypot((x - cx) / .30, (y + .42) / .52), 0, 1); u = np.clip(u * .75 + b * .75, 0, 1)[..., None]; return rgba(lin(dk) * (1 - u) + lin(c) * np.clip(u * 2.2, 0, 1) * 1.1 + lin(mid) * np.clip(u * 2 - .5, 0, 1) * 1.3 + lin(core) * np.clip(u * 3 - 1.7, 0, 1) * 1.6, a * np.clip(.25 + u[..., 0] * 2.2, 0, 1))
-_fb = {}
-def fireball(k=0, c='#ff6a10', c2='#3a1a10', hot='#ffd070', cool=.30, thin=.10, fq=1.7, A=.42):
-    """给图标单独算的火球，疙瘩更细"""
-    q = (k, cool, thin, fq, A)
-    if q not in _fb: sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'vfx')); import blast; _fb[q] = blast.shoot(256, 2, .80, A, 1.1 + k * 3.7, .45, cool, thin, 2.45, .30, *blast.SUN, fq)
-    f = _fb[q]; a = f[..., 0]; g = np.maximum(a, .03); h = np.clip(f[..., 1] / g, 0, 1)[..., None]; l = np.clip(f[..., 2] / g, 0, 1)[..., None]; return rgba(lin(c2) * (.05 + .9 * l) * (1 - h * .8) + lin(c) * (h * .9 + h * h * 1.3) + lin(hot) * h ** 3.5 * 2.2, np.clip(a, 0, 1))
+def _vn(x, y, seed):
+    r = np.random.default_rng(seed).random((256, 256)); xi, yi = np.floor(x).astype(int), np.floor(y).astype(int); fx, fy = x - xi, y - yi; fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy); a = lambda i, j: r[(yi + j) % 256, (xi + i) % 256]; return (a(0, 0) * (1 - fx) + a(1, 0) * fx) * (1 - fy) + (a(0, 1) * (1 - fx) + a(1, 1) * fx) * fy
+def fbm(x, y, seed=0, o=4): return sum(_vn(x * 2 ** i + i * 17.3, y * 2 ** i + i * 9.1, seed + i) * .5 ** i for i in range(o)) / sum(.5 ** i for i in range(o))
+ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+def blaze(kind='jet', c='#ff5a08', hot='#ffb02c', core='#fff0b8', dk='#8a1004', seed=1, w=(.16, .75), lick=.75, n=384, cool=0.0):
+    """画出来的火：一条条火舌，外圈暗红，往里橙、黄、白。jet 从下往上喷，w 是根部和顶上的半宽；ball 从中间往外卷。cool 越大越只剩橙红"""
+    y, x = np.mgrid[0:n, 0:n]; X, Y = x / (n - 1) * 2 - 1, 1 - y / (n - 1) * 2
+    if kind == 'ball': r = np.hypot(X, Y); a = np.arctan2(Y, X) + .55 * r + (fbm(X * 2 + 5, Y * 2 + 5, seed + 50, 3) - .5) * r; s = r; cx, cy = np.cos(a), np.sin(a); T, T2, D = fbm(cx * 2.1 + 9, cy * 2.1 + 9 + r * .5, seed, 3), fbm(cx * 5 + 9, cy * 5 + 9 + r * .8, seed + 7, 2), fbm(cx * 4 + 3 + r * 2, cy * 4 + 3 - r * 2, seed + 3, 4); L = .42 + lick * np.clip((T - .32) * 2.2, 0, 1) ** 1.4 + .14 * (T2 - .5)
+    else: s = (Y + .94) / 1.94; q = X / np.maximum(w[0] + (w[1] - w[0]) * np.clip(s, 0, 1), .02) + 1.3 * (fbm(X * 1.7 + 4, s * 2.6 + 3, seed + 50, 3) - .5) * ss(.05, .9, s); T, T2, D = fbm(q * 1.9 + 9, s * .7 + 2, seed, 3), fbm(q * 5 + 9, s * 1.2 + 4, seed + 7, 2), fbm(q * 3.2 + 3, s * 2.2 + 3, seed + 3, 4); L = (1 - np.clip(np.abs(q), 0, 1) ** 2.4) * (.40 + lick * np.clip((T - .28) * 2.1, 0, 1) ** 1.3 + .16 * (T2 - .5))
+    I = np.where(L > .03, 1 - np.abs(s) / np.maximum(L, .03) - np.clip(-s, 0, 1) * 9, -1); I = I + (D - .5) * .62 * ss(0, .35, I); e = lambda a, b: ss(a, b, I * (1 - cool))[..., None]; col = lin(dk) * .7 + (lin(c) - lin(dk) * .7) * e(.02, .16); col = col + (lin(hot) * 1.4 - col) * e(.36, .60); col = col + (lin(core) * 2.0 - col) * e(.74, .98); return rgba(col, ss(.0, .07, I))
+def jet(p, L, ang, st=1.15, w=(.16, .75), **k):
+    """从 p 朝 ang 方向喷出一条火，长 L"""
+    return card(blaze('jet', w=w, **k), (p[0] + cos(ang) * L * .47, p[1] + sin(ang) * L * .47, p[2]), L / 2, ang - PI / 2, st=st)
+def fire(p, s, r=0.0, st=1.15, **k): return card(blaze('ball', **k), p, s, r, st=st)
 def splash(i, c, hi='#ffffff', dk=None):
     f = arr('splash')[i]; a = f[..., 0]; g = np.maximum(a, .03); l = np.clip(f[..., 2] / g, 0, 1)[..., None]; s = np.clip(f[..., 1] / g, 0, 1)[..., None]; return rgba(lin(dk or c) * .3 * (1 - l) + lin(c) * (.15 + l) + lin(hi) * s * 1.2, np.clip(a, 0, 1))
 def mark(i, c, c2=None, k=1.6):
@@ -107,8 +116,8 @@ def _():
     # 窑门：一圈砖拱，里面是火
     for i in range(9): a = PI * i / 8; L.append(put(ball(.10, (cos(a) * .40, .12 + sin(a) * .42, .99), clay('#c87a4a', '#8a4020'), 2, (1, .7, .9), .05), r=(0, 0, a)))
     f = grid(lambda u, v: ((u - .5) * .74, v * (.18 + .38 * math.sqrt(max(0, 1 - (u * 2 - 1) ** 2))), 1.02), 24, 8, glow('#ff9a20', 9, '#ff9a20')); L.append(f); join(*L).rotation_euler = (.16, -.30, 0); d.parent.location = (.06, -.86, -.55); d.parent.scale = (.96, .96, .96)
-    card(flame(5), (-.28, -.16, .62), .44, .06, st=.9); card(flame(3, '#ff8a20', '#ffe890'), (-.08, -.36, .66), .26, -.2, st=1.0); card(flame(4), (-.46, -.34, .64), .28, .3, st=1.0); card(flame(6), (.08, .82, -.2), .46, st=.8)
-    card(fireball(2, '#ff6a10', '#4a3430', cool=.62, thin=.2), (.46, .72, -.9), .8, st=.7); lamp((-.25, -.4, 1.5), '#ff7a18', 40); sparks(38, ['#ffd070', '#ff6a10'], (-.1, -.2, .8), 1.25, 3, s=(.007, .022), r0=.2, bias=(1.6, .8))
+    jet((-.30, -.62, .64), 1.05, PI / 2 + .10, w=(.42, .30), seed=4); jet((-.12, -.60, .68), .62, PI / 2 - .5, w=(.34, .22), seed=9); jet((-.50, -.60, .66), .60, PI / 2 + .55, w=(.34, .22), seed=12); jet((.06, .50, -.2), .92, PI / 2 - .18, w=(.26, .30), seed=6)
+    lamp((-.25, -.4, 1.5), '#ff7a18', 40); sparks(38, ['#ffd070', '#ff6a10'], (-.1, -.2, .8), 1.25, 3, s=(.007, .022), r0=.2, bias=(1.6, .8))
     return dict(mid='#7a2410', edge='#120608', hot='#ff7a20', at=(-.1, -.1), rays=.3, ray='#ff8a30')
 
 
@@ -181,7 +190,7 @@ def _():
 @icon('hammer')
 def _():
     studio('#ffe8d0', '#ff8a4a', '#40304a'); slash('#ffb040', '#d82404', 1.22, (.02, -.22, -.25), PI * .30, 1.35, .46, 2.6, seed=3, flip=True, hot='#ffd080'); slash('#ff8a20', '#a81404', .92, (.02, -.22, -.35), PI * .34, 1.1, .4, 1.8, seed=8, flip=True)
-    o = hammerobj(); o.rotation_euler = (.35, .35, -.95); o.location = (.22, -.12, .1); o.scale = (.98, .98, .98); card(fireball(1, cool=.2), (.62, -.62, .55), .46, st=.9); star4((.55, -.45, .95), .75, '#ffd080', 7); lamp((.5, -.5, 1.1), '#ff8a30', 26); bits(9, [iron(), molten()], (.45, -.45, .4), .9, (.04, .09), 3, .25, z=.3); sparks(46, ['#ffe090', '#ff8a20'], (.52, -.48, 0), 1.3, 5, r0=.1)
+    o = hammerobj(); o.rotation_euler = (.35, .35, -.95); o.location = (.22, -.12, .1); o.scale = (.98, .98, .98); fire((.60, -.56, .55), .70, .4, seed=8, lick=.62); fire((.60, -.56, -.2), .95, 1.4, seed=2, lick=.7, cool=.3, st=.7); star4((.55, -.45, .95), .75, '#ffd080', 7); lamp((.5, -.5, 1.1), '#ff8a30', 26); bits(9, [iron(), molten()], (.45, -.45, .4), .9, (.04, .09), 3, .25, z=.3); sparks(46, ['#ffe090', '#ff8a20'], (.52, -.48, 0), 1.3, 5, r0=.1)
     return dict(mid='#7a2a10', edge='#140608', hot='#ff8020', at=(.3, -.3), rays=.6, ray='#ffa050')
 
 
@@ -194,7 +203,7 @@ def _():
     for sx in (1, -1): h = tube([(-.92, 0, .34 * sx), (-1.45, 0, .55 * sx)], .07, W, 14); L.append(h)
     g = lathe([(.0, .09), (.16, .07), (.20, 0), (.16, -.02)], brass(), 32); g.rotation_euler = (PI / 2, 0, 0); g.location = (-.38, 0, .42); L.append(g)
     j = join(*L); j.rotation_euler = (-.55, .32, -.62); j.location = (-.42, .36, 0); j.scale = (.66, .66, .66)
-    for i, (d, s, r) in enumerate([(.40, .34, 0), (.72, .52, .3), (1.02, .60, -.2)]): card(fireball(i, cool=.16 + .10 * i, thin=.02 + .10 * i), (-.12 + d * .76, -.02 - d * .66, .35 + i * .1), s, r, st=.9)
+    jet((.12, -.10, .30), 1.75, -PI / 4 + .02, w=(.10, .80), seed=5, lick=.8); jet((.10, -.08, .20), 1.5, -PI / 4 + .42, w=(.10, .55), seed=11, lick=.8, cool=.25, st=.9); jet((.10, -.08, .20), 1.5, -PI / 4 - .42, w=(.10, .55), seed=17, lick=.8, cool=.25, st=.9)
     swoosh([(.0, -.05, .3), (.4, -.38, .4), (1.1, -1.0, .5)], lambda t: .05 + .22 * t, '#ffd070', '#e83808', 3.2, streak=8, tail=-.8); lamp((.5, -.5, 1.2), '#ff8020', 30); sparks(44, ['#ffd880', '#ff7a18'], (0, -.05, 0), 1.6, 4, bias=(-PI / 4, .38), r0=.2)
     return dict(mid='#7a2c12', edge='#140708', hot='#ff7a20', at=(.35, -.35), rays=.3, ray='#ff9a50')
 
@@ -216,9 +225,9 @@ def gourdobj(m=None):
 @icon('gourd')
 def _():
     studio('#fff0c8', '#a8ff60', '#1c5a4a'); o = gourdobj(); o.rotation_euler = (.12, .3, .52); o.location = (.10, -.08, 0); o.scale = (.86, .86, .86); L = liquid('#8cc83a', '#0f4a2a', .10)
-    B = [(-.42 - .30 * t, .86 - .95 * t + .35 * t * (1 - t), .1, .14 - .05 * t) for t in np.linspace(0, 1, 14)]; g = random.Random(2)
-    for i in range(12): B.append((-.72 + g.gauss(0, .16), -.12 + g.gauss(0, .2), .1 + g.gauss(0, .1), g.uniform(.04, .09)))
-    blob(B, L, .035, .5); swoosh(arc(.95, 2.7, 5.6, -.4, (0, -.05), .9), lambda t: .16 * (.2 + t), '#d8ff70', '#189a50', 3, streak=8)
+    Q = smooth_path([(-.46, .84, .1), (-.72, .74, .2), (-.90, .36, .3), (-.72, -.14, .5), (-.20, -.50, .7), (.42, -.56, .7), (.96, -.20, .5)], 90); g = random.Random(2); B = [(x, y, z, .085 * (1 + .30 * sin(i * .55)) * (1 - .45 * i / 90)) for i, (x, y, z) in enumerate(Q[::2])]
+    for i in range(22): x, y, z = Q[g.randrange(20, 90)]; B.append((x + g.gauss(0, .10), y + g.gauss(0, .09), z + g.gauss(0, .05), g.uniform(.03, .065)))
+    blob(B, L, .03, .5); swoosh([(x * 1.03, y - .06, z - .12) for x, y, z in Q], lambda t: .10 + .16 * t, '#e8ff80', '#189a50', 3, streak=8, tail=-.8)
     for i in range(9): b = ball(g.uniform(.03, .08), (g.uniform(-.95, .9), g.uniform(-.2, .95), g.uniform(-.2, .5)), surf('#e8ffb0', '#90e060', .03, trans=.7, coat=1, edge='#ffffff', emit='#a0e060', es=.5), 3)
     sparks(18, ['#e8ff90', '#ffe080'], spread=1.15, r0=.5); return dict(mid='#2c7a34', edge='#04140e', hot='#a0e040', rays=.35, ray='#d0ff80')
 
@@ -228,21 +237,24 @@ def _():
     studio('#fff0d0', '#60f0c0', '#1c4a5a'); g = random.Random(6); B = []
     for i in range(46): t = g.random() ** .8; w = .04 + .34 * t; B.append((-.95 + 1.15 * t + g.gauss(0, w * .3), .72 - 1.0 * t + g.gauss(0, w * .5), g.gauss(0, .08), .07 + .10 * (1 - abs(t - .5))))
     blob(B, liquid('#8cc83a', '#0c4a30', .10), .035, .5)
-    for i, (x, y, s, c, c2, r) in enumerate([(.12, -.12, .50, '#18b0d8', '#102848', .4), (.42, -.08, .56, '#ff7a18', '#4a2014', -.3), (.34, -.52, .62, '#ff5a08', '#401a10', .2), (.74, -.40, .55, '#ff4a04', '#401a10', -.6), (.66, -.74, .42, '#ff8a20', '#401a10', .1)]): card(fireball(i, c, c2, '#c0ffff' if i == 0 else '#ffd070', .22 + .05 * i, .06 * i), (x, y, .25 + i * .07), s, r, st=.95)
-    for i, (x, y, s, r) in enumerate([(.72, .10, .42, -.7), (.10, -.72, .40, -2.4), (.92, -.10, .36, -1.0)]): card(flame(4 + i, '#ff7a18', '#ffe080'), (x, y, .4), s, r, st=1.0)
+    jet((.02, .06, .32), 1.55, -PI / 4 - .02, w=(.34, .80), seed=5, lick=.8); jet((-.02, .04, .28), 1.45, -PI / 4 + .55, w=(.24, .5), seed=11, lick=.8, cool=.2); jet((.0, .0, .28), 1.40, -PI / 4 - .58, w=(.24, .5), seed=19, lick=.8, cool=.2); jet((-.10, .12, .40), .78, -PI / 4, w=(.44, .62), seed=7, lick=.7, c='#18a8e8', hot='#8af0ff', core='#ffffff', dk='#082c80')
     for i in range(12): t = g.random(); ball(g.uniform(.025, .06), (-.8 + 1.5 * t + g.gauss(0, .15), .7 - 1.2 * t + g.gauss(0, .25), .4), liquid('#a8d850', '#186038', .10), 3)
     lamp((.4, -.4, 1.2), '#ff8a30', 22); lamp((-.5, .4, 1.0), '#a0ff60', 8); sparks(36, ['#ffd880', '#80fff0', '#ff8a20'], (.1, -.1, 0), 1.3, 4, bias=(-.6, .6), r0=.3)
     return dict(mid='#1e5a4a', edge='#06100f', hot='#e08030', at=(.3, -.3), rays=.3, ray='#ffc070')
 
 
+def hatobj():
+    st = surf('#e8c070', '#a86a28', .6, noise=14, amt=.9, edge='#fff0c0', bump=.5, tex=lambda M: M.mix(M.ramp(M.math('SINE', M.math('MULTIPLY', M.xyz(M.coord('UV'))[1], 170)), [(.2, 0.), (.8, 1.)]), '#b87830', '#f0cc80')); h = lathe(smooth_path([(.0, .42), (.10, .36), (.36, .14), (.72, -.06), (1.0, -.16), (1.03, -.18), (1.0, -.20), (.7, -.12), (.36, .06), (.0, .30)], 50), st, 80); return join(h, tube([(cos(a) * .36, .155, sin(a) * .36) for a in np.linspace(0, TAU, 40)], .035, silk('#e02c30', '#6a080c'), 10))
+
+
 @icon('steps')
 def _():
-    studio('#fff0c8', '#a8ff60', '#1c5a4a'); st = surf('#e8c070', '#a86a28', .6, noise=14, amt=.9, edge='#fff0c0', bump=.5, tex=lambda M: M.mix(M.ramp(M.math('SINE', M.math('MULTIPLY', M.xyz(M.coord('UV'))[1], 170)), [(.2, 0.), (.8, 1.)]), '#b87830', '#f0cc80')); h = lathe(smooth_path([(.0, .42), (.10, .36), (.36, .14), (.72, -.06), (1.0, -.16), (1.03, -.18), (1.0, -.20), (.7, -.12), (.36, .06), (.0, .30)], 50), st, 80); k = tube([(cos(a) * .36, .155, sin(a) * .36) for a in np.linspace(0, TAU, 40)], .035, silk('#e02c30', '#6a080c'), 10); j = join(h, k); j.rotation_euler = (.62, .1, -.42); j.location = (.40, .40, .25); j.scale = (.58, .58, .58)
-    P = smooth_path([(-.98, -.80), (-.35, -.86), (-.62, -.38), (.10, -.42), (-.28, .02), (.38, .06), (.42, .34)], 120); L = liquid('#8cc83a', '#0c4a2a', .10); o = ribbon([(x, y, .02 + .25 * i / 120) for i, (x, y) in enumerate(P)], lambda t: .05 + .15 * t, L, (.2, .5, 1), nv=8, solid=.05, tw=lambda u, v: .09 * sin(v * PI)); swoosh([(x - .04, y - .05, -.12) for x, y in P], lambda t: .10 + .24 * t, '#e8ff80', '#18a050', 2.6, streak=8, tail=-.4)
-    g = random.Random(4)
-    for i in range(18): q = P[int(g.random() * 119)]; ball(g.uniform(.025, .06), (q[0] + g.gauss(0, .16), q[1] + g.gauss(0, .13), g.uniform(.1, .5)), L, 3)
-    for i, t in enumerate((.10, .42, .74)): q = P[int(t * 119)]; c = card(ringfx(5, '#f0ffb0', '#58c040'), (q[0], q[1] - .06, -.05), .30 + .05 * i); c.rotation_euler = (-1.0, 0, 0)
-    star4((.10, .72, .6), .3, '#fff0a0', 5); sparks(20, ['#e8ff90', '#ffe080'], (.1, 0, 0), 1.2, 3, r0=.3); return dict(mid='#2c7a34', edge='#04140e', hot='#a8e040', at=(.2, .1), rays=.3, ray='#d0ff80')
+    studio('#fff0c8', '#a8ff60', '#1c5a4a'); W = liquid('#8cc83a', '#0c4a2a', .10); g = random.Random(4)
+    for x, y, z, s, r, a in ((.34, .36, .3, .64, -.42, .62), (-.44, -.02, -.1, .40, .40, .60), (.30, -.62, -.2, .27, -.35, .55)): j = hatobj(); j.rotation_euler = (a, .1, r); j.location = (x, y, z); j.scale = (s, s, s)
+    P = smooth_path([(-1.0, -.98), (-.35, -.98), (.42, -.78), (.40, -.42), (-.30, -.36), (-.62, -.12), (-.30, .10), (.30, .06), (.52, .20)], 140)
+    for o, w, c, c2, k in ((0, .20, '#f0ff90', '#18a050', 3.2), (.10, .08, '#ffe890', '#58b020', 3), (-.12, .07, '#d0ff80', '#0c8040', 3)): swoosh([(x + o * .4, y - .10 + o, -.35 + .55 * i / 140) for i, (x, y) in enumerate(P)], lambda t, w=w: w * (.35 + .75 * t), c, c2, k, streak=8, tail=-.7)
+    for i in range(26): q = P[int(g.random() * 139)]; ball(g.uniform(.025, .065), (q[0] + g.gauss(0, .13), q[1] - .08 + g.gauss(0, .10), g.uniform(.1, .5)), W, 3)
+    star4((.10, .72, .7), .34, '#fff0a0', 5); sparks(24, ['#e8ff90', '#ffe080'], (.1, 0, 0), 1.2, 3, r0=.3); return dict(mid='#2c7a34', edge='#04140e', hot='#a8e040', at=(.2, .1), rays=.4, ray='#d0ff80')
 
 
 @icon('jar')
@@ -296,15 +308,19 @@ def _():
     sparks(16, ['#ff8088', '#ffe0b0'], spread=1.15, seed=6, r0=.5); return dict(mid='#8a1428', edge='#14040c', hot='#f05048', rays=.35, ray='#ff9080')
 
 
+def dollobj(c, c2, k=0):
+    """剪纸小人：两个发髻，宽袖，裙摆剪成云头，身上镂着牡丹和锯齿"""
+    cs = lambda x, y, r, a0, a1, n=12: [(x + r * cos(a), y + r * sin(a)) for a in np.linspace(a0, a1, n)]; R_ = [(.0, 1.0), *cs(.17, 1.0, .10, PI * .95, -PI * .35, 10), *cs(0, .78, .215, .42, -1.05, 12), (.07, .56), (.20, .50), (.46, .40), (.74, .34), (.80, .26), (.70, .20), (.76, .10), (.64, .10), (.62, -.02), (.50, .06), (.34, .16), (.21, .16), (.18, .02), (.30, -.30), (.44, -.68)]; H = [q for i in range(3) for q in cs(.37 - i * .148, -.74, .074, .3, -PI - .3, 9)]; P = R_ + H; P = P + [(-x, y) for x, y in P[::-1] if x > .001]; O = lambda x, y, r, q=1, n=9: [(x + r * cos(a), y + r * q * sin(a)) for a in np.linspace(0, TAU, n + 1)[:-1]]
+    h = [O(.085, .80, .036, .6), O(-.085, .80, .036, .6), [(-.05, .70), (.0, .675), (.05, .70), (.0, .655)], O(0, .33, .040)] + [O(.085 * cos(a), .33 + .085 * sin(a), .030) for a in np.linspace(0, TAU, 6)[:-1]] + [[(x - .042, -.36), (x + .042, -.36), (x, -.24)] for x in (-.18, -.06, .06, .18)] + [[(x - .05, -.60), (x + .05, -.60), (x, -.46)] for x in (-.27, -.135, 0, .135, .27)] + [[(s * .30, .30), (s * .58, .22), (s * .56, .17), (s * .30, .24)] for s in (1, -1)] + [O(0, -.08, .05, 1.4), O(.10, -.12, .03, 1.4), O(-.10, -.12, .03, 1.4)]; return plate(P, .035, paper(c, c2), .006, h)
+
+
 @icon('paperman')
 def _():
-    studio('#fff0e0', '#ff5a70', '#4a1c3a'); moon((0, .22, -.95), 1.02, .3, 1.0); halo('#ff9a30', (0, .2, -1.2), 1.5, .8)
-    H = [(.0, 1.0), (.13, .97), (.19, .86), (.16, .74), (.08, .68), (.10, .60), (.30, .54), (.62, .36), (.60, .26), (.30, .34), (.20, .26), (.17, .05), (.34, -.35), (.46, -.82), (.30, -.84), (.10, -.30)]; P = H + [(-x, y) for x, y in H[::-1][:-1]]; g = random.Random(4)
-    for k, (x, y, z, r, s, c) in enumerate([(-.44, -.06, -.2, .42, .86, '#a8102a'), (.44, -.06, -.1, -.42, .86, '#c81830'), (0, -.02, .25, 0, 1.0, '#fff4ea')]):
-        holes = [[(q * (.05 * cos(a) + 0) + dx, .05 * sin(a) + dy) for a in np.linspace(0, TAU, 10)[:-1]] for q, dx, dy in ((1, 0, .42), (1, 0, .18), (.8, .09, .30), (.8, -.09, .30))]; o = plate(P, .035, paper(c, '#6a0414' if k < 2 else '#f0c8b8'), .008, holes); o.location = (x, y, z); o.rotation_euler = (.0, .18 * (1 - k), r); o.scale = (s, s, s)
-    slash('#ff4a60', '#8a0418', 1.12, (0, -.1, .55), -PI / 2 - .3, 1.0, .24, 2.6, seed=7); slash('#ff7080', '#a00820', 1.0, (.05, -.05, .5), PI - .5, .7, .18, 2.0, seed=9, flip=True)
-    for i in range(14): shard(g.uniform(.02, .06), (g.uniform(-1, 1), g.uniform(-1, 1), g.uniform(.2, .7)), RED(), i, .1, 3)
-    sparks(16, ['#ff8088', '#ffe0b0'], spread=1.15, seed=6, r0=.5); return dict(mid='#8a1428', edge='#14040c', hot='#ff6040', at=(0, .15), rays=.4, ray='#ffa080')
+    studio('#fff0e0', '#ff5a70', '#4a1c3a'); moon((0, .16, -.95), 1.05, .3, 1.0); halo('#ff9a30', (0, .2, -1.2), 1.5, .8); g = random.Random(4)
+    for x, y, z, r, s, c, c2 in ((-.62, -.24, -.25, .14, .68, '#b8142c', '#5a0412'), (.62, -.24, -.20, -.14, .68, '#b8142c', '#5a0412'), (0, -.20, .25, 0, .90, '#f02838', '#90081a')): o = dollobj(c, c2); o.location = (x, y, z); o.rotation_euler = (.0, .22 * (1 if x < 0 else -1 if x > 0 else .4), r); o.scale = (s, s, s)
+    slash('#ffd0a0', '#d01828', 1.12, (0, -.1, .55), -PI / 2 - .3, 1.0, .20, 2.4, seed=7); W = paper()
+    for i in range(16): shard(g.uniform(.02, .06), (g.uniform(-1, 1), g.uniform(-1, 1), g.uniform(.2, .7)), RED() if i % 3 else W, i, .1, 3)
+    lamp((0, .1, 1.5), '#ffb080', 10); sparks(18, ['#ff8088', '#ffe0b0'], spread=1.15, seed=6, r0=.5); return dict(mid='#8a1428', edge='#14040c', hot='#ff6040', at=(0, .15), rays=.4, ray='#ffa080')
 
 
 # —————————————————— 绣离 ——————————————————
@@ -389,24 +405,29 @@ def _():
     star4((.30, .30, .8), .30, '#ffd0c0', 4); sparks(16, ['#80d8ff', '#ff7050'], spread=1.2, seed=5, r0=.4); return dict(mid='#3a5a88', edge='#060a16', hot='#88b8e0', rays=.4, ray='#a0d8ff')
 
 
+def peaks(seed, h, c, mist, f=1.7, n=512):
+    """水墨山：山脊压得浓，皴法顺着坡往下拖，山脚化进雾里"""
+    y, x = np.mgrid[0:n, 0:n]; X, Y = x / (n - 1) * 2 - 1, 1 - y / (n - 1) * 2; rd = lambda q: -1 + h * (.30 + .95 * np.clip(1 - np.abs(((q * f + seed * .37) % 1.0) * 2 - 1) ** 1.15, 0, 1) * (.55 + .65 * _vn(np.floor(q * f + seed * .37) + 7, seed * 1.0 + q * 0, seed + 3)) + .16 * (fbm(q * 5 + 9, q * 0 + seed, seed, 4) - .5) * 2); R_ = rd(X); d = R_ - Y; cun = fbm(X * 13 + Y * 5 * np.sign(np.gradient(R_, axis=1)), Y * 2.6 + 4, seed + 9, 4); ink = np.clip(.95 - d * .95 + (cun - .5) * 1.5 * ss(.02, .2, d), 0, 1) * (1 - ss(.25, 1.25, d) * .8); a = ss(0, .012, d) * (1 - ss(.30, 1.0, d) ** 1.2 * .96); rim = np.exp(-(d / .012) ** 2) * (d > 0); return rgba(lin(mist) * (1 - ink[..., None]) + lin(c) * ink[..., None] + lin('#a8e4ff') * rim[..., None] * .35, a)
+
+
 @icon('scroll')
 def _():
-    studio('#f4f0ff', '#58c0ff', '#24406a'); g = random.Random(3); pa = surf('#f0e4c8', '#c8b088', .8, noise=6, amt=.6, edge='#fff8e0', bump=.1); wd = wood('#6a3018', '#2a0e06'); L = [grid(lambda u, v: ((u - .5) * 1.76, -.78 + v * .95, -.35 + .05 * sin(u * 9)), 40, 12, pa, solid=.02)]
-    for x in (-.90, .90): r = lathe([(.0, .62), (.05, .62), (.07, .56), (.05, .52), (.10, .50), (.10, -.50), (.05, -.52), (.07, -.56), (.05, -.62), (.0, -.62)], pa, 28); r.location = (x, -.32, -.27); L.append(r); [L.append(put(lathe([(0, .10), (.045, .09), (.06, .04), (.04, 0), (.06, -.02), (.06, -.06), (0, -.06)], brass() if k else wd, 20), p=(x, -.32 + y, -.27))) for k, y in ((1, .60), (1, -.60))]
-    from mathutils import noise as N
-    def mt(cx, cz, w, h, s, c, c2):
-        def f(u, v): a = u * TAU; r = v; n_ = N.fractal(Vector((cos(a) * r * 1.8 + s, sin(a) * r * 1.8, s)), 1, 2, 5); rid = 1 - abs(sin(a * 4 + s)) * .35; return (cx + cos(a) * r * w, -.36 + h * max(0, (1 - r) ** .72 * rid + n_ * .14 * (1 - r) * r * 4), cz + sin(a) * r * w * .55)
-        return grid(f, 64, 28, surf(c, c2, .7, noise=4, amt=1, edge='#e0f0ff', bump=.6, tex=lambda M: M.mix(M.ramp(M.math('MULTIPLY_ADD', M.xyz(M.coord('Object'))[1], .9, .35), [(.0, 0.), (.75, 1.)]), '#e8eef4', M.mix(M.noise(5, 7, .7, .5), c, c2))))
-    L += [mt(-.36, -.10, .55, 1.0, 1.0, '#2c3e58', '#0c1420'), mt(.38, -.05, .58, 1.28, 4.2, '#24344c', '#080e18'), mt(.02, .20, .42, .70, 7.7, '#3c5270', '#101a28')]; j = join(*L); j.rotation_euler = (.12, -.16, 0); j.location = (0, .02, 0)
-    for i, (x, y, s) in enumerate([(-.66, -.44, .34), (.66, -.46, .36), (.02, -.62, .36)]): f = arr('puff')[4 + i % 3]; l = np.clip(f[..., 2] / np.maximum(f[..., 0], .03), 0, 1)[..., None]; card(rgba(lin('#d0e4f4') * (.2 + .8 * l), f[..., 0] * .5), (x, y, .45 + i * .05), s, st=.7)
-    slash('#60c8ff', '#0c3a90', 1.15, (0, -.05, -.7), PI / 2, 1.3, .28, 1.5, seed=3); sparks(12, ['#80d8ff', '#ffffff'], spread=1.2, seed=5, r0=.4)
-    return dict(mid='#4a6a94', edge='#070c18', hot='#a0c8e8', at=(0, .2), rays=.5, ray='#c0e4ff')
+    studio('#f4f0ff', '#58c0ff', '#24406a'); pa = surf('#f0e4c8', '#c8b088', .8, noise=6, amt=.6, edge='#fff8e0', bump=.1); wd = wood('#6a3018', '#2a0e06'); L = [grid(lambda u, v: ((u - .5) * 1.72, -.62 + v * 1.24, .05 * sin(u * 7)), 40, 12, pa, solid=.02)]
+    for x in (-.88, .88): r = lathe([(.0, .84), (.05, .84), (.075, .78), (.05, .74), (.11, .70), (.11, -.70), (.05, -.74), (.075, -.78), (.05, -.84), (.0, -.84)], pa, 28); r.location = (x, 0, .06); L.append(r); [L.append(put(lathe([(0, .11), (.05, .10), (.07, .04), (.045, 0), (.07, -.02), (.07, -.07), (0, -.07)], brass(), 20), p=(x, y, .06))) for y in (.80, -.80)]
+    j = join(*L); T = (-.10, -.24, .05); j.rotation_euler = T; j.location = (0, .0, -.35); sun = card(rgba(np.ones((8, 8, 3)) * lin('#ff4a28'), np.ones((8, 8))), (.34, .42, -.24), .001); n = 128; y, x = np.mgrid[0:n, 0:n]; r = np.hypot(x / 63.5 - 1, y / 63.5 - 1); card(rgba(np.ones((n, n, 3)) * lin('#f03a20') * (1.2 - .5 * r[..., None]), ss(.98, .90, r)), (.36, .40, -.22), .20, st=1.0)
+    for i, (sd, h, z, sx, y, c, m) in enumerate([(3, 1.15, -.14, .78, .16, '#4a6a8a', '#d8e8f0'), (8, 1.02, .04, .84, -.04, '#1c3450', '#c8dcea'), (14, .86, .24, .96, -.22, '#060c18', '#a8c8e0')]): q = card(peaks(sd, h, c, m, 1.2 + .25 * i), (0, y, z), (sx, .66 + .05 * i), st=.95); q.rotation_euler = T
+    g = random.Random(3); swoosh([(-1.2, -.66, .4), (-.4, -.50, .45), (.4, -.70, .45), (1.2, -.52, .4)], lambda t: .16, '#e0f6ff', '#3a80b8', 1.3, streak=5, tail=-.9); swoosh([(1.2, -.86, .5), (.3, -.74, .5), (-.5, -.92, .5), (-1.2, -.78, .5)], lambda t: .14, '#e0f6ff', '#3a80b8', 1.3, streak=5, tail=-.9)
+    blob([(g.gauss(0, .7), -.72 + g.gauss(0, .12), g.uniform(.4, .7), g.uniform(.02, .055)) for _ in range(16)], INKM(), .03, .5); slash('#60c8ff', '#0c3a90', 1.15, (0, -.05, -.8), PI / 2, 1.3, .28, 1.7, seed=3); sparks(16, ['#80d8ff', '#ffffff'], spread=1.2, seed=5, r0=.5)
+    return dict(mid='#3a5a88', edge='#060a16', hot='#90c4ea', at=(0, .1), rays=.5, ray='#c0e4ff')
 
 
 # —————————————————— 灯夜 ——————————————————
-def lantern(s=1.0, e=1.6, c='#ff9a30', c2='#ffe8a0', cap=None, ribs=14):
+def roof(s, m):
+    """夜里的一片瓦顶：两头翘，瓦垄一道道"""
+    f = lambda u: .10 * abs(u) ** 5 * 1.6; return join(grid(lambda u, v: ((u * 2 - 1) * s * (1 - .52 * v), s * (f(u * 2 - 1) * (1 - v) + .44 * v ** .8) + .010 * sin(u * 120), .30 * (1 - v)), 180, 10, m, solid=.03), tube([(x * s, s * (.455 + .05 * abs(x / .5) ** 3), .02) for x in np.linspace(-.5, .5, 24)], .035 * s + .01, m, 10))
+def lantern(s=1.0, e=1.0, c='#ff6a14', c2='#ffd060', cap=None, ribs=14):
     """竹骨纸灯笼，里面点着"""
-    M = Mat('paperlamp'); uv = M.xyz(M.coord('UV')); rb = M.math('ABSOLUTE', M.math('SINE', M.math('MULTIPLY', uv[1], ribs * PI))); p = M.n('ShaderNodeBsdfPrincipled'); M.l(p.outputs[0], M.out.inputs[0]); fr = M.n('ShaderNodeLayerWeight'); fr.inputs[0].default_value = .45; h = M.math('SUBTRACT', 1, fr.outputs[1]); col = M.mix(M.math('POWER', h, 2.4), '#e03a10', c2); col = M.mix(M.ramp(rb, [(.0, 0.), (.16, 1.)]), '#6a1c08', col); col = M.mix(M.math('MULTIPLY', M.noise(5, 5), .3), col, c); M.l(col, p.inputs['Base Color']); M.l(col, p.inputs['Emission Color']); M.l(M.math('MULTIPLY', M.math('ADD', M.math('POWER', h, 1.6), .18), e), p.inputs['Emission Strength']); p.inputs['Roughness'].default_value = .6
+    M = Mat('paperlamp'); uv = M.xyz(M.coord('UV')); rb = M.math('ABSOLUTE', M.math('SINE', M.math('MULTIPLY', uv[1], ribs * PI))); p = M.n('ShaderNodeBsdfPrincipled'); M.l(p.outputs[0], M.out.inputs[0]); fr = M.n('ShaderNodeLayerWeight'); fr.inputs[0].default_value = .45; h = M.math('SUBTRACT', 1, fr.outputs[1]); col = M.mix(M.math('POWER', h, 1.2), '#a81c06', M.mix(M.math('POWER', h, 5.0), '#f8590c', c2)); col = M.mix(M.ramp(rb, [(.0, 0.), (.16, 1.)]), '#6a1c08', col); col = M.mix(M.math('MULTIPLY', M.noise(5, 5), .3), col, c); M.l(col, p.inputs['Base Color']); M.l(col, p.inputs['Emission Color']); M.l(M.math('MULTIPLY', M.math('ADD', M.math('POWER', h, 1.6), .18), e), p.inputs['Emission Strength']); p.inputs['Roughness'].default_value = .6
     P = smooth_path([(.22, .62), (.42, .54), (.60, .28), (.64, .0), (.60, -.28), (.42, -.54), (.22, -.62)], 56); b = lathe(P, M.m, 48, lambda a, y: 1 + .012 * cos(y * ribs * 10)); k = cap or wood('#8a2018', '#30080a'); g = brass(); L = [b, lathe([(0, .74), (.20, .74), (.26, .68), (.26, .58), (.2, .56)], k, 32), lathe([(0, -.74), (.20, -.74), (.26, -.68), (.26, -.58), (.2, -.56)], k, 32), lathe([(.265, .66), (.29, .64), (.29, .60), (.265, .58)], g, 32), lathe([(.265, -.66), (.29, -.64), (.29, -.60), (.265, -.58)], g, 32), tube([(cos(a) * .10, .82 + sin(a) * .10, 0) for a in np.linspace(-.6, PI + .6, 20)], .022, g, 8), ball(.05, (0, -.80, 0), g, 3), tube([(0, -.82, 0), (0, -1.28, 0)], lambda t: .035 + .06 * t, silk('#e02c30', '#6a080c'), 16, lobes=9)]; j = join(*L); j.scale = (s, s, s); return j
 
 
@@ -422,7 +443,7 @@ def _():
 def _():
     studio('#ffe8d0', '#9a60ff', '#2c1c60', k=.8); j = lantern(.80); j.rotation_euler = (.25, .1, .62); j.location = (.20, -.14, .2); lamp((.1, -.1, 1.4), '#ffa040', 16)
     for w, a, b, c, c2 in ((.22, .0, -.3, '#ffb040', '#e03008'), (.10, .24, -.1, '#c090ff', '#4a14d0'), (.08, -.24, -.1, '#c090ff', '#4a14d0')): swoosh([(-1.2, .90 + a, b), (-.7, .78 + a, b), (-.2, .40 + a * .8, b), (.18, -.10, b)], lambda t, w=w: w * (.25 + t), c, c2, 3, streak=8)
-    for i, (x, y, s, r) in enumerate([(-.18, .22, .5, .8), (.62, -.55, .46, -2.2), (.05, -.62, .42, 2.6), (.66, .12, .38, -1.2)]): card(flame(3 + i, '#ff7a18', '#ffe080'), (x, y, .45 if i else -.1), s, r, st=1.0)
+    jet((.02, .06, -.1), 1.9, PI * .78, w=(.40, .5), seed=5, lick=.85); fire((.50, -.56, .45), .62, .4, seed=8, lick=.7); fire((.24, -.16, -.5), 1.25, 1.2, seed=2, lick=.7, cool=.15, st=.9)
     bits(8, [wood('#8a2018', '#30080a'), paper('#ffb060', '#e05a18')], (.3, -.3, .4), .85, (.03, .08), 3, .45, z=.3, flat=.12); sparks(36, ['#ffd880', '#ff8a30', '#c0a0ff'], (.2, -.2, 0), 1.15, 5, r0=.4); return dict(mid='#4a2a8c', edge='#0a0520', hot='#ff8a30', at=(.2, -.1), rays=.5, ray='#ffa050')
 
 
@@ -432,15 +453,14 @@ def _():
     for y in (-.5, .1): r = lathe([(.06, y - .04), (.085, y - .03), (.085, y + .03), (.06, y + .04)], g, 20); r.location = (-.64 + .06 * y, 0, .1)
     j = lantern(.56); j.rotation_euler = (.1, .2, .10); j.location = (.16, -.02, .2); lamp((.16, -.02, 1.2), '#ffa040', 18); halo('#ff9a30', (.16, .0, -.1), 1.1, .9)
     n = 128; y, x = np.mgrid[0:n, 0:n]; t = x / (n - 1); q = np.abs(y / (n - 1) * 2 - 1); a = np.clip(1 - (q / (.18 + .75 * t)) ** 2, 0, 1) * (1 - t) ** 1.1; c = card(rgba(np.ones((n, n, 3)) * lin('#ffc870'), a * .6), (.80, -.42, -.05), (.85, .55), -.55, st=1.3)
-    m = paper('#fff0c8', '#ffc070', emit='#ffb050', es=.5); F = lambda P: obj('m', P, [tuple(range(len(P)))], m, smooth=False, solid=.01)
-    for x, y, s, r in ((.74, .44, .38, .5), (-.36, .18, .26, 1.0)): k = join(F([(0, 0, 0), (.5, .55, .35), (.72, .1, .3), (.35, -.12, .1)]), F([(0, 0, 0), (-.5, .55, .35), (-.72, .1, .3), (-.35, -.12, .1)]), F([(0, 0, 0), (.3, -.10, .1), (.34, -.52, .1), (.05, -.2, 0)]), F([(0, 0, 0), (-.3, -.10, .1), (-.34, -.52, .1), (-.05, -.2, 0)])); k.scale = (s, s, s); k.location = (x, y, .6); k.rotation_euler = (.4, .3, r)
+    for i, (x, y, z) in enumerate([(.72, .56, .30), (.80, -.02, .22), (-.22, .30, .20), (.62, -.56, .17)]): card(tear('#8a38ff', '#b878ff', '#ead0ff', '#3a08b0', seed=i), (x, y + .04, .5), z, 0, st=1.3); halo('#8a40ff', (x, y, .4), z * 1.7, .9); lamp((x, y, .9), '#a070ff', 3)
     sparks(22, ['#ffe0a0', '#c0a0ff'], (.2, 0, 0), 1.15, 5, r0=.4); return dict(mid='#4a2a8c', edge='#0a0520', hot='#ff9a40', at=(.16, 0), rays=.55, ray='#ffb868')
 
 
 @icon('lights')
 def _():
     studio('#ffe0c0', '#8a50ff', '#2c1c60', k=.45); rf = surf('#2a2450', '#120c28', .5, noise=5, amt=.8, edge='#a890ff', bump=.3); wl = surf('#3a2850', '#1a1030', .7, edge='#a890ff')
-    for x, y, s, z in ((-.62, -.80, .62, -.2), (.60, -.86, .70, -.1), (.02, -.98, .56, .2)): P = [(-1, 0), (-.82, .10), (-.42, .34), (0, .44), (.42, .34), (.82, .10), (1, 0), (1.04, .10), (.96, -.08), (-.96, -.08), (-1.04, .10)]; o = plate([(a * s, b * s) for a, b in P], .4, rf, .02); o.location = (x, y, z); b = plate([(-.7 * s, -.6), (.7 * s, -.6), (.7 * s, 0), (-.7 * s, 0)], .3, wl, .01); b.location = (x, y - .05, z - .05)
+    for x, y, s, z in ((-.62, -.80, .62, -.2), (.60, -.86, .70, -.1), (.02, -.98, .56, .2)): P = [(-1, 0), (-.82, .10), (-.42, .34), (0, .44), (.42, .34), (.82, .10), (1, 0), (1.04, .10), (.96, -.08), (-.96, -.08), (-1.04, .10)]; o = roof(s, rf); o.location = (x, y, z); b = plate([(-.7 * s, -.6), (.7 * s, -.6), (.7 * s, 0), (-.7 * s, 0)], .3, wl, .01); b.location = (x, y - .05, z - .05)
     g = random.Random(12); L = [(.0, .10, .50, .55), (-.52, .46, .32, .2), (.56, .52, .34, .25), (.66, -.12, .24, .5), (-.70, -.10, .25, .45), (.10, .80, .22, -.2), (-.20, .74, .15, -.5), (.34, .14, .13, -.6), (-.36, .10, .14, -.6), (.82, .82, .14, -.6), (-.84, .84, .15, -.6)]
     for i, (x, y, s, z) in enumerate(L): j = lantern(s * 1.05, 1.5); j.location = (x, y, z); j.rotation_euler = (.15, i, g.uniform(-.2, .2)); halo('#ff9a30', (x, y, z - .3), s * 1.7, .7)
     for x, y in ((0, -.4), (-.5, -.5), (.5, -.55)): lamp((x, y, .9), '#ff9a40', 5)
@@ -448,14 +468,15 @@ def _():
 
 
 # —————————————————— 鸢飞 ——————————————————
-def feather(L=1.7, w=.24, c='#e8fff4', c2='#18a878', m=None):
-    """羽毛：一根梗，两边斜着的羽丝"""
-    n = 256; y, x = np.mgrid[0:n, 0:n]; t = 1 - y / (n - 1); u = x / (n - 1) * 2 - 1; W = np.clip(np.sin(np.clip(t * 1.02, 0, 1) ** .72 * PI), 0, 1) ** .55; d = np.abs(u) / np.maximum(W, .01); rng = np.random.default_rng(3); sl = (t * 60 + np.abs(u) * -16); sp = np.interp(sl % 64, np.arange(65), np.r_[rng.random(64), .5]); a = (d < .92 + .10 * sp) * (t > .12) * (sp + .35 * (1 - d) > .16); st = np.exp(-(u / .035) ** 2) * (t < .96); lt = .55 + .45 * np.sin(sl * 1.2) + .35 * (u < 0); k = np.clip(d * .9 + (1 - t) * .25, 0, 1)[..., None]; col = (lin(c) * (1 - k) + lin(c2) * k) * lt[..., None] * (1 - st[..., None]) + lin('#fff8e0') * 1.4 * st[..., None]; q = card(rgba(col, np.clip(a + st, 0, 1).astype(float)), (0, 0, 0), (w * 1.0, L / 2), emit=False); return q
+def feather(L=1.9, w=.40, n=512, seed=3):
+    """翎羽：细长带弯，羽丝斜着分开几绺，尖上一点金"""
+    y, x = np.mgrid[0:n, 0:n]; t = 1 - y / (n - 1); X = x / (n - 1) * 2 - 1; mid = .26 * np.sin(t * PI * .9) - .10; u = X - mid; sd = np.sign(u); W = .56 * np.clip(np.sin(np.clip((t - .10) / .90, 0, 1) ** .62 * PI), 0, 1) ** .8 * np.where(u < 0, 1.0, .72) + .001; d = np.abs(u) / W; b = t * 9 - d * 1.5 * W - np.where(u < 0, .3, 0); r = np.random.default_rng(seed).random(64); k = np.floor(b).astype(int) % 64; f = b - np.floor(b); gap = (np.abs(f - .5) * 2) ** 6 * (.35 + .65 * r[k]); a = (d + gap * .75 < .98) * (t > .13); wisp = np.sin((t * 95 - d * 16 * W)) * .5 + .5; q = np.clip(d, 0, 1)[..., None]; h = np.clip((t - .55) / .4, 0, 1)[..., None]
+    col = (lin('#f4fff0') * (1 - q) ** 1.4 + lin('#28e0a0') * (1 - (1 - q) ** 1.4)) * (1 - h * .75) + (lin('#c8ffd8') * (1 - q) + lin('#0a9a78') * q) * h * .75; col = col * (.62 + .5 * wisp[..., None]) * np.where(u < 0, 1.15, .78)[..., None]; e = np.exp(-(((u + .01) / .16) ** 2 + ((t - .74) / .085) ** 2) * 1.0)[..., None]; e2 = np.exp(-(((u + .01) / .09) ** 2 + ((t - .74) / .048) ** 2) * 1.2)[..., None]; col = col * (1 - e * .95) + lin('#ffb020') * e * 1.1; col = col * (1 - e2) + lin('#0a5a8a') * e2; st = np.exp(-(u / (.020 * (1.25 - t))) ** 2) * (t < .95); col = col * (1 - st[..., None]) + lin('#fff4d0') * 1.3 * st[..., None]; return card(rgba(col, np.clip(a + st, 0, 1).astype(float)), (0, 0, 0), (L / 2, L / 2), st=1.0)
 
 
 @icon('wind')
 def _():
-    studio('#fff4e0', '#50ffc0', '#1c5a5a'); f = feather(1.95, .42); f.rotation_euler = (.1, .25, -.68); f.location = (.04, .04, .3)
+    studio('#fff4e0', '#50ffc0', '#1c5a5a'); f = feather(2.35); f.rotation_euler = (.1, .25, -.72); f.location = (-.06, .10, .3)
     for k, (r, y, a0, w, c) in enumerate([(.95, -.28, 2.6, .13, '#c8ffe8'), (.74, .05, 3.6, .12, '#80ffd0'), (.55, .36, 4.4, .10, '#d8fff0')]): P = [(cos(a) * r * (1 - .10 * i / 90), y + sin(a) * r * .34 + .16 * i / 90, -sin(a) * .55 + .1) for i, a in enumerate(np.linspace(a0, a0 + 5.0, 91))]; swoosh(P, lambda t, w=w: w * (.2 + t), c, '#0c9060', 3.0, streak=7)
     slash('#70ffc8', '#0a7a50', 1.18, (0, 0, -.6), .6, 1.3, .3, 1.7, seed=4); star4((.60, .70, .7), .36, '#e0fff0', 5); sparks(24, ['#a0ffd8', '#ffe0a0'], spread=1.2, seed=5, r0=.4); return dict(mid='#1c8466', edge='#03160f', hot='#50e0a8', rays=.4, ray='#90ffd0')
 
@@ -474,11 +495,26 @@ def _():
     slash('#70ffc8', '#0a7a50', 1.25, (-.1, -.1, -.5), PI / 4, 1.0, .35, 1.8, seed=4); sparks(24, ['#a0ffd8', '#ffe0a0'], (.2, .2, 0), 1.25, 5, r0=.4); return dict(mid='#1c8466', edge='#03160f', hot='#50e0a8', at=(.15, .15), rays=.4, ray='#90ffd0')
 
 
-def kitetex(c1, c2, c3, c4, n=384):
-    """沙燕纸鸢的画面：对称，翅膀上一层层羽纹，肚子上一朵团花"""
-    y, x = np.mgrid[0:n, 0:n]; x, y = np.abs(x / (n - 1) * 2 - 1), 1 - y / (n - 1) * 2; wing = (y > .02 + .10 * (x - .5) ** 2) * (y < .62 - .20 * x) * (x < 1.0) * (y > .02 + (x - .55) * .28); body = (x < .17 + .10 * np.sin(np.clip((y + .5) / 1.2, 0, 1) * PI)) * (y < .80) * (y > -.60); tail = (y < -.30) * (np.abs(x - (.10 + (-.30 - y) * .62)) < .10 + (-.30 - y) * .10) * (y > -.98); a = (wing | body | tail).astype(float); fe = (np.sin((x * 1.0 + (1 - y) * .35) * 30) > .15) * wing; ft = (np.sin((y * 1.0 - x * .4) * 34) > .2) * tail; d = np.hypot(x, y - .22); fl = (d < .16) * (np.cos(np.arctan2(y - .22, x) * 6) * .05 + .11 > np.abs(d - .02) - .02); eye = np.hypot(x - .10, y - .62) < .045; col = np.ones((n, n, 3)) * lin(c1); col = np.where(wing[..., None], lin(c2) * (.65 + .6 * np.clip(y * 1.4, 0, 1))[..., None], col); col = np.where(fe[..., None], lin(c3), col); col = np.where(tail[..., None], lin(c2), col); col = np.where(ft[..., None], lin(c3), col); col = np.where((body & (y > .42))[..., None], lin(c4), col); col = np.where(fl[..., None] > 0, lin(c4), col); col = np.where(eye[..., None], lin('#fff8e0'), col); col = np.where((np.hypot(x - .10, y - .62) < .022)[..., None], .01, col)
-    from scipy import ndimage as nd
-    e = nd.gaussian_filter(a, 2.2); rim = (a > 0) & (e < .80); col = np.where(rim[..., None], lin('#2a1408'), col); return rgba(col, a)
+def kitetex(c1, c2, c3, c4, eagle=False, n=1024):
+    """纸鸢的画面，左右对称：先画一半的轮廓，翅膀上一层层羽纹从里往外变深，翅心一朵团花"""
+    from PIL import Image, ImageDraw
+    X = lambda P: [((x * .5 + .5) * n, (.5 - y * .5) * n) for x, y in P]; hx = lambda c, k=1.0: tuple(int(min(255, max(0, v * k))) for v in (int(c[i:i + 2], 16) for i in (1, 3, 5))); im = Image.new('RGB', (n, n), hx(c2)); d = ImageDraw.Draw(im); mk = lambda: Image.new('L', (n, n), 0)
+    wing = smooth_path([(.0, .46), (.22, .52), (.55, .60), (.86, .50), (.98, .30), (.93, .12), (.78, .10), (.62, .16), (.48, .06), (.34, .10), (.18, -.02), (.0, -.05)] if not eagle else [(.0, .46), (.22, .56), (.55, .66), (.84, .54), (1.0, .18), (.88, .20), (.86, -.02), (.72, .10), (.66, -.12), (.52, .06), (.44, -.10), (.32, .06), (.16, -.04), (.0, -.05)], 160); tail = smooth_path([(.0, -.18), (.12, -.26), (.34, -.58), (.50, -.92), (.40, -.95), (.24, -.78), (.10, -.52), (.0, -.44)] if not eagle else [(.0, -.18), (.14, -.30), (.30, -.62), (.34, -.90), (.24, -.80), (.18, -.96), (.09, -.80), (.0, -.96)], 120); body = smooth_path([(.0, .74), (.10, .72), (.17, .56), (.15, .40), (.20, .18), (.17, -.08), (.09, -.34), (.0, -.42)], 120)
+    if eagle: body = smooth_path([(.0, .84), (.05, .78), (.13, .72), (.17, .56), (.15, .40), (.20, .18), (.17, -.08), (.09, -.34), (.0, -.42)], 120)
+    mw, mt, mb = mk(), mk(), mk(); [ImageDraw.Draw(m).polygon(X(P), fill=255) for m, P in ((mw, wing), (mt, tail), (mb, body))]
+    # 羽纹：鳞片一样的弧，一排压一排
+    A_ = Image.new('RGB', (n, n), hx(c2)); q = ImageDraw.Draw(A_)
+    for r in range(9, -1, -1):
+        for k in range(16): x = .10 + r * .098; y = .74 - k * .092 + (r % 2) * .046 - r * .004; R_ = .088; f = r / 9; t = [hx(c1), hx(c2, 1.25), hx(c2), hx(c1), hx(c2, .8), hx(c3, 1.2)][min(5, int(f * 6))]; b = X([(x - R_, y + R_), (x + R_ * 1.5, y - R_)]); q.ellipse([*b[0], *b[1]], fill=t, outline=hx(c3, .7), width=max(2, n // 220))
+    im.paste(A_, (0, 0), mw); B_ = Image.new('RGB', (n, n), hx(c2)); q = ImageDraw.Draw(B_)
+    for k in range(12): y = -.12 - k * .085; b = X([(-.1, y + .10), (.62, y - .14)]); q.ellipse([*b[0], *b[1]], fill=hx([c1, c2, c4][k % 3]), outline=hx(c3, .7), width=max(2, n // 220))
+    im.paste(B_, (0, 0), mt); C_ = Image.new('RGB', (n, n), hx(c1)); q = ImageDraw.Draw(C_); q.polygon(X([(0, .9), (.3, .9), (.3, .44), (.10, .40), (.0, .46)]), fill=hx(c2 if not eagle else c1))
+    for k in range(6): a = k * PI / 3; x, y = .10 * sin(a), .13 + .10 * cos(a); b = X([(x - .062, y + .062), (x + .062, y - .062)]); q.ellipse([*b[0], *b[1]], fill=hx(c4 if not eagle else c2), outline=hx(c3), width=max(2, n // 260))
+    b = X([(-.05, .18), (.05, .08)]); q.ellipse([*b[0], *b[1]], fill=hx('#ffd860')); b = X([(.02, .66), (.13, .52)]); q.ellipse([*b[0], *b[1]], fill=(255, 250, 235), outline=hx(c3), width=n // 160); b = X([(.045, .625), (.105, .56)]); q.ellipse([*b[0], *b[1]], fill=(12, 8, 10)); q.line(X([(.01, .70), (.08, .70), (.15, .64)]), fill=hx(c3), width=n // 90)
+    for k in range(4): b = X([(-.09, -.06 - k * .075), (.09, -.15 - k * .075)]); q.ellipse([*b[0], *b[1]], fill=hx([c2, c4][k % 2]), outline=hx(c3), width=max(2, n // 260))
+    im.paste(C_, (0, 0), mb); a = np.maximum(np.maximum(np.asarray(mw), np.asarray(mt)), np.asarray(mb)) / 255.; o = np.asarray(im) / 255.; from scipy import ndimage as nd
+    for m in (mw, mt, mb): m_ = np.asarray(m) / 255.; e = (m_ > .5) & (nd.gaussian_filter(m_, n / 130) < .86); o = np.where(e[..., None], np.array(hx(c3, .55)) / 255., o)
+    h = n // 2; o[:, :h] = o[:, h:][:, ::-1]; a[:, :h] = a[:, h:][:, ::-1]; g = nd.gaussian_filter(a, 1.2); return rgba(np.clip(o, 0, 1) ** 2.2, g)
 def kiteobj(t, tails=None):
     q = card(t, (0, 0, 0), 1.0, emit=False); S_ = q.modifiers.new('s', 'SUBSURF'); S_.subdivision_type = 'SIMPLE'; S_.levels = S_.render_levels = 5
     tx = bpy.data.textures.new('b', 'BLEND'); d = q.modifiers.new('w', 'SIMPLE_DEFORM'); d.deform_method = 'BEND'; d.deform_axis = 'Y'; d.angle = .7; return q
@@ -486,19 +522,17 @@ def kiteobj(t, tails=None):
 
 @icon('kite')
 def _():
-    studio('#fff4e0', '#50ffc0', '#1c5a5a', k=1.15); q = kiteobj(kitetex('#fff4dc', '#18a878', '#ffe8b0', '#ff6a40')); q.rotation_euler = (-.42, .32, .42); q.location = (.02, .16, .1); q.scale = (.98, .98, .98)
-    for k, (dx, c, c2) in enumerate([(-.10, '#ff7a48', '#a02c10'), (.14, '#28d898', '#0a6a48')]): ribbon(smooth_path([(.32 + dx, -.42, .05), (.42 + dx, -.72, .15), (.16 + dx, -.86, .2), (-.12 + dx, -.72, .15), (-.46 + dx, -.88, .1), (-.88 + dx, -.70, 0), (-1.2 + dx, -.98, 0)], 90), lambda t: .075 * (1 - .5 * t), silk(c, c2), (.2, .5, 1), solid=.01)
-    for y, x0, w in ((-.30, -1.2, .16), (.62, -1.25, .10), (-.62, -.9, .08)): swoosh([(x0, y - .10, -.4), (-.4, y - .02, -.4), (.3, y + .10, -.4), (1.2, y + .42, -.4)], lambda t, w=w: w * (.3 + t), '#c0ffe4', '#0c9060', 1.8, streak=8)
-    for x, y, s in ((-.70, -.40, .40), (.78, -.58, .36)): f = arr('puff')[5]; l = np.clip(f[..., 2] / np.maximum(f[..., 0], .03), 0, 1)[..., None]; card(rgba(lin('#e0fff4') * (.25 + .75 * l), f[..., 0] * .6), (x, y, -.3), s, st=.8)
-    sparks(20, ['#a0ffd8', '#ffe0a0'], spread=1.2, seed=5, r0=.5); return dict(mid='#2a94a0', edge='#04202c', hot='#80f0d0', at=(.1, .2), rays=.5, ray='#c0fff0')
+    studio('#fff4e0', '#50ffc0', '#1c5a5a', k=1.15); q = kiteobj(kitetex('#fff2d8', '#12a070', '#085040', '#ff6a40')); q.rotation_euler = (-.38, .34, .38); q.location = (.02, .14, .15); q.scale = (1.06, 1.06, 1.06)
+    for k, (dx, c, c2) in enumerate([(-.10, '#ff7a48', '#a02c10'), (.12, '#ffd060', '#b0701a')]): ribbon(smooth_path([(.38 + dx, -.50, .05), (.44 + dx, -.74, .15), (.16 + dx, -.84, .2), (-.12 + dx, -.72, .15), (-.46 + dx, -.86, .1), (-.88 + dx, -.70, 0), (-1.2 + dx, -.94, 0)], 90), lambda t: .062 * (1 - .5 * t), silk(c, c2), (.2, .5, 1), solid=.01)
+    for y, x0, w in ((-.34, -1.2, .16), (.66, -1.25, .10), (-.62, -.9, .08)): swoosh([(x0, y - .10, -.4), (-.4, y - .02, -.4), (.3, y + .10, -.4), (1.2, y + .42, -.4)], lambda t, w=w: w * (.3 + t), '#c0ffe4', '#0c9060', 1.8, streak=8)
+    sparks(22, ['#a0ffd8', '#ffe0a0'], spread=1.2, seed=5, r0=.5); return dict(mid='#2a94a0', edge='#04202c', hot='#80f0d0', at=(.1, .2), rays=.5, ray='#c0fff0')
 
 
 @icon('kitebig')
 def _():
-    studio('#fff0d8', '#ff9a50', '#3a4a5a', k=1.15); q = kiteobj(kitetex('#fff0d0', '#e03a20', '#ffc850', '#7a1408')); q.rotation_euler = (-.35, .30, PI - .80); q.location = (.16, -.12, .25); q.scale = (1.04, 1.04, 1.04)
-    for w, a, b, c, c2 in ((.26, .0, -.2, '#ffc050', '#e03a08'), (.12, .34, -.1, '#70ffc8', '#0c9060'), (.12, -.34, -.1, '#70ffc8', '#0c9060')): swoosh([(-1.2 - a * .4, 1.1 + a * .6, b), (-.7 - a * .5, .78 + a * .6, b), (-.25 - a * .5, .36 + a * .6, b), (.30 - a * .4, -.25 + a * .5, b)], lambda t, w=w: w * (.25 + t), c, c2, 3.0, streak=8)
-    for i, (x, y, s, r) in enumerate([(-.34, .40, .46, .8), (-.70, .74, .40, .8)]): card(fireball(i, cool=.2 + .1 * i, thin=.1), (x, y, -.2), s, r, st=.8)
-    slash('#ffd080', '#d03008', 1.10, (.18, -.14, .55), -PI / 4, .9, .16, 2.0, seed=4); sparks(40, ['#ffe090', '#ff8a30', '#90ffd0'], (.2, -.2, 0), 1.4, 5, bias=(PI * .75, .9), r0=.3); return dict(mid='#7a3a1c', edge='#120a08', hot='#ff9a40', at=(.1, -.05), rays=.6, ray='#ffb868')
+    studio('#fff0d8', '#ff9a50', '#3a4a5a', k=1.15); q = kiteobj(kitetex('#ffcf50', '#e02814', '#7a0c08', '#fff0c8', eagle=True)); q.rotation_euler = (-.30, .34, PI - .80); q.location = (.20, -.18, .35); q.scale = (1.0, 1.0, 1.0)
+    jet((.10, -.05, -.05), 2.2, PI * .75, w=(.44, .55), seed=5, lick=.8); jet((-.42, -.42, .1), 1.25, PI * .75 - .15, w=(.20, .3), seed=9, cool=.2, lick=.8); jet((.50, .46, .1), 1.25, PI * .75 + .15, w=(.20, .3), seed=15, cool=.2, lick=.8)
+    slash('#ffd080', '#d03008', 1.10, (.20, -.16, .55), -PI / 4, .9, .16, 2.0, seed=4); sparks(44, ['#ffe090', '#ff8a30', '#ffd0a0'], (.2, -.2, 0), 1.4, 5, bias=(PI * .75, .9), r0=.3); return dict(mid='#7a3a1c', edge='#120a08', hot='#ff9a40', at=(.1, -.05), rays=.6, ray='#ffb868')
 
 
 # —————————————————— 焰棠 ——————————————————
@@ -527,7 +561,7 @@ def _():
 def _():
     studio('#fff0d8', '#ff70c0', '#4a2060'); k = cracker('#f0284a', '#8a0a28', 1.0, .24); c = lathe([(0, .52), (.10, .30), (.30, .0), (.26, -.03), (0, -.02)], brass(), 40); c.location = (0, .50, 0); s = tube([(-.28, .3, 0), (-.28, -1.4, 0)], .035, wood('#c08a50', '#6a3a18'), 10); w = [plate([(.22, -.10), (.46, -.42), (.46, -.66), (.22, -.48)], .03, silk('#ffb838', '#c05a10'), .006)]; e = plate([(-.22, -.10), (-.22, -.48), (-.46, -.66), (-.46, -.42)], .03, silk('#ffb838', '#c05a10'), .006); b = join(k, c, s, *w, e); b.rotation_euler = (.15, .35, -.80); b.location = (.26, .26, .2); b.scale = (.86, .86, .86)
     for w, o, c, c2 in ((.24, 0, '#ffd060', '#ff3a10'), (.10, .22, '#ff80c8', '#b010a0'), (.10, -.22, '#ff80c8', '#b010a0')): swoosh([(-1.2 + o, -1.15 - o, -.1), (-.75 + o, -.72 - o, 0), (-.40 + o * .8, -.36 - o * .8, .05), (-.05 + o * .5, -.04 - o * .5, .1)], lambda t, w=w: w * (1.25 - t * .75), c, c2, 3.4, streak=8, tail=-1.0)
-    card(fireball(0, '#ff7a20', '#5a1a30', cool=.12, thin=.05), (-.36, -.34, .12), .42, st=1.0); card(fireball(1, '#ff4a90', '#5a1a40', cool=.35, thin=.2), (-.80, -.80, 0), .42, st=.8); star4((.92, .90, .6), .4, '#ffe8c0', 5); sparks(50, ['#ffe090', '#ff9a30', '#ff60b0'], (-.2, -.2, 0), 1.3, 5, bias=(-PI * .75, .45), r0=.1)
+    jet((-.10, -.08, .08), 1.9, -PI * .75, w=(.30, .50), seed=5, lick=.85); jet((-.10, -.08, .02), 1.7, -PI * .75 + .3, w=(.24, .4), seed=12, lick=.8, c='#ff3a90', hot='#ff9ad0', dk='#7a0850', st=.9); jet((-.10, -.08, .02), 1.7, -PI * .75 - .3, w=(.24, .4), seed=21, lick=.8, c='#ff3a90', hot='#ff9ad0', dk='#7a0850', st=.9); star4((.92, .90, .6), .4, '#ffe8c0', 5); sparks(50, ['#ffe090', '#ff9a30', '#ff60b0'], (-.2, -.2, 0), 1.3, 5, bias=(-PI * .75, .45), r0=.1)
     return dict(mid='#8a1c6a', edge='#16041a', hot='#ff70a0', at=(.1, .1), rays=.4, ray='#ff90c0')
 
 
@@ -536,8 +570,8 @@ def _():
     studio('#fff0d8', '#ff70c0', '#4a2060'); L = [lathe([(0, .10), (.16, .10), (.20, .05), (.20, -.05), (.16, -.10), (0, -.10)], brass(), 40)]
     for i in range(3): a = i / 3 * TAU + .4; k = cracker('#f0284a', '#8a0a28', .62, .14); k.location = (cos(a) * .40, 0, sin(a) * .40); k.rotation_euler = (PI / 2, 0, 0); q = join(k); q.rotation_euler = (0, 0, 0); k.rotation_euler = Euler((PI / 2, 0, 0)).to_matrix().to_euler(); k.rotation_mode = 'QUATERNION'; k.rotation_quaternion = Vector((cos(a), 0, sin(a))).to_track_quat('Y', 'Z'); L.append(q)
     L.append(tube([(cos(a) * .72, 0, sin(a) * .72) for a in np.linspace(0, TAU, 80)], .045, brass(), 12)); j = join(*L); j.rotation_euler = (1.02, .0, .16); j.location = (0, 0, .15)
-    for i in range(3): a0 = i / 3 * TAU + .5; P = [((.74 + .55 * t) * cos(a0 - 2.1 * t), (.74 + .55 * t) * sin(a0 - 2.1 * t) * .86, .1) for t in np.linspace(1, 0, 60)]; swoosh(P, lambda t: .20 * (1.15 - t), '#ffd060', '#ff2a60', 3.2, streak=8, tail=-.9); card(fireball(i, '#ff7a20', '#5a1a30', cool=.14, thin=.1), (.80 * cos(a0), .80 * sin(a0) * .86, .35), .24, a0, st=1.0); star4((.76 * cos(a0), .76 * sin(a0) * .86, .6), .34, '#ffe8a0', 4)
-    c = card(mark(8, '#ff90c8', '#ffc040', 2.0), (0, -.05, -.5), 1.25); lamp((0, 0, 1.2), '#ffb060', 14); sparks(60, ['#ffe090', '#ff9a30', '#ff60b0'], (0, 0, 0), 1.35, 5, r0=.6); return dict(mid='#8a1c6a', edge='#16041a', hot='#ff8a60', rays=.4, ray='#ffb080')
+    for i in range(3): a0 = i / 3 * TAU + .5; P = [((.74 + .55 * t) * cos(a0 - 2.1 * t), (.74 + .55 * t) * sin(a0 - 2.1 * t) * .86, .1) for t in np.linspace(1, 0, 60)]; swoosh(P, lambda t: .20 * (1.15 - t), '#ffd060', '#ff2a60', 3.2, streak=8, tail=-.9); jet((.74 * cos(a0), .74 * sin(a0) * .86, .40), .95, a0 - PI / 2 - .10, w=(.22, .5), seed=4 + i * 5, lick=.85); star4((.76 * cos(a0), .76 * sin(a0) * .86, .6), .34, '#ffe8a0', 4)
+    halo('#ff5a70', (0, 0, -.6), 1.3, .9); lamp((0, 0, 1.2), '#ffb060', 14); sparks(60, ['#ffe090', '#ff9a30', '#ff60b0'], (0, 0, 0), 1.35, 5, r0=.6); return dict(mid='#8a1c6a', edge='#16041a', hot='#ff8a60', rays=.4, ray='#ffb080')
 
 
 @icon('fireworks')
@@ -545,6 +579,135 @@ def _():
     studio('#ffd8c0', '#8a50ff', '#2c1c60', k=.4)
     for i, (x, y, s, c, c2, z, p) in enumerate([(-.05, .18, .92, '#ff3a90', '#ffd860', 0, 5), (.62, .56, .50, '#ffb030', '#ff5a30', -.3, 6), (-.66, .62, .44, '#38c8ff', '#c090ff', -.3, 5), (.68, -.20, .40, '#a050ff', '#ff90d0', -.2, 5), (-.70, -.16, .36, '#60f080', '#ffe070', -.2, 6)]): card(burst(c, c2, 38 if i == 0 else 28, i + 2, p), (x, y, z), s, i * .3, st=1.15)
     rf = surf('#2a2450', '#120c28', .5, noise=5, amt=.8, edge='#ffa0d8', bump=.3)
-    for x, y, s, z in ((-.62, -.84, .62, .2), (.62, -.88, .70, .3), (.0, -.80, .46, .1)): P = [(-1, 0), (-.82, .10), (-.42, .34), (0, .44), (.42, .34), (.82, .10), (1, 0), (1.04, .10), (.96, -.08), (.70, -.08), (.70, -.6), (-.70, -.6), (-.70, -.08), (-.96, -.08), (-1.04, .10)]; o = plate([(a * s, b * s) for a, b in P], .3, rf, .02); o.location = (x, y, z)
+    for x, y, s, z in ((-.62, -.84, .62, .2), (.62, -.88, .70, .3), (.0, -.80, .46, .1)): P = [(-1, 0), (-.82, .10), (-.42, .34), (0, .44), (.42, .34), (.82, .10), (1, 0), (1.04, .10), (.96, -.08), (-.96, -.08), (-1.04, .10)]; o = roof(s, rf); o.location = (x, y, z); b = plate([(-.7 * s, -.6), (.7 * s, -.6), (.7 * s, 0), (-.7 * s, 0)], .3, surf('#3a1c50', '#1a0a30', .7, edge='#ffa0d8'), .01); b.location = (x, y - .05, z - .05)
     for x, y in ((-.62, -.98), (.62, -.98), (.0, -.92)): o = plate([(-.06, -.06), (.06, -.06), (.06, .06), (-.06, .06)], .04, glow('#ffb040', 3), .01); o.location = (x, y, .55)
     lamp((-.05, .1, .8), '#ff60a0', 10); sparks(60, ['#ffe090', '#ff80c0', '#90e0ff'], (0, .2, 0), 1.35, 5, r0=.2); return dict(mid='#5a1c7a', edge='#0a0420', hot='#d04090', at=(0, .15), rays=.0)
+
+
+# —————————————————— 召唤师技能和通用按钮 ——————————————————
+def swordobj(L=1.7, w=.12):
+    """一口剑：中脊、血槽、吞口、缠绳的柄"""
+    b = grid(lambda u, v: ((lambda t, a: ((w * (1 - .25 * t) * min(1, (1 - t) * 7) ** .8) * cos(a), t * L, .042 * (1 - .4 * t) * min(1, (1 - t) * 7) ** .8 * sin(a) * (1 - .55 * abs(cos(a)) ** 3)))(v, u * TAU)), 40, 40, edgem()); g = plate(smooth_path([(-.34, .05), (-.24, .09), (0, .06), (.24, .09), (.34, .05), (.26, -.06), (.08, -.10), (0, -.14), (-.08, -.10), (-.26, -.06)], 50, True), .12, brass(), .03); h = tube([(0, -.08, 0), (0, -.58, 0)], .055, silk('#c02030', '#5a0810'), 14, 26, lobes=2); q = ball(.09, (0, -.64, 0), brass(), 3); j = ball(.05, (0, -.02, .07), glow('#ff5a28', 3), 3); return join(b, g, h, q, j)
+
+
+def bolt(P, r=.02, c='#ffffff', c2='#60c0ff', seed=1, k=7):
+    """一道电：折线，里白外蓝"""
+    g = random.Random(seed); Q = [P[0]]
+    for a, b in zip(P[:-1], P[1:]):
+        for i in range(1, 5): t = i / 4; Q.append(tuple(a[m] * (1 - t) + b[m] * t + (g.gauss(0, .045) if i < 4 and m < 2 else 0) for m in range(3)))
+    n = len(Q) - 1; f = lambda t: r * (1.25 - t); tube(Q, f, glow(c, k), 6).visible_shadow = False; o = tube(Q, lambda t: f(t) * 2.4, glow(c2, k * .3), 6); o.visible_shadow = False; o.location = (0, 0, -.05)
+
+
+def bootobj(c='#2c6ad8', c2='#122a70'):
+    """布靴：翘头、厚底、镶边"""
+    m = silk(c, c2); P = [(0, .78, 0, .29), (0, .62, 0, .30), (0, .45, 0, .30), (0, .20, 0, .30), (.02, -.05, 0, .30), (.10, -.25, 0, .30), (.30, -.32, 0, .27), (.50, -.36, 0, .24), (.68, -.34, 0, .20), (.80, -.26, 0, .14), (.88, -.15, 0, .09), (-.08, -.28, 0, .27)]; b = blob(P, m, .04, .5, 1); b.scale = (1, 1, .82)
+    S_ = plate(smooth_path([(-.32, -.44), (.0, -.46), (.4, -.50), (.72, -.44), (.92, -.24), (1.0, -.08), (.96, -.30), (.80, -.56), (.4, -.62), (0, -.60), (-.34, -.58)], 60, True), .42, paper('#fff6e4', '#e0c8a0'), .04); g = brass(); t = join(lathe([(.27, .86), (.345, .86), (.36, .95), (.29, .98), (.27, .92), (.0, .90)], g, 40), lathe([(.0, .93), (.28, .93)], surf('#0a1430', '#050a1a', .9, edge=None), 40)); q = [tube([(cos(a) * .285, .42 + .05 * cos(a), sin(a) * .24) for a in np.linspace(0, TAU, 40)], .03, g, 10), tube(smooth_path([(.30, .30, .16), (.36, -.02, .22), (.56, -.16, .18), (.80, -.12, .06)], 30), .022, g, 8)]; return join(b, S_, t, *q)
+
+
+@icon('blink')
+def _():
+    studio('#fff4d8', '#ffc040', '#3a2c70')
+    for (x, y, z, r, k, c, c2) in ((-.52, -.50, -.3, .52, 1.8, '#b080ff', '#4a18d0'), (.36, .34, .2, .88, 2.6, '#ffe080', '#ff8a10')): q = card(mark(1, c, c2, k), (x, y, z), r); q.rotation_euler = (-.35, .75, .1)
+    for w, o, c, c2 in ((.17, 0, '#fff0b0', '#ff9a18'), (.08, .20, '#ffe080', '#d05a10'), (.08, -.20, '#c090ff', '#4a18d0')): swoosh([(-1.05 + o, -1.0 - o, .0), (-.55 + o, -.50 - o, .1), (-.10 + o * .7, -.12 - o * .7, .35), (.42 + o * .3, .38 - o * .3, .5)], lambda t, w=w: w * (.25 + t), c, c2, 4, streak=7)
+    slash('#ffe890', '#ff8a10', .72, (.34, .32, .55), PI / 4, 1.2, .30, 2.8, seed=3); star4((.44, .42, .8), 1.05, '#fff0c0', 7); star4((.44, .42, .82), .5, '#ffffff', 6, PI / 4); lamp((.4, .4, 1.1), '#ffd070', 20); sparks(50, ['#fff0b0', '#ffb030', '#c0a0ff'], (.40, .38, 0), 1.2, 5, r0=.1)
+    return dict(mid='#5a3a9c', edge='#0c0620', hot='#ffb030', at=(.3, .3), rays=.7, ray='#ffd880')
+
+
+@icon('haste')
+def _():
+    studio('#fff4e0', '#60e0ff', '#1c3a7a'); b = bootobj('#20a8e8', '#0c3a90'); b.rotation_euler = (.12, -.35, .34); b.location = (.06, -.20, .15); b.scale = (.98, .98, .98)
+    for y, x0, w, z in ((-.62, -1.25, .15, .4), (-.10, -1.25, .12, -.3), (.38, -1.2, .16, -.3), (.80, -.9, .08, -.3)): swoosh([(x0, y - .16, z), (-.5, y - .04, z), (.2, y + .02, z), (1.15, y + .28, z)], lambda t, w=w: w * (.25 + t), '#c0f8ff', '#1080e0', 3, streak=8, tail=-.3)
+    for k in range(3): x = -.86 + k * .24; q = plate([(x, .66), (x + .14, .66), (x + .34, .42), (x + .14, .18), (x, .18), (x + .20, .42)], .04, glow(['#1a80e0', '#40c0ff', '#e0fcff'][k], 1.6 + k), .01); q.location = (0, 0, -.2)
+    for a, s in ((2.35, 1.0), (2.75, .8), (3.12, .62)): f = card(blaze('jet', '#30b8ff', '#c0f8ff', '#ffffff', '#0c3a90', seed=int(a * 9), w=(.34, .30), lick=.7), (.02 + cos(a) * .55 * s, .42 + sin(a) * .5 * s, -.05), .52 * s, a - PI / 2, st=1.1)
+    sparks(30, ['#e0fcff', '#60d0ff'], (-.1, -.1, 0), 1.3, 5, bias=(PI, .6), r0=.4); return dict(mid='#1c5aa8', edge='#04102c', hot='#50c0ff', at=(.1, 0), rays=.45, ray='#a0e8ff')
+
+
+def leafobj(L=1.0, w=.30, c='#58d838', c2='#0c7a34'):
+    f = lambda u, v: ((v - .5) * 2 * w * sin(min(1, u * 1.02) ** .8 * PI) ** .8 + .10 * sin(u * 2), u * L, .16 * abs(v - .5) * 2 * sin(u * PI) + .30 * u * u - .012 * abs(sin((u * 9 - abs(v - .5) * 3) * PI))); m = surf(c, c2, .30, noise=3, amt=.8, edge='#e8ffb0', coat=.6, sss=.15, bump=.12, emit=c, es=.10); return join(grid(f, 60, 24, m, solid=.015), tube([(.10 * sin(u * 2), u * L, .30 * u * u + .02) for u in np.linspace(0, 1, 30)], lambda t: .022 * (1.1 - t), surf('#d8ff90', '#78c040', .4), 8))
+
+
+@icon('mend')
+def _():
+    studio('#fff8dc', '#80ff90', '#1c5a4a'); L = []
+    for a, s, z in ((.0, 1.12, .1), (.92, .92, .0), (-.92, .92, .0), (1.75, .62, .18), (-1.75, .62, .18)): q = leafobj(1.0); q.rotation_euler = (.25, 0, a); q.location = (0, -.42, z); q.scale = (s, s, s); L.append(q)
+    b = ball(.17, (0, -.40, .30), liquid('#a0ffb0', '#10a050', .5), 4); g = glow('#f0ffc0', 4); plate([(-.055, -.17), (.055, -.17), (.055, -.055), (.17, -.055), (.17, .055), (.055, .055), (.055, .17), (-.055, .17), (-.055, .055), (-.17, .055), (-.17, -.055), (-.055, -.055)], .05, g, .015).location = (0, -.38, .56)
+    for k in range(2): P = [(cos(a) * (.98 - .1 * i / 90), -.46 + sin(a) * .34 + .55 * i / 90, -sin(a) * .7) for i, a in enumerate(np.linspace(k * PI + .3, k * PI + 4.4, 91))]; swoosh(P, lambda t: .13 * (.2 + t), '#e0ff90', '#18b050', 3, streak=6)
+    halo('#a0ff70', (0, -.1, -.6), 1.2, 1.0); lamp((0, -.3, 1.3), '#d0ff90', 10); star4((.0, .72, .8), .42, '#f0ffd0', 5); sparks(34, ['#e0ffa0', '#80ffa0', '#ffffff'], (0, -.1, 0), 1.2, 5, r0=.3); return dict(mid='#1c8048', edge='#03160c', hot='#80f060', at=(0, -.1), rays=.7, ray='#d0ffa0')
+
+
+@icon('smite')
+def _():
+    studio('#fff0d8', '#60b0ff', '#2c3a7a'); st = surf('#465068', '#1c2236', .5, noise=4, amt=.9, edge='#a8d0ff', bump=.5, coat=.3); g = brass(); L = [put(plate([(-.52, -.52), (.52, -.52), (.52, .52), (-.52, .52)], .62, st, .06), r=(PI / 2, 0, 0)), put(plate([(-.44, -.44), (.44, -.44), (.44, .44), (-.44, .44)], .12, g, .03), p=(0, .34, 0), r=(PI / 2, 0, 0))]
+    # 钮：一只蹲着的小兽
+    L.append(blob([(-.16, .46, 0, .20), (.04, .50, 0, .22), (.22, .60, 0, .20), (.30, .76, 0, .16), (.42, .72, 0, .10), (-.30, .52, 0, .11), (-.38, .66, 0, .08), (.18, .42, .14, .10), (.18, .42, -.14, .10), (-.14, .42, .16, .11), (-.14, .42, -.16, .11), (.26, .92, .09, .055), (.26, .92, -.09, .055)], g, .035, .5)); j = join(*L); j.rotation_euler = (.42, -.62, .10); j.location = (0, .16, 0); j.scale = (.86, .86, .86)
+    for i, a in enumerate((-2.55, -1.95, -1.2, -.62)): x, y = cos(a), sin(a); bolt([(x * .42, -.36 + y * .10, .5), (x * .75, -.40 + y * .38, .55), (x * 1.18, -.38 + y * .72, .6)], .017, '#ffffff', '#40a0ff', i + 3)
+    for x in (-.80, .84): bolt([(x * .9, 1.2, -.2), (x * .72, .7, -.2), (x * .95, .25, -.2), (x * .68, -.3, -.1)], .030, '#fff4c0', '#ffa020', int(x * 9) + 20)
+    q = card(mark(2, '#ffc050', '#e04808', 1.5), (0, -.52, -.1), 1.25); q.rotation_euler = (-1.05, 0, 0); lamp((0, -.55, 1.0), '#60b0ff', 22); bits(12, st, (0, -.5, .3), 1.1, (.03, .08), 5, .5, z=.2); sparks(40, ['#ffffff', '#80c8ff', '#ffc040'], (0, -.45, 0), 1.3, 5, r0=.2)
+    return dict(mid='#2c4a9c', edge='#060a20', hot='#60a8ff', at=(0, -.2), rays=.7, ray='#a0d0ff')
+
+
+@icon('reap')
+def _():
+    studio('#fff0e0', '#ff4a50', '#4a1c3a'); C = smooth_path([(-.16, -.34, 0), (.02, .06, 0), (.30, .42, 0), (.66, .68, 0), (1.06, .80, 0)], 60)
+    def f(u, v):
+        t = v * 59; i = min(58, int(t)); q = C[i] * (1 - (t - i)) + C[i + 1] * (t - i); d = C[i + 1] - C[i]; d /= np.hypot(d[0], d[1]); nx, ny = d[1], -d[0]; w = .20 * (1 + .25 * sin(v * PI)) * min(1, (1 - v) * 3.2) ** .75; a = u * TAU; s = cos(a); return (q[0] + nx * w * (s * .5 + .1), q[1] + ny * w * (s * .5 + .1), .055 * sin(a) * max(0, .5 - s * .5) ** .6)
+    b = grid(f, 40, 60, edgem('#f4f6ff', '#9098b8')); g = plate(smooth_path([(-.42, -.24), (-.20, -.22), (.06, -.46), (.10, -.64), (-.04, -.62), (-.32, -.40)], 40, True), .16, brass(), .04); h = tube(smooth_path([(-.14, -.40, 0), (-.38, -.66, 0), (-.74, -.92, 0)], 30), .085, silk('#5a1420', '#1c0408'), 16, 14, lobes=3); j = join(b, g, h, ball(.11, (-.78, -.95, 0), brass(), 3)); j.rotation_euler = (-.12, .25, .04); j.location = (-.06, .04, .25); j.scale = (1.06, 1.06, 1.06)
+    slash('#ff3038', '#7a0410', 1.22, (-.16, -.16, -.1), PI / 4 + .1, 1.25, .50, 2.8, seed=6); slash('#ff7060', '#a00818', .84, (-.02, -.18, .60), PI / 4 - .25, .9, .20, 2.4, seed=9); r = liquid('#e01020', '#50040a', .25); blob([(.98, .52, .2, .07), (.96, .40, .2, .055), (.96, .30, .2, .035), (.60, -.02, .3, .06), (.64, -.12, .3, .045), (.30, -.50, .3, .05), (.82, .10, .1, .04)], r, .025, .5)
+    star4((.92, .74, .8), .60, '#fff0e8', 7); sparks(30, ['#ff6060', '#ffd0a0'], (.2, .2, 0), 1.25, 5, r0=.3); return dict(mid='#8a1020', edge='#14030a', hot='#ff4030', at=(.1, .1), rays=.45, ray='#ff8070')
+
+
+@icon('purge')
+def _():
+    studio('#fff8e0', '#ffd060', '#3a3a80'); m = iron(); def_ = lambda a, k=.95, r=.075: [(cos(t) * .21, sin(t) * .34 * k, 0) for t in a]
+    full = np.linspace(0, TAU, 60); L = []
+    for (x, y, z, r, t, op) in ((-.92, .74, .0, .80, 0, 0), (-.60, .44, .0, .85, 1, 0), (.92, -.74, .0, .80, 0, 0), (.60, -.46, .0, .85, 1, 0), (-.26, .20, .1, .62, 0, 1), (.27, -.18, .1, .62, 0, 2)):
+        a = full if not op else (np.linspace(.55, TAU - .55, 50) - PI / 2 if op == 1 else np.linspace(.55, TAU - .55, 50) + PI / 2); q = tube(def_(a), .082, m, 16)
+        if op: ends = [ball(.082, (cos(k) * .21, sin(k) * .323, 0), molten(5, '#ff8a18', '#ffe890', '#40160a'), 3) for k in (a[0], a[-1])]; q = join(q, *ends)
+        q.rotation_euler = (0, 1.25 if t else 0, 0); w = join(q); w.rotation_euler = (0, 0, r); w.location = (x, y, z)
+    star4((0, 0, .7), 1.15, '#fff0c0', 7); star4((0, 0, .72), .62, '#ffffff', 6, PI / 4); q = card(mark(1, '#ffe8a0', '#ffa020', 2.0), (0, 0, -.6), 1.1); lamp((0, 0, 1.0), '#ffd880', 22); bits(16, [m, molten()], (0, 0, .3), 1.05, (.03, .09), 5, .28, z=.3); sparks(56, ['#fff0c0', '#ffb840', '#ffffff'], (0, 0, 0), 1.3, 5, r0=.1)
+    return dict(mid='#4a4aa0', edge='#080820', hot='#ffd060', rays=1.0, ray='#ffe8a0')
+
+
+@icon('recall')
+def _():
+    studio('#fff4d8', '#60d0ff', '#1c3a7a', k=.9); rf = surf('#2a6ab8', '#123060', .4, noise=6, amt=.8, edge='#c0ecff', coat=.5, bump=.2); w = surf('#c83828', '#6a1410', .5, edge='#ffb090'); g = brass(); L = []
+    for y, s in ((.16, .92), (-.22, .72)): r = roof(s, rf); r.location = (0, y, 0); L.append(r)
+    for x in (-.42, .42, -.16, .16): L.append(tube([(x, -.20, 0), (x, -.78, 0)], .05, w, 14)); L.append(tube([(x * .9, .18, -.05), (x * .9, -.02, -.05)], .045, w, 12))
+    L += [put(plate([(-.72, -.06), (.72, -.06), (.72, .06), (-.72, .06)], .7, surf('#b8c4d4', '#6a7890', .6, edge='#ffffff'), .02), p=(0, -.82, 0)), ball(.075, (0, .66, 0), g, 3), tube([(0, .60, 0), (0, .80, 0)], lambda t: .03 * (1 - t) + .008, g, 8)]; L.append(put(plate([(-.15, -.55), (.15, -.55), (.15, -.05), (-.15, -.05)], .02, glow('#ffd060', 4), .004), p=(0, -.22, .0))); j = join(*L); j.rotation_euler = (.16, -.34, 0); j.location = (0, -.02, 0); j.scale = (.90, .90, .90)
+    n = 128; y, x = np.mgrid[0:n, 0:n]; t = 1 - y / (n - 1); u = np.abs(x / 63.5 - 1); f = .7 + .3 * np.interp(x, np.arange(n), np.random.default_rng(3).random(n)); card(rgba(np.ones((n, n, 3)) * (lin('#40b8ff') + .15), np.clip(1 - u ** 3, 0, 1) * (1 - t) ** 1.1 * f * .75), (0, .16, -.7), (.98, 1.1), st=1.5)
+    for k, (yy, r, c) in enumerate([(-.80, 1.02, '#e0f8ff'), (-.42, 1.08, '#70d0ff'), (.0, 1.02, '#40a8ff')]): swoosh([(cos(a) * r, yy + sin(a) * r * .30 + .22 * i / 90, -sin(a) * r * .9) for i, a in enumerate(np.linspace(k * 2.1 + .5, k * 2.1 + 5.0, 91))], lambda t: .10 * (.2 + t), c, '#0c50c0', 3.4, streak=5)
+    q = card(mark(6, '#d0f4ff', '#2080f0', 2.4), (0, -.86, -.05), 1.2); q.rotation_euler = (-1.15, 0, 0); lamp((0, -.7, 1.2), '#50b8ff', 16); sparks(36, ['#e0f8ff', '#60c8ff', '#ffe0a0'], (0, 0, 0), 1.25, 5, r0=.4); return dict(mid='#1c5ab0', edge='#040e28', hot='#60c8ff', at=(0, .1), rays=.5, ray='#b0e8ff')
+
+
+@icon('regen')
+def _():
+    studio('#fff8dc', '#80ffb0', '#1c5a4a'); gl = glaze('#e8fff4', '#90d8c0'); P = smooth_path([(.0, -.86), (.34, -.86), (.42, -.76), (.62, -.34), (.56, .02), (.30, .26), (.16, .36), (.15, .58), (.24, .66), (.22, .72), (.12, .70), (.0, .70)], 80); b = lathe(P, gl, 80); g = brass(); L = [b, lathe([(.17, .34), (.20, .36), (.20, .42), (.17, .44)], g, 40), lathe([(.0, .98), (.07, .96), (.13, .86), (.11, .74), (.13, .66), (.0, .66)], surf('#e04028', '#8a1408', .3, coat=.6, edge='#ffc0a0'), 32)]
+    h = smooth_path([(.0, -.18), (.13, .02), (.32, .02), (.36, -.18), (.22, -.42), (.0, -.62), (-.22, -.42), (-.36, -.18), (-.32, .02), (-.13, .02)], 80, True); hh = grid(lambda u, v: (lambda p, r: (p[0] * r, (p[1] + .26) * r - .26, 1.0 * math.sqrt(max(.0, .62 ** 2 - (p[0] * r) ** 2 - (((p[1] + .26) * r) * .75) ** 2)) + .02 + .05 * (1 - r * r)))(h[int(u * 79.99)], v), 80, 8, surf('#40f090', '#0a9048', .12, coat=1, edge='#f0fff0', emit='#30f080', es=.8)); L.append(hh); j = join(*L); j.rotation_euler = (.10, -.20, .14); j.location = (.0, .04, .1)
+    for k in range(2): swoosh([(cos(a) * (1.0 - .12 * i / 90), -.50 + sin(a) * .34 + .75 * i / 90, -sin(a) * .8) for i, a in enumerate(np.linspace(k * PI + .3, k * PI + 4.6, 91))], lambda t: .14 * (.2 + t), '#d0ffc0', '#10b060', 3, streak=6)
+    for x, y, s in ((-.74, .52, .13), (.78, .28, .10), (.62, .78, .08)): q = plate([(-.3, -1), (.3, -1), (.3, -.3), (1, -.3), (1, .3), (.3, .3), (.3, 1), (-.3, 1), (-.3, .3), (-1, .3), (-1, -.3), (-.3, -.3)], .3, glow('#b0ffc0', 3), .08); q.scale = (s, s, s); q.location = (x, y, .3)
+    halo('#60ffa0', (0, -.1, -.6), 1.25, 1.0); star4((-.24, .10, 1.0), .28, '#ffffff', 5); sparks(28, ['#d0ffc0', '#80ffb0', '#ffffff'], (0, -.1, 0), 1.2, 5, r0=.5); return dict(mid='#148058', edge='#03160f', hot='#60f0a0', at=(0, -.1), rays=.6, ray='#b0ffd0')
+
+
+@icon('attack')
+def _():
+    studio('#fff4e0', '#ff9a50', '#3a3a70'); o = swordobj(1.62, .125); o.rotation_euler = (.16, .55, -.78); o.location = (-.52, -.50, .25); slash('#ffd070', '#e8480a', 1.24, (-.30, -.30, -.15), PI / 4 + .12, 1.35, .46, 2.8, seed=5); slash('#fff0c0', '#ff9a30', .92, (-.24, -.24, .55), PI / 4 - .35, .85, .16, 2.6, seed=9)
+    star4((.66, .66, .9), .9, '#fff4d8', 7); star4((.66, .66, .92), .42, '#ffffff', 6, PI / 4); lamp((.6, .6, 1.2), '#ffc070', 14); sparks(40, ['#fff0b0', '#ffa030'], (.5, .5, 0), 1.1, 5, r0=.1); return dict(mid='#7a3a1c', edge='#120810', hot='#ffa040', at=(.15, .15), rays=.6, ray='#ffd090')
+
+
+@icon('minion')
+def _():
+    studio('#fff4e0', '#70b0ff', '#2c3a7a'); g = brass(); m = steel('#9ab0d0'); L = [lathe(smooth_path([(.0, .62), (.20, .58), (.44, .38), (.54, .06), (.56, -.10), (.60, -.14), (.60, -.20), (.54, -.20)], 50), m, 64), lathe([(.57, -.08), (.625, -.08), (.625, -.20), (.57, -.20)], g, 64), lathe([(.0, .80), (.05, .78), (.09, .70), (.06, .62), (.10, .58), (.0, .56)], g, 32)]
+    f = surf('#ffd8b0', '#e0a070', .6, sss=.2, edge=None, bump=0, emit='#ff9a60', es=.10); lamp((.1, -.5, 2.0), '#ffe0c0', 16); L.append(ball(.49, (0, -.26, .06), f, 4, (1, 1.0, .95))); [L.append(put(ball(.070, (x, -.36, .52), surf('#101018', '#101018', .1, edge=None, coat=1, bump=0), 3, (.9, 1.25, .5)))) for x in (-.17, .17)]; [L.append(tube([(x - .09 * q, -.215, .52), (x + .09 * q, -.265, .525)], .024, surf('#3a1c10', '#3a1c10', .7), 8)) for x, q in ((-.18, 1), (.18, -1))]
+    for x in (-1, 1): L.append(grid(lambda u, v: (x * (.50 + .10 * v + .03 * sin(u * 3)), -.12 - .46 * v, (u - .5) * .62 - .02), 10, 10, m, solid=.04))
+    L.append(tube(smooth_path([(0, .74, 0), (.02, 1.02, -.05), (-.14, 1.16, -.15), (-.34, 1.02, -.25), (-.44, .74, -.3)], 40), lambda t: .05 + .13 * sin(t * PI) ** .7, silk('#f03030', '#8a0a10'), 18, 9, lobes=5)); L.append(lathe([(.0, -.56), (.30, -.58), (.56, -.70), (.66, -1.0), (.0, -1.0)], surf('#2a5ac8', '#122a70', .5, edge='#a0c8ff'), 48)); j = join(*L); j.rotation_euler = (.12, -.32, .04); j.location = (.04, -.06, .1); j.scale = (.92, .92, .92)
+    for k in (1, -1): s_ = join(tube([(0, -1.4, 0), (0, .92, 0)], .035, wood(), 10), plate([(0, .42), (.11, .12), (.05, .0), (-.05, .0), (-.11, .12)], .06, steel(), .018)); s_.children[1].location = (0, .92, 0); s_.rotation_euler = (0, 0, .62 * k); s_.location = (0, -.10, -.6)
+    sparks(14, ['#ffe0a0', '#a0d0ff'], spread=1.2, seed=5, r0=.6); return dict(mid='#2c5ab0', edge='#060c24', hot='#80b8ff', rays=.45, ray='#b0d8ff')
+
+
+@icon('tower')
+def _():
+    studio('#fff4e0', '#60e0ff', '#1c3a7a'); st = surf('#a8b4c8', '#5a6680', .6, noise=6, amt=.8, edge='#ffffff', bump=.4); g = brass(); rf = surf('#1c8aa0', '#0c3a58', .4, noise=6, amt=.8, edge='#b0fcff', coat=.5, bump=.2); L = [lathe([(.0, -1.1), (.60, -1.1), (.56, -.92), (.44, -.88), (.38, -.30), (.46, -.24), (.46, -.14), (.34, -.12), (.30, .22), (.40, .28), (.40, .36), (.0, .36)], st, 8), lathe([(.47, -.24), (.50, -.22), (.50, -.16), (.47, -.14)], g, 8)]
+    for i in range(8): a = i / 8 * TAU + PI / 8; L.append(tube([(cos(a) * .62, -.22, sin(a) * .62), (cos(a) * .36, .02, sin(a) * .36)], .03, rf, 8)); L.append(tube([(cos(a) * .30, .34, sin(a) * .30), (cos(a) * .24, .58, sin(a) * .24)], .035, g, 8))
+    L.append(lathe([(.64, -.24), (.36, .02), (.34, -.04), (.60, -.28)], rf, 8)); L.append(lathe(smooth_path([(.0, 1.02), (.05, .92), (.16, .74), (.40, .60), (.50, .60), (.48, .55), (.0, .58)], 40), rf, 8)); L.append(ball(.055, (0, 1.05, 0), g, 3)); j = join(*L); j.rotation_euler = (.20, .30, 0); j.location = (0, -.10, 0)
+    o = ball(.20, (0, .36, .12), glow('#c0fcff', 5), 4); halo('#40d8ff', (0, .38, .5), .72, 1.0); star4((0, .38, .8), .85, '#d0fcff', 5); lamp((0, .38, .9), '#50d8ff', 14); swoosh([(.0, .38, .5), (.45, .22, .55), (.85, -.20, .6), (1.15, -.8, .6)], lambda t: .16 * (1.1 - t), '#d0fcff', '#0c90e0', 4, streak=6, tail=-1.0)
+    sparks(30, ['#d0fcff', '#60d8ff', '#ffe0a0'], (0, .3, 0), 1.2, 5, r0=.3); return dict(mid='#1c6aa8', edge='#04122c', hot='#60d8ff', at=(0, .3), rays=.6, ray='#b0f0ff')

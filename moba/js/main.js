@@ -65,8 +65,8 @@
         case 'dmg': {
           if (!play || e.amt < 1) break; const u = e.u, S = e.src, mine = S === me, hero = S && S.kind === 'hero', seen = vis(u);
           if (S && !e.dot && seen) {
-            const h = V.strike(u, S, e, mine), kind = M.HITK[S.id], c = e.crit ? '#ffc030' : M.GLOWC[S.id];
-            if (hero && (mine || u === me || Math.random() < 0.5)) F.hit(u, S, c, h.lv, kind, mine); if (mine && e.basic) this.ui.hitMark(h.lv);
+            const h = V.strike(u, S, e, mine), kind = M.HITK[S.id], c = e.crit ? '#ffc030' : (!e.basic && M.HITC[S.id]) || M.GLOWC[S.id];
+            if (hero && (mine || u === me || Math.random() < 0.5)) F.hit(u, S, c, h.lv, kind, mine, !e.basic); if (mine && e.basic) this.ui.hitMark(h.lv);
             // 声音：打击方式一层，被打的东西一层，暴击再加一层
             if (hero && (mine || u === me || h.lv)) { const v = mine ? 1 : u === me ? 0.75 : 0.38; snd(e.basic ? A.HIT[S.id] : h.lv > 2 ? 'heavy' : e.type === 'm' ? 'orb' : 'cut', u, v, h.end ? 0.8 : e.basic ? 1 : 0.86); if (h.end && mine) snd('heavy', u, 0.5, 1.1); if (u.kind === 'tower' || u.kind === 'core') snd('stone', u, v * 0.6); else if (u.kind === 'minion' && mine) snd('clay', u, 0.35, 1.25); if (e.crit) snd('crit', u, v); }
             if (u === me && e.amt > 8) snd('hurt', u, M.clamp(e.amt / u.S.hp * 9, 0.35, 1));
