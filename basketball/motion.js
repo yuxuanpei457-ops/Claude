@@ -338,7 +338,7 @@ function poseHuman(p,dt,tp,P){
   _sw.S=m.sw; _sw.dt=kd; const yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw), px=p.rx??p.x, pz=p.rz??p.z, mm=m.g!==''&&!m.act, st=p.state, b=game.ball, has=!!b&&b.holder===p; let py=motHigh(p), air=py>.02||p.hang>0;
   const lvx=p.vx*c-p.vz*s, lvz=p.vx*s+p.vz*c, v=Math.hypot(lvx,lvz);
   for(let i=0;i<22;i++) Q[i].copy(m.q[i]);
-  const hip=_hipV.copy(m.hip).multiplyScalar(HL); gaitLand(p,m,py,air,kd,Q,hip);
+  const hip=_hipV.copy(m.hip).multiplyScalar(HL); gaitLand(p,m,py,air,kd,Q,hip); gaitSink(p,m,air,kd,Q,hip); gaitMass(p,m,py,hip,kd);
   // ---- he moves in a slightly different direction, or at another speed, than the captured player: turn the legs, stretch the stride
   { let d=0, sc=1; if(mm){ const j=(m.T.at+Math.min(m.T.n-1,Math.round(m.f)))*3, cx=MOT.rv[j]*(m.mir?-1:1)*HL, cz=MOT.rv[j+1]*HL, a=Math.hypot(cx,cz); if(a>.45&&v>.45&&!(m.ga&&m.ga.on)){ d=angDiff(Math.atan2(cx,cz),Math.atan2(lvx,lvz)); if(Math.abs(d)>2) d=0; d=clamp(d,-.8,.8)*smooth((v-.45)/.8); sc=clamp(v/(a*m.rate),.7,1.35); } }
     m.sc=m.sc||1; motFollow(m,'warp',d,12,kd); motFollow(m,'sc',sc,12,kd); }
@@ -397,7 +397,7 @@ function poseHuman(p,dt,tp,P){
   _qh5.copy(Q[3]).invert().multiply(Q[5]); look(); tcAround(p,c,s,px,py,pz); touchUp(p,m,Q,kd,hip,off,h); touchTrunk(p,m,Q,hip,B,h,kd);
   // ---- hips low enough for both feet to reach the floor
   pos[0].copy(_c3.addVectors(off[14],off[18]).multiplyScalar(-.5*h).applyQuaternion(Q[0])).add(hip);
-  for(let i=0;i<2;i++){ const L=_f[i], th=i?18:14, mx=(B.len[th+1]+B.len[th+2])*h*.972; _c1.copy(off[th]).multiplyScalar(h).applyQuaternion(Q[0]).add(pos[0]); const dh2=(_c1.x-L.an.x)**2+(_c1.z-L.an.z)**2, lim=L.an.y+Math.sqrt(Math.max(.01,mx*mx-dh2)); if((m.feet[i].lock||wp>.5)&&_c1.y>lim) need=Math.max(need,_c1.y-lim); }
+  for(let i=0;i<2;i++){ const L=_f[i], th=i?18:14, mx=(B.len[th+1]+B.len[th+2])*h*.972; _c1.copy(off[th]).multiplyScalar(h).applyQuaternion(Q[0]).add(pos[0]); { const gf=gaitFeet(m); if(gf&&!air&&wp<.5) gaitHeel(gf[i],L,off[th+3],_c1.x,_c1.y,_c1.z,mx,h); } const dh2=(_c1.x-L.an.x)**2+(_c1.z-L.an.z)**2, lim=L.an.y+Math.sqrt(Math.max(.01,mx*mx-dh2)); if((m.feet[i].lock||wp>.5)&&_c1.y>lim) need=Math.max(need,_c1.y-lim); }
   need=Math.min(need,.12*h); motFollow(m,'drop',need,need>m.drop?46:13,kd); if(m.drop<0){ m.drop=0; m.fv.drop=0; } pos[0].y-=m.drop;
   const fk=i=>pos[i].copy(off[i]).multiplyScalar(h).applyQuaternion(Q[par[i]]).add(pos[par[i]]);
   fk(1); fk(2); fk(3); fk(4);
