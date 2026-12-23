@@ -3,12 +3,12 @@
 'use strict';
 // highest level first. cost: how much longer the graphics chip works on it than on the highest one (a guess to start from, see gfxTick)
 const GFX_TIERS=[
-  {name:'极致',dpr:3,shadow:3072,post:1,bg:.56,bias:.80,cost:1},
-  {name:'超高',dpr:2.5,shadow:3072,post:1,bg:.50,bias:.74,cost:.74},
-  {name:'高',dpr:2,shadow:2048,post:1,bg:.50,bias:.68,cost:.52},
-  {name:'中',dpr:1.6,shadow:2048,post:1,bg:.50,bias:.60,cost:.38},
-  {name:'流畅',dpr:1.3,shadow:1536,post:0,bg:.55,bias:.52,cost:.26},
-  {name:'省电',dpr:1,shadow:1024,post:0,bg:0,bias:.42,cost:.17}];
+  {name:'极致',dpr:3,shadow:3072,post:1,bg:.56,bias:.80,cost:1,folds:true},
+  {name:'超高',dpr:2.5,shadow:3072,post:1,bg:.50,bias:.74,cost:.74,folds:true},
+  {name:'高',dpr:2,shadow:2048,post:1,bg:.50,bias:.68,cost:.52,folds:true},
+  {name:'中',dpr:1.6,shadow:2048,post:1,bg:.50,bias:.60,cost:.38,folds:true},
+  {name:'流畅',dpr:1.3,shadow:1536,post:0,bg:.55,bias:.52,cost:.26,folds:false},
+  {name:'省电',dpr:1,shadow:1024,post:0,bg:0,bias:.42,cost:.17,folds:false}];
 // tier, T: the level in use; want: the level the player asked for (-1: the game decides); fps: pictures a second he asked for (0: as many as there can be); moving: textures that change during the game
 const GFX={near:.1,far:[],mid:[],moving:[],tier:0,T:GFX_TIERS[0],want:-1,fps:0,show:true,floor:0,rt:{},w:0,h:0,U:null,key:null,post:null};
 // far: what is always as soft as the stands, though the floor mirrors it; mid: boards round the court, soft only behind a face close by
@@ -162,7 +162,7 @@ function gfxRender(rn,scene,cam,fx,fz){
   const P=rn.capabilities.isWebGL2?GFX.post:null, screen=()=>rn.setRenderTarget(P?P.target(rn):null);
   if(!GFX.ready||GFX.plain){ cam.layers.enableAll(); screen(); rn.render(scene,cam); if(P) P.finish(rn); return; }
   scene.updateMatrixWorld(); scene.autoUpdate=false; cam.updateMatrixWorld(); gfxTargets(rn); humNear(rn,cam); gfxUploads(rn); const R=GFX.rt, bg=scene.background; let over=false; scene.background=null; rn.setClearColor(0x000000,0);
-  gfxShadows(rn,scene,cam,fx,fz); GFX.U.uPool.value.set(fx,fz); SOFT.eye=cam.position; softRender(rn,ballMesh); foldRender(rn); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH);
+  foldRender(rn); gfxShadows(rn,scene,cam,fx,fz); GFX.U.uPool.value.set(fx,fz); SOFT.eye=cam.position; softRender(rn,ballMesh); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH);
   lookMirror(rn,cam);   // what the floor shows (look.js)
   for(const o of GFX.far) o.layers.set(L_STANDS); if(near) for(const o of GFX.mid) o.layers.set(L_STANDS);
   if(R.g&&!GFX.flat){ cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); R.g.depthBuffer=false; const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; GFX.U.tStand.value=R.gb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }   // depthBuffer: only the colours are brought from the four samples to one
