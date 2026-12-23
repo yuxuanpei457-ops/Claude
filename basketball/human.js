@@ -48,7 +48,7 @@ function humTex(file,o={}){
 
 // ---------- the shared look of skin, cloth and hair ----------
 const HUM_BUMP=`
-vec3 humBump(vec3 N,vec3 vp,float h){ vec3 sx=dFdx(vp),sy=dFdy(vp); vec3 r1=cross(sy,N),r2=cross(N,sx); float det=dot(sx,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(det)*N-g); }
+vec3 humBump(vec3 N,vec3 vp,float h){ vec3 sx=dFdx(vp),sy=dFdy(vp); vec3 r1=cross(sy,N),r2=cross(N,sx); float det=dot(sx,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); float a=abs(det); g*=min(1.,.55*a/max(length(g),1e-12)); return normalize(a*N-g); }   // never steeper than 29 degrees: seen from the side, cloth would sparkle
 float humBrush(sampler2D t,vec2 uv){ return texture2D(t,uv).r; }`;
 // light that enters the skin and leaves it a little further on: the shadow side turns warm instead of grey
 const HUM_SKIN_LIGHT=`
@@ -107,26 +107,51 @@ function kitMaterial(p,T){
     float band(float x,float a,float b){ float w=fwidth(x)*.75+1e-5; return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }`+HUM_BUMP,`
     vec2 mUv=hUv*uAtlas; bool jersey=mUv.y>bJF.y-.055; bool back=mUv.x>uAtlas.x*.5; float trim=vKit.x*.25, seam=vKit.y*.25; vec2 c=mUv-(jersey?(back?bJB:bJF):(back?bSB:bSF)); vec3 col=uC; float raise=0.,fold=0.;
     if(jersey){ float pw=mix(.050,.022,smoothstep(.0,.42,c.y)); col=mix(col,uD,band(seam,-1.,pw)); col=mix(col,uT,band(seam,pw+.0030,pw+.0068));      // a dark panel down the side with a fine line next to it
-      col=mix(col,uD,band(trim,-1.,.0110)); col=mix(col,uT,band(trim,.0135,.0168)); raise=.0007*(1.-smoothstep(.0100,.0120,trim));
+      col=mix(col,uD,band(trim,-1.,.0110)); col=mix(col,uT,band(trim,.0135,.0168)); raise=.0007*(1.-smoothstep(.0100,.0120,trim)); col*=mix(.50,1.,smoothstep(.004,.030,c.y));   // the roll of cloth over the waistband turns away from the light
       vec2 q=vec2(c.x/.44+.5,(c.y-.115)/.44); if(q.x>.004&&q.x<.996&&q.y>.004&&q.y<.996){ vec2 g=vec2((q.x+(back?1.:0.))*.5,q.y); vec4 n=textureGrad(tNum,g,dFdx(c)*vec2(1.136,2.273),dFdy(c)*vec2(1.136,2.273)); float na=clamp((n.a-.5)/max(fwidth(n.a),.04)+.5,0.,1.); na=mix(n.a,na,.7); col=mix(col,n.rgb,na); raise+=.0005*na; }
       // cloth gathers over the waistband, hangs in long folds from the chest and the shoulder blades and pulls towards the armpit
       float w0=exp(-c.y*c.y*70.), f0=texture2D(tFold,vec2(c.x*1.75+c.y*.22,c.y*.8+.1)).r, f1=texture2D(tFold,vec2((abs(c.x)*.80+c.y*.62)*1.35+(back?.37:0.),(abs(c.x)*.62-c.y*.80)*.55)).r, f2=texture2D(tFold,vec2(c.x*.95+(back?.21:.63),c.y*.33+.4)).r;
       fold=(f0-.35)*w0*.0085+(f1-.35)*.0052*smoothstep(.02,.16,abs(c.x))*(1.-w0)*smoothstep(.54,.36,c.y)+(f2-.35)*.0060*smoothstep(.40,.16,c.y)*(1.-.6*w0); }
-    else { float pw=.047; col=mix(col,uD,band(seam,-1.,pw)); col=mix(col,uT,band(seam,pw+.0030,pw+.0070)); col=mix(col,uD,band(trim,-1.,.0105)); col=mix(col,uT,band(trim,.0130,.0162)); float wb=smoothstep(.4335,.4355,c.y); col=mix(col,uD*.8,wb); raise=wb*.0006*(.5+.5*sin(c.x*620.))*(1.-smoothstep(.5,1.5,fwidth(c.x*620.)))+.0006*band(trim,-1.,.0100);
+    else { float pw=.047; col=mix(col,uD,band(seam,-1.,pw)); col=mix(col,uT,band(seam,pw+.0030,pw+.0070)); col=mix(col,uD,band(trim,-1.,.0105)); col=mix(col,uT,band(trim,.0130,.0162)); float wb=smoothstep(.4335,.4355,c.y); col=mix(col,uD*.8,wb); col=mix(col,uT,.9*(band(c.y,.4375,.4400)+band(c.y,.4610,.4635))); raise=wb*.0006*(.5+.5*sin(c.x*620.))*(1.-smoothstep(.5,1.5,fwidth(c.x*620.)))+.0006*band(trim,-1.,.0100);
       float f0=texture2D(tFold,vec2(c.x*1.5+.2,c.y*.45)).r, w1=exp(-(c.y-.43)*(c.y-.43)*70.), f1=texture2D(tFold,vec2(c.x*1.05+(c.y-.30)*sign(c.x)*.9+(back?.5:0.),c.y*.5)).r, f2=texture2D(tFold,vec2(c.x*.80+(back?.1:.6),c.y*.30+.2)).r; fold=((f0-.35)*.0070*w1+((f1-.35)*.0060+(f2-.35)*.0060*smoothstep(.34,.10,c.y))*(1.-w1))*(1.-wb); }
     float se=band(seam,-1.,.0016); col*=1.-.35*se; raise+=fold-.0008*se; col*=1.+clamp(fold*46.,-.24,.07);
     vec3 wv=texture2D(tWeave,mUv*46.).rgb; float vd=length(vViewPosition), nearF=smoothstep(9.,1.5,vd); col*=mix(1.,.80+.34*wv.r,nearF*(jersey?.85:.55)); diffuseColor.rgb=gl_FrontFacing?col:col*.55;`,
     {grey:true,light:HUM_SKIN_LIGHT,normal:`normal=humBump(normal,-vViewPosition,raise+wv.r*.00045*nearF*(jersey?1.:.6)+(texture2D(tFur,mUv*3.1).b-.5)*.0010);`,rough:'roughnessFactor=jersey?.88:.84;',
      end:`{ float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.); gl_FragColor.rgb+=diffuseColor.rgb*fz*.16*hAO; }`});
 }
-function gearMaterial(){
-  if(HUM.gearM) return HUM.gearM; const u={tShoe:hU(humTex('shoe.jpg')),tWeave:hU(weaveTex()),uSss:hU(new THREE.Vector3(.06,.05,.05))};
-  const m=new THREE.MeshStandardMaterial({roughness:.6,metalness:0,skinning:true,envMapIntensity:.9});
-  return HUM.gearM=humPatch(m,'gear',u,'attribute vec4 aCol; varying vec4 vCol; varying vec2 hUv;','hUv=uv; vCol=aCol;','varying vec4 vCol; varying vec2 hUv; uniform sampler2D tShoe,tWeave; uniform vec3 uSss;'+HUM_BUMP,`
-    vec3 gc=pow(vCol.rgb,vec3(2.2)); float knit=step(.5,vCol.a), smoothK=step(vCol.a,.99)*knit, rib=0.;
-    if(knit<.5){ vec3 s=texture2D(tShoe,hUv).rgb; float l=pow(s.r,1.9); diffuseColor.rgb=mix(vec3(l)*vec3(.80,.80,.82),l*gc*1.55,s.g); }
-    else { float fr=smoothK>.5?1.:1.-smoothstep(.5,1.6,fwidth(hUv.x*2100.)); rib=smoothK>.5?texture2D(tWeave,hUv*34.).r*.5:mix(.5,.5+.5*sin(hUv.x*2100.),fr); float nr=smoothstep(8.,1.5,length(vViewPosition)); diffuseColor.rgb=gc*mix(.88,.76+.24*rib,nr); }`,
-    {grey:true,light:HUM_SKIN_LIGHT,normal:'if(knit>.5) normal=humBump(normal,-vViewPosition,rib*.0005*smoothstep(7.,1.5,length(vViewPosition)));',rough:'roughnessFactor=mix(.48,.86,knit);'});
+// socks, sleeves and bands are knitted; the shoes are painted from their own coordinates (tools/human/shoe.py): metres outwards, up from the floor and forwards from the heel
+const HUM_SHOE=`
+void shoePaint(vec3 s,float part,float px,float under,vec3 kn,float close,out vec3 c,out float h,out float ro){
+  #define IN(d) clamp(.5-(d)/px,0.,1.)
+  float rim=.031+.016*pow(clamp((.16-s.z)/.16,0.,1.),1.6)+.014*pow(clamp((s.z-.2)/.106,0.,1.),1.4); h=0.; ro=.80; c=uS[0];
+  if(part<.5){
+    c*=mix(.94,.80+.26*kn.r,close); h=kn.r*.00030*close;                                                  // knitted upper
+    float q=((s.z-.128)+(s.y-.06)*.55)*.876, side=smoothstep(.016,.026,abs(s.x)), dots=0.;
+    if(uStyle<.5){ c=mix(c,uS[2]*mix(.94,.82+.24*kn.r,close),max(IN(q),IN(abs(q-.0085)-.0018)*side)); }
+    else if(uStyle<1.5){ float t=(s.z-.236)-(s.y-.045)*.30; vec2 g=fract(vec2(s.x+.002,s.z)/.0085)-.5; dots=IN(length(g)*.0085-.0013)*step(.205,s.z)*step(rim+.020,s.y)*IN(abs(s.x+.002)-.0215)*close; c=mix(c,uS[1],IN(-t)*.0); }
+    else { vec2 g=vec2(s.z+s.y*.35,s.y-s.z*.35)/.0092, f=fract(g)-.5; float z=(floor(g.x)+.5)*.0092, r=.0060*(1.-smoothstep(.055,.175,z)); c=mix(c,uS[2],IN((length(f)*.0092-r))*side); }
+    c*=1.-.75*dots; h-=.0005*dots;
+    float th=length(vec2(s.x,max(s.z-.203,0.)*1.15)), up=step(.075,s.z);                                     // opening with the tongue under the laces, and its reinforced edge
+    float ey=IN(th-.0285)*up, mg=IN(s.y-rim-(.008+.021*smoothstep(.205,.285,s.z)+.007*smoothstep(.05,.0,s.z))), hc=IN(length(max(vec2(s.z-.036,s.y-.084),0.))-.011);
+    float ov=max(max(ey,mg),hc*step(.5,uStyle)*step(uStyle,1.5)+hc*step(uStyle,.5)); float de=min(min(abs(th-.0285)+(1.-up),abs(s.y-rim-(.008+.021*smoothstep(.205,.285,s.z)+.007*smoothstep(.05,.0,s.z)))),abs(length(max(vec2(s.z-.036,s.y-.084),0.))-.011));
+    c=mix(c,uS[1]*mix(1.,.93+.10*kn.g,close),ov); ro=mix(ro,.46,ov); h=mix(h,.0007+.0002*hc*sin(s.y*900.)*close,ov); c*=1.-.32*IN(de-.0007)*close;
+    float st=IN(abs(th-.0258)-.0003)*up*step(.4,fract(s.z*300.)); c=mix(c,c*1.35+.02,st*close*.6);
+    float tg=IN(th-.0135)*up; c=mix(c,uS[5]*mix(1.,.8+.25*kn.r,close),tg); ro=mix(ro,.9,tg); h=mix(h,-.0011,tg);
+  }else if(part<1.5){ c=uS[5]*(.9+.15*kn.b); ro=.96; }
+  else if(part<2.5){ float r=sin(s.y*560.); c=mix(uS[5],uS[2],IN(max(abs(s.x)-.013,abs(s.y-.158)-.008))*.0)*(.92+.08*r*close); h=.0006*r*close; ro=.9; }
+  else if(part<3.5){ c=uS[6]*(.90+.12*sin(s.x*2400.+s.z*1400.)*close); ro=.88; }
+  else if(part<4.5){ float t=s.y/rim, g=exp(-pow((t-.60)/.055,2.)); c=uS[3]*(1.-.30*g); float w=IN(abs(t-.40)*rim-.0052)*IN((s.z-.118)+(t-.4)*.03); c=mix(c,uS[2],w); ro=mix(.62,.30,w); h=w*.0006*sin(s.z*420.)*close; }
+  else { float f=abs(fract(s.z*92.+abs(fract(s.x*38.)-.5)*1.7)-.5); c=uS[4]*mix(1.,.55+.95*f,under*close); ro=.52; h=under*close*f*.0016; }
+}`;
+function gearMaterial(M){
+  const S=M.shoe, u={uS:hU(S.slice(1).map(humColor)),uStyle:hU(S[0]),tWeave:hU(weaveTex()),uSss:hU(new THREE.Vector3(.06,.05,.05))};
+  const m=new THREE.MeshStandardMaterial({roughness:.6,metalness:0,skinning:true,envMapIntensity:.7});
+  return humPatch(m,'gear',u,'attribute vec4 aCol; varying vec4 vCol; varying vec2 hUv;','hUv=uv; vCol=aCol;','varying vec4 vCol; varying vec2 hUv; uniform sampler2D tWeave; uniform vec3 uSss,uS[7]; uniform float uStyle;'+HUM_BUMP+HUM_SHOE,`
+    vec3 gc=pow(vCol.rgb,vec3(2.2)); float knit=step(.5,vCol.a), smoothK=step(vCol.a,.99)*knit, rib=0., gh=0., gr=.86, vd=length(vViewPosition);
+    vec3 sp=vec3((vCol.r-.502)*.16,hUv.y*.32,hUv.x*.32), dp=fwidth(sp), kn=texture2D(tWeave,vec2(sp.z,sp.y+sp.x)*62.).rgb; float knf=smoothstep(7.,1.5,vd);
+    if(knit<.5){ vec3 sc; shoePaint(sp,floor(vCol.g*6.375+.5),clamp(length(dp)*.7,1e-4,.02),step(dp.y,.35*length(dp.xz)),kn,smoothstep(5.,1.5,vd),sc,gh,gr); diffuseColor.rgb=sc; }
+    else { float fr=smoothK>.5?1.:1.-smoothstep(.5,1.6,fwidth(hUv.x*2100.)); rib=smoothK>.5?texture2D(tWeave,hUv*34.).r*.5:mix(.5,.5+.5*sin(hUv.x*2100.),fr); gh=rib*.0005*knf; diffuseColor.rgb=gc*mix(.88,.76+.24*rib,knf); }`,
+    {grey:true,light:HUM_SKIN_LIGHT,normal:'normal=humBump(normal,-vViewPosition,gh);',rough:'roughnessFactor=gr;'});
 }
 function hairMaterial(M){
   const col=humColor(M.haircol);
@@ -212,7 +237,7 @@ function humLoadChar(key){
 async function humLoad(){   // fails as a whole, and only where the real people cannot be used at all
   if(typeof DecompressionStream==='undefined') throw new Error('no gzip support');
   const keys=Object.values(HUM.KEY).concat(['ref0','ref1']), mot=humGet('motion'); mot.catch(()=>{}); HUM.S=await humGet('shared'); await Promise.all(keys.map(humLoadChar));
-  for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.card||!M.star) hairMaterial(M); if(M.star) starMaterial(M); } eyeMaterial(); gearMaterial(); suitMaterial(HUM.ch.ref0.M); suitMaterial(HUM.ch.ref1.M); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
+  for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.card||!M.star) hairMaterial(M); if(M.star) starMaterial(M); } eyeMaterial(); suitMaterial(HUM.ch.ref0.M); suitMaterial(HUM.ch.ref1.M); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
   await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); motInit(await mot); HUM.ready=true;
 }
 function humKey(p){ return p.ref?(p.idx?'ref1':'ref0'):HUM.KEY[p.name]; }
@@ -220,10 +245,10 @@ function makeHumanRig(p){
   const key=humKey(p), C=HUM.ch[key]; if(!C||!C.ready) return null;
   const T=TEAMS[p.team], h=p.h, g=new THREE.Group(); (simRoot||scene).add(g);
   const R={g,skin:true,human:true,B:C.B,C,sk:new HumSkeleton(),meshes:{},fing:[new Float32Array(15),new Float32Array(15)],q66:Array.from({length:66},()=>new THREE.Quaternion()),p66:Array.from({length:66},()=>new THREE.Vector3()),sway:new THREE.Vector3(),swayV:new THREE.Vector3()};
-  const mats={body:()=>skinMaterial(C.M),kit:()=>kitMaterial(p,T),gear:gearMaterial,suit:()=>suitMaterial(C.M),hair:()=>hairMaterial(C.M),star:()=>starMaterial(C.M),eyes:eyeMaterial,face:()=>faceMaterial(C.M)};
+  const mats={body:()=>skinMaterial(C.M),kit:()=>kitMaterial(p,T),gear:()=>gearMaterial(C.M),suit:()=>suitMaterial(C.M),hair:()=>hairMaterial(C.M),star:()=>starMaterial(C.M),eyes:eyeMaterial,face:()=>faceMaterial(C.M)};
   const I=new THREE.Matrix4();
   for(const n in C.geo){ const m=new THREE.SkinnedMesh(C.geo[n],C.mat&&C.mat[n]||mats[n]()); (C.mat||(C.mat={}))[n]=m.material; m.bindMode='detached'; m.bind(R.sk,I); m.castShadow=n!=='eyes'&&n!=='face'; m.receiveShadow=true; m.renderOrder=n==='face'?2:0; if(n==='eyes'||n==='face') m.receiveShadow=true; R.meshes[n]=m; g.add(m); }
-  R.head=new THREE.Group(); g.add(R.head); R.headPivot=new THREE.Group(); R.head.add(R.headPivot); addBlob(R,h); return R;
+  R.head=new THREE.Group(); g.add(R.head); R.headPivot=new THREE.Group(); R.head.add(R.headPivot); R.h=h; { const r=C.B.rest66; R.sole=[r[58].y*h-.012,r[59].y*h-.012]; } SOFT.rigs.add(R); return R;
 }
 
 // ---------- 22 joints -> 66 bones ----------

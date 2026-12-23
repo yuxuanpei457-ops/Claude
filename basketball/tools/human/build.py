@@ -8,7 +8,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from people import *
 from scipy.spatial import cKDTree
-import roster, skin, hair, stars, gear, kit, cloth, settle
+import roster, skin, hair, stars, gear, shoe, kit, cloth, settle
 from garments import *
 from pack import Pack, weights8
 from textures import BROWS
@@ -44,14 +44,14 @@ def character(root, key, masks):
     hid = np.zeros(len(P.bv), bool); team = roster.TEAM.get(key); C = roster.KIT[team] if team is not None else None
     if ref:
         c = P.wear('clothes/male_casualsuit06', .001); d = np.zeros(len(P.v), bool); d[c.tag['delete']] = True; hid |= d[P.m.bodyv]; sh = P.wear(P.shoes); d = np.zeros(len(P.v), bool); d[sh.tag['delete']] = True; hid |= d[P.m.bodyv]; hid |= P.bv[:, 1] < .05
-        out['suit'] = gear.weld_normals(c); out['gear'] = gear.weld_normals(sh); out['gear'].tag = dict(col=np.tile([40, 40, 44, 0], (len(sh.v), 1)))
+        out['suit'] = gear.weld_normals(c); out['gear'] = gear.merge('gear', shoe.pair(P, roster.KICKS[key][0]))
     else:
         jx, jt, sx, st = drape(key, P, L); out['kit'], rep = kit.make(P, P.J, L, jx, jt, sx, st); out['rep'] = rep; hid |= kit.covered(P, P.J, L, jx, jt, sx, st); out['push'], out['step'], rep = settle.settle(P, out['kit'], L, hid); out['rep'] = rep; solid += [(jx, jt), (sx, st)]
-        top = P.J['foot.L'][1]+.165*k; cl = roster.WEAR.get(key, {}); g = [gear.shoes(P, P.shoes, cl.get('shoe', '#ffffff'), None)]
-        for S in ('.L', '.R'): g.append(gear.sock(P, S, top, cl.get('legcol', '#15161a') if S in cl.get('legsleeve', []) else cl.get('sock', '#f2f2f2'), None))
+        top = P.J['foot.L'][1]+.165*k; cl = roster.WEAR.get(key, {}); g = shoe.pair(P, roster.KICKS[key][0])
+        for S in ('.L', '.R'): g.append(gear.sock(P, S, top, cl.get('legcol', '#15161a') if S in cl.get('legsleeve', []) else cl.get('sock', '#d9dade'), shoe.above(P, S, roster.KICKS[key][0])))
         hid |= (P.bv[:, 1] < top-.03) & (np.abs(P.bv[:, 0]) < .35)
         for S in cl.get('legsleeve', []): g.append(gear.leg_sleeve(P, S, cl.get('legcol', '#15161a')))
-        for S in cl.get('wrist', []): g.append(gear.arm_band(P, S, 1.70, 1.93, cl.get('wristcol', '#f4f4f4')))
+        for S in cl.get('wrist', []): g.append(gear.arm_band(P, S, 1.70, 1.93, cl.get('wristcol', '#dcdde1')))
         for S in cl.get('sleeve', []): g.append(gear.arm_band(P, S, .52, 1.94, cl.get('sleevecol', '#15161a'), off=.0032, kind=250))
         for q in g:
             if 'depth' in q.tag: out['step'] = np.maximum(out['step'], .012*cloth.sm(-.004, .008, q.tag['depth']))      # skin under socks, sleeves and bands steps back as well
@@ -70,7 +70,8 @@ def character(root, key, masks):
         if p['beard'][0] > .5: q = hair.fur(P, masks[1], scalp=0, beard=.0055, name='beard'); parts.append(q)
         if parts: out['hair'] = parts[0] if len(parts) == 1 else hair.join('hair', *parts)
     if band: out['gear'].append(gear.headband(P, out['star'].v if 'star' in out else P.bv, band, press=[out[n] for n in ('star', 'hair') if n in out], share=45 if 'star' in out else 90, flare=.0035 if 'star' in out else .014))
-    if isinstance(out['gear'], list): out['gear'] = gear.merge('gear', out['gear'])
+    tight = [q for q in out['gear'] if 'depth' in q.tag] if isinstance(out['gear'], list) else []; wide = out['gear']
+    if isinstance(out['gear'], list): wide = gear.merge('gear', [q for q in out['gear'] if q not in tight]); out['gear'] = gear.merge('gear', out['gear'])
     # ---- baked occlusion ----
     B = P.body(); vis = P.bt[~hid[P.bt].all(1)]; solid += [(P.bv, vis), (out['gear'].v, out['gear'].t)]
     if 'suit' in out: solid.append((out['suit'].v, out['suit'].t))
@@ -80,6 +81,7 @@ def character(root, key, masks):
     for n in ('kit', 'gear', 'suit', 'star', 'eyes', 'hair'):
         if n in out: out['ao'][n] = occlusion(out[n].v, out[n].n, solid, rays=48 if n != 'hair' else 16)
     if 'star' in out: solid = [(P.bv, vis)]+solid[1:-1]          # the neck is lit as if the body had its own head: no dark line where the photo head begins
+    solid = [(wide.v, wide.t) if s[0] is out['gear'].v else s for s in solid]          # tight knitwear does not darken the skin at its edge
     out['ao']['body'] = occlusion(B.v, B.n, solid, rays=64); out['hid'] = hid;
     if 'star' in out: q = out['star'].tag; bt, bb = q['base']; out['ao']['star'] = out['ao']['star']*(1-q['soft'])+(out['ao']['body'][bt]*bb).sum(1)*q['soft']
     out['body'] = B; return out
@@ -117,7 +119,7 @@ def export(root, dst, chars):
     for key, c in chars.items():
         P, p, H = c['P'], roster.P[key], roster.P[key]['h']; r = P.rig or P
         K = Pack(key=key, name=p['name'], h=H, skin=[p['skin'][0], p['skin'][1], p['skin'][2]], tint=((c['tone'] if 'tone' in c else skin.lin(skin.hexc(p['skin'][3])))/skin.REF).round(4).tolist(), beard=p.get('beard', (0, 0, 0)), haircol=c['haircol'], hair=p['hair'][0], card=p['hair'][1] if p['hair'][0] == 'card' else None, scalp=dict(fur=1, twists=1, card=.9, bald=.18, photo=0)[p['hair'][0]],
-                 star=p.get('head'), index='idx_'+(key if key in idx else 'ref' if 'suit' in c else 'player'), headtop=float(P.headtop[1]/H))
+                 star=p.get('head'), shoe=roster.KICKS[key][1:], index='idx_'+(key if key in idx else 'ref' if 'suit' in c else 'player'), headtop=float(P.headtop[1]/H))
         K.add('bind', P.bind/H, 'f4', 3); K.add('rest', P.rest/H, 'f4', 3); K.add('tq', np.array([quat(R) for R in P.tR]), 'f4', 4); K.add('faxis', r.faxis, 'f4', 3); K.add('tip', np.stack([P.N(r.tip['.L'])/H, P.N(r.tip['.R'])/H]), 'f4', 3)
         def geo(n, v, nr, ao): K.add(n+'_p', v/H, 'i2', 3, 1.1); K.add(n+'_n', np.concatenate([nr, ao[:, None]], 1), 'i1', 4, 1.0)
         bv = c['body'].v[used].copy()
