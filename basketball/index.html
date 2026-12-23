@@ -239,6 +239,7 @@ table.box th{color:var(--muted);font-weight:600}
       <button class="big alt" id="restart">重新开始</button>
       <button class="big alt" id="toMenu">主菜单</button>
     </div>
+    <div class="sub" id="gfxInfo"></div>
   </div>
 </div>
 
@@ -2358,14 +2359,17 @@ function updateRefs(dt){
     if(i===0&&game.jb&&!game.jb.tipped){ tx=-0.66; tz=14; }   // he tosses the ball up between the two jumpers
     else if(i===0){ tx=clamp(b.x*0.7,-6,6); if(Math.abs(tx)<1.7) tx=(tx<0?-1.7:1.7); tz=-0.9; }   // lead official on the baseline
     else { tx=side; tz=clamp(b.z+1.5,2.5,courtLen()-1); }                                         // trail official on the far sideline
-    if(!game.jb||game.jb.tipped){ const by=Math.abs(r.x)>7.75||r.z<-.5||r.z>courtLen()+.5; if(!by){ tx=side; tz=clamp(r.z+(tz>r.z?2:-2),-.9,courtLen()+.9); }   // off the floor by the shortest way, then round it, never through the players
+    const jb=game.jb&&!game.jb.tipped, fx=tx, fz=tz;
+    if(!jb){ const by=Math.abs(r.x)>7.75||r.z<-.5||r.z>courtLen()+.5; if(!by){ tx=side; tz=clamp(r.z+(tz>r.z?2:-2),-.9,courtLen()+.9); }   // off the floor by the shortest way, then round it, never through the players
       else if(i===0&&r.z>-.5){ tx=r.x>0?8.1:-8.1; tz=-.9; } else if(i&&(r.z<-.5||r.z>courtLen()+.5)&&Math.abs(r.x-side)>.5){ tx=side; tz=r.z; } }
-    const dx=tx-r.x, dz=tz-r.z, d=Math.hypot(dx,dz), vmax=Math.min(d>5?6.2:4.2,d*2.2);
-    const tvx=d>0.05?dx/d*vmax:0, tvz=d>0.05?dz/d*vmax:0, k=1-Math.exp(-dt*5);
-    r.vx+=(tvx-r.vx)*k; r.vz+=(tvz-r.vz)*k; r.x+=r.vx*dt; r.z+=r.vz*dt;
+    const dx=tx-r.x, dz=tz-r.z, d=Math.hypot(dx,dz)||1e-6, on=d+Math.hypot(fx-tx,fz-tz);   // he waits until it is worth moving, then goes all the way: walking, jogging or running
+    if(r.go?on<(jb?.03:.28):on>(jb?.05:1.25)){ r.go=!r.go; r.vm=0; } if(r.go) r.vm=Math.max(r.vm||0,on>6.5?6.2:on>3?4.2:2.1);
+    const vw=r.go?Math.min(r.vm,Math.sqrt(9*on),on>d+.1?Math.sqrt(9*d)+2.3:9):0, wd=r.desire||(r.desire={x:0,z:0,mag:0}); wd.x=dx/d; wd.z=dz/d; wd.mag=vw>0?1:0; r.wantSp=vw;
+    const ex=wd.x*vw-r.vx, ez=wd.z*vw-r.vz, el=Math.hypot(ex,ez), mx=moveAcc(r,ex,ez)*dt, k=el>mx?mx/el:1;
+    r.vx+=ex*k; r.vz+=ez*k; r.x+=r.vx*dt; r.z+=r.vz*dt;
     const sp=Math.hypot(r.vx,r.vz); r.animSp=(r.animSp||0)+(sp-(r.animSp||0))*(1-Math.exp(-dt*10));
     r.phase+=Math.PI*r.animSp/(2*strideAmp(r,r.animSp))*dt;
-    const ty=Math.atan2(b.x-r.x,b.z-r.z), dd=angDiff(r.yaw,ty); r.yawV=clamp((r.yawV||0)+(144*dd-24*(r.yawV||0))*dt,-10,10); r.yaw+=r.yawV*dt;
+    const tb=Math.atan2(b.x-r.x,b.z-r.z), ty=tb+angDiff(tb,Math.atan2(r.vx,r.vz))*smooth((sp-1.5)/1.8), dd=angDiff(r.yaw,ty); r.yawT=ty; r.yawV=clamp((r.yawV||0)+(100*dd-20*(r.yawV||0))*dt,-8,8); r.yaw+=r.yawV*dt;   // running he looks where he runs, with an eye on the ball; standing he faces it
   });
 }
 function update(dt){
@@ -4331,7 +4335,7 @@ try{
   const cr=localStorage.getItem('cs3_crowd9'); if(cr!==null){ setCrowd(cr==='1'); document.querySelectorAll('.crowdChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.v===cr)); }
   const q=localStorage.getItem('cs3_q9'); if(q!==null){ setQuality(+q); document.querySelectorAll('.qualChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.q===q)); }
 }catch(_){}
-$('pauseBtn').onclick=()=>{game.paused=true;show('pauseMenu',true); $('toBtn').hidden=game.mode!=='game'; if(game.mode==='game') $('toBtn').textContent='叫暂停（剩'+game.timeouts[0]+'次）';};
+$('pauseBtn').onclick=()=>{game.paused=true;show('pauseMenu',true); $('gfxInfo').textContent=has3D?gfxInfo():''; $('toBtn').hidden=game.mode!=='game'; if(game.mode==='game') $('toBtn').textContent='叫暂停（剩'+game.timeouts[0]+'次）';};
 $('toBtn').onclick=()=>{ if(callTimeout(0)){ game.paused=false; show('pauseMenu',false); last=performance.now(); } else { $('toBtn').textContent=game.timeouts[0]>0?'持球或死球时才能叫暂停':'暂停已用完'; } };
 $('resume').onclick=()=>{game.paused=false;show('pauseMenu',false);last=performance.now();};
 $('restart').onclick=()=>start(game.lastMode);

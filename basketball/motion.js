@@ -42,9 +42,9 @@ function motFeat(f,mir,X,o,ball){
   for(let k=0;k<3;k++){ const t=f*9+k*3; X[o+14+k*2]=MOT.traj[t]*sg*W.tp[k]; X[o+15+k*2]=MOT.traj[t+1]*W.tp[k]; const y=MOT.traj[t+2]*sg; X[o+20+k*2]=Math.sin(y)*W.td[k]; X[o+21+k*2]=Math.cos(y)*W.td[k]; }
   if(ball){ const b=MOT.ball, by=(b[f1*3+1]-b[f0*3+1])*dt; X[o+26]=b[f*3]*sg*W.ball; X[o+27]=b[f*3+1]*W.ball; X[o+28]=b[f*3+2]*W.ball; X[o+29]=by*W.bv; let e=f; const end=T.at+T.n-1; while(e<end&&MOT.bs[e]===0) e++; const hd=MOT.bs[e]; X[o+30]=(hd===1?1:hd===2?-1:0)*sg*W.side; }
 }
-function motSearch(g,Q,nd,except,jit,seed){   // closest frame of a group: [candidate, cost]
-  const G=MOT.grp[g], X=G.X, D=MOT.ND; let best=1e9, bi=-1;
-  for(let k=0,o=0;k<G.n;k++,o+=D){ let c=0; for(let j=14;j<nd;j++){ const e=X[o+j]-Q[j]; c+=e*e; } if(c>=best) continue; for(let j=0;j<14;j++){ const e=X[o+j]-Q[j]; c+=e*e; } if(jit) c+=jit*Math.abs(Math.sin((k>>4)*12.9898+seed*78.233)); if(c<best){ if(except&&G.idx[k]>=except[0]&&G.idx[k]<except[1]) continue; best=c; bi=k; } }
+function motSearch(g,Q,nd,except,jit,seed,old){   // closest frame of a group: [candidate, cost]; old: pieces he has only just done
+  const G=MOT.grp[g], X=G.X, D=MOT.ND; let best=1e9, bi=-1; const again=k=>{ if(old) for(const s of old) if(G.mir[k]===s.mir&&G.idx[k]>=s.lo&&G.idx[k]<=s.hi) return true; return false; };
+  for(let k=0,o=0;k<G.n;k++,o+=D){ let c=0; for(let j=14;j<nd;j++){ const e=X[o+j]-Q[j]; c+=e*e; } if(c>=best) continue; for(let j=0;j<14;j++){ const e=X[o+j]-Q[j]; c+=e*e; } if(jit) c+=jit*Math.abs(Math.sin((k>>4)*12.9898+seed*78.233)); if(c<best){ if(except&&G.idx[k]>=except[0]&&G.idx[k]<except[1]||again(k)) continue; best=c; bi=k; } }
   return [bi,best];
 }
 
@@ -52,6 +52,10 @@ function motSearch(g,Q,nd,except,jit,seed){   // closest frame of a group: [cand
 const _r1=new THREE.Quaternion(), _r2=new THREE.Quaternion(), _r3=new THREE.Quaternion(), _w1=new THREE.Vector3(), _w2=new THREE.Vector3(), _w3=new THREE.Vector3(), _w4=new THREE.Vector3(), _w5=new THREE.Vector3(), _w6=new THREE.Vector3(), _w7=new THREE.Vector3(), _w8=new THREE.Vector3(), _w9=new THREE.Vector3();
 function motState(){ return {sw:[0,1].map(()=>({ok:false,a:new THREE.Vector3(0,-1,0),e:new THREE.Vector3(0,0,-1),w:new THREE.Vector3(0,0,-1),a1:new THREE.Vector3(0,-1,0),e1:new THREE.Vector3(0,0,-1),w1:new THREE.Vector3(0,0,-1),s:[0,0,0,0],n:[0,0,0,0]})),ca:[0,1].map(()=>({n:0,r:new THREE.Vector3(),v:new THREE.Vector3(),e:new THREE.Vector3(),u:new THREE.Vector3(),q:new THREE.Quaternion(),w:new THREE.Vector3(),f:new THREE.Vector3(),g:new THREE.Vector3(),p:0,pq:0})),rc:[0,1].map(()=>({on:false,c:new THREE.Vector3(),v:new THREE.Vector3(),d:new THREE.Vector3(),u:new THREE.Vector3(),hp:new THREE.Vector3(),r:{w:0,v:0,T:0,t:1,D:0}})),T:null,f:0,mir:0,g:'',next:0,rate:1,q:Array.from({length:22},()=>new THREE.Quaternion()),qp:Array.from({length:22},()=>new THREE.Quaternion()),hip:new THREE.Vector3(0,1,0),hipp:new THREE.Vector3(0,1,0),dtp:0,off:new Float32Array(66),ov:new Float32Array(66),ho:new Float32Array(3),hv:new Float32Array(3),hl:.12,
   feet:[{},{}],warp:0,lx:0,lz:0,drop:0,act:null,wp:{w:0,v:0,T:0,t:1,D:0},bL:{w:0,v:0,T:0,t:1,D:0},bR:{w:0,v:0,T:0,t:1,D:0},tg:[0,1].map(()=>({src:'',palm:new THREE.Vector3(),pole:new THREE.Vector3(0,-1,0),n:new THREE.Vector3(0,0,1),d:new THREE.Vector3(),p0:new THREE.Vector3(),n0:new THREE.Vector3(),r:{w:0,v:0,T:0,t:1,D:0},ball:null})),upS:0,upX:0,wu:{w:0,v:0,T:0,t:1,D:0},st:0,low:0,sn:9,sG:{y:.97,a:.05,w:.1},Q:new Float32Array(MOT.ND),dx:0,dz:0,ball:{x:0,y:1,z:.3,ex:0,ey:0,ez:0,mode:-1},look:new THREE.Quaternion(),yo:[0,0],con:[0,0]}; }
+function motOld(m,keep){   // the pieces of the library he has been through in the last moments (keep: how many frames back): nobody does the same half step twice in a row
+  const L=m.old, now=m.clk, O=[]; for(const s of L){ const w=keep-(now-s.t)*30; if(w<=0) continue; s.lo=Math.floor(s.b-w); s.hi=Math.ceil(s.b)+(s.t===now?3:0); O.push(s); } m.old=O; return O;
+}
+function motNote(m,dt){ m.clk=(m.clk||0)+dt; const L=m.old||(m.old=[]), f=m.T.at+m.f, s=L[L.length-1]; if(s&&s.T===m.T&&s.mir===m.mir&&f>=s.b-1&&f<s.b+4){ s.b=Math.max(s.b,f); s.t=m.clk; } else L.push({T:m.T,mir:m.mir,b:f,t:m.clk,lo:0,hi:0}); }
 function motFlip(p,L){   // the court is turned round when the ball changes hands: what he remembers about places on the floor turns with it
   const m=p.mo; if(!m) return; for(const F of m.feet){ if(F.ox===undefined) continue; for(const k of ['ox','lx','px']) if(F[k]!==undefined) F[k]=-F[k]; for(const k of ['oz','lz','pz']) if(F[k]!==undefined) F[k]=L-F[k]; for(const k of ['ex','ez','ux','uz','vx','vz']) if(F[k]!==undefined) F[k]=-F[k]; if(F.yaw!==undefined) F.yaw+=Math.PI; } m.dx=-m.dx; m.dz=-m.dz;
 }
@@ -136,10 +140,10 @@ function motUpdate(p,m,dt){
     if(g==='D'){ Q[30]=((p.state==='move'&&p.mv&&p.mv.s1)||p.ballSideCur||p.ballSide||-1)>0?MOT_W.side:-MOT_W.side; const b=m.ball; if(b.ph>0){ const W=MOT_W; Q[26]=b.x/HLm*W.ball; Q[27]=b.y/HLm*W.ball; Q[28]=b.z/HLm*W.ball; Q[29]=(b.vy||0)/HLm*W.bv; } }
     motAhead(p,Q,HLm);
     const G=MOT.grp[g], cur=m.T?m.T.at+Math.round(m.f):-1; let cc=1e9; if(!end){ const o=_cf; motFeat(cur,m.mir,o,0,g==='D'); cc=0; for(let j=0;j<nd;j++){ const e=o[j]-Q[j]; cc+=e*e; } }
-    const [bi,bc]=motSearch(g,Q,nd,end&&m.T?[m.T.at+m.f-3,m.T.at+m.T.n]:null,v<.3&&ws<.3&&g!=='D'?2.2:0,(p.idx||0)+(p.team||0)*7.3+(p.ref?3.1:0));
+    const [bi,bc]=motSearch(g,Q,nd,end&&m.T?[m.T.at+m.f-3,m.T.at+m.T.n]:null,v<.3&&ws<.3&&g!=='D'?2.2:0,(p.idx||0)+(p.team||0)*7.3+(p.ref?3.1:0),m.T&&m.old?motOld(m,13+57*(1-smooth((Math.max(v,ws)-.3)/1.7))):null);
     if(bi>=0&&(end||bc<cc*.82-.12)){ const f=G.idx[bi], T=MOT.takes[MOT.ft[f]]; if(!(T===m.T&&G.mir[bi]===m.mir&&Math.abs(f-cur)<4)){ motJump(m,T,f-T.at,G.mir[bi],m.g===""?.11:.13,dt); } }
     m.g=g; m.cost=bc; }
-  motPose(m,dt);
+  motNote(m,dt); motPose(m,dt);
 }
 const _cf=new Float32Array(31);
 function motLive(){ const b=game.ball; return game.mode==='game'&&!!b&&(b.state==='held'||b.state==='pass'||b.state==='shot'||b.state==='loose'||b.state==='jb')&&!(game.ft||game.over||game.quarterBreak>0); }

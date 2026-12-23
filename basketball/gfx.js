@@ -180,21 +180,26 @@ function gfxTier(rn,i){
   const T=GFX_TIERS[GFX.tier=clamp(i,GFX.floor,GFX_TIERS.length-1)]; rn.setPixelRatio(Math.min(window.devicePixelRatio||1,T.dpr)); const k=GFX.key; if(k&&k.shadow.mapSize.x!==T.shadow){ k.shadow.mapSize.set(T.shadow,T.shadow); if(k.shadow.map){ k.shadow.map.dispose(); k.shadow.map=null; } }
   if(typeof CROWD!=='undefined') CROWD.bias=T.bias; GFX.rtKey=null; GFX.n=0; GFX.acc=0; if(typeof resize==='function') resize();
 }
-// called with the time between two pictures; 60 pictures a second is the goal
+// Called with the time between two pictures; 60 pictures a second is the goal. A phone that saves power shows 30 whatever there is to draw: when a much lighter picture
+// takes just as long, the lighter one was for nothing, the level goes back up and 30 is the goal.
 function gfxTick(rn,dt){
   if(!GFX.auto||dt<=0||dt>.25) return; GFX.acc+=dt; GFX.n++; if(GFX.acc<1.5) return; const ms=GFX.acc/GFX.n*1000; GFX.acc=0; GFX.n=0; GFX.ms=ms; if(GFX.hold>0){ GFX.hold--; return; }
-  if(ms>19.5){ GFX.good=0; if(++GFX.slow>=2&&GFX.tier<GFX_TIERS.length-1){ GFX.slow=0; GFX.fell=(GFX.fell||0)+1; gfxTier(rn,GFX.tier+(ms>32?2:1)); GFX.hold=1; } }
-  else { GFX.slow=0; if(ms<17.4&&GFX.tier>GFX.floor&&++GFX.good>=12*Math.pow(3,Math.min(3,(GFX.fell||1)-1))){ GFX.good=0; gfxTier(rn,GFX.tier-1); GFX.hold=1; } }
+  const was=GFX.was; GFX.was=null; if(was&&ms>30&&ms<36&&Math.abs(ms/was.ms-1)<.05){ GFX.goal=33.4; GFX.slow=0; gfxTier(rn,was.tier); GFX.hold=1; return; }
+  if(GFX.goal>30&&ms<22) GFX.goal=16.7; const goal=GFX.goal||16.7;
+  if(ms>goal*1.17){ GFX.good=0; if(++GFX.slow>=2&&GFX.tier<GFX_TIERS.length-1){ GFX.slow=0; GFX.fell=(GFX.fell||0)+1; GFX.was={tier:GFX.tier,ms}; gfxTier(rn,GFX.tier+(ms>goal*1.9?2:1)); GFX.hold=1; } }
+  else { GFX.slow=0; if(ms<goal*1.042&&GFX.tier>GFX.floor&&++GFX.good>=12*Math.pow(3,Math.min(3,(GFX.fell||1)-1))){ GFX.good=0; gfxTier(rn,GFX.tier-1); GFX.hold=1; } }
 }
+function gfxInfo(){ return '画质 '+GFX_TIERS[GFX.tier].name+(GFX.ms?' · 每秒 '+Math.min(120,Math.round(1000/GFX.ms))+' 帧':''); }
 
 // ---------- a safety net ----------
-// A phone that runs out of memory closes the page without a word. While a game is on, a note says so; if the next visit still finds that note, it begins two levels lower (for three days).
+// A phone that runs out of memory closes the page without a word. While a game is on, a note is kept that says so. The next visit begins a level lower (for a day) if the note is still open and
+// the end looks like the system's doing: the page is back within seconds, or the game had only just begun. A player who simply closes the game leaves an open note as well, but not that kind.
 const GUARD={key:'cs3_guard',d:{}};
 function guardSave(){ try{ localStorage.setItem(GUARD.key,JSON.stringify(GUARD.d)); }catch(_){} }
 function guardInit(cv){
-  let d={}; try{ d=JSON.parse(localStorage.getItem(GUARD.key)||'{}')||{}; }catch(_){}
-  if(d.floor&&Date.now()-d.at>3*864e5) d.floor=0; if(d.open){ d.floor=Math.min(4,Math.max(d.floor||0,d.tier||0)+2); d.at=Date.now(); } d.open=0; GUARD.d=d; GFX.floor=d.floor||0; guardSave();
+  let d={}; try{ d=JSON.parse(localStorage.getItem(GUARD.key)||'{}')||{}; }catch(_){} if(d.v!==2) d={v:2}; const now=Date.now(); if(d.floor&&now-d.at>864e5) d.floor=d.n=0;
+  if(d.open&&(now-d.beat<12000||d.beat-d.from<45000)){ d.n=(d.n||0)+1; d.floor=Math.min(4,Math.max(d.floor||0,d.tier||0)+(d.n>1?2:1)); d.at=now; } d.open=0; GUARD.d=d; GFX.floor=d.floor||0; guardSave();
   addEventListener('pagehide',()=>guardOpen(false)); document.addEventListener('visibilitychange',()=>{ if(document.hidden) guardOpen(false); });
   let lost=0; cv.addEventListener('webglcontextlost',e=>{ e.preventDefault(); lost=setTimeout(()=>location.reload(),3000); }); cv.addEventListener('webglcontextrestored',()=>clearTimeout(lost));   // the note stays, so the reload comes back lighter
 }
-function guardOpen(on){ on=on?1:0; if((GUARD.d.open||0)===on&&(!on||GUARD.d.tier===GFX.tier)) return; GUARD.d.open=on; GUARD.d.tier=GFX.tier; guardSave(); }
+function guardOpen(on){ on=on?1:0; const D=GUARD.d, t=Date.now(); if((D.open||0)===on&&(!on||D.tier===GFX.tier&&t-D.beat<3000)) return; if(on&&!D.open) D.from=t; D.open=on; D.tier=GFX.tier; D.beat=t; guardSave(); }
