@@ -204,8 +204,9 @@ table.box th{color:var(--muted);font-weight:600}
         <li><b>传球</b>：<b>点一下</b>=传球键周围弹出队友号码，点几号=精准传给几号（再点一下传球键=普通传球）；<b>长按</b>=号码弹出，手指不松开滑到几号再松手=传给几号；<b>快速上划</b>=高吊，队友切向篮下时自动变<b>空中接力</b>；<b>切换</b>（防守/无球时）：点一下=右上角弹出1-5号，点几号就换成控制几号；再点一次「切换」=换成离球最近的人；<b>自动防守</b>（防守时出现）：按住=电脑帮你防，松开=你自己防；<b>边线/底线发球</b>：你控制接球人，用摇杆跑位甩开防守，按「传球」（或「要球」）发球队员就把球传给你，传球路线上有人照样可能被断</li>
         <li><b>战术板</b>：挡拆顺下/外弹、单打、无球掩护；防守可选换防、联防、包夹、紧逼、收缩内线</li>
         <li><b>规则：NBA 现行规则</b>（所有模式都是两分/三分制）。<b>进攻时间</b>：24秒；投篮碰到篮筐后抢到前场篮板重置为14秒；出手时球在空中进攻时间继续走，没碰到篮筐又被进攻方拿到且时间已到=24秒违例；前场被犯规不足14秒补到14秒，后场发球重置24秒；对方碰出界、叫暂停时进攻时间不变</li>
-        <li><b>犯规</b>：6犯离场；每节全队第5次犯规起罚两球（加时第4次起），每节最后两分钟内第2次犯规也罚球；投篮犯规罚2/3球，打进加罚1球；进攻犯规不罚球、不计全队犯规；快攻中前方无人防守时被犯规=<b>进攻通畅犯规</b>（两罚一掷）；防守三秒=技术犯规（一罚一掷）；罚球要在10秒内出手</li>
-        <li><b>全场 5v5</b>：跳球开场，输掉跳球的一方发第2、3节的球，赢的一方发第4节；中场换边；8秒过半场、回场、进攻三秒、5秒发球、干扰球；进球后比赛时间继续走（前三节最后1分钟、第四节和加时最后2分钟停表）；平局打加时（时长为一节的5/12，相当于NBA的5分钟），加时跳球开始；<b>暂停</b>每队7次，第四节最多4次，第四节最后3分钟最多2次，每个加时2次，第四节和加时最后两分钟在后场叫暂停可以到前场发球</li>
+        <li><b>犯规</b>：6犯离场；每节全队第5次犯规起罚两球（加时第4次起），每节最后两分钟内第2次犯规也罚球；投篮犯规罚2/3球，打进加罚1球；进攻犯规不罚球、不计全队犯规；快攻中前方无人防守时被犯规=<b>进攻通畅犯规</b>（两罚一掷）；罚球要在10秒内出手</li>
+        <li><b>三秒区</b>（5v5、3v3、1v1 都有）：<b>进攻三秒</b>——本队控球时，进攻球员（包括持球人）在禁区里连续待满3秒=违例，换球权；正在投篮时暂停计时。<b>防守三秒</b>——防守球员在禁区里待满3秒，身边一臂距离内没有进攻球员=技术犯规，对方罚1球再继续进攻。你控制的球员进禁区后头顶会出现 <b>3-2-1 倒计时</b>，禁区地板变色并有提示音，走出禁区就清零</li>
+        <li><b>全场 5v5</b>：跳球开场，输掉跳球的一方发第2、3节的球，赢的一方发第4节；中场换边；8秒过半场、回场、5秒发球、干扰球；进球后比赛时间继续走（前三节最后1分钟、第四节和加时最后2分钟停表）；平局打加时（时长为一节的5/12，相当于NBA的5分钟），加时跳球开始；<b>暂停</b>每队7次，第四节最多4次，第四节最后3分钟最多2次，每个加时2次，第四节和加时最后两分钟在后场叫暂停可以到前场发球</li>
         <li><b>3v3 / 1v1（半场）</b>：计分和犯规同上；先得21分或时间到；抢到防守篮板或抢断要带出三分线，死球后在弧顶重新发球</li>
         <li style="opacity:.75">跑步与跳投动作采用真人动作捕捉数据：CMU Graphics Lab Motion Capture Database（mocap.cs.cmu.edu，NSF EIA-0196217 资助）</li>
       </ul>
@@ -1354,6 +1355,24 @@ function capTimeouts(){ if(!game.full||game.quarter!==4) return; const m=game.ga
 function toPhys(q){ return game.flip?{x:-q.x,z:28-q.z}:{x:q.x,z:q.z}; }
 function fromPhys(q){ return game.flip?{x:-q.x,z:28-q.z}:{x:q.x,z:q.z}; }
 function inLane(p){ return Math.abs(p.x)<2.44&&p.z<5.79; }
+// Three seconds in the lane, for both sides and in every game. The count runs while the attack has the ball in its front court (passes included), stands still
+// while somebody is shooting or the player is on his way out, and starts again from nothing once he has left. A defender may stay as long as he guards somebody at arm's length.
+const LANE3=3;
+function laneLive(){ const b=game.ball, h=b.holder; return game.mode==='game'&&!game.inb&&!game.ft&&!game.jb&&!game.shotFoul&&!(game.dead>0)&&!game.needClear&&(b.state==='held'&&!!h&&h.team===game.off||b.state==='pass'&&b.lastTeam===game.off)&&!(game.full&&(h||b).z>14); }
+function laneCount(p,dt){
+  if(!inLane(p)||p.fall>0||!laneLive()){ p.lane3=p.lane3D=0; return; }
+  const h=game.ball.holder, act=!!h&&(h.state==='shoot'||h.state==='layup'||h.state==='dunk'), leaving=!inLane({x:p.x+p.vx*.3,z:p.z+p.vz*.3});
+  if(p.team===game.off){ p.lane3D=0; if(!act&&!(leaving&&p.lane3>2.5)) p.lane3+=dt; }
+  else { p.lane3=0; if(game.teams[game.off].some(o=>Math.hypot(o.x-p.x,o.z-p.z)<1.35)) p.lane3D=0; else if(!act&&!(leaving&&p.lane3D>2.5)) p.lane3D+=dt; }
+}
+function laneCheck(){   // true: the whistle went
+  for(const q of game.players){
+    if(q.lane3>LANE3){ q.lane3=0; sWhistle(); turnover(1-game.off,'进攻三秒违例 · '+q.name,1.6,{x:-7.9,z:5.8}); return true; }
+    if(q.lane3D>LANE3){ q.lane3D=0; sWhistle(); stopBall(); game.dead=1.5; const off=game.teams[game.off]; game.pendingFT={o:off.slice().sort((x,y)=>ftRating(y)-ftRating(x))[0],n:1,keep:true,label:'技术犯规罚球'}; banner('防守三秒违例 · '+q.name+' · 罚一球',1.5); return true; }
+    if(isUser(q)&&!game.auto){ const t=Math.max(q.lane3,q.lane3D), n=t>1?Math.ceil(LANE3-t):0; if(n!==q._3n){ if(n&&n<3) sTick(n); q._3n=n; } }
+  }
+  return false;
+}
 function inBonus(t){ return game.teamFouls[t]>=(game.full&&game.quarter>4?4:5)||game.tfLast[t]>=2; }
 function lastWindow(){ return game.full&&game.gameClock<=game.qLen/6; }
 function ftRating(p){ return clamp(Math.round(p.a.mid*0.5+p.a.three*0.38+14),45,95); }
@@ -1675,6 +1694,10 @@ function handlerAI(p,dt){
     if(ahead<=1&&!(game.size>1&&ahead===1&&nearestOpp(p).d<2)){ p.mode='drive'; }
     else { setDesire(p,clamp(p.x*0.6,-4,4),9.6,ahead<=2); if(nearestOpp(p).d<1.3&&Math.random()<dt*0.7) startMove(p,Math.random()<0.5?'btb':'cross',null); p.holdT=Math.min(p.holdT,0.3); return; }
   }
+  if((p.lane3||0)>1.7&&p.state==='idle'){   // his three seconds in the lane are nearly up: shoot, or get rid of the ball
+    if(dh<4.6){ tryShoot(p,false); return; }
+    const t=p.passCool<=0?teammates(p).find(q=>laneClear(p,q)&&!inLane(q)):null; if(t){ doPass(p,t,choosePassType(p,t)); return; }
+    if(p.lane3>2.1){ tryShoot(p,false); return; } }
   const clockLow=game.shotClock<5;
   if(pl&&!clockLow){
     if((pl.type==='pnr'||pl.type==='pnp')&&pl.stage==='go'){ setDesire(p,p.x+Math.sin(game.time*2.2)*0.5,p.z,false); return; }
@@ -1750,7 +1773,7 @@ function handlerAI(p,dt){
 function offBallAI(p,dt){
   const b=game.ball, h=b.holder, pl=game.play&&game.play.team===p.team?game.play:null;
   if(game.inb&&game.inb.team===p.team&&p.inbSpot){ const k=Math.floor(game.time/1.1+p.idx)%2; setDesire(p,clamp(p.inbSpot.x+(k?1.1:-1.1),-7.1,7.1),clamp(p.inbSpot.z+(k?-0.8:0.8),0.6,courtLen()-0.6),true); return; }   // get open for the inbound
-  if(game.full&&(p.lane3||0)>1.7){ setDesire(p,(p.x>=0?1:-1)*3.0,Math.max(p.z,2.2),true); return; }   // out of the lane before 3 seconds
+  if((p.lane3||0)>1.6){ setDesire(p,(p.x>=0?1:-1)*3.2,Math.max(p.z,2.2),true); return; }   // out of the lane before 3 seconds
   if(b.state==='pass'&&b.passTo===p){ const cp=passCatchPoint(b); if(cp) setDesire(p,cp.x,cp.z,Math.hypot(cp.x-p.x,cp.z-p.z)>0.6); else setDesire(p,b.x+b.vx*0.12,b.z+b.vz*0.12,true); return; }   // meet the ball where it is going
   if(pl){
     if((pl.type==='pnr'||pl.type==='pnp')&&p===pl.screener){
@@ -1853,7 +1876,7 @@ function defenseAI(p,dt){
     }
     p.tx=tx; p.tz=tz;
   }
-  if(game.full&&(p.lane3D||0)>1.9){ p.tx=(p.x>=0?1:-1)*2.95; p.tz=Math.max(p.tz,2); }   // step out: defensive three seconds
+  if((p.lane3D||0)>1.7){ p.tx=(p.x>=0?1:-1)*3.1; p.tz=Math.max(p.tz,2); }   // step out: defensive three seconds
   if(!man) p.defRole='zone';
   const onMan=man&&holder===man, md=man?Math.hypot(man.x-p.x,man.z-p.z):9;
   // closeout: your man just caught it and you are far off -> sprint, then chop the feet with a hand high
@@ -1931,11 +1954,7 @@ function autoSubs(t,keep){
 }
 function updatePlayer(p,dt){
   updateStamina(p,dt);
-  if(game.full&&game.mode==='game'){
-    const b=game.ball, h=b.holder, live=h&&h.team===game.off&&!game.inb&&!game.ft&&!game.jb&&h.z<14&&b.state==='held';
-    if(live&&p.team===game.off&&inLane(p)&&(p!==h||(p.state==='idle'&&(p.animSp||0)<1.5))) p.lane3+=dt; else p.lane3=0;
-    if(live&&p.team!==game.off&&inLane(p)){ let g2=false; for(const o of game.teams[game.off]) if(Math.hypot(o.x-p.x,o.z-p.z)<1.1) g2=true; p.lane3D=g2?0:p.lane3D+dt; } else p.lane3D=0;
-  }
+  laneCount(p,dt);
   // animation drivers: smoothed speed, acceleration and a stride-matched gait phase (no foot sliding)
   { const sp=Math.hypot(p.vx,p.vz); p.animSp=(p.animSp||0)+(sp-(p.animSp||0))*(1-Math.exp(-dt*10));
     const ka=1-Math.exp(-dt*6); p.accX=(p.accX||0)+(clamp((p.vx-(p.pvx||0))/dt,-25,25)-(p.accX||0))*ka; p.accZ=(p.accZ||0)+(clamp((p.vz-(p.pvz||0))/dt,-25,25)-(p.accZ||0))*ka; p.pvx=p.vx; p.pvz=p.vz;
@@ -2022,7 +2041,7 @@ function hoopCollide(p){
   }
 }
 function moveAcc(p,dx,dz){   // how hard he can push off: most from a stand, less the faster he already runs; braking and cutting take a little more
-  const v=Math.hypot(p.vx,p.vz), l=Math.hypot(dx,dz)||1, k=v>0.3?(dx*p.vx+dz*p.vz)/(l*v):1, A=(isUser(p)?10.4:p.ref?6:6.9)+(p.a?p.a.speed*0.012:0);
+  const v=Math.hypot(p.vx,p.vz), l=Math.hypot(dx,dz)||1, k=v>0.3?(dx*p.vx+dz*p.vz)/(l*v):1, A=(isUser(p)?10.4:p.ref?6:p.team!==game.off?8:6.9)+(p.a?p.a.speed*0.012:0);   // a defender is on his toes
   return k>0?A*(1-0.5*k*Math.min(1,v/7.5)):A*(1-0.18*k);
 }
 function movePlayer(p,dt){
@@ -2301,12 +2320,8 @@ function rules(dt){
   if(!game.full&&game.mode==='game'&&!halted&&b.state!=='dead'&&!game.sudden){ game.gameClock-=dt;
     if(game.gameClock<=0){ game.gameClock=0; if(b.state==='shot'&&!b.touched&&!b.scored) game.clockOut=true; else { endQuarter(); return; } } }
   if(!game.full&&game.clockOut&&(b.state==='held'||b.state==='loose'||b.touched&&b.y<2)){ endQuarter(); return; }
+  if(!halted&&laneCheck()) return;
   if(game.full){
-    for(const q of game.players){
-      if(q.lane3>3){ turnover(1-game.off,'三秒违例 · '+q.name,1.3,{x:-7.9,z:5.8}); return; }
-      if(q.lane3D>3){ q.lane3D=0; sWhistle(); stopBall(); game.dead=1.1; const off=game.teams[game.off]; game.pendingFT={o:off.slice().sort((x,y)=>ftRating(y)-ftRating(x))[0],n:1,keep:true,label:'技术犯规罚球'}; banner('防守三秒 · '+q.name,1.1); return; }
-      if(isUser(q)&&(q.lane3>2||q.lane3D>2)&&!q._3w){ q._3w=1; floatText('三秒区!',q.x,q.h+0.7,q.z,'#ff5a3a',16); } if(q.lane3<1&&q.lane3D<1) q._3w=0;
-    }
     if(b.state!=='dead'&&(!halted||(game.inb&&game.inb.run&&!stopOnMake()))){ game.gameClock-=dt;
       if(game.gameClock<=0){ game.gameClock=0;
         if(b.state==='shot'&&!b.touched&&!b.scored) game.clockOut=true;   // shot in the air at the horn still counts
@@ -2337,13 +2352,15 @@ function rules(dt){
 }
 function updateRefsFull(){}
 function updateRefs(dt){
-  const b=game.ball; if(!game.refs||!b) return;
-  game.refs.forEach((r,i)=>{
-    let tx,tz;
+  const b=game.ball, R2=game.refs; if(!R2||!b) return; if(R2.length>1&&!(game.jb&&!game.jb.tipped)){ if(R2[0].role===undefined){ R2[0].role=0; R2[1].role=1; } const l=R2[0].role?1:0; if(R2[l].z>R2[1-l].z+4){ R2[l].role=1; R2[1-l].role=0; } }   // when the play turns round, the one who trailed is now ahead of it
+  game.refs.forEach((r,k0)=>{
+    let tx,tz; const i=game.jb&&!game.jb.tipped?k0:r.role??k0, side=game.flip?8.1:-8.1;
     if(i===0&&game.jb&&!game.jb.tipped){ tx=-0.66; tz=14; }   // he tosses the ball up between the two jumpers
     else if(i===0){ tx=clamp(b.x*0.7,-6,6); if(Math.abs(tx)<1.7) tx=(tx<0?-1.7:1.7); tz=-0.9; }   // lead official on the baseline
-    else { tx=game.flip?8.1:-8.1; tz=clamp(b.z+1.5,2.5,courtLen()-1); }                                         // trail official on the far sideline
-    const dx=tx-r.x, dz=tz-r.z, d=Math.hypot(dx,dz), vmax=Math.min(4.2,d*2.2);
+    else { tx=side; tz=clamp(b.z+1.5,2.5,courtLen()-1); }                                         // trail official on the far sideline
+    if(!game.jb||game.jb.tipped){ const by=Math.abs(r.x)>7.75||r.z<-.5||r.z>courtLen()+.5; if(!by){ tx=side; tz=clamp(r.z+(tz>r.z?2:-2),-.9,courtLen()+.9); }   // off the floor by the shortest way, then round it, never through the players
+      else if(i===0&&r.z>-.5){ tx=r.x>0?8.1:-8.1; tz=-.9; } else if(i&&(r.z<-.5||r.z>courtLen()+.5)&&Math.abs(r.x-side)>.5){ tx=side; tz=r.z; } }
+    const dx=tx-r.x, dz=tz-r.z, d=Math.hypot(dx,dz), vmax=Math.min(d>5?6.2:4.2,d*2.2);
     const tvx=d>0.05?dx/d*vmax:0, tvz=d>0.05?dz/d*vmax:0, k=1-Math.exp(-dt*5);
     r.vx+=(tvx-r.vx)*k; r.vz+=(tvz-r.vz)*k; r.x+=r.vx*dt; r.z+=r.vz*dt;
     const sp=Math.hypot(r.vx,r.vz); r.animSp=(r.animSp||0)+(sp-(r.animSp||0))*(1-Math.exp(-dt*10));
@@ -2420,6 +2437,8 @@ function init3D(){
   zoneFan=new THREE.Mesh(new THREE.RingGeometry(0.5,ZONE_R,36,1,-ZONE_HALF,ZONE_HALF*2),zm()); zoneFan.renderOrder=2;
   zoneEdge=new THREE.Mesh(new THREE.RingGeometry(ZONE_R-0.06,ZONE_R,48,1,-ZONE_HALF,ZONE_HALF*2),zm()); zoneEdge.material.opacity=0.85;
   zoneBack=new THREE.Mesh(new THREE.RingGeometry(0.5,ZONE_BACK,36,1,ZONE_HALF,Math.PI*2-ZONE_HALF*2),zm()); zoneBack.material.opacity=0.14;
+  { const c=document.createElement('canvas'); c.width=128; c.height=152; const g=c.getContext('2d'); g.fillStyle='rgba(255,255,255,.34)'; g.fillRect(0,0,128,152); g.fillStyle='#fff'; g.fillRect(0,0,3,152); g.fillRect(125,0,3,152); g.fillRect(0,149,128,3);
+    laneMark=new THREE.Mesh(new THREE.PlaneGeometry(4.88,5.79),new THREE.MeshBasicMaterial({color:0xff3b2e,map:canvasTex(c),transparent:true,opacity:0,depthWrite:false})); laneMark.rotation.x=-Math.PI/2; laneMark.position.set(0,.0095,2.895); laneMark.renderOrder=2; laneMark.visible=false; laneMark.layers.set(L_MAIN); simRoot.add(laneMark); }   // the lane lights up while the player's three seconds run out
   for(const m of [zoneFan,zoneEdge,zoneBack]){ m.position.y=0.011; m.visible=false; m.layers.set(L_MAIN); simRoot.add(m); }
   for(let i=0;i<3;i++){ const m=new THREE.Mesh(new THREE.RingGeometry(0.42,0.52,40),new THREE.MeshBasicMaterial({color:0xffd34d,transparent:true,opacity:0.9,depthWrite:false})); m.rotation.x=-Math.PI/2; m.position.y=0.012; m.visible=false; m.layers.set(L_MAIN); simRoot.add(m); rings.push(m); }
 }
@@ -2463,7 +2482,7 @@ function buildEnvScene(){
   box(8,3,0.2,new THREE.Color().setRGB(2.4,2.4,2.6),0,11,8);
   return s;
 }
-let zoneFan=null, zoneEdge=null, zoneBack=null, simRoot=null; const HOOPM=[];
+let zoneFan=null, zoneEdge=null, zoneBack=null, laneMark=null, simRoot=null; const HOOPM=[];
 let boardLedMat=null, jumboCanvas=null, jumboTex=null, jumboKey='';
 function buildExtras(){
   // centre-hung scoreboard over mid-court
@@ -3805,7 +3824,20 @@ function poseRig(p,dt){
   }
 }
 
-const CAMCFG={broadcast:{dist:15,h:7.0,hfov:54,w:0.55,zmin:3.0,zmax:9.2,zoff:0.3},close:{dist:10.5,h:5.0,hfov:54,w:0.6,zmin:3.0,zmax:10,zoff:0.3},behind:{h:6,back:14,ty:2,hw:0.25,zmin:2.5,zmax:11,hfov:66}};
+const CAMCFG={broadcast:{dist:15,h:7.0,hfov:54,zoom:.6,w:0.55,zmin:3.0,zmax:9.2,zoff:0.3},close:{dist:10.5,h:5.0,hfov:54,zoom:.74,w:0.6,zmin:3.0,zmax:10,zoff:0.3},behind:{h:6,back:14,ty:2,hw:0.25,zmin:2.5,zmax:11,hfov:66}};
+// The side cameras work like the operator of a television camera: they pan, tilt and zoom so that everybody who matters fills the picture. That is the ball (with the top of its
+// flight), the player you control and the basket under attack; then the others, nearest to the ball first, as long as they fit.
+const CAMFIT={l:.90,r:.86,t:.90,b:.86};
+function camFrame(C,aspect){   // how far the picture has to move (side, up; in tangents of the lens) and the zoom that is needed
+  const b=game.ball, u=game.user, T=Math.tan(C.hfov*Math.PI/360), Tv=T/aspect, cam=camera3.position, F=camera3.getWorldDirection(_v), rl=Math.hypot(F.x,F.z), rx=-F.z/rl, rz=F.x/rl, ux=-rz*F.y, uy=rz*F.x-rx*F.z, uz=rx*F.y, e=[1e9,-1e9,1e9,-1e9];
+  const see=(o,x,y,z)=>{ if(game.flip){ x=-x; z=28-z; } const dx=x-cam.x, dy=y-cam.y, dz=z-cam.z, d=dx*F.x+dy*F.y+dz*F.z; if(d<1.5) return; const a=(dx*rx+dz*rz)/d, c=(dx*ux+dy*uy+dz*uz)/d; o[0]=Math.min(o[0],a); o[1]=Math.max(o[1],a); o[2]=Math.min(o[2],c); o[3]=Math.max(o[3],c); };
+  const lead=game.full?.42:.25, man=(o,p)=>{ const m=.45*(game.flip?-1:1), x=p.x+p.vx*lead*.6, z=p.z+p.vz*lead; see(o,x,-.05,z-m); see(o,x,p.h+(p.y||0)+.42,z+m); }, wide=o=>Math.max((o[1]-o[0])/(T*(CAMFIT.l+CAMFIT.r)),(o[3]-o[2])/(Tv*(CAMFIT.t+CAMFIT.b)));
+  const bz=b.z+(b.holder?0:clamp(b.vz*lead*.7,-3,3)); see(e,b.x,b.y+(b.state==='shot'&&b.vy>0?b.vy*b.vy/19.62:0)+.3,bz); see(e,b.x,b.y-.3,b.z); if(b.holder) man(e,b.holder); if(!game.full||b.z<11.5){ see(e,0,3.95,RIM.z-1.1); see(e,0,2.4,RIM.z+.4); }
+  if(u&&!game.auto){ const o=[...e]; man(o,u); if(wide(o)<1.25) for(let i=0;i<4;i++) e[i]=o[i]; }
+  for(const p of game.players.slice().sort((p,q)=>Math.hypot(p.x-b.x,p.z-b.z)-Math.hypot(q.x-b.x,q.z-b.z))){ if(p===u||p.onCourt===false) continue; const o=[...e]; man(o,p); if(wide(o)<=1) for(let i=0;i<4;i++) e[i]=o[i]; }
+  const z=clamp(wide(e),C.zoom,1); return {x:(e[0]+e[1])/2+(CAMFIT.l-CAMFIT.r)/2*T*z, y:(e[2]+e[3])/2, z};
+}
+function camSpring(k,to,w,dt){ const V=camS.v||(camS.v={}); if(!(dt<.5)){ camS[k]=to; V[k]=0; return; } const v=V[k]||0, q=camS[k]-to, j=v+q*w, e=Math.exp(-w*dt); V[k]=e*(v-j*w*dt); camS[k]=to+e*(q+j*dt); }
 function updateCamera(dt){
   if(!camera3||!game.ball) return;
   if(window.__camOverride){ const o=window.__camOverride; camera3.position.set(o.p[0],o.p[1],o.p[2]); camera3.lookAt(o.t[0],o.t[1],o.t[2]); camera3.fov=o.fov||30; camera3.aspect=W/H; camera3.updateProjectionMatrix(); return; }
@@ -3813,13 +3845,12 @@ function updateCamera(dt){
   const k=1-Math.exp(-dt*2.6), aspect=W/H;
   const flp=game.flip, f={x:flp?-f0.x:f0.x,z:flp?28-f0.z:f0.z}, hz=flp?28-RIM.z:RIM.z;
   if(game.camMode==='broadcast'||game.camMode==='close'){
-    const C=game.camMode==='close'?CAMCFG.close:CAMCFG.broadcast;
-    const w=game.full?(f0.z<14?0.72:0.9):C.w;
-    const fz=game.full?clamp(f.z*w+hz*(1-w),3.0,25.0):clamp(f.z*C.w+RIM.z*(1-C.w),C.zmin,C.zmax), fx=clamp(f.x*0.3,-2.2,2.2);
-    camS.fz+=(fz-camS.fz)*k; camS.fx+=(fx-camS.fx)*k;
-    camera3.position.set(camS.fx+C.dist,C.h,camS.fz+C.zoff);
-    camera3.lookAt(camS.fx-0.5,1.45,camS.fz);
-    camera3.fov=2*Math.atan(Math.tan(C.hfov*Math.PI/360)/aspect)*180/Math.PI;
+    const C=game.camMode==='close'?CAMCFG.close:CAMCFG.broadcast, snap=dt>=.5; if(camS.ty===undefined||camS.zm===undefined){ camS.ty=1.45; camS.zm=1; }
+    const place=()=>{ camera3.position.set(camS.fx+C.dist,C.h,camS.fz+C.zoff); camera3.lookAt(camS.fx-0.5,camS.ty,camS.fz); camera3.updateMatrixWorld(); };
+    if(snap){ camS.fz=clamp(f.z*C.w+hz*(1-C.w),3,25); camS.fx=0; camS.ty=1.45; }
+    for(let i=snap?6:1;i>0;i--){ place(); const A=camFrame(C,aspect), D=C.dist, w=game.full?3.3:2.2;   // one step per picture; after a cut straight to the right place
+      camSpring('fz',clamp(camS.fz-A.x*D,1.5,26.5),w,dt); camSpring('fx',clamp(f.x*0.22,-1.6,1.6),w,dt); camSpring('ty',clamp(camS.ty+A.y*D,-.6,3.4),w,dt); camSpring('zm',A.z,A.z>camS.zm?2.6:1.25,dt); }
+    place(); camera3.fov=2*Math.atan(Math.tan(C.hfov*Math.PI/360)*camS.zm/aspect)*180/Math.PI;
   } else {
     const C=CAMCFG.behind;
     const tx=clamp(f0.x*0.55,-3.2,3.2), tz=clamp(f0.z*(1-C.hw)+RIM.z*C.hw,C.zmin,game.full?24:C.zmax);
@@ -3888,6 +3919,7 @@ function syncScene(dt){
   if(u&&!game.auto){ rings[0].visible=true; rings[0].position.x=u.x; rings[0].position.z=u.z; rings[0].material.color.set(0xffd34d); }
   if(u&&b.holder===u&&game.size>1){ const t=pickPassTarget(u); if(t){ rings[1].visible=true; rings[1].position.x=t.x; rings[1].position.z=t.z; rings[1].material.color.set(0x4da3ff); rings[1].scale.setScalar(0.8);} }
   updateZone();
+  { const t=u&&!game.auto&&game.mode==='game'?Math.max(u.lane3||0,u.lane3D||0):0, on=clamp((t-.9)/.5,0,1); laneMark.visible=on>.01; if(on>.01){ laneMark.material.color.set(t>2?0xff2a1e:t>1.5?0xff7a1a:0xffc23a); laneMark.material.opacity=on*(t>2?.62+.3*Math.sin(game.time*16):.5); } }
   const pl=game.play; if(pl&&pl.screener&&pl.stage!=='roll'){ rings[2].visible=true; rings[2].position.x=pl.screener.x; rings[2].position.z=pl.screener.z; rings[2].material.color.set(0xff8a1a); rings[2].scale.setScalar(0.9); }
 }
 
@@ -3985,8 +4017,8 @@ function drawHUD(){
     }
   }
   drawContestPill();
-  drawStamina();
-  if(u&&!game.auto){ const mp=project3(u.x,u.y+u.h+0.35,u.z); if(mp){ const s=7; ctx.fillStyle='#ffd34d'; ctx.beginPath(); ctx.moveTo(mp.x-s,mp.y-s*1.4); ctx.lineTo(mp.x+s,mp.y-s*1.4); ctx.lineTo(mp.x,mp.y); ctx.closePath(); ctx.fill(); } }
+  drawStamina(); drawLane3();
+  if(u&&!game.auto&&!(Math.max(u.lane3||0,u.lane3D||0)>.7)){ const mp=project3(u.x,u.y+u.h+0.35,u.z); if(mp){ const s=7; ctx.fillStyle='#ffd34d'; ctx.beginPath(); ctx.moveTo(mp.x-s,mp.y-s*1.4); ctx.lineTo(mp.x+s,mp.y-s*1.4); ctx.lineTo(mp.x,mp.y); ctx.closePath(); ctx.fill(); } }
   if(game.banner){
     const bnr=game.banner, a=Math.min(1,bnr.t*5,(bnr.dur-bnr.t)*4);
     ctx.globalAlpha=Math.max(0,a);
@@ -4009,6 +4041,16 @@ function drawHUD(){
   if(u&&game.ball.holder===u&&(game.mode==='practice'||game.time<30||!game.gestUsed)) drawGestureHint(W*0.56,H-SAFE.b-68);
 }
 function staColor(f){ return f>0.6?'#36d27a':f>0.3?'#ffd34d':'#ff5a3a'; }
+const LANE3_COL=['#ff3b3b','#ff9a2e','#ffd34d'];
+function drawLane3(){   // how long a player may stay in the lane: large over the one you control, small over the others when it gets close
+  if(game.mode!=='game') return;
+  for(const q of game.players){ const t=Math.max(q.lane3||0,q.lane3D||0), me=q===game.user&&!game.auto; if(t<(me?.6:1.7)) continue; const pp=project3(q.rx??q.x,(q.ry??q.y)+q.h+(me?.62:.3),q.rz??q.z); if(!pp) continue;
+    const left=Math.max(0,LANE3-t), n=clamp(Math.ceil(left),1,3), col=LANE3_COL[n-1], f=left%1, r=me?17+(n===1?3*f:0):9;
+    ctx.globalAlpha=clamp((t-(me?.6:1.7))/.2,0,1); ctx.beginPath(); ctx.arc(pp.x,pp.y,r,0,Math.PI*2); ctx.fillStyle='rgba(12,14,20,.86)'; ctx.fill(); ctx.beginPath(); ctx.arc(pp.x,pp.y,r-2,-Math.PI/2,-Math.PI/2+Math.PI*2*left/LANE3); ctx.lineWidth=me?4:2.5; ctx.strokeStyle=col; ctx.stroke();
+    ctx.fillStyle=n===1?col:'#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font=`700 ${me?19:11}px Oswald, ${FONT}`; ctx.fillText(n,pp.x,pp.y+1);
+    if(me){ const tx=q.lane3>0?'进攻三秒 · 快出禁区':'防守三秒 · 贴人或出禁区'; ctx.font=`800 12px ${FONT}`; const w=ctx.measureText(tx).width+16, y=pp.y-r-13; ctx.fillStyle=n===1?'rgba(214,38,30,.94)':'rgba(12,14,20,.86)'; rr(pp.x-w/2,y-10,w,20,10); ctx.fill(); ctx.fillStyle=n===1?'#fff':col; ctx.fillText(tx,pp.x,y+.5); }
+    ctx.globalAlpha=1; }
+}
 function drawStamina(){
   const u=game.user; if(!u||game.auto||game.mode!=='game') return;
   // bar under the player
@@ -4178,6 +4220,7 @@ function sSqueak(v=0.6,pos){ if(!AC.ctx) return; const c=AC.ctx, t=c.currentTime
   l.frequency.value=60+Math.random()*40; lg.gain.value=90; l.connect(lg); lg.connect(o.frequency);
   const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=f0*1.3; bp.Q.value=3;
   env(g,t,0.004,0.4*v,dur); o.connect(bp); bp.connect(g); out(g,pos,0.3); o.start(t); l.start(t); o.stop(t+dur+0.05); l.stop(t+dur+0.05); }
+function sTick(n){ const f=n===1?1318:988; tone('triangle',f,null,.07,n===1?.22:.15,0,null,.15,.002); }   // the last seconds a player may stay in the lane
 function sStep(v,pos){ tone('sine',95,60,0.05,0.03*v,0,pos,0.2); noise('lowpass',700,0.7,0.02,0.02*v,0.001,0,pos,0.15); }
 function sCrowd(v,dur){ game.cheer=Math.max(game.cheer||0,v*4.5); }   // the crowd bed swells (see audioTick)
 
