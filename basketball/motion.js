@@ -295,7 +295,7 @@ function poseHuman(p,dt,tp,P){
     const k=ik(pos[th],L.an,L1,L2,L.pole); pos[th+1].set(k.B.x,k.B.y,k.B.z); pos[th+2].set(k.C.x,k.C.y,k.C.z);
     const ua=_c1.subVectors(pos[th+1],pos[th]), fo=_c2.subVectors(pos[th+2],pos[th+1]), hn=_c3.crossVectors(ua,fo), sn=hn.length()/(L1*L2), w=smooth(sn/.3); if(sn>1e-5) hn.multiplyScalar(1/hn.length()); hn.multiplyScalar(w).addScaledVector(L.hn,1-w); if(hn.lengthSq()<1e-6) hn.set(1,0,0);
     aimQ(Q[th],th,ua,hn); aimQ(Q[th+1],th+1,fo,hn); Q[th+2].copy(L.q); Q[th+3].copy(L.qt); { const a=Q[th+1].angleTo(L.q), m2=motSoft(a,1.08); if(a>m2+1e-4){ Q[th+2].copy(Q[th+1]).slerp(L.q,m2/a); Q[th+3].copy(L.q).invert().multiply(L.qt).premultiply(Q[th+2]); } } fk(th+3); }
-  const kf=dt>0?ex(14):1; for(let i=0;i<2;i++) humFingers(R,i,fg[i],kf); humSolve(p,R,pos,Q); humCloth(p,R,kd);
+  const kf=dt>0?ex(14):1; for(let i=0;i<2;i++) humFingers(R,i,fg[i],kf); humSolve(p,R,pos,Q); humCloth(p,R,kd); { const y=pos[5].y+(1-B.rest[5].y)*h; p.hy=p.hy===undefined||kd>.2?y:p.hy+(y-p.hy)*ex(7); }   // hy: where the top of his head is, for what the display hangs over it
 }
 const _ex=new THREE.Vector3(), _en=new THREE.Vector3(), _pp=[new THREE.Vector3(),new THREE.Vector3()], _X=[{},{}], _dk=[0,1].map(()=>({palm:{x:0,y:0,z:0},pole:{x:0,y:0,z:0},n:{x:0,y:0,z:0}})); _dk.w=[0,0];
 // the dunk: ball up with both hands, over the head, down through the ring; then he holds on to it. Straight from the clock of the game, nothing lags behind the ball
@@ -333,7 +333,7 @@ function motArc(a,b,w,via,o){   // from one direction to another; the far way ro
 const _mt=new THREE.Vector3(), _mv=new THREE.Vector3(), _mo=new THREE.Vector3();
 function motSoon(p,m,h){   // sets m.sn (seconds until he can have a loose ball, 9 = not at all) and returns how far he has to bend down for it (0..1)
   const b=game.ball, st=p.state; m.sn=9; if(!b||p.ref||p.fall>0||(p.y||0)>.02||st!=='idle'&&st!=='steal') return 0; const bend=y=>smooth((.47*h-y)/(.32*h));
-  if(b.holder===p){ const g=p.grab; return g&&game.time-g.t<.09?bend(g.y):0; } if(b.holder||b.state!=='loose'&&!(b.state==='shot'&&b.touched&&!b.scored)) return 0;
+  if(b.holder===p){ const g=p.grab; return g&&game.time-g.t<.09?bend(g.y):0; } if(b.holder||b.state!=='loose'&&!(b.state==='shot'&&!b.scored&&(b.touched||b.vy<0&&b.y<RIM.y+.9&&Math.hypot(b.x-RIM.x,b.z-RIM.z)>.62))) return 0;   // a rebound, or a shot that falls short of the ring
   const dx=b.x-p.x, dz=b.z-p.z, d=Math.hypot(dx,dz)||1e-3; if(d>2.6) return 0; const cl=-(dx*(b.vx-p.vx)+dz*(b.vz-p.vz))/d; let t=d<.6?0:(d-.6)/Math.max(.6,cl); if(d>=.6&&cl<.3||t>.45) return 0;
   while(t<.45&&motFlyAt(b.y,b.vy,false,t)>1.12*h) t+=.03; if(t>=.45) return 0; m.sn=t; return t<.34?bend(motFlyAt(b.y,b.vy,false,t)):0;
 }
@@ -360,9 +360,9 @@ function motAim(p,m,i,T,tp,P,h,c,s,px,pz,dt){
   const r=motRamp(g.r,0,g.D||.2,g.D||.24,dt); if(r>.001){ x.addScaledVector(g.d,r); const a=_sv[3].copy(y), b=_sv[4].copy(n); motSlerp(a,g.p0,r,y); motSlerp(b,g.n0,r,n); } g.palm.copy(x); g.pole.copy(y); g.n.copy(n); return g;
 }
 function motArmsWanted(p,m,tp,P,has,h){   // which arms must reach for something the capture knows nothing about
-  const st=p.state; if(p.fall>0||p.hang>0) return [0,0]; if(st==='shoot'||st==='layup'||m.act==='shoot'||m.act==='layup') return [0,0]; if(p.passW||p.passAnim>0&&!has) return [0,0];
+  const st=p.state, b=game.ball; if(p.fall>0||p.hang>0) return [0,0]; if(st==='shoot'||st==='layup'||m.act==='shoot'||m.act==='layup') return [0,0]; if(p.passW||p.passAnim>0&&!has) return [0,0];
   if(st==='dunk'||m.act==='load'||st==='jump'&&game.jb&&!game.jb.tipped&&game.jb.jumpers.includes(p)||m.uh&&m.uh.w>.02) return [0,0]; if(st==='steal') return has?[1,1]:p.stealSide>0?[1,.2]:[.2,1]; if(p.catchT>0&&has&&st!=='move') return [1,1]; if(st==='move'&&has) return p.mv.cap?[0,0]:tp.ball&&tp.ball.x>=0?[1,0]:[0,1];
-  if(tp.hm==='catch') return [.9,.9]; if(m.sn<9) return [1,1]; if(tp.hm==='up') return st==='jump'&&motAir(p)[0]<.025?[0,0]:p.jumpKind==='block'&&st==='jump'?(m.upS>0?[1,.3]:[.3,1]):[1,1]; if(p.screenSet) return [1,1]; { const C=m.ct||(m.ct={s:0,t:-9}), man=tp.hm==='def'?manOf(p):null, hot=tp.hm==='def'&&(p.handUpT>0||man&&(man.state==='shoot'&&!(man.released&&man.t-(man.relAtT||0)>.35)||man.state==='layup')&&Math.hypot(man.x-p.x,man.z-p.z)<2.6); if(hot){ if(!C.s){ const b=game.ball; C.s=(b.x-p.x)*Math.cos(p.yaw)-(b.z-p.z)*Math.sin(p.yaw)>=0?1:-1; } C.t=game.time; } else if(C.s&&(game.time-C.t>.22||st!=='idle')) C.s=0; if(C.s) return C.s>0?[1,0]:[0,1]; }
+  if(tp.hm==='catch') return [.9,.9]; if(m.sn<9) return [1,1]; if(tp.hm==='up') return st==='jump'&&(motAir(p)[0]<.025||motAir(p)[1]<.17||p.jumpKind==='reb'&&!(b.state==='loose'||b.state==='shot'&&!b.scored))?[0,0]:p.jumpKind==='block'&&st==='jump'?(m.upS>0?[1,.3]:[.3,1]):[1,1]; if(p.screenSet) return [1,1]; { const C=m.ct||(m.ct={s:0,t:-9}), man=tp.hm==='def'?manOf(p):null, hot=tp.hm==='def'&&(p.handUpT>0||man&&(man.state==='shoot'&&!(man.released&&man.t-(man.relAtT||0)>.35)||man.state==='layup')&&Math.hypot(man.x-p.x,man.z-p.z)<2.6); if(hot){ if(!C.s){ const b=game.ball; C.s=(b.x-p.x)*Math.cos(p.yaw)-(b.z-p.z)*Math.sin(p.yaw)>=0?1:-1; } C.t=game.time; } else if(C.s&&(game.time-C.t>.22||st!=='idle')) C.s=0; if(C.s) return C.s>0?[1,0]:[0,1]; }
   return [0,0];
 }
 function motBusy(X,sd,cl,A,w,h,B,pos,Q){   // reach for a target: hand on the ball, up in a shooter's face, on the rim. X: where the palm goes, elbow direction, the ball it holds or the way the palm looks
