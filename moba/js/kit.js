@@ -68,7 +68,7 @@
           outgoingLight+=base*isC(0.)*(1.-gB.a)*pow(1.-nv,2.2)*.40; outgoingLight+=uRim*fr*${(o.rimK === undefined ? 0.22 : o.rimK).toFixed(2)}*(.35+.65*saturate(normal.y*.6+.5));
           outgoingLight+=(base*(1.-.8*gB.a)*vec3(.15,.145,.14)+base*gB.a*vec3(.42,.38,.32))*pow(nv,1.5);
           float pl=.92+.16*sin(uTime*2.1+vOy*2.6); vec3 eb=pow(base,vec3(1.5)); outgoingLight=mix(outgoingLight,eb*(1.5*pl)+eb*fr*1.6+outgoingLight*.22*cr+uRim*pow(1.-nv,4.)*cr*.35,gA.a);
-          outgoingLight=mix(outgoingLight,vec3(1.7,1.5,1.25),${cr ? 'vHit' : 'uFlash'}*(.22+.5*fr)); ${war ? 'outgoingLight=warMix(outgoingLight);' : ''} }
+          { float hf=${cr ? 'vHit' : 'uFlash'}; outgoingLight=outgoingLight*(1.+hf*.6)+vec3(1.2,.72,.42)*hf*(.03+.55*fr); } ${war ? 'outgoingLight=warMix(outgoingLight);' : ''} }
         ${soft ? 'gl_FragColor=vec4(outgoingLight,uFade);' : '#include <opaque_fragment>'}`);
     };
     m.customProgramCacheKey = () => ['kit', war ? 'w' : '', soft ? 'm' : '', cr ? 'c' : '', o.rimK].join('|'); return m;

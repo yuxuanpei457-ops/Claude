@@ -62,7 +62,10 @@
   const BL = (M.BL = [0, 1, 2].map(() => ({ x: 0, z: 0, r: 1, t: 9, a: 0, v: 0, u: new T.Vector4(0, 0, 1, 0) })));
   const FL = (M.FL = [0, 1, 2].map(() => new T.Vector4(0, 0, 0, 1))), FC = (M.FC = [0, 1, 2].map(() => new T.Vector3()));
   const WU = (M.WU = { uFL: { value: FL }, uFC: { value: FC }, uWar: { value: warT }, uWarOn: { value: 1 }, uTime: M.uTime, uPush: { value: PUSH }, uBl: { value: BL.map((b) => b.u) }, uCur: { value: 0 } });
-  const WARF = (M.WARF = `uniform sampler2D uWar; uniform float uWarOn; uniform vec4 uFL[3]; uniform vec3 uFC[3]; varying vec3 vWP; vec3 warMix(vec3 c){ vec3 fl=vec3(0.); for(int i=0;i<3;i++){ vec3 d=vWP-uFL[i].xyz; float a=max(0.,1.-dot(d,d)*uFL[i].w); fl+=uFC[i]*a*a; } c+=(c*1.5+.015)*fl; float v=mix(1.0, texture2D(uWar, vec2(vWP.x/${WW}.0+0.5, vWP.z/${WH}.0+0.5)).r, uWarOn); float l=dot(c,vec3(.3,.5,.2)); c=mix(mix(c*.30,vec3(.22,.30,.46)*l*.62,.62), c, smoothstep(0.04,0.96,v)); float dp=smoothstep(-0.8,-11.0,vWP.y); return mix(c, vec3(.62,.74,.92), dp*.95); }\n`);
+  const WARF = (M.WARF = `#ifndef WT
+#define WT .3
+#endif
+uniform sampler2D uWar; uniform float uWarOn; uniform vec4 uFL[3]; uniform vec3 uFC[3]; varying vec3 vWP; vec3 warMix(vec3 c){ vec3 fl=vec3(0.); for(int i=0;i<3;i++){ vec3 d=vWP-uFL[i].xyz; float a=max(0.,1.-dot(d,d)*uFL[i].w); fl+=uFC[i]*a*a; } float fm=max(fl.r,max(fl.g,fl.b)); c=c*mix(vec3(1.),fl/max(fm,.001),min(WT,fm*.6))+(c*.85+.02)*fl/(1.+fm*.45); float v=mix(1.0, texture2D(uWar, vec2(vWP.x/${WW}.0+0.5, vWP.z/${WH}.0+0.5)).r, uWarOn); float l=dot(c,vec3(.3,.5,.2)); c=mix(mix(c*.30,vec3(.22,.30,.46)*l*.62,.62), c, smoothstep(0.04,0.96,v)); float dp=smoothstep(-0.8,-11.0,vWP.y); return mix(c, vec3(.62,.74,.92), dp*.95); }\n`);
 
   // —— 地面材质：按遮罩混合草、土、石、岩，带法线、粗糙度和遮蔽 ——
   function groundMat(TX, q) {
@@ -74,7 +77,7 @@
           mat3 im=mat3(instanceMatrix); wn3/=vec3(dot(im[0],im[0]),dot(im[1],im[1]),dot(im[2],im[2])); wn3=im*wn3; wp4=instanceMatrix*wp4;
         #endif
         vWP=(modelMatrix*wp4).xyz; vWN=normalize(mat3(modelMatrix)*wn3); }`);
-      s.fragmentShader = WARF + `varying vec3 vWN; uniform float uTime; uniform sampler2D tG,tGN,tS,tSN,tO,tON,tB,tBN,tR,tRN,uDet,tW,tM1,tM2,tP; vec3 gN,gE; float gRo,gMe,gAo;\n` + s.fragmentShader.replace('#include <color_fragment>', `
+      s.fragmentShader = "#define WT .72\n" + WARF + `varying vec3 vWN; uniform float uTime; uniform sampler2D tG,tGN,tS,tSN,tO,tON,tB,tBN,tR,tRN,uDet,tW,tM1,tM2,tP; vec3 gN,gE; float gRo,gMe,gAo;\n` + s.fragmentShader.replace('#include <color_fragment>', `
         { vec3 P=vWP, N=normalize(vWN); vec2 dx=dFdx(P.xz), dy=dFdy(P.xz), mu=vec2(P.x/${WW}.+.5,P.z/${WH}.+.5); vec4 m1=texture2D(tM1,mu), m2=texture2D(tM2,mu); float side=m2.g, wd=m2.r*8.-4.;
           float mac=texture2D(uDet,P.xz*.019).r, mb=texture2D(uDet,P.xz*.117+.31).r; gE=vec3(0.); gMe=0.;
           // 草地
@@ -104,7 +107,7 @@
     const m = q > 0 ? new T.MeshStandardMaterial({ roughness: 1, metalness: 1 }) : new T.MeshLambertMaterial(), X = M.TEX, U = { tA: { value: X.road }, tN: { value: X.roadN }, uDet: { value: X.detail }, tM2: { value: TX[1] } }; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; m.alphaToCoverage = !!M.msaa;
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, WU, U); s.vertexShader = 'attribute vec4 aD; varying vec3 vWP; varying vec4 vD; varying vec2 vT;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=transformed; vD=aD; vT=uv;');
-      s.fragmentShader = WARF + `varying vec4 vD; varying vec2 vT; uniform float uTime; uniform sampler2D tA,tN,uDet,tM2; vec3 gN; float gRo,gMe;\n` + s.fragmentShader.replace('#include <color_fragment>', `
+      s.fragmentShader = "#define WT .72\n" + WARF + `varying vec4 vD; varying vec2 vT; uniform float uTime; uniform sampler2D tA,tN,uDet,tM2; vec3 gN; float gRo,gMe;\n` + s.fragmentShader.replace('#include <color_fragment>', `
         { vec3 P=vWP; vec4 c=texture2D(tA,vT), n=texture2D(tN,vT); float al=c.a*vD.z; ${M.msaa ? 'diffuseColor.a=clamp((al-.5)/max(fwidth(al),.02)+.5,0.,1.); if(diffuseColor.a<.02) discard;' : 'if(al<.5) discard;'}
           vec4 m2=texture2D(tM2,vec2(P.x/${WW}.+.5,P.z/${WH}.+.5)); float mac=texture2D(uDet,P.xz*.019).r, mb=texture2D(uDet,P.xz*.117+.31).r; vec3 o=c.rgb*c.rgb; o*=mix(vec3(.90,1.0,1.10),vec3(1.22,1.0,.80),m2.g)*(.66+.62*mb)*(.82+.42*mac)*1.16;
           vec2 k=(n.xy*2.-1.)*1.05; vec3 A=vec3(vD.y,0.,-vD.x), B=vec3(vD.x,0.,vD.y); gN=normalize((viewMatrix*vec4(normalize(A*k.x+B*k.y+vec3(0.,1.,0.)),0.)).xyz);
@@ -133,7 +136,7 @@
         ${o.grass ? 'for(int i=0;i<8;i++){ vec2 dv=wp.xz-uPush[i].xy; float L=length(dv), R=uPush[i].z; if(L<R){ float k=(1.-L/R); k=k*k*uPush[i].w*ht; wp.xz+=dv/max(L,.05)*k*1.1; wp.y-=k*.55; } }' : ''}
         for(int i=0;i<3;i++){ vec2 dv=wp.xz-uBl[i].xy; float L=length(dv), R=uBl[i].z; if(L<R) wp.xz+=dv/max(L,.2)*(1.-L/R)*uBl[i].w*min(ht*1.5,.55); }
         vWP=wp.xyz; vec4 mvPosition=viewMatrix*wp; gl_Position=projectionMatrix*mvPosition;`);
-      s.fragmentShader = WARF + 'uniform float uCur; ' + (o.bush ? 'varying float vB; varying float vHt;\n' : '\n') + s.fragmentShader.replace('#include <map_fragment>', tex ? 'vec4 tx=texture2D(map,vMapUv); tx.rgb*=tx.rgb; diffuseColor*=tx;' : '').replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
+      s.fragmentShader = "#define WT .6\n" + WARF + 'uniform float uCur; ' + (o.bush ? 'varying float vB; varying float vHt;\n' : '\n') + s.fragmentShader.replace('#include <map_fragment>', tex ? 'vec4 tx=texture2D(map,vMapUv); tx.rgb*=tx.rgb; diffuseColor*=tx;' : '').replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
         .replace('#include <alphatest_fragment>', soft ? 'diffuseColor.a=abs(vB-uCur)<.5?.46:1.;' : o.bush ? 'if(abs(vB-uCur)<.5){ vec2 q=floor(mod(gl_FragCoord.xy,4.)); float b=mod(q.x*2.+q.y*3.+mod(q.x*q.y,2.)*5.,8.)/8.; if(b>.46) discard; }' : tex ? (o.a2c ? 'diffuseColor.a=clamp((diffuseColor.a-.45)/max(fwidth(diffuseColor.a),.0001)+.5,0.,1.); if(diffuseColor.a<.02) discard;' : '#include <alphatest_fragment>') : '')
         .replace('#include <opaque_fragment>', `{ vec3 vd=normalize(vViewPosition); vec3 L=normalize((viewMatrix*vec4(-.62,.78,.06,0.)).xyz); float back=pow(max(dot(-vd,L)*.5+.5,0.),2.), wrap=dot(normal,L)*.5+.5; outgoingLight+=diffuseColor.rgb*(back*.40+wrap*wrap*.55+.10)*vec3(1.,.98,.72); outgoingLight+=diffuseColor.rgb*vec3(.27,.35,.43); outgoingLight+=diffuseColor.rgb*pow(1.-abs(dot(normal,vd)),3.)*.5; } outgoingLight=warMix(outgoingLight);\n${soft || (tex && o.a2c) ? 'gl_FragColor=vec4(outgoingLight,diffuseColor.a);' : '#include <opaque_fragment>'}`); // 带贴图的叶子要保留透明度，边缘才能抗锯齿
     }; m.customProgramCacheKey = () => 'leaf' + (o.bush ? 'b' : '') + (soft ? 'm' : '') + (o.grass ? 'g' : '') + (tex ? 't' : '') + (o.a2c ? 'a' : ''); return m;
@@ -221,7 +224,7 @@
       const top = (e) => (Array.isArray(e[3]) ? Math.max(...e[3]) : e[3]), lo = [1, 2, 3, 4].map((s) => rockGeo(s * 17, this.q > 0 ? 2 : 1)); geos.forEach((G0, i) => { const big = L[i].filter((e) => top(e) > 0.95), sm = L[i].filter((e) => top(e) <= 0.95); if (big.length) this.scatter(G0, this.rmat, big, { shadow: 1 }); if (sm.length) this.scatter(lo[i], this.rmat, sm); });
     }
     roads() {
-      const mat = roadMat(this.masks, this.q), LN = 16.8, HW = 4.2; map.lanes.forEach((L, li) => {
+      const mat = roadMat(this.masks, this.q), HW = 4.2; map.lanes.forEach((L, li) => { const LN = li === 1 ? 14.2 : 17.7; // 一段路纹的长度，团花避开防御塔和基地边缘
         // 每 0.7 米取一点，转弯处把中线和方向一起磨圆
         const raw = []; for (let i = 0; i < L.length - 1; i++) { const [ax, az] = L[i], [bx, bz] = L[i + 1], l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 0.35); for (let j = 0; j < n; j++) raw.push([ax + (bx - ax) * j / n, az + (bz - az) * j / n]); } raw.push(L[L.length - 1]);
         const avg = (i, w) => { let x = 0, z = 0, n = 0; for (let k = -w; k <= w; k++) { const p = raw[clamp(i + k, 0, raw.length - 1)]; x += p[0]; z += p[1]; n++; } return [x / n, z / n]; }, C = []; for (let i = 0; i < raw.length; i += 2) C.push(avg(i, Math.min(5, i, raw.length - 1 - i)));

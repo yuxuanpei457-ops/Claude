@@ -1,13 +1,13 @@
 // 主流程：加载 → 首页 → 选英雄 → 对局 → 结算；以及对局事件到特效、声音、播报的转接。
 (function (G) {
   const M = G.M, { $ } = M, A = M.audio; const PAIR = { tieyun: 'zuichuan', caiyue: 'xiuli', yanqiu: 'dengye', yuanfei: 'yantang', taoyuan: 'lingshuang' }; for (const k of Object.keys(PAIR)) PAIR[PAIR[k]] = k; const LANES = ['top', 'jg', 'mid', 'adc', 'sup'];
-  const SW = { tieyun: '#ff8a30', caiyue: '#ff5068', xiuli: '#d080ff', zuichuan: '#ffc050', taoyuan: '#e0a060' };
+  const SW = { tieyun: '#ff6a18', caiyue: '#ff2440', xiuli: '#a840ff', zuichuan: '#ff9c10', taoyuan: '#e8862c' };
   const mobile = matchMedia('(pointer:coarse)').matches;
 
   class App {
     constructor() {
       this.el = $('#app'); this.state = 'boot'; let s = {}; try { s = JSON.parse(localStorage.getItem('baiyi.v1') || '{}'); } catch (e) { /* 没有存储也能玩 */ } this.save = Object.assign({ prio: 'near', zoom: 1, joyFix: false, sens: 70, autoLv: false, autoBuy: false, wasd: false, reach: 2, lastHit: true, music: true, sfx: true, voice: true, q: mobile ? 1 : 2, games: 0, wins: 0 }, s); const qp = new URLSearchParams(location.search).get('q'); this.q = qp !== null ? +qp : this.save.q;
-      this.view = new M.View($('#gl'), this.q); M.onBreak = (k, x, z) => { const V = this.view; if (this.state === 'play' && Math.abs(x - V.cp.x) < 17 && Math.abs(z - V.cp.z) < 14) A.play(k, { x, z }, 0.9); }; this.ui = new M.UI(this); this.input = new M.Input(this); this.resize(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { if (document.hidden) { A.suspend(); this.hidden = true; this.input.release(); } else { A.resume(); this.hidden = false; this.last = 0; if (this.lost) this.revive(); } }); this.guard();
+      this.view = new M.View($('#gl'), this.q, this.save.rs); M.onBreak = (k, x, z) => { const V = this.view; if (this.state === 'play' && Math.abs(x - V.cp.x) < 17 && Math.abs(z - V.cp.z) < 14) A.play(k, { x, z }, 0.9); }; this.ui = new M.UI(this); this.input = new M.Input(this); this.resize(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250)); document.addEventListener('visibilitychange', () => { if (document.hidden) { A.suspend(); this.persist(); this.hidden = true; this.input.release(); } else { A.resume(); this.hidden = false; this.last = 0; if (this.lost) this.revive(); } }); this.guard();
       // 苹果手机要等手指抬起才准许发声，所以按下和抬起都试一次
       for (const k of ['pointerdown', 'pointerup', 'touchend', 'click']) addEventListener(k, () => { A.unlock(); if (k !== 'pointerdown') A.prime(); }, true);
       this.applySave();
@@ -18,12 +18,12 @@
       if (this.fixing || this.state === 'boot') return; this.fixing = true; const old = this.view, c = document.createElement('canvas'), show = old.show && old.show.id, box = document.createElement('div'); c.id = 'gl';
       box.id = 'boot'; box.innerHTML = '<img src="img/logo.webp" alt="英雄荣耀"><div class="bar"><i></i></div><p>正在恢复画面，马上接着打…</p>'; this.el.append(box); const bar = $('i', box);
       try {
-        old.gl.replaceWith(c); old.r.dispose(); this.view = new M.View(c, this.q); this.applySave(); this.resize(); const pr = (p) => { bar.style.width = Math.round(p * 100) + '%'; };
+        old.gl.replaceWith(c); old.r.dispose(); this.view = new M.View(c, this.q, [this.q, old.scale]); this.applySave(); this.resize(); const pr = (p) => { bar.style.width = Math.round(p * 100) + '%'; };
         await this.view.build(pr); this.view.start(this.sim, this.me); await this.view.warm(pr); if (this.state === 'home' || this.state === 'pick') this.view.showHero(show || 'yuanfei');
         this.lost = false; this.guard(); this.frame(0.001); this.last = 0; box.remove();
       } catch (e) { $('p', box).textContent = '画面没能恢复，请刷新页面'; console.error(e); } this.fixing = false;
     }
-    persist() { try { localStorage.setItem('baiyi.v1', JSON.stringify(this.save)); } catch (e) { /* 忽略 */ } }
+    persist() { this.save.rs = [this.q, +this.view.scale.toFixed(2)]; try { localStorage.setItem('baiyi.v1', JSON.stringify(this.save)); } catch (e) { /* 忽略 */ } }
     applySave() { const s = this.save; A.on = s.sfx; A.music = s.music; A.voice = s.voice; A.apply(); this.view.zoom = s.zoom; }
     // 竖屏时把舞台转 90 度，始终横着玩
     resize() {
@@ -61,7 +61,7 @@
         case 'proj': if (vis(e.p)) F.addProj(e.p); break; case 'projHit': F.endProj(e.p, vis(e) ? e : null); break; case 'projEnd': F.endProj(e.p, null); break; case 'zone': F.addZone(e.z); break; case 'zoneEnd': F.endZone(e.z); break; case 'shake': if (vis(e)) V.shake = Math.min(0.6, Math.max(V.shake, e.a)); break;
         case 'swing': {
           if (!vis(e.u)) break; const u = e.u, wind = Math.min(0.32, 0.28 / u.S.as); if (u.kind !== 'hero') break;
-          if (u.range < 3) { const c = SW[u.id] || '#ffd8a0', big = u.id === 'tieyun' || u.id === 'taoyuan'; F.slashArc(u.rx, u.rz, u.face, big ? 2.35 : 2, c, 1.1, u.id === 'tieyun' ? 0 : u.swing % 2 ? 0.28 : -0.28, u.id === 'tieyun' ? 1 : u.swing % 2, { dl: wind * 0.7, dur: 0.24, h: 2.4, u, roll: u.id === 'tieyun' ? 1.2 : 0 }); } else F.p(M.PK.GLOW, u.rx + Math.sin(u.face) * 0.5, 1.3, u.rz + Math.cos(u.face) * 0.5, { s: 0.8, life: 0.2, dl: wind * 0.6, c: M.GLOWC[u.id], h: 2 });
+          if (u.range < 3) { const c = SW[u.id] || '#ffd8a0', big = u.id === 'tieyun' || u.id === 'taoyuan'; F.slashArc(u.rx, u.rz, u.face, big ? 2.35 : 2, c, 1.1, u.id === 'tieyun' ? 0 : u.swing % 2 ? 0.28 : -0.28, u.id === 'tieyun' ? 1 : u.swing % 2, { dl: wind * 0.78, dur: 0.27, h: 2.6, u, roll: u.id === 'tieyun' ? 1.2 : 0 }); } else F.p(M.PK.GLOW, u.rx + Math.sin(u.face) * 0.5, 1.3, u.rz + Math.cos(u.face) * 0.5, { s: 0.8, life: 0.2, dl: wind * 0.6, c: M.GLOWC[u.id], h: 2 });
           const v = u === me ? 1 : 0.4; if (u.range < 3) F.after(wind * 0.55, () => snd(A.SWING[u.id], u, v)); else F.after(wind, () => snd(A.SWING[u.id], u, v)); break;
         }
         case 'cast': if (vis(e.u)) { snd(A.SK[e.u.id][e.i], e.u); F.cast(e.u, e.i, M.GLOWC[e.u.id]); if (e.u === me && e.i === 2) V.shake = Math.max(V.shake, 0.28); } break;
@@ -81,7 +81,7 @@
         }
         case 'heal': if (e.u === me && !e.quiet && play) V.text(me, '+' + Math.round(e.amt), '#7dff9a', 15, { dy: -4 }); break; case 'gold': if (e.u === me && play && e.amt > 1) { V.text({ x: e.x, z: e.z, kind: '' }, '+' + e.amt, '#ffd84a', 16, { life: 1, dy: 14 }); snd('coin'); } break;
         case 'level': if (e.u === me) { snd('level'); F.burst(M.PK.GLOW, 28, { x: me.x, z: me.z, y: 0, rad: 0.9, up0: 2, up: 6, life: 0.9, s: 0.13, c: ['#ffd050', '#ffffff'], h: 5 }); } if (vis(e.u)) { F.decal(1, e.u.x, e.u.z, 2.2, 2.2, 0, '#ffd050', 0.55, { add: 1, follow: e.u }); F.pillar(e.u.x, e.u.z, '#ffc840', 1.1, 5, 0.7, 1.5); } break; case 'buy': if (e.u === me && !e.sell) snd('buy'); break; case 'recall': if (e.u === me) snd('recall'); break; case 'recallStop': if (e.u === me && play) this.ui.toast('回城被打断'); break; case 'recalled': case 'respawn': if (vis(e.u)) F.fx({ name: 'revive', x: e.u.x, z: e.u.z }); break;
-        case 'death': if (e.u.kind === 'minion') { const u = e.u, K = u.lastSrc; if (!vis(u)) break; const dx = u.x - (K ? K.x : u.x), dz = u.z - (K ? K.z : u.z), l = Math.hypot(dx, dz); u.ddx = l > 0.05 ? dx / l : 0; u.ddz = l > 0.05 ? dz / l : 0; F.after(0.27, () => { F.shatter(u, u.ddx, u.ddz); snd('clay', u, K === me ? 1 : 0.4); }); } else if (e.u.kind === 'hero' && vis(e.u)) { snd('die', e.u); F.pillar(e.u.x, e.u.z, M.TC[e.u.team], 1.2, 6, 0.9, 1.4); F.burst(M.PK.GLOW, 26, { x: e.u.x, z: e.u.z, y: 0.6, sp: 4, up: 5, drag: 1, life: 1, s: 0.14, c: [M.TC[e.u.team], '#ffffff'], h: 5 }); F.shock(e.u.x, e.u.z, 0.02); if (e.u === me) V.shake = 0.5; } else if (e.u.kind === 'monster' && vis(e.u)) F.boom(e.u.x, e.u.z, e.u.epic ? 4 : 1.4, '#ffe0a0', '#ffffff'); break;
+        case 'death': if (e.u.kind === 'minion') { const u = e.u, K = u.lastSrc; if (!vis(u)) break; const dx = u.x - (K ? K.x : u.x), dz = u.z - (K ? K.z : u.z), l = Math.hypot(dx, dz); u.ddx = l > 0.05 ? dx / l : 0; u.ddz = l > 0.05 ? dz / l : 0; F.after(0.27, () => { F.shatter(u, u.ddx, u.ddz, K === me); snd('clay', u, K === me ? 1 : 0.4); }); } else if (e.u.kind === 'hero' && vis(e.u)) { snd('die', e.u); F.pillar(e.u.x, e.u.z, M.TC[e.u.team], 1.2, 6, 0.9, 1.4); F.burst(M.PK.GLOW, 26, { x: e.u.x, z: e.u.z, y: 0.6, sp: 4, up: 5, drag: 1, life: 1, s: 0.14, c: [M.TC[e.u.team], '#ffffff'], h: 5 }); F.shock(e.u.x, e.u.z, 0.02); if (e.u === me) V.shake = 0.5; } else if (e.u.kind === 'monster' && vis(e.u)) F.boom(e.u.x, e.u.z, e.u.epic ? 4 : 1.4, '#ffe0a0', '#ffffff'); break;
         case 'cc': if (e.u === me && play) V.shake = Math.max(V.shake, 0.25); break;
         case 'kill': if (play) this.onKill(e); break; case 'towerDown': if (vis(e.u)) { F.boom(e.u.x, e.u.z, 3.8, '#ffb060', '#fff0d0', { fire: 1 }); F.cracks(e.u.x, e.u.z, 4, '#ff9040', 3); V.shake = 0.6; } if (play) { snd('crash'); const us = e.team === 0; this.ui.ann({ foe: !us, b: us ? '摧毁敌方防御塔' : '我方防御塔被摧毁', s: e.u.name, say: us ? '摧毁敌方防御塔' : '我方防御塔被摧毁' }); } break;
         case 'epicSpawn': if (play) { snd('horn'); this.ui.ann({ b: M.MONSTER[e.type].name + '出现了', s: e.type === 'carp' ? '南侧河道' : '北侧河道' }); } break; case 'epicKill': if (play) { const us = e.team === 0; snd(us ? 'multi' : 'bad'); this.ui.ann({ foe: !us, l: e.u.id, lr: !us, b: `${us ? '我方' : '敌方'}击败${M.MONSTER[e.type].name}`, s: e.type === 'carp' ? '全队伤害提高 4%' : '全队强化 90 秒，三路出巨俑', say: `${us ? '我方' : '敌方'}击败${M.MONSTER[e.type].name}` }); } break; case 'waveFirst': if (play && !sim.practice) { snd('horn'); this.ui.ann({ b: '全军出击', say: '全军出击' }); } break; case 'buff': if (e.u === me) snd('level'); break;

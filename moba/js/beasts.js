@@ -34,7 +34,7 @@
   M.beastRig = function (id, o = {}) {
     const R = RIG[id], names = Object.keys(R.bones), B = {}, bones = names.map((n) => { const b = new T.Bone(); b.name = n; B[n] = b; return b; });
     names.forEach((n, i) => { const [x, y, z, p] = R.bones[n], q = p ? R.bones[p] : [0, 0, 0], b = bones[i]; b.position.set(x - q[0], y - q[1], z - q[2]); b.userData.o = b.position.clone(); if (p) B[p].add(b); });
-    const x = M.actorTex(o.r, 'beast', o.size), mat = M.actorMat({ rim: o.rim, rimK: o.rimK, war: o.war, cheap: o.cheap, tex: x }), mesh = new T.SkinnedMesh(R.geo[min(o.lod || 0, R.geo.length - 1)], mat); mesh.add(bones[0]); mesh.updateMatrixWorld(true); mesh.bind(new T.Skeleton(bones), new T.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = o.shadow !== false; mesh.customDepthMaterial = M.depthMat('s'); mesh.receiveShadow = !!o.receive;
+    const x = M.actorTex(o.r, 'beast', o.size), mat = M.actorMat({ rim: o.rim, rimK: 0.28, fill: 0.5, war: o.war, cheap: o.cheap, tex: x }), mesh = new T.SkinnedMesh(R.geo[min(o.lod || 0, R.geo.length - 1)], mat); mesh.add(bones[0]); mesh.updateMatrixWorld(true); mesh.bind(new T.Skeleton(bones), new T.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = o.shadow !== false; mesh.customDepthMaterial = M.depthMat('s'); mesh.receiveShadow = !!o.receive;
     const group = new T.Group(), s = R.s * (o.scale || 1); group.add(mesh); group.scale.setScalar(s); return { group, mesh, mat, U: mat.userData.U, B, names, def: R, gait: GAIT[R.gait], phase: Math.random() * 6, s, y: R.y * s, kind: 'm' };
   };
 

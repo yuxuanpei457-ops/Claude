@@ -84,13 +84,13 @@
           #endif` : ''}
           outgoingLight+=base*sk*vec3(.13,.045,.03)*(1.-nv); outgoingLight=mix(outgoingLight,base*vec3(1.12,.99,.94),sk*.22); outgoingLight+=base*cl*(1.-gB.a)*pow(1.-nv,2.2)*.42;
           outgoingLight+=uRim*pow(1.-nv,3.2)*${(o.rimK === undefined ? 0.55 : o.rimK).toFixed(2)}*(.35+.65*saturate(normal.y*.6+.5))*(1.-.45*sk);
-          ${war ? 'outgoingLight+=(base*(1.-.8*gB.a)*vec3(.40,.385,.37)+base*gB.a*vec3(.55,.5,.42))*pow(nv,1.5);' : ''}
+          ${war ? 'outgoingLight+=(base*(1.-.8*gB.a)*vec3(.40,.385,.37)+base*gB.a*vec3(.55,.5,.42))*pow(nv,1.5)*' + (o.fill || 1).toFixed(2) + ';' : ''}
           outgoingLight*=mix(.55,1.,step(0.,faceDirection));
           outgoingLight=mix(outgoingLight,base*(1.9+.35*sin(uTime*2.3+vOy*3.))+base*fr*1.2,gA.a);
-          outgoingLight*=uTint; outgoingLight=mix(outgoingLight,vec3(1.7,1.5,1.25),uFlash*(.22+.5*fr)); ${war ? 'outgoingLight=warMix(outgoingLight);' : ''} }
+          outgoingLight*=uTint; outgoingLight=outgoingLight*(1.+uFlash*.6)+vec3(1.2,.72,.42)*uFlash*(.03+.55*fr); ${war ? 'outgoingLight=warMix(outgoingLight);' : ''} }
         ${soft ? 'gl_FragColor=vec4(outgoingLight,uFade);' : '#include <opaque_fragment>'}`);
     };
-    m.customProgramCacheKey = () => ['a', hi ? 'h' : '', war ? 'w' : '', soft ? 'm' : '', o.rimK].join('|'); return m;
+    m.customProgramCacheKey = () => ['a', hi ? 'h' : '', war ? 'w' : '', soft ? 'm' : '', o.rimK, o.fill].join('|'); return m;
   };
 
   // —— 实例化：big 用于展台（精细网格、大贴图），对局里用轻一档的 ——
