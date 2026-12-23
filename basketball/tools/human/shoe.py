@@ -5,6 +5,7 @@ shoe from these coordinates: uv = (Z, Y)/UV, colour = (X, part, -, 0)."""
 import numpy as np
 from scipy.interpolate import PchipInterpolator as Pchip
 from skimage.measure import marching_cubes
+from scipy.spatial import cKDTree
 import cloth
 from cloth import sm, clip, largest, remesh, boundary_loops, vnormals
 from people import Part
@@ -78,7 +79,7 @@ def model(ankle, cut='mid', size=.0088):
     for a, w, h_ in zip(np.linspace(0, e, 5).astype(int), (.026, .0275, .029, .030, .030), (.004, .005, .0055, .006, .006)):
         X = w*np.sign(np.cos(th))*np.abs(np.cos(th))**.8; Q = across(C[a], n[a], X); rows.append(Q+n[a]*(h_*(np.sin(th)-1))[:, None]); core.append(Q.mean(0)-n[a]*h_)
     last, m = across(C[e], n[e], X), n[e]
-    for u, w, h_ in ((.009, .985, .006), (.019, .95, .0058), (.026, .82, .0045), (.030, .52, .0015)): rows.append(last*[w, 1, 1]+d*u+m*(.0040*(u/.030)**2+h_*(np.sin(th)-1)-.0045*(1-w))[:, None]); core.append(rows[-1].mean(0))
+    for u, w, h_ in ((.009, .985, .006), (.019, .95, .0058), (.026, .82, .0045), (.030, .52, .0015)): rows.append(last*[w, 1, 1]+d*u+m*(.0125*(u/.030)**1.3+h_*(np.sin(th)-1)-.0045*(1-w))[:, None]); core.append(rows[-1].mean(0))
     vv, tt = tube(np.array(rows), close=(False, True)); core = np.array(core); out.append((TONGUE, vv, outward(vv, tt, lambda m: np.array([core[np.linalg.norm(core-x*[0, 1, 1], axis=1).argmin()]*[0, 1, 1]+[x[0]*.75, 0, 0] for x in m]))))
     # ---- laces ----
     nb, smax = dict(low=(6, 1), mid=(8, 1.18), high=(9, 1.36))[cut]; th = np.arange(6)/6*2*np.pi; V, T = [], []; no = 0
@@ -120,6 +121,7 @@ def pair(P, cut='mid'):
         _, back, _, an = frame(P, S); V, N, U, W, T, C = [], [], [], [], [], []; o = 0
         for part, v, t in model(an, cut):
             n = vnormals(v, t); w = np.zeros((len(v), P.bw.shape[1])); toe = sm(.186, .262, v[:, 2])*(1-sm(.07, .11, v[:, 1])); leg = sm(.112, .185, v[:, 1])*.7; w[:, DI['toe'+S]] = toe*(1-leg); w[:, DI['lowerleg02'+S]] = leg; w[:, DI['foot'+S]] = (1-toe)*(1-leg)
+            if part == TONGUE: m = sm(.105, .150, v[:, 1])[:, None]; w = w*(1-m)+P.bw[cKDTree(P.bv).query(back(v))[1]]*m          # its upper end leans on the shin and bends with it, or the sock comes through
             V.append(back(v)); N.append(n*[sd, 1, 1]); U.append(np.stack([v[:, 2]/UV, v[:, 1]/UV], 1)); C.append(np.stack([np.clip(v[:, 0]/XR+.5, 0, 1)*255, np.full(len(v), part*40.), np.zeros(len(v)), np.zeros(len(v))], 1)); W.append(w); T.append((t if sd > 0 else t[:, ::-1])+o); o += len(v)
         res.append(Part('shoe'+S, np.concatenate(V), np.concatenate(N), np.concatenate(U), np.concatenate(W), np.concatenate(T), col=np.concatenate(C)))
     return res
