@@ -354,30 +354,30 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=26"></script>
-<script src="folds.js?v=26"></script>
-<script src="human.js?v=26"></script>
-<script src="face.js?v=26"></script>
-<script src="gait.js?v=26"></script>
-<script src="motion.js?v=26"></script>
-<script src="handling.js?v=26"></script>
-<script src="touch.js?v=26"></script>
-<script src="team.js?v=26"></script>
-<script src="coach.js?v=26"></script>
-<script src="crowd.js?v=26"></script>
-<script src="gfx.js?v=26"></script>
-<script src="look.js?v=26"></script>
-<script src="cut.js?v=26"></script>
-<script src="hoop.js?v=26"></script>
-<script src="courtside.js?v=26"></script>
-<script src="arena.js?v=26"></script>
-<script src="stage.js?v=26"></script>
-<script src="hud.js?v=26"></script>
-<script src="replay.js?v=26"></script>
-<script src="react.js?v=26"></script>
-<script src="life.js?v=26"></script>
-<script src="sound.js?v=26"></script>
-<script src="news.js?v=26"></script>
+<script src="type.js?v=27"></script>
+<script src="folds.js?v=27"></script>
+<script src="human.js?v=27"></script>
+<script src="face.js?v=27"></script>
+<script src="gait.js?v=27"></script>
+<script src="motion.js?v=27"></script>
+<script src="handling.js?v=27"></script>
+<script src="touch.js?v=27"></script>
+<script src="team.js?v=27"></script>
+<script src="coach.js?v=27"></script>
+<script src="crowd.js?v=27"></script>
+<script src="gfx.js?v=27"></script>
+<script src="look.js?v=27"></script>
+<script src="cut.js?v=27"></script>
+<script src="hoop.js?v=27"></script>
+<script src="courtside.js?v=27"></script>
+<script src="arena.js?v=27"></script>
+<script src="stage.js?v=27"></script>
+<script src="hud.js?v=27"></script>
+<script src="replay.js?v=27"></script>
+<script src="react.js?v=27"></script>
+<script src="life.js?v=27"></script>
+<script src="sound.js?v=27"></script>
+<script src="news.js?v=27"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -493,7 +493,7 @@ function solveShot(p0,T,angDeg,spin){
 
 function jumperSigma(rating,dist,timingErr,contest,win=PERFECT_WIN){
   const base=0.36-0.0026*rating;
-  const distF=0.45+dist/8;
+  const distF=0.45+dist/8+Math.max(0,dist-8.4)*.45;   // more than a metre behind the line it soon gets much harder
   const ae=Math.abs(timingErr);
   const tf=ae<=win?0.62:0.85+5*ae;
   return base*distF*tf*contest;
@@ -3995,20 +3995,23 @@ function poseRig(p,dt){
 const CAMCFG={broadcast:{dist:20,h:6.6,hfov:42,zoom:.56,w:0.55,zmin:3.0,zmax:9.2,zoff:0.3},close:{dist:13,h:4.3,hfov:40,zoom:.95,zmaxout:1.42,w:0.6,zmin:3.0,zmax:10,zoff:0.3},behind:{h:4.4,back:11,ty:1.75,room:8.6,hw:0.25,zmin:2.5,zmax:11,hfov:68}};
 // The side cameras work like the operator of a television camera: they pan, tilt and zoom so that everybody who matters fills the picture. That is the ball (with the top of its
 // flight), the player you control and the basket under attack; then the others, nearest to the ball first, as long as they fit.
-const CAMFIT={l:.90,r:.86,t:.84,b:.80};
+const CAMFIT={l:.90,r:.86,t:.84,b:.80,fly:1.1,see:.55,run:.07};   // fly: how wide the lens may get for the top of a shot; see: from which part of the wind-up on he knows that it comes; run: how much faster he is then
 function camFrame(C,aspect){   // how far the picture has to move (side, up; in tangents of the lens) and the zoom that is needed
   const b=game.ball, u=game.user, T=Math.tan(C.hfov*Math.PI/360), Tv=T/aspect, cam=camera3.position, F=camera3.getWorldDirection(_v), rl=Math.hypot(F.x,F.z), rx=-F.z/rl, rz=F.x/rl, ux=-rz*F.y, uy=rz*F.x-rx*F.z, uz=rx*F.y, e=[1e9,-1e9,1e9,-1e9];
   const see=(o,x,y,z)=>{ if(game.flip){ x=-x; z=28-z; } const dx=x-cam.x, dy=y-cam.y, dz=z-cam.z, d=dx*F.x+dy*F.y+dz*F.z; if(d<1.5) return; const a=(dx*rx+dz*rz)/d, c=(dx*ux+dy*uy+dz*uz)/d; o[0]=Math.min(o[0],a); o[1]=Math.max(o[1],a); o[2]=Math.min(o[2],c); o[3]=Math.max(o[3],c); };
   const lead=game.full?.42:.25, man=(o,p)=>{ const m=.45*(game.flip?-1:1), x=p.x+p.vx*lead*.6, z=p.z+p.vz*lead; see(o,x,-.05,z-m); see(o,x,p.h+(p.y||0)+.42,z+m); }, wide=o=>Math.max((o[1]-o[0])/(T*(CAMFIT.l+CAMFIT.r)),(o[3]-o[2])/(Tv*(CAMFIT.t+CAMFIT.b)));
   const X=rxFocus(); if(X){   // play has stopped: closer to the man it is about, and to those around him as long as they fit
-    const near=X.near, who=(o,p,k=.62)=>{ const y=p.ry??p.y??0, x=p.x+(p.vx||0)*k, z=p.z+(p.vz||0)*k; see(o,x-.62,y-.08,z); see(o,x+.62,y+p.h+.34,z); see(o,x,y+.5,z-.62); see(o,x,y+.5,z+.62); }, m0=[1e9,-1e9,1e9,-1e9]; who(m0,X.cam[0],0); who(e,X.cam[0]);   // he is on the move: the picture goes where he will be for(const p of X.cam.slice(1)){ const o=[...e]; who(o,p); if(wide(o)<=near*1.45) for(let i=0;i<4;i++) e[i]=o[i]; }
+    const near=X.near, who=(o,p,k=.62)=>{ const y=p.ry??p.y??0, x=p.x+(p.vx||0)*k, z=p.z+(p.vz||0)*k; see(o,x-.62,y-.08,z); see(o,x+.62,y+p.h+.34,z); see(o,x,y+.5,z-.62); see(o,x,y+.5,z+.62); }, m0=[1e9,-1e9,1e9,-1e9]; who(m0,X.cam[0],0); who(e,X.cam[0]); for(const p of X.cam.slice(1)){ const o=[...e]; who(o,p); if(wide(o)<=near*1.45) for(let i=0;i<4;i++) e[i]=o[i]; }   // he is on the move: the picture goes where he will be
     const now=Math.max(-m0[0]/(T*CAMFIT.l),m0[1]/(T*CAMFIT.r),-m0[2]/(Tv*CAMFIT.b),m0[3]/(Tv*CAMFIT.t)), z=clamp(Math.max(wide(e),now),near,1.05); return {x:(e[0]+e[1])/2,y:(e[2]+e[3])/2,z}; }   // and it closes in only as far as he is in it already
-  let must=null; const bz=b.z+(b.holder?0:clamp(b.vz*lead*.7,-3,3)), top=b.state==='shot'&&b.vy>0?b.vy*b.vy/19.62:0, sh=b.state==='shot'&&!b.touched&&b.shooter&&!b.ftShot&&(!game.full||b.shooter.z<13)?b.shooter:null, ring=o=>{ see(o,0,3.95,RIM.z-1.1); see(o,0,2.4,RIM.z+.4); };
-  if(sh){ man(e,sh); ring(e); for(const [y,m] of [[.3,1.06],[top+.3,1]]){ const o=[...e]; see(o,b.x,b.y+y,bz); see(o,b.x,b.y-.3,b.z); if(wide(o)<=m) for(let i=0;i<4;i++) e[i]=o[i]; } }   // a shot: the shooter and the ring come first, then the ball and the top of its flight as far as there is room
-  else { see(e,b.x,b.y+top+.3,bz); see(e,b.x,b.y-.3,b.z); if(b.holder) man(e,b.holder); must=[...e]; if(!game.full||b.z<11.5) ring(e); }
+  // A ball in the air stays below the score. The operator knows where a shot will be at its highest, and he starts to tilt when the shooter goes up.
+  const pad=Tv*camS.zm*Math.max(0,CAMFIT.t-1+2*(SAFE.t+HUD_H+16)/H), high=(o,x,y,z)=>{ const c=o[3]; o[3]=-1e9; see(o,x,y,z); o[3]=Math.max(c,o[3]+pad); };
+  let must=null; const h=b.holder, up=h&&h.state==='shoot'&&!h.released&&!h.ftShot&&!h.pump&&h.t>h.gather*CAMFIT.see&&(!game.full||h.z<13)?h:null, bz=b.z+(h?0:clamp(b.vz*lead*.7,-3,3)), t=b.state==='shot'&&b.vy>0?b.vy/9.81:0, D=up?Math.hypot(up.x-RIM.x,up.z-RIM.z)*1.15:0;
+  const A=t?{x:b.x+b.vx*t,y:b.y+b.vy*t/2,z:b.z+b.vz*t}:up?{x:(up.x+RIM.x)/2,y:up.h*1.36+D*D/(4*Math.max(1,D-.4)),z:(up.z+RIM.z)/2}:null, sh=up||(b.state==='shot'&&!b.touched&&b.shooter&&!b.ftShot&&(!game.full||b.shooter.z<13)?b.shooter:null), ring=o=>{ see(o,0,3.95,RIM.z-1.1); see(o,0,2.4,RIM.z+.4); };
+  if(sh){ man(e,sh); ring(e); for(const [q,m] of [[null,1.06],[A,CAMFIT.fly]]){ if(m!==1.06&&!q) continue; const o=[...e]; high(o,b.x,b.y+.3,bz); see(o,b.x,b.y-.3,b.z); if(q) high(o,q.x,q.y+.3,q.z); if(wide(o)<=m) for(let i=0;i<4;i++) e[i]=o[i]; else if(q) e[3]=Math.max(e[3],Math.min(o[3],e[2]+m*Tv*(CAMFIT.t+CAMFIT.b))); } }   // a shot: the shooter and the ring come first, then the ball and the top of its flight as far as there is room
+  else { high(e,b.x,b.y+.3,bz); if(A) high(e,A.x,A.y+.3,A.z); see(e,b.x,b.y-.3,b.z); if(h) man(e,h); must=[...e]; if(!game.full||b.z<11.5) ring(e); }
   if(u&&!game.auto){ const o=[...e]; man(o,u); if(wide(o)<1.25) for(let i=0;i<4;i++) e[i]=o[i]; }
   for(const p of game.players.slice().sort((p,q)=>Math.hypot(p.x-b.x,p.z-b.z)-Math.hypot(q.x-b.x,q.z-b.z))){ if(p===u||p.onCourt===false) continue; const o=[...e]; man(o,p); if(wide(o)<=1) for(let i=0;i<4;i++) e[i]=o[i]; }
-  const z=clamp(wide(e),C.zoom,C.zmaxout||1.22); return {x:(e[0]+e[1])/2+(CAMFIT.l-CAMFIT.r)/2*T*z, y:(e[2]+e[3])/2+(CAMFIT.b-CAMFIT.t)/2*Tv*z, z, out:must?Math.max(0,-must[0]/(T*camS.zm)-.88,must[1]/(T*camS.zm)-.84,-must[2]/(Tv*camS.zm)-.84,must[3]/(Tv*camS.zm)-.88):0};
+  const z=clamp(wide(e),C.zoom,C.zmaxout||1.22); return {x:(e[0]+e[1])/2+(CAMFIT.l-CAMFIT.r)/2*T*z, y:(e[2]+e[3])/2+(CAMFIT.b-CAMFIT.t)/2*Tv*z, z, out:must?Math.max(0,-must[0]/(T*camS.zm)-.88,must[1]/(T*camS.zm)-.84,-must[2]/(Tv*camS.zm)-.84,must[3]/(Tv*camS.zm)-.88):A?clamp(e[3]/(Tv*camS.zm)-CAMFIT.t,0,CAMFIT.run):0};
 }
 function camSpring(k,to,w,dt){ const V=camS.v||(camS.v={}); if(!(dt<.5)){ camS[k]=to; V[k]=0; return; } const v=V[k]||0, q=camS[k]-to, j=v+q*w, e=Math.exp(-w*dt); V[k]=e*(v-j*w*dt); camS[k]=to+e*(q+j*dt); }
 // A man running at the basket: the camera comes a little nearer and lower (go: 0 to 1). A dunk is felt by the man behind it: a few points on the screen, gone after a third of a second (hit).
