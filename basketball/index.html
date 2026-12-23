@@ -311,6 +311,7 @@ table.box th{color:var(--muted);font-weight:600}
 <script src="human.js?v=16"></script>
 <script src="face.js?v=16"></script>
 <script src="motion.js?v=16"></script>
+<script src="handling.js?v=16"></script>
 <script src="touch.js?v=16"></script>
 <script src="team.js?v=16"></script>
 <script src="coach.js?v=16"></script>
@@ -839,12 +840,12 @@ function tryShoot(p,user){
   if(dh<2.7){
     const wantDunk=user?(input.mag>0.85&&toward>0.4):(Math.random()<(p.a.dunk-55)/40);
     if(wantDunk && p.a.dunk>=70 && dh>0.5 && dh<3.0 && sp>2.0) startDunk(p); else startLayup(p,null);
-  } else startJumper(p,user);
+  } else if(user||!hdAiFake(p)) startJumper(p,user);
 }
 function startJumper(p,user){
-  const ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set;
+  const ss=hdStyle(p,SHOT_STYLES[p.shot]||SHOT_STYLES.set);
   const quick=p.sbWindow>0, y0=ballLocal(p).y;
-  Object.assign(p,{state:'shoot',t:quick?0.05:0,jumped:false,released:false,userShot:user});
+  Object.assign(p,{state:'shoot',t:quick?0.05:0,jumped:false,released:false,userShot:user,pf:null});
   { const left=window.motBallLeft?motBallLeft(p):0; p.shotW=left>0?clamp(left,0.03,0.24):0; } p.gather=ss.gather+p.shotW; p.jumpV=(2.45+p.a.dunk*0.004)*(1-0.1*tiredK(p,0.55)); drain(p,3.5);
   p.idealT=p.gather+ss.rel*p.jumpV/G;
   p.shotY0=y0;
@@ -1037,7 +1038,6 @@ function doJump(p,kind,lx=0,lz=0){
   p.state='jump'; p.t=0; p.jumpKind=kind; p.vy=(kind==='block'?2.55+p.a.block*0.006:2.4+p.a.reb*0.005)*(1-0.12*tiredK(p,0.55)); drain(p,4.5);
   p.jv={x:p.vx*0.6+lx,z:p.vz*0.6+lz}; p.jvT=0.3;
 }
-function pumpFake(p){ p.state='idle'; p.meter=null; p.t=0; floatText('假投',p.x,p.y+p.h+0.5,p.z,'#ffffff',15); }
 
 // ----- dribble moves -----
 function startMove(p,type,side){
@@ -1499,7 +1499,7 @@ function startFT(F){
 }
 function startFreeThrow(p,user){
   const y0=ballLocal(p).y;
-  Object.assign(p,{state:'shoot',t:0,jumped:false,released:false,userShot:user,ftShot:true,fade:false});
+  Object.assign(p,{state:'shoot',t:0,jumped:false,released:false,userShot:user,ftShot:true,fade:false,pf:null});
   p.shotW=0; p.gather=0.78; p.jumpV=0.32; p.idealT=p.gather+0.8*p.jumpV/G; p.shotY0=y0;   // a free throw takes its time
   p.aiRelease=p.idealT+gauss()*(0.07-ftRating(p)*0.0005)*DIFF[game.diff].noise;
   p.shotX=p.x; p.shotZ=p.z; p.meter=user?{fill:0,res:null,t:0,win:0.05,span:p.idealT}:null; p.sbWindow=0;
@@ -1780,7 +1780,8 @@ function doPress(p){
 }
 function userControl(p,dt){
   const b=game.ball;
-  if(p.state==='shoot'&&!p.released&&p.userShot){
+  if(p.state==='shoot'&&p.pf){ if(input.move) keepPress(p,'move',input.move,0.5); else if(input.aDown) keepPress(p,'shoot',null,0.5); else if(input.passRel&&game.size>1) keepPress(p,'pass',input.passRel,0.5); }   // what he does out of the fake
+  else if(p.state==='shoot'&&!p.released&&p.userShot){
     if(input.aUp||!input.aHeld){ if(!p.jumped) pumpFake(p); else releaseShot(p); }
   }
   if(p.state==='layup') layTiming(p);
@@ -2089,7 +2090,7 @@ function updatePlayer(p,dt){
   if(p.fall>0){ p.fall-=dt; if(p.state!=='idle'&&p.state!=='jump'){p.state='idle';p.mv=null;} }
   if(p.meter&&p.meter.res){ p.meter.t+=dt; if(p.meter.t>0.8) p.meter=null; }
   const b=game.ball;
-  if(p.state==='shoot'){
+  if(p.pf&&hdFakeTick(p,dt)){} else if(p.state==='shoot'){
     p.t+=dt;
     if(p.ftHold&&p.released&&p.y<=0&&p.vy<=0&&p.t-p.relAtT>=.75){ p.ftHold=false; p.state='idle'; }   // after a free throw he keeps his arm up and watches the ball
     if(p.meter&&!p.meter.res){ p.meter.fill=meterFill(p,p.t); if(!p.ftShot) greenLive(p,dt); }
