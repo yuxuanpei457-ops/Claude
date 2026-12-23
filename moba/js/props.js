@@ -81,6 +81,7 @@
       for (const [p, red] of [[map.pits.kiln, true], [map.pits.carp, false]]) for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.2, x = p.x + sin(a) * 6.7, z = p.z + cos(a) * 6.7, d = map.at(x, z); if (d < 1.0 && d > -1.6 && cos(a) < 0.75) add('stele', x, z, { s: 0.92 + R() * 0.35, r: a, red, y: d < 0 ? Math.max(0, L.height(x, z) * 0.6) : 0, pad: 1 }); }
       // 过河的石堤，两边砌边石
       for (const e of [-1, 1]) for (let i = 0; i < 6; i++) add('curb', -5 + i * 2, e * 4.62, { r: e > 0 ? 0 : PI, y: -0.10, pad: 1 });
+      for (const e of [-1, 1]) for (let i = 0; i < 6; i++) { const x = -5 + i * 2; add('curb', x, e * (M.sill(x) - 0.22), { r: (e < 0 ? 0 : PI) + (x > 0 ? 1 : -1) * e * 0.068, y: -0.10, pad: 1 }); }
       // 河面的荷花，靠岸的小船
       let nl = 0; for (const e of this.leaves || []) if (R() < 0.42) { add('lotus', e[0] + (R() - 0.5) * 0.5, e[2] + (R() - 0.5) * 0.5, { y: -0.14, s: 0.8 + R() * 0.45, r: R() * TAU, pad: 0.3, red: false }); nl++; }
       for (const z0 of [-31, -13, 12.5, 30]) { let ok = null; for (let k = 0; k < 6 && !ok; k++) for (const sx of [1, -1]) { const p = snap(sx * 4, z0 + k * 0.9, 0.95); if (p && sd(RS, p[0], p[1]) < 3.9 && sd(RS, p[0], p[1]) > 2.0 && free(p[0], p[1], 1.6)) { ok = p; break; } } if (ok) add('boat', ok[0], ok[1], { r: atan2(-ok[3], ok[2]) + PI / 2 + (R() - 0.5) * 0.3, y: -0.13, s: 0.95, pad: 1.6 }); }

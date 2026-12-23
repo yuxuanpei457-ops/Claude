@@ -51,7 +51,7 @@
           float a=vC.a*(1.-smoothstep(.80,1.,k)); gl_FragColor=vec4(o*a,cov*a*oc); }`
         : `uniform sampler2D tS; varying vec4 vU,vC,vK; varying vec3 vF; void main(){ vec3 t=texture2D(tS,vU.xy).rgb; float cov=t.r,s=t.g,k=vK.y,cl=vK.w,a=vC.a; if(cov<.004) discard; vec3 c=vC.rgb,o;
           if(cl<.5){ o=mix(vF,c,s)*(.36+.86*s)*cov; a*=1.-pow(k,4.); gl_FragColor=vec4(o*a,cov*a); }
-          else if(cl<1.5){ c=mix(c,vF,smoothstep(.12,.95,k)); o=c*(.78+.52*s)+dot(c,vec3(.32))*s*s*s*(vK.x<.5||vK.x>3.5&&vK.x<4.5?.8:.30); a*=1.-pow(k,1.8); gl_FragColor=vec4(o*cov*a,cov*a*(vK.x<.5||vK.x>5.5&&vK.x<6.5?.55:.26)); }
+          else if(cl<1.5){ c=mix(c,vF,smoothstep(.12,.95,k)); o=c*(.78+.52*s)+dot(c,vec3(.32))*s*s*s*(vK.x<.5||vK.x>3.5&&vK.x<4.5?.8:.30); a*=1.-pow(k,1.8); gl_FragColor=vec4(o*cov*a,cov*a*(vK.x<.5||vK.x>5.5&&vK.x<6.5?.74:.52)); }
           else if(cl<2.5){ cov*=smoothstep(k*1.15-.32,k*1.15+.08,t.b); float h=s*(1.-k*.72); o=mix(vF,c,smoothstep(.02,.52,h))+vec3(1.,.62,.22)*h*h*dot(c,vec3(.30)); a*=1.-k*k; gl_FragColor=vec4(o*cov*a,cov*a*.62); }
           else { float d=smoothstep(k*1.25-.45,k*1.25+.10,t.b); o=(c*s*1.12+mix(vF,c,.4)*cov*.30)*d; a*=1.-pow(k,1.5); gl_FragColor=vec4(o*a,cov*d*a); } }`;
       this.mesh = put(scene, I.G0, new T.ShaderMaterial(Object.assign({ uniforms: this.U, vertexShader: vs, fragmentShader: fs }, PRE)), order);

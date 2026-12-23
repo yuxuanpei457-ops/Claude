@@ -15,7 +15,7 @@
     constructor() {
       this.uid = 0; this.kind = ''; this.id = undefined; this.type = undefined; this.team = 0; this.lane = undefined; this.name = ''; this.x = 0; this.z = 0; this.px = 0; this.pz = 0; this.r = 0.5; this.face = 0; this.alive = true; this.hp = 0; this.mp = 0; this.S = {}; this.base = undefined; this.shield = 0; this.buffs = [];
       this.vis = [true, true]; this.bush = 0; this.reveal = 0; this.hitT = 9; this.cmbT = 99; this.combatT = undefined; this.deadT = 0; this.moving = false; this.lastSrc = undefined; this.jump = 0; this.range = 0; this.target = null; this.atkCd = 0; this.wind = null; this.act = null; this.actT = 0; this.actD = 0; this.dash = null; this.casting = null; this.path = null; this.goal = undefined; this.repath = 0; this.joy = null;
-      this.tier = undefined; this.gold = 0; this.ramp = 0; this.lockT = 0; this.aggroT = 0; this.pw = 0; this.xp = 0; this.wp = 0; this.emp = false; this.proj = undefined; this.acq = 0; this.tauntT = undefined; this.lit = undefined; this.epic = undefined; this.big = undefined; this.camp = undefined; this.hx = 0; this.hz = 0; this.resetT = 0; this.n = 0; this.flee = undefined; this.fleeT = 0;
+      this.tier = undefined; this.gold = 0; this.ramp = 0; this.lockT = 0; this.aggroT = 0; this.pw = 0; this.xp = 0; this.wp = 0; this.emp = false; this.proj = undefined; this.acq = 0; this.tauntT = undefined; this.ret = false; this.lit = undefined; this.epic = undefined; this.big = undefined; this.camp = undefined; this.hx = 0; this.hz = 0; this.resetT = 0; this.n = 0; this.flee = undefined; this.fleeT = 0;
       this.D = undefined; this.player = false; this.bot = false; this.diff = 1; this.spot = undefined; this.handicap = undefined; this.lv = 0; this.tgold = 0; this.items = undefined; this.pas = undefined; this.sk = undefined; this.cd = undefined; this.cdm = undefined; this.pts = 0; this.spell = undefined; this.spell2 = undefined; this.k = 0; this.d = 0; this.a = 0; this.cs = 0; this.streak = 0; this.dstreak = 0; this.multi = 0; this.multiT = 0; this.best = 0; this.dHero = 0; this.dTaken = 0; this.dTower = 0; this.healed = 0; this.log = undefined; this.st = undefined;
       this.recall = 0; this.recallMax = 0; this.regenCd = 0; this.regenT = 0; this.idx = 0; this.build = undefined; this.jgs = 0; this.respawn = 0; this.respMax = 0; this.home = false; this.buf = null; this.ai = undefined; this.mg = null; this.mq = null; this.autoBuy = true; this.holdAtk = undefined; this.tapT = undefined; this.swing = 0; this.hitN = 0; this.hitHeroT = undefined; this.auraMs = undefined; this.chMove = undefined; this.rx = undefined; this.rz = undefined;
     }
@@ -329,7 +329,7 @@
       if (u.D.tick) u.D.tick(this, u, dt);
       if (this.practice && u.player) { if (this.opt.free) { u.mp = S.mp; for (let i = 0; i < 5; i++) u.cd[i] = Math.min(u.cd[i], 0.6); } }
       if (u.bot) { if (this.opt.dummies && u.team === 1) { u.hp = Math.max(u.hp, 1); if (u.cmbT > 3) u.hp = S.hp; } else M.AI.think(this, u, dt); if (!u.alive) return; }
-      if (u.recall) { u.recall -= dt; if (u.recall <= 0) { u.recall = 0; u.x = u.px = f.x; u.z = u.pz = f.z; u.jump = (u.jump || 0) + 1; u.path = null; this.ev('recalled', { u }); } }
+      if (u.recall) { u.recall -= dt; if (u.recall <= 0) { const x0 = u.x, z0 = u.z; u.recall = 0; u.x = u.px = f.x; u.z = u.pz = f.z; u.jump = (u.jump || 0) + 1; u.path = null; this.ev('recalled', { u, x0, z0 }); } }
       if (u.buf && !u.casting && !u.dash) { const b = u.buf; u.buf = null; if (b.t > this.time) this.cast(u, b.i, b.aim); }
       if (this.has(u, 'reviving')) return; if (u.casting) { u.casting.t -= dt; if (u.casting.sk.mobile && !this.cc(u, 'root')) this.walk(u, dt, u.casting.sk.mobile); if (u.casting && u.casting.t <= 0) this.fire(u); this.doDash(u, dt); return; }
       if (this.doDash(u, dt)) return; if (this.stunned(u)) { u.wind = null; const c = this.has(u, 'charm'); if (c && c.src && c.src.alive) this.moveDir(u, c.src.x - u.x, c.src.z - u.z, dt, 0.5); return; }
@@ -378,14 +378,17 @@
       if (u.D.afterBasic) u.D.afterBasic(this, u, t);
     }
 
-    pickTarget(u, r) { // 小兵选敌：最近的兵 > 英雄 > 塔
-      let best = null, bs = 1e9; for (const t of this.units) { if (!t.alive || t.team === u.team || t.team === 2) continue; const d = M.dist(u, t) - t.r; if (d > r || !t.vis[u.team] || this.untar(t)) continue; let s = d; if (t.kind === 'hero') s += 6; else if (t.kind === 'tower' || t.kind === 'core') s += 3; if (u.type === 'siege' && (t.kind === 'tower' || t.kind === 'core')) s -= 4; if (s < bs) { bs = s; best = t; } } return best;
+    offLane(u, p) { return Math.abs(p.x) > 50 ? 0 : map.polyD(p.x, p.z, map.lanes[u.lane]); } // 离自己这条兵线的中线有多远，高地里不算
+    pickTarget(u, r) { // 小兵选敌：最近的兵 > 英雄 > 塔；英雄钻进野区就不追了
+      let best = null, bs = 1e9; for (const t of this.units) { if (!t.alive || t.team === u.team || t.team === 2) continue; const d = M.dist(u, t) - t.r; if (d > r || !t.vis[u.team] || this.untar(t)) continue; if (t.kind === 'hero' && (u.ret || this.offLane(u, t) > 6.5)) continue; let s = d; if (t.kind === 'hero') s += 6; else if (t.kind === 'tower' || t.kind === 'core') s += 3; if (u.type === 'siege' && (t.kind === 'tower' || t.kind === 'core')) s -= 4; if (s < bs) { bs = s; best = t; } } return best;
     }
     minionStep(u, dt) {
-      if (this.doDash(u, dt)) return; if (this.stunned(u)) { u.wind = null; return; } u.acq -= dt; if (u.acq <= 0) { u.acq = 0.3; const keep = u.target && u.target.alive && u.tauntT > this.time && M.dist(u, u.target) < 7; if (!keep && !u.wind) u.target = this.pickTarget(u, 6.6); }
+      if (this.doDash(u, dt)) return; if (this.stunned(u)) { u.wind = null; return; } u.acq -= dt; if (u.acq <= 0) { u.acq = 0.3; const off = this.offLane(u, u); u.ret = off > (u.ret ? 2.2 : 5.4); const keep = u.target && u.target.alive && u.tauntT > this.time && !u.ret && M.dist(u, u.target) < 7 && this.offLane(u, u.target) < 8; if (!keep && !u.wind) u.target = this.pickTarget(u, 6.6); }
       if (u.target && u.target.alive) { const t = u.target, d = M.dist(u, t), R = u.range + t.r + u.r * 0.5; u.atkCd -= dt; if (u.wind) { u.wind.t -= dt; if (u.wind.t <= 0) { u.wind = null; if (d < R + 1.5) this.strike(u, t); } return; }
         if (d <= R) { u.face = angLerp(u.face, Math.atan2(t.x - u.x, t.z - u.z), 0.3); if (u.atkCd <= 0) { u.atkCd = 1 / u.S.as; u.wind = { t: 0.3 }; u.act = 'atk'; u.actT = 0; u.actD = 0.7; } return; } this.steer(u, t.x, t.z, dt); return; } u.wind = null;
-      const pts = map.lanes[u.lane], n = pts.length; let g = null; while (u.wp < n) { const p = pts[u.team ? n - 1 - u.wp : u.wp]; if (hyp(p[0] - u.x, p[1] - u.z) < 3.2) u.wp++; else { g = p; break; } } if (!g) { const c = map.core[1 - u.team]; g = [c.x, c.z]; } this.steer(u, g[0], g[1], dt);
+      const pts = map.lanes[u.lane], n = pts.length; let g = null; while (u.wp < n) { const p = pts[u.team ? n - 1 - u.wp : u.wp]; if (hyp(p[0] - u.x, p[1] - u.z) < 3.2) u.wp++; else { g = p; break; } }
+      if (g && u.ret && u.wp) { const a = pts[u.team ? n - u.wp : u.wp - 1], lx = g[0] - a[0], lz = g[1] - a[1], k = M.clamp(((u.x - a[0]) * lx + (u.z - a[1]) * lz) / (lx * lx + lz * lz || 1), 0, 1), e = Math.min(1, k + 2 / (hyp(lx, lz) || 1)); g = [a[0] + lx * e, a[1] + lz * e]; } // 走偏了先回到路上
+      if (!g) { const c = map.core[1 - u.team]; g = [c.x, c.z]; } this.steer(u, g[0], g[1], dt);
     }
     steer(u, x, z, dt) { // 绕开塔
       let dx = x - u.x, dz = z - u.z; const l = hyp(dx, dz) || 1; dx /= l; dz /= l; for (const w of this.towers) { if (!w.alive || w === u.target) continue; const ox = w.x - u.x, oz = w.z - u.z, d = hyp(ox, oz); if (d < w.r + 1.8 && ox * dx + oz * dz > 0) { const s = ox * dz - oz * dx > 0 ? 1 : -1; dx += s * (-oz / d) * 0.9; dz += s * (ox / d) * 0.9; } } if (!this.cc(u, 'root')) this.moveDir(u, dx, dz, dt);
@@ -407,7 +410,8 @@
     separate() { // 单位之间软碰撞；塔是硬碰撞
       const L = this.units, n = L.length; for (let i = 0; i < n; i++) { const a = L[i]; if (!a.alive || a.kind === 'tower' || a.kind === 'core') continue; for (const w of this.towers) if (w.alive) { const dx = a.x - w.x, dz = a.z - w.z, d = hyp(dx, dz), R = w.r + a.r; if (d < R && !(a.dash && a.dash.wall)) { a.x = w.x + (dx / (d || 1)) * R; a.z = w.z + (dz / (d || 1)) * R; } }
         if (a.dash || a.kind === 'hero') continue; for (let j = i + 1; j < n; j++) { const b = L[j]; if (!b.alive || b.kind === 'tower' || b.kind === 'core' || b.kind === 'hero') continue; const dx = b.x - a.x; if (dx > 1.6 || dx < -1.6) continue; const dz = b.z - a.z; if (dz > 1.6 || dz < -1.6) continue; const d = hyp(dx, dz) || 0.01, R = (a.r + b.r) * 0.95; if (d < R) { const p = (R - d) * 0.25, ex = dx / d + (dx === 0 ? 0.1 : 0), ez = dz / d; if (a.team !== 2) { a.x -= ex * p; a.z -= ez * p; map.resolve(a, a.r * 0.6); } if (b.team !== 2) { b.x += ex * p; b.z += ez * p; map.resolve(b, b.r * 0.6); } } } }
-      const H = this.heroes; for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { const a = H[i], b = H[j]; if (!a.alive || !b.alive || a.dash || b.dash) continue; const dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz) || 0.01; if (d < 0.7) { const p = (0.7 - d) * 0.2; a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p + 0.001; map.resolve(a, a.r * 0.8); map.resolve(b, b.r * 0.8); } }
+      const H = this.heroes; for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { const a = H[i], b = H[j]; if (!a.alive || !b.alive || a.dash || b.dash) continue; const dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz) || 0.01, R = a.team === b.team ? 0.8 : 0.98; if (d < R) { const p = (R - d) * 0.15; // 贴身对打时让开半个身位，两个人不会嵌在一起
+        a.x -= dx / d * p; a.z -= dz / d * p; b.x += dx / d * p; b.z += dz / d * p + 0.001; map.resolve(a, a.r * 0.8); map.resolve(b, b.r * 0.8); } }
     }
     moveProjs(dt) {
       for (const p of this.projs) { p.px = p.x; p.pz = p.z;

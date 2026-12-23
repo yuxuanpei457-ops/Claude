@@ -25,13 +25,13 @@
     super: { name: '镇窑巨俑', hp: 4200, ad: 210, arm: 160, mr: 90, as: 0.7, range: 1.8, ms: 3.1, gold: 60, xp: 60, r: 0.75, grow: 0.07 },
   };
   M.MONSTER = {
-    indigo: { name: '靛泉灵', hp: 5200, ad: 150, arm: 90, mr: 60, as: 0.7, range: 1.9, ms: 3.4, gold: 92, xp: 150, r: 0.95, grow: 0.05, buff: 'indigo', big: 1 },
-    cinnabar: { name: '丹砂兽', hp: 5200, ad: 165, arm: 90, mr: 60, as: 0.7, range: 1.9, ms: 3.4, gold: 92, xp: 150, r: 0.95, grow: 0.05, buff: 'cinnabar', big: 1 },
-    inkstone: { name: '石砚龟', hp: 3700, ad: 110, arm: 140, mr: 40, as: 0.6, range: 1.7, ms: 2.8, gold: 72, xp: 105, r: 0.85, grow: 0.05 },
-    bamboo: { name: '竹节虫', hp: 3300, ad: 130, arm: 40, mr: 40, as: 0.85, range: 1.6, ms: 3.6, gold: 72, xp: 105, r: 0.75, grow: 0.05 },
-    deer: { name: '铜铃鹿', hp: 3400, ad: 120, arm: 60, mr: 60, as: 0.75, range: 1.7, ms: 3.6, gold: 72, xp: 105, r: 0.75, grow: 0.05 },
-    cricket: { name: '陶哨蛐', hp: 3000, ad: 125, arm: 40, mr: 60, as: 0.9, range: 1.6, ms: 3.6, gold: 72, xp: 105, r: 0.7, grow: 0.05 },
-    drift: { name: '河灯精', hp: 1900, ad: 0, arm: 60, mr: 60, as: 1, range: 1, ms: 2.2, gold: 60, xp: 80, r: 0.6, grow: 0.06 },
+    indigo: { name: '靛泉灵', hp: 5200, ad: 150, arm: 90, mr: 60, as: 0.7, range: 1.9, ms: 3.4, gold: 86, xp: 96, r: 0.95, grow: 0.05, buff: 'indigo', big: 1 },
+    cinnabar: { name: '丹砂兽', hp: 5200, ad: 165, arm: 90, mr: 60, as: 0.7, range: 1.9, ms: 3.4, gold: 86, xp: 96, r: 0.95, grow: 0.05, buff: 'cinnabar', big: 1 },
+    inkstone: { name: '石砚龟', hp: 3700, ad: 110, arm: 140, mr: 40, as: 0.6, range: 1.7, ms: 2.8, gold: 66, xp: 67, r: 0.85, grow: 0.05 },
+    bamboo: { name: '竹节虫', hp: 3300, ad: 130, arm: 40, mr: 40, as: 0.85, range: 1.6, ms: 3.6, gold: 66, xp: 67, r: 0.75, grow: 0.05 },
+    deer: { name: '铜铃鹿', hp: 3400, ad: 120, arm: 60, mr: 60, as: 0.75, range: 1.7, ms: 3.6, gold: 66, xp: 67, r: 0.75, grow: 0.05 },
+    cricket: { name: '陶哨蛐', hp: 3000, ad: 125, arm: 40, mr: 60, as: 0.9, range: 1.6, ms: 3.6, gold: 66, xp: 67, r: 0.7, grow: 0.05 },
+    drift: { name: '河灯精', hp: 1900, ad: 0, arm: 60, mr: 60, as: 1, range: 1, ms: 2.2, gold: 60, xp: 64, r: 0.6, grow: 0.06 },
     carp: { name: '织澜锦鲤', hp: 13500, ad: 290, arm: 150, mr: 110, as: 0.6, range: 4.5, ms: 0, gold: 100, xp: 170, r: 1.7, grow: 0.045, epic: 1, team: 1 },
     kiln: { name: '炉荒', hp: 19000, ad: 420, arm: 190, mr: 150, as: 0.55, range: 4.5, ms: 0, gold: 160, xp: 260, r: 1.9, grow: 0.045, epic: 1, team: 1 },
   };

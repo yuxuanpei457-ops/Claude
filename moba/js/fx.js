@@ -4,11 +4,13 @@
   const M = (G.M = G.M || {}), T = G.THREE, g = M.geo, K = M.MK, { PRE, soft, Parts, Stamps, Shells, Beams, Trails } = M.VL; const R = Math.random, TAU = Math.PI * 2, PI = Math.PI, sin = Math.sin, cos = Math.cos, min = Math.min, max = Math.max; const rr = (a, b) => a + (b - a) * R();
   const hyp = M.hyp, lerp = M.lerp;
   // 每位英雄的主光色，比立绘色更饱和
-  M.GLOWC = { taoyuan: '#ff6a18', lingshuang: '#18a8ff', tieyun: '#ff5210', zuichuan: '#78d418', caiyue: '#ff1a38', xiuli: '#a028ff', yanqiu: '#1c8ce8', dengye: '#9048ff', yuanfei: '#08cc68', yantang: '#ff2888' };
+  M.GLOWC = { taoyuan: '#ffac40', lingshuang: '#18a8ff', tieyun: '#ff9428', zuichuan: '#78d418', caiyue: '#ff1a38', xiuli: '#a028ff', yanqiu: '#1c8ce8', dengye: '#9048ff', yuanfei: '#08cc68', yantang: '#ff2888' };
   const TC = ['#4fb4ff', '#ff5a40', '#ffd27a']; const cc = {}, col = (c) => cc[c] || (cc[c] = new T.Color(c));
   // 发光的颜色再艳一档：浅粉、浅绿叠在亮石板上会发白，拉开之后才看得出是什么颜色；本来就是白的不动
-  const vc = {}, viv = (c) => { if (vc[c]) return vc[c]; const q = col(c), m = (q.r + q.g + q.b) / 3, x = max(q.r, q.g, q.b), f = (v) => max(0, m + (v - m) * 1.6), a = f(q.r), b = f(q.g), d = f(q.b), k = x / (max(a, b, d) || 1); return (vc[c] = new T.Color(a * k, b * k, d * k)); }; const pick = (a) => (Array.isArray(a) ? a[(R() * a.length) | 0] : a);
+  // 在看得见的颜色上拉开，橙的还是橙，不会被推成大红
+  const vc = {}, viv = (c) => { if (vc[c]) return vc[c]; const q = new T.Color(c).convertLinearToSRGB(), m = (q.r + q.g + q.b) / 3, x = max(q.r, q.g, q.b), f = (v) => max(0, m + (v - m) * 1.75), a = f(q.r), b = f(q.g), d = f(q.b), k = x / (max(a, b, d) || 1); return (vc[c] = q.setRGB(a * k, b * k, d * k).convertSRGBToLinear()); }; const pick = (a) => (Array.isArray(a) ? a[(R() * a.length) | 0] : a);
   // 实物的暗面没写就用自己的深色
+  const dm = {}, dim = (c) => dm[c] || (dm[c] = col(c).clone().multiplyScalar(0.1));
   const dk = {}, dark = (c) => dk[c] || (dk[c] = col(c).clone().multiplyScalar(0.34)); const WHITE = col('#ffffff');
 
   // —— 图案编号 —— 前 64 个是小图，64 往后是动画，见 tools/vfx
@@ -83,7 +85,16 @@
     lantern: (a, k) => M.lanternInto(k, 'b', 0, 0, 0, 0.3, '#ff9a3c'),
     kiln: (a) => { a(g.lathe([[1, 0], [0.98, 0.35], [0.8, 0.68], [0.45, 0.9], [0.22, 0.96], [0.2, 1.12], [0.26, 1.16]], 36), '#a8603f', { top: '#f0a068', m: K.stone }); for (const [y, r] of [[0.02, 1.0], [0.36, 0.985], [0.69, 0.8]]) a(g.tor(0.02, 48), '#ff9a40', { p: [0, y, 0], r: [PI / 2, 0, 0], s: r, gl: 1 }); },
     bell: (a) => { a(M.bellG(), '#d9a540', { top: '#fff0b8', m: K.ornate }); a(g.tor(0.05, 40), '#3f9c90', { p: [0, -0.1, 0], r: [PI / 2, 0, 0], s: 0.7, m: K.glaze }); a(g.tor(0.02, 40), '#ffe9a0', { p: [0, 0.12, 0], r: [PI / 2, 0, 0], s: 0.64, gl: 0.8 }); },
-    mount: (a) => { const M1 = [[0, 0, 0.62, 1.15, '#101a2e', '#a8b8d0'], [0.46, 0.18, 0.38, 0.72, '#18243c', '#b8c6da'], [-0.42, 0.12, 0.36, 0.64, '#18243c', '#b8c6da'], [0.1, 0.46, 0.34, 0.5, '#0e1626', '#8c9cb8'], [-0.15, -0.42, 0.34, 0.56, '#0e1626', '#8c9cb8']]; for (const [x, z, r, h, c, t] of M1) { a(g.lathe([[1, 0], [0.8, 0.2], [0.52, 0.42], [0.34, 0.62], [0.15, 0.84], [0.02, 1]], 9), c, { p: [x, 0, z], r: [0, x * 9, 0], s: [r, h, r], top: t, m: K.stone }); } },
+    // 千山：一簇水墨山峰。峰顶墨重、山腰留白、山脚化进云雾，沿着山势有一道道皴笔
+    mount: (a, k) => {
+      const h1 = (x) => { const t = sin(x * 127.1) * 43758.5453; return t - Math.floor(t); }, n1 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, e = y - j, u = f * f * (3 - 2 * f), v = e * e * (3 - 2 * e), q = (a, b) => h1(a * 1.7 + b * 57.3); return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v; };
+      const cl = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+      [[0, 0, 0.60, 1.2, 60, 20], [0.5, 0.16, 0.38, 0.74, 38, 14], [-0.46, 0.10, 0.37, 0.86, 38, 14], [0.14, 0.48, 0.33, 0.48, 32, 11], [-0.2, -0.4, 0.34, 0.62, 32, 11]].forEach(([x, z, r, h, nu, nv], q) => {
+        const rid = (u, v) => { const t = u * TAU, w = 0.5 * sin(v * 4 + q); return 0.62 * (1 - Math.abs(sin(t * 2.5 + q * 1.3 + w))) + 0.38 * (1 - Math.abs(sin(t * 5.5 + q * 2.1 - w * 1.4))); }, prof = (v) => 0.02 + 0.98 * (0.6 * (1 - v ** 1.9) + 0.4 * (1 - v) ** 2.6), lx = (h1(q + 3) - 0.5) * 0.22, lz = (h1(q + 7) - 0.5) * 0.16;
+        k.sheet({ at: 'b', nu, nv, closed: true, gl: 0.45, m: K.silk, f: (u, v) => { const t = u * TAU, R1 = r * prof(v) * (0.80 + 0.42 * rid(u, v) * (1 - v * 0.5)) * (0.94 + 0.12 * n1(u * nu * 0.5, v * 7)); return [x + sin(t) * R1 + lx * v * v, h * v + 0.05 * rid(u, v) * v * (1 - v), z + cos(t) * R1 + lz * v * v]; },
+          c: (u, v) => { const g = rid(u, v), cr = (1 - g) ** 2, st = n1(u * nu * 0.9 + v * 2.2, v * 4.5 + q * 9), wash = 0.22 + 0.62 * ss(0.30, 0.98, v), ink = wash + cr * 0.55 * ss(0.10, 0.5, v) + (st > 0.56 ? 0.34 : -0.10) * ss(0.12, 0.40, v); return ['#c4d0dc', '#0c1626', cl(ink) * ss(0.02, 0.26, v)]; } });
+      });
+    },
     rock: (a) => a(g.ico(1), '#8a7a68', { s: [1, 0.8, 0.9], top: '#c8b8a0' }),
   };
   PM.arrowbig = PM.arrow; PM.min_range = PM.bolt; PM.min_siege = PM.mud; PM.mon_carp = PM.note; PM.mon_kiln = PM.flame; PM.min_ = PM.bolt; PM.orb = PM.note;
@@ -117,6 +128,8 @@
       (Q || (f ? this.A : this.P)).add(f ? k - 64 : k, cl, x, y, z, o.vx || 0, o.vy || 0, o.vz || 0, now ? -(o.k || 0.2) : o.dl || 0, now ? 1 : o.life || 0.5, cl === 1 ? viv(c) : col(c), h, o.a === undefined ? 1 : o.a, o.s || 0.3, o.grow || 0, o.r === undefined ? (f ? 0 : R() * TAU) : o.r, o.vr || 0, o.st || (o.flip ? -1 : 0), o.g || 0, o.drag || 0,
         c2 ? (cl === 1 ? viv(c2) : col(c2)) : k === SPLASH ? WHITE : cl === 1 ? viv(c) : k === SWIRL ? col(c) : dark(c), o.h2 !== undefined ? o.h2 : cl === 1 ? soft(h) * (c2 ? 0.85 : 1) : k === SWIRL ? h : 1, (o.m === undefined ? MD[k] || 0 : o.m) + (o.tw ? 8 : 0));
     }
+    // 光斑下面垫的一团深色
+    murk(x, y, z, s, life, c, a) { const d = dim(c); this.P.add(GLOW, 0, x, y, z, 0, 0, 0, 0, life, d, 1, a, s, 0.2, 0, 0, 0, 0, 0, d, 1, 0); }
     // 只画这一帧，每帧都要重新给：光环、绕着人转的东西
     now(k, x, y, z, o) { this.p(k, x, y, z, o, this.N); }
     burst(k, n, o) {
@@ -164,6 +177,22 @@
       if (!o.air) { this.burst(o.bit === undefined ? ROCK : o.bit, 3 + r * 2.6, { x, z, y: 0.3, rad: r * 0.35, sp0: r * 0.8, sp: r * 2.8, up0: 3, up: 7.5, g: 17, life: 0.85, s: 0.2 + r * 0.03, vr: 9, c: o.rock || ['#8f8272', '#6a5c4c'] }); if (!o.clean) this.stamp(SIG.soot, x, z, r * 1.25, '#6a3010', 2.4, { md: 1, c2: '#0c0806', a: 0.85, rot: R() * TAU, out: 1.4 }); this.quake(x, z, r * 1.5 + 1.2, min(1.25, 0.4 + r * 0.22)); this.kickUp(x, z, r, 1); }
       if (r > 1.6) this.shock(x, z, min(0.03, r * 0.008)); this.light(x, 1.4, z, r * 2.6 + 1.5, c, 2.4, 0.38);
     }
+    // —— 塔和窑心倒下 —— gemBreak 宝珠炸碎，crumble 一路掉砖瓦扬灰，thump 整个砸到地上，smolder 残垣冒烟
+    gemBreak(u, core) {
+      const x = u.x, z = u.z, y = u.topY, k = core ? 1.7 : 1, c = u.team ? ['#ffb468', '#ff7a20'] : ['#9fe2ff', '#2f9cff'], [a, b] = c; this.p(GLOW, x, y, z, { s: 4.4 * k, life: 0.26, c: b, h: 0.9 }); this.p(SPIKE, x, y, z, { s: 6 * k, life: 0.24, c: b, h: 1.8, grow: 0.4 }); this.p(SPIKE, x, y, z, { s: 2.6 * k, life: 0.16, c: '#ffffff', h: 2, grow: 0.3 }); this.p(HALO, x, y, z, { s: 1.4 * k, grow: 3, life: 0.4, c: a, h: 1.9 }); this.p(HALO, x, y, z, { s: 1 * k, grow: 2.4, life: 0.5, dl: 0.09, c: b, h: 1.6 });
+      this.burst(PK.ICE, core ? 34 : 18, { x, z, y: y - 0.4, ry: 0.8, rad: 0.4 * k, sp0: 2, sp: 6.5 * k, up0: 1, up: 7.5, g: 15, life: 1.2, s: 0.36 * k, vr: 9, c: a, c2: b, h: 1.7 }); this.burst(STREAK, core ? 34 : 18, { x, z, y, sp0: 3, sp: 11 * k, up0: -1, up: 7, g: 10, drag: 1.6, life: 0.6, s: 0.16, st: 0.05, c: [a, '#ffffff'], h: 3 });
+      if (core) { this.beam(x, y, z, x, y + 13, z, b, 1.5, 0.9, { c2: a, h: 1.5 }); this.beam(x, y, z, x, y + 13, z, '#ffffff', 0.4, 0.6, { h: 2.4 }); } this.light(x, y, z, 9 * k, b, 2.6, 0.5);
+    }
+    crumble(u, e, core) {
+      const x = u.x, z = u.z, r = core ? 2.9 : 1.6, k = core ? 1.45 : 1, roof = u.team ? ['#b23a28', '#dc6444', '#efe6d8'] : ['#2f62b8', '#5f98dc', '#e8eef4'], top = max(0.6, u.topY * (1 - e));
+      for (let i = 0; i < 2; i++) { const a = R() * TAU, v = rr(1.2, 3) * k; this.p(PUFF, x + sin(a) * r, 0.2, z + cos(a) * r, { vx: sin(a) * v, vz: cos(a) * v, vy: rr(0.3, 1.1), drag: 2.4, life: rr(0.8, 1.3), s: rr(1.3, 2.1) * k, grow: 0.7, c: '#b9ab98', a: 0.6, r: rr(-0.6, 0.6), vr: rr(-0.4, 0.4), flip: R() < 0.5 }); }
+      this.burst(SMOKE, 3, { x, z, y: 0.3, ry: top * 0.6, rad: r, sp0: 0.5, sp: 1.8, up0: 0.4, up: 2, drag: 1.2, life: 1.2, s: 1 * k, grow: 1.1, vr: 0.7, c: ['#c4b8a6', '#9a8e7e'], a: 0.5 }); this.burst(ROCK, 2, { x, z, y: 0.4, ry: top, rad: r * 0.7, sp0: 1, sp: 4.5, up0: 1, up: 5, g: 16, life: 0.95, s: 0.24 * k, vr: 8, c: STONE }); this.burst(PK.BRICK, 3, { x, z, y: 0.6, ry: top, rad: r * 0.7, sp0: 1.5, sp: 5.5, up0: 1.5, up: 6, g: 15, life: 1.05, s: 0.26 * k, vr: 10, c: roof, m: 1 });
+      if (R() < 0.35) { this.quake(x, z, r * 2, 0.3); this.p(FIRE, x + rr(-1, 1) * r * 0.6, rr(0.2, top * 0.6), z + rr(-1, 1) * r * 0.5, { s: rr(1, 1.7) * k, life: 0.5, c: '#ff8a28', c2: '#3c322c', h: 1.5, flip: R() < 0.5 }); }
+    }
+    thump(u, core) {
+      const x = u.x, z = u.z, r = core ? 4.2 : 2.5; if (core) this.boom(x, z, 5.5, u.team ? '#ffa040' : '#5ac0ff', '#ffffff', { fire: 1 }); this.quake(x, z, r * 2.4, 1.1); this.puffRing(x, z, r, '#bcae9a', core ? 16 : 12, { a: 0.62 }); this.kickUp(x, z, r, 1); this.burst(SMOKE, 9, { x, z, y: 0.4, rad: r * 0.7, sp0: 0.4, sp: 2.2, up0: 0.6, up: 2.6, drag: 1.4, life: 1.7, s: 1.5, grow: 1.1, vr: 0.5, c: ['#c4b8a6', '#8f8474'], a: 0.5 }); this.burst(ROCK, 14, { x, z, y: 0.4, rad: r * 0.6, sp0: 1.5, sp: 6, up0: 2.5, up: 7.5, g: 17, life: 1, s: 0.26, vr: 9, c: STONE }); this.ember(x, z, r * 0.7, u.team ? '#ffa040' : '#ffb060', 14, 1.6);
+    }
+    smolder(u, t, core) { const x = u.x, z = u.z, r = core ? 2.2 : 1.1, k = 1 - t / 9; this.p(SMOKE, x + rr(-r, r), 0.5, z + rr(-r, r) * 0.7, { vx: rr(0.1, 0.5), vz: -0.15, vy: rr(0.8, 1.5), life: 1.9, s: rr(0.6, 1), grow: 1.8, vr: 0.4, c: ['#5e564e', '#443e38'], a: 0.42 * k }); if (R() < 0.6 * k) this.p(FLAME, x + rr(-r, r) * 0.7, 0.35, z + rr(-r, r) * 0.5, { vy: 0.5, life: 0.5, s: rr(0.35, 0.65), c: '#ffb040', c2: '#ff3a08', h: 2.4, r: rr(-0.3, 0.3) }); if (R() < 0.5 * k) this.ember(x, z, r, '#ffa040', 2, 1.4); }
     // 老名字：普通的一声闷响，c1 主色
     boom(x, z, r, c1, c2, o) {
       o = o || {}; if (o.fire) { this.blast(x, z, r, c1, c2, o); return; } this.quake(x, z, r * 1.5 + 1.2, min(1.25, 0.4 + r * 0.22)); if (!o.clean) { this.kickUp(x, z, r, 1); this.puffRing(x, z, r, o.smoke || '#b8a894', 5 + r * 2); } this.p(GLOW, x, 0.7, z, { s: r * 2.1, life: 0.18, c: c1, h: 0.4 }); this.p(SPIKE, x, 0.8, z, { s: r * 2, life: 0.17, c: c1, h: 1.3, grow: 0.35 }); this.p(SPIKE, x, 0.8, z, { s: r * 0.85, life: 0.1, c: c2, h: 1.5, grow: 0.3 }); this.p(LINES, x, 0.6, z, { s: r * 2.2, life: 0.24, c: c1, h: 1.35, grow: 0.7 }); this.ring(x, z, r * 0.3, r * 1.3, c1, { c2, h: 1.9, dur: 0.36 });
@@ -191,8 +220,8 @@
     hit(u, src, c, lv = 1, kind = 'cut', mine, sk) {
       const A0 = at(u), S0 = src ? at(src) : A0, x0 = A0.x, z0 = A0.z, sm = u.kind === 'minion', st = u.kind === 'tower' || u.kind === 'core', dir = src ? Math.atan2(x0 - S0.x, z0 - S0.z) : R() * TAU, fx = sin(dir), fz = cos(dir);
       const back = st ? 1.1 : sm ? 0.15 : 0.35, x = x0 - fx * back, z = z0 - fz * back, y = (sm ? 0.75 : st ? 1.5 : 1.15) + rr(-0.12, 0.12), q = [0.72, 1.1, 1.32, 1.6][lv] * (sm ? 0.9 : 1) * (mine ? 1.08 : 0.92), o = { x, z, y, dir };
-      // 主色光刺垫底，白芯压在上面，一闪就没
-      const g = sk ? 0.62 : 1; this.p(GLOW, x, y, z, { s: 2.1 * q * g, life: 0.2, c, h: 0.75 }); this.p(SPIKE, x, y, z, { s: 2.6 * q * g, life: 0.18 + lv * 0.015, c, h: 1.6, grow: 0.3 }); this.p(SPIKE, x, y, z, { s: 1.25 * q * g, life: 0.13 + lv * 0.015, c: '#fff0d0', h: 2, grow: 0.25 }); if (lv) this.p(LINES, x, y, z, { s: 1.7 * q, life: 0.2, c, h: 1.5, grow: 0.8 });
+      // 先压一团深色，光叠在亮石板上才不会发粉发白；再是主色光刺，白芯压在最上面，一闪就没
+      const g = sk ? 0.62 : 1; this.murk(x, y, z, 2.5 * q * g, 0.24, c, 0.8); this.p(GLOW, x, y, z, { s: 1.7 * q * g, life: 0.18, c, h: 0.55 }); this.p(SPIKE, x, y, z, { s: 2.6 * q * g, life: 0.18 + lv * 0.015, c, h: 1.6, grow: 0.3 }); this.p(SPIKE, x, y, z, { s: 1.25 * q * g, life: 0.13 + lv * 0.015, c: '#fff0d0', h: 2, grow: 0.25 }); if (lv) this.p(LINES, x, y, z, { s: 1.7 * q, life: 0.2, c, h: 1.5, grow: 0.8 });
       const H = src && SPELL[src.id] && SPELL[src.id].hit; if (H) H(this, { x, y, z, x0, z0, dir, fx, fz, q, lv, kind, mine, sm, st, u, c, src });
       if (kind === 'cut') { const a = (R() < 0.5 ? 1 : -1) * rr(0.35, 0.95); this.p(CUT, x, y, z, { s: 3.3 * q, life: 0.26, c, h: 2.2, r: a, grow: 0.35 }); this.p(CUT, x, y, z, { s: 2.1 * q, life: 0.18, c: '#ffffff', h: 2.4, r: a, grow: 0.4 }); if (lv > 1) this.p(CUT, x, y, z, { s: 3 * q, life: 0.26, c, h: 2.2, r: a + 1.35, grow: 0.4, dl: 0.03 }); }
       else if (kind === 'stab') { const a = Math.atan2(-fz * 0.79, fx); this.p(CUT, x + fx * 0.2, y, z + fz * 0.2, { s: 3.6 * q, life: 0.24, c, h: 2.4, r: a, grow: 0.4 }); this.p(CUT, x + fx * 0.2, y, z + fz * 0.2, { s: 2.2 * q, life: 0.16, c: '#ffffff', h: 2.4, r: a, grow: 0.4 }); this.p(RING, x, y, z, { s: 0.45 * q, grow: 2.4, life: 0.24, c, h: 1.7 }); }
@@ -250,6 +279,7 @@
       this.t += dt; this.vig = max(0, this.vig - dt * 1.7); for (let i = this.later.length - 1; i >= 0; i--) { const q = this.later[i]; q.t -= dt; if (q.t <= 0) { this.later.splice(i, 1); q.f(); } }
       const gap = 0.045 / this.k;
       for (const [p, q] of this.proj) {
+        if (p.dead) { if (q.on && p.back) this.p(STAR, p.x, 1, p.z, { s: 0.8, life: 0.14, c: q.c, h: 2 }); this.endProj(p, null); continue; } // 目标半路倒下，或者飞回手里的，都要收掉
         q.t += dt; const x = lerp(p.px, p.x, al), z = lerp(p.pz, p.z, al); let y = p.y; if (p.homing && p.tgt) { const d = hyp(p.tgt.x - x, p.tgt.z - z); if (p.y > 2) { if (!q.d0) q.d0 = d || 1; y = lerp(p.tgt.kind === 'minion' ? 0.6 : 1, p.y, min(1, d / q.d0)); } }
         const on = this.see(x, z, p.team); if (on !== !!q.on) { if (on) this.showProj(p, q, x, y, z); else this.hideProj(q); } if (!on) continue; const J = q.J; if (J.y) y = J.y(p, q, y);
         if (q.m) { q.m.position.set(x, y, z); q.m.rotation.y = J.spin ? q.t * J.spin : Math.atan2(p.dx, p.dz); q.m.rotation.z = J.roll ? q.t * J.roll : 0; } for (const t of q.L) this.R.head(t, x - p.dx * 0.15 - p.dz * (t.dy || 0), y, z - p.dz * 0.15 + p.dx * (t.dy || 0));
