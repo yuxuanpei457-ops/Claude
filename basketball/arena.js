@@ -42,7 +42,7 @@ void main(){
 }`;
 const FAN_VERT=`
 #include <common>
-attribute vec4 iP,iA,iT,iL; uniform float uTime,uLevel; uniform vec2 uRow2; varying vec2 vUv; varying vec3 vT,vB; varying float vS,vL,vD;
+attribute vec4 iP,iA,iT,iL; uniform float uTime,uLevel,uShowT; uniform vec4 uShow; uniform vec2 uRow2; varying vec2 vUv; varying vec3 vT,vB; varying float vS,vL,vD;
 vec4 cell(float i,vec4 K){ float r=floor(i/K.z+.001); return vec4((i-r*K.z)*K.x,K.w+r*K.y,K.xy); }
 void main(){
   // iP: place, facing. iA: number of the person, his chance (0..1), size, how dark his row is
@@ -53,7 +53,7 @@ void main(){
   vec2 q=position.xy, w=c.zw/PXM; float s=iA.z*(D<2.4?0.:1.); vec3 R=vec3(d.y,0.,-d.x)/max(D,.01);
   float dx=((q.x-.5)*w.x-(v<.5?0.:v<1.5?.10:.17))*m, y=q.y*w.y-base; dx+=sin(t*.7)*.022*max(y-.5,0.); y*=mix(1.,.86+.14*on,up); y+=up*abs(sin(t*4.2))*.05*fract(ph*3.7);
   vec3 P=iP.xyz+(R*dx+vec3(0.,y,0.))*s; vUv=vec2(c.x+q.x*c.z,float(SIZE)-c.y-(1.-q.y)*c.w)/float(SIZE);
-  vT=iT.rgb; vB=iL.rgb; vS=iT.a; vec3 l=vec3(0.,13.,clamp(P.z,3.,25.))-P; vL=iA.w*(230./(100.+dot(l,l)))*mix(uRow2.x,uRow2.y,smoothstep(.5,6.,iP.y))*mix(.50,1.,smoothstep(.15,.85,y)); vD=distance(P,cameraPosition);
+  vT=iT.rgb; vB=iL.rgb; vS=iT.a; vec3 l=vec3(0.,13.,clamp(P.z,3.,25.))-P; vL=iA.w*(230./(100.+dot(l,l)))*mix(uRow2.x,uRow2.y,smoothstep(.5,6.,iP.y))*mix(.50,1.,smoothstep(.15,.85,y))*(1.+uShow.a*(1.1*smoothstep(.2,1.,sin((P.x+P.z)*.32-uShowT*5.))-.18)); vD=distance(P,cameraPosition);
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`;
 const FAN_FRAG=`
@@ -69,7 +69,7 @@ void main(){
 }`;
 function fanSeat(){   // everybody in the stands, sorted into the four sides of the hall and two tiers, so that what is behind the camera costs nothing
   const F=FANS, U=CROWD.U, v4=K=>`${K.w}.,${K.h}.,${K.cols}.,${K.y}.`, G=new Map(), R=Math.random;
-  F.U={tA:{value:F.A},tB:{value:F.B},uTime:U.uTime,uLevel:{value:0},uRow2:{value:new THREE.Vector2(.92,.74)},uSat:{value:.72},uFolk:{value:new THREE.Vector3(1.34,1.34,1.40)},fogColor:U.fogColor,fogNear:{value:45},fogFar:{value:170}};
+  F.U={tA:{value:F.A},tB:{value:F.B},uTime:U.uTime,uLevel:{value:0},uShow:SHOW.uShow,uShowT:SHOW.uShowT,uRow2:{value:new THREE.Vector2(.92,.74)},uSat:{value:.72},uFolk:{value:new THREE.Vector3(1.34,1.34,1.40)},fogColor:U.fogColor,fogNear:{value:45},fogFar:{value:170}};
   const mat=new THREE.ShaderMaterial({defines:{SIZE:F.size,PXM:F.px+'.',CHEER:F.cheer,CLAP:F.clap,NUP:F.nUp,NSIT:F.nSit,KUP:v4(F.up),KSIT:v4(F.sit),BUP:F.up.base,BSIT:F.sit.base},uniforms:F.U,vertexShader:FAN_VERT,fragmentShader:FAN_FRAG,side:THREE.DoubleSide});
   const add=(x,y,z,ry,dim,tier)=>{ const o=crowdLook(), k=tier+(Math.abs(x)/BOWL.X>Math.abs(z-BOWL.cz)/BOWL.Z?(x>0?'r':'l'):(z>BOWL.cz?'f':'b')); (G.get(k)||G.set(k,[]).get(k)).push([x,y,z,ry+(R()-.5)*.3,o.i,R(),o.s,dim,...o.a,...o.b]); };
   bowlSeats((x,y,z,ry,r)=>{ if(R()>.04+r*.005) add(x,y,z,ry,1.05-r*.012,0); }); TIERS.forEach((T,i)=>tierSeats(T,(x,y,z,ry,r)=>{ if(R()>.08) add(x,y,z,ry,(i?1.10:1.0)-r*.02,i+1); }));
@@ -136,6 +136,15 @@ function ribbonArt(){   // the narrow bands: along the front of the stands and u
 }
 function movingTex(art){ const t=canvasTex(art()); t.wrapS=THREE.RepeatWrapping; ledTex.push(t); WORDS.push(()=>{ t.image=art(); t.needsUpdate=true; }); return t; }
 const glowMat=(o,k=1)=>new THREE.MeshBasicMaterial(Object.assign({color:new THREE.Color(k,k,k)},o));
+// When the home side scores, everything that shows a moving picture joins in: bars in the colour of the team run along the boards for two seconds, and a wave of light goes over the seats.
+const SHOW={uShow:{value:new THREE.Vector4(.86,.035,.05,0)},uShowT:{value:0}};
+function showMat(o,k){
+  const m=glowMat(o,k); m.onBeforeCompile=s=>{ Object.assign(s.uniforms,SHOW); s.fragmentShader='uniform vec4 uShow; uniform float uShowT;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  { float b=fract(vUv.x*6.-vUv.y*.35-uShowT*1.3), e=smoothstep(.0,.05,b)*smoothstep(.62,.30,b), w=smoothstep(.02,.06,b)*smoothstep(.12,.08,b); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.40,.40)+uShow.rgb*(.12+.80*e)+vec3(1.,.62,.26)*w*.8,uShow.a); }`); }; return m;
+}
+function showUpdate(){   // from cubeUpdate, once a picture
+  const c=game.cheer||0, home=(game.cheerT||0)===0&&game.mode==='game', a=home?clamp((c-.9)/.35,0,1):0, t=performance.now()/1000, d=Math.min(.1,t-(SHOW.at||t)); SHOW.at=t; SHOW.uShowT.value=(SHOW.uShowT.value+d)%1000; const v=SHOW.uShow.value; v.w=clamp(a,v.w-d*2.5,v.w+d*7);
+}
 function hallBand(root,o0,y0,o1,y1,m,period=32,n=8){   // a strip all round the hall, between two heights and two distances from the inner edge of the stands
   const A=bowlSegs(o0), B=bowlSegs(o1), pos=[], nor=[], uv=[], idx=[]; let T=0; for(const s of A) T+=s[0]; const reps=Math.max(1,Math.round(T/period))/T; let u=0;
   A.forEach(([la,fa,kind],s)=>{ const [lb,fb]=B[s], k=kind==='corner'?n:1; for(let i=0;i<k;i++){ const o=pos.length/3; for(const [f,l,t,y,v] of [[fa,la,i/k,y0,0],[fa,la,(i+1)/k,y0,0],[fb,lb,(i+1)/k,y1,1],[fb,lb,i/k,y1,1]]){ const p=f(l*t); pos.push(p[0],y,p[1]); nor.push(Math.sin(p[2]),0,Math.cos(p[2])); uv.push((u+la*t)*reps,v); } idx.push(o,o+1,o+2,o,o+2,o+3); } u+=la; });
@@ -156,14 +165,14 @@ function bannerArt(){   // eight banners side by side
 function hallBuild(root,lamps,ribbon){   // lamps: [x,y,z,size]
   const put=(g,m)=>{ const o=new THREE.Mesh(g,m); o.layers.set(L_STANDS); root.add(o); return o; }, F={}, flat=c=>F[c]||(F[c]=new THREE.MeshBasicMaterial({color:new THREE.Color(c).convertSRGBToLinear(),side:THREE.DoubleSide})), from=root.children.length;
   seatRows(root); tierBuild(root);
-  const T=TIERS[1], top=T.o+T.rows*T.d-.45, lit=(map,k)=>glowMat({map,side:THREE.DoubleSide,fog:false},k), ice=glowMat({side:THREE.DoubleSide,fog:false}), gold=glowMat({side:THREE.DoubleSide,fog:false}); ice.color.setRGB(.42,.66,1.0); gold.color.setRGB(.90,.64,.30);
-  hallBand(root,10.40,5.95,10.40,6.80,flat('#1a1d27')); hallBand(root,10.32,6.80,10.32,7.82,lit(ribbon,.95),32); hallBand(root,10.40,7.87,10.40,9.40,lit(boxArt(),1.0),14); hallBand(root,10.36,9.40,10.40,9.95,flat('#1a1d27'));
+  const T=TIERS[1], top=T.o+T.rows*T.d-.45, lit=(map,k,f=glowMat)=>f({map,side:THREE.DoubleSide,fog:false},k), ice=glowMat({side:THREE.DoubleSide,fog:false}), gold=glowMat({side:THREE.DoubleSide,fog:false}); ice.color.setRGB(.42,.66,1.0); gold.color.setRGB(.90,.64,.30);
+  hallBand(root,10.40,5.95,10.40,6.80,flat('#1a1d27')); hallBand(root,10.32,6.80,10.32,7.82,lit(ribbon,1.05,showMat),32); hallBand(root,10.40,7.87,10.40,9.40,lit(boxArt(),1.0),14); hallBand(root,10.36,9.40,10.40,9.95,flat('#1a1d27'));
   // the third tier hangs over the second: its dark underside, a wide ribbon of light along its edge
-  hallBand(root,18.0,15.5,17.0,15.7,flat('#10131b')); hallBand(root,17.0,15.7,17.0,17.15,lit(ribbon,1.0),45); hallBand(root,17.0,17.15,17.1,17.6,flat('#1a1d27')); hallBand(root,top,T.y+(T.rows-1)*T.h,top,ROOF+.5,flat('#10131b'));
+  hallBand(root,18.0,15.5,17.0,15.7,flat('#10131b')); hallBand(root,17.0,15.7,17.0,17.15,lit(ribbon,1.1,showMat),45); hallBand(root,17.0,17.15,17.1,17.6,flat('#1a1d27')); hallBand(root,top,T.y+(T.rows-1)*T.h,top,ROOF+.5,flat('#10131b'));
   { const E=(m,...L)=>{ for(const [o,y,h] of L) hallBand(root,o,y,o,y+h,m); }; E(ice,[10.30,6.74,.05],[10.30,7.83,.05],[16.98,15.64,.07],[16.98,17.16,.07],[top-.1,ROOF-1.2,.16]); E(gold,[10.34,9.42,.05]); }
   // every second step of the lower stands carries a thin line of light
   { const pos=[], idx=[]; for(let r=1;r<BOWL.rows;r+=2) bowlSegs(r*BOWL.d-.445).forEach(([l,f,kind,side],k)=>{ if(r===1&&kind==='side'&&side<0) return; const n=kind==='corner'?6:1, y=bowlHeight(r)-.035; for(let i=0;i<n;i++){ const a=f(l*i/n), b=f(l*(i+1)/n), o=pos.length/3; pos.push(a[0],y-.03,a[1],b[0],y-.03,b[1],b[0],y,b[1],a[0],y,a[1]); idx.push(o,o+1,o+2,o,o+2,o+3); } });
-    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length),3)); g.setIndex(idx); const m=ice.clone(); m.color.multiplyScalar(.55); put(g,m); }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(pos.length),3)); g.setIndex(idx); const m=ice.clone(); m.color.multiplyScalar(.95); put(g,m); }
   // roof: deep trusses both ways, and two rings of light over the court
   const G=[], bar=(w,h,d,x,y,z)=>{ const g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); G.push(g); }, y0=ROOF-3; for(let j=-4;j<=8;j++){ const z=j*6-1; bar(78,.22,.22,0,y0,z); bar(78,.22,.22,0,y0+2.2,z); for(let i=-9;i<=9;i++){ const g=new THREE.BoxGeometry(.12,3.1,.12); g.rotateZ(i%2?.78:-.78); g.translate(i*4,y0+1.1,z); G.push(g); } } for(const x of [-27,-18,-9,9,18,27]){ bar(.26,.26,84,x,y0-.1,14); bar(.26,.26,84,x,y0+2.3,14); }
   for(const x of [-5.5,0,5.5]) bar(.14,.14,29,x,15.35,14); for(let j=0;j<5;j++) bar(11.6,.14,.14,0,15.35,j*7); for(const x of [-5.5,5.5]) for(const z of [0,28]) bar(.05,y0-15.3,.05,x,(y0+15.3)/2,z);
@@ -186,14 +195,14 @@ function arenaBuild(scene){
   for(const s of [-1,1]) for(let j=0;j<9;j++){ lamp(.55,1.1,s*17.5,12.6,j*4.6-4.4); lamp(.4,.8,s*20.4,14.4,j*4.6-2.1); }
   for(const z of [-10.6,38.6]) for(let i=-3;i<=3;i++) lamp(1.1,.55,i*4.4,12.6,z);
   scene.add(new THREE.Mesh(hoopMerge(L),lm));
-  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=glowMat({map:t1},1.2), m2=glowMat({map:t2},.85), body=std('#0d0e13',.62,.1), F=[], S=[];
+  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=showMat({map:t1},1.2), m2=showMat({map:t2},1.15), body=std('#0d0e13',.62,.1), F=[], S=[];
   // a display w long and h high on a dark case, face towards ry; k: how much of the picture one metre holds
   const board=(w,h,x,y,z,ry,at)=>{ const p=new THREE.PlaneGeometry(w-.10,h-.13), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,at+u.getX(i)*(w-.1)/14.4*(.77/(h-.13))); p.translate(0,y+.01,.095); const c=hoopBox(w,h,.15,0,y,0), r=hoopPad(w+.02,.07,.19,.03,0,y+h/2,0,.022,1,2); for(const [g,l] of [[p,S],[c,F],[r,F]]){ g.rotateY(ry); g.translate(x,0,z); l.push(g); } };
   for(const [z,ry] of [[-2.75,0],[30.75,Math.PI]]) for(const x of [-4.92,4.92]) board(8.15,.9,x,.45,z,ry,(x<0)===(z<14)?0:.5);   // left and right of the stand
   board(26,.9,9.6,.45,14,-Math.PI/2,0);   // in front of the near seats
   const add=(g,m)=>{ const o=new THREE.Mesh(g,m); o.name='boards'; scene.add(o); GFX.mid.push(o); return o; }; add(hoopMerge(S),m1); add(hoopMerge(F),body);
   { const p=new THREE.PlaneGeometry(30,.70), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,u.getX(i)*30/22.4); p.rotateY(Math.PI/2); p.translate(-BOWL.X-BOWL.d+.43+.03,.58,14); add(p,m2); }   // along the front of the far stands
-  hallBuild(CROWD.root,glow,t2); const tb=new THREE.Mesh(hoopBox(.6,.68,6.9,-8.98,.36,14),std('#0b0c10',.9)); tb.castShadow=true; scene.add(tb); courtBuild(glowMat({map:t1},1.0));   // scorer's table and benches (crowd.js)
+  hallBuild(CROWD.root,glow,t2); const tb=new THREE.Mesh(hoopBox(.6,.68,6.9,-8.98,.36,14),std('#0b0c10',.9)); tb.castShadow=true; scene.add(tb); courtBuild(showMat({map:t1},1.1));   // scorer's table and benches (crowd.js)
   renderer.domElement.addEventListener('webglcontextrestored',()=>setTimeout(fanAgain,50));
 }
 
@@ -221,7 +230,7 @@ function cubeBuild(scene){
   const bw=BOARD.x1-BOARD.x0, by=(BOARD.y0+BOARD.y1)/2, bh=BOARD.y1-BOARD.y0; for(const H of HOOPM) H.boardGroup.add(new THREE.Mesh(hoopMerge([hoopBox(bw+.02,.022,.04,0,BOARD.y1+.005,BOARD.z-.015),hoopBox(.022,bh,.04,BOARD.x0-.005,by,BOARD.z-.015),hoopBox(.022,bh,.04,BOARD.x1+.005,by,BOARD.z-.015)]),boardLedMat));
 }
 const _cube={f:null,m:null,s:null};
-function cubeUpdate(){
+function cubeUpdate(){ showUpdate();
   if(!CUBE.g) return; GFX.U.uFloorT.value=performance.now()/1000%3600; if(!_cube.f){ _cube.f=new THREE.Frustum(); _cube.m=new THREE.Matrix4(); _cube.s=new THREE.Sphere(new THREE.Vector3(0,14.6,14),8); }
   const red=game.mode==='game'&&(game.shotClock<=.05||game.over&&game.dead>0); boardLedMat.color.set(red?0xff1a10:0x1c1f27);
   camera3.updateMatrixWorld(); if(!_cube.f.setFromProjectionMatrix(_cube.m.multiplyMatrices(camera3.projectionMatrix,camera3.matrixWorldInverse)).intersectsSphere(_cube.s)) return;   // painted only while somebody can see it

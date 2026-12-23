@@ -84,9 +84,37 @@ function hdGather(p,m,h,B,Q,pos,has,dt){
     H.e=[0,1].map(i=>[D[i].palm.x-C.x,D[i].palm.y-C.y,D[i].palm.z-C.z]); return D; }
   H.on=false; if(!H.e||!(H.w>0)){ H.w=0; return null; } H.w=Math.max(0,H.w-dt/.14); for(let i=0;i<2;i++){ const d=D[i], e=H.e[i]; e[1]+=dt*1.6*h/2; d.palm.x=C.x+e[0]; d.palm.y=C.y+e[1]; d.palm.z=C.z+e[2]; D.w[i]=smooth(H.w); } return D;   // the captured arms, or the ones of the finish, take over on the way up
 }
+// ---------- the pass ----------
+// From the moment the ball is in his hands: drawn in to the chest when there is time for it, then pushed along the line of the pass with the hand behind the ball and the other one beside it.
+// It is let go exactly where the rules let it go (passRelLocal); the arms go on through that point, thumbs down, and come back past the chest.
+const HD_PS={push:.055,hold:.13,down:.24}, _hpe=[0,0,0];
+function hdPass(p,m,h,B,Q,pos,has,py,dt){
+  const H=m.hp||(m.hp={w:[0,0],on:false,tr:9,b:new THREE.Vector3(),b1:new THREE.Vector3(),b0:[0,0,0],n:[new THREE.Vector3(),new THREE.Vector3()],e:null,D:_hdD(),one:-1,ty:'chest'}), D=H.D, W=p.passW, st=p.state, live=!!W&&has&&m.ball.ph!==2&&(st==='idle'||st==='move')&&!(p.fall>0)&&!!p.passDir;
+  if(!D.w){ D.w=[0,0]; D.two=D.lay=false; } if(!live&&!(H.w[0]>0||H.w[1]>0)){ H.on=false; return null; } const C=hdMid(B,Q,pos,h,_hs1);
+  if(live){
+    const q=m.ball, d=p.passDir, az=clamp(Math.atan2(d.x,Math.max(d.z,-.35)),-1.25,1.25), fx=Math.sin(az), fz=Math.cos(az), hi=W.type==='lob', lo=W.type==='bounce', r=passRelLocal(p), E=_hpe; E[0]=(r.x-C.x)/h; E[1]=(r.y-py-C.y)/h; E[2]=(r.z-C.z)/h;
+    if(!H.on){ H.on=true; H.nb=true; H.T0=Math.max(W.T,.02); H.b0[0]=(q.x-C.x)/h; H.b0[1]=(q.y-C.y)/h; H.b0[2]=(q.z-C.z)/h; H.one=W.one??-1; } H.ty=W.type; H.fx=fx; H.fz=fz; H.tr=0;
+    const k=clamp(1-W.T/H.T0,0,1), G=smooth((H.T0-.07)/.06), pk=[E[0]*.35,hi?-.02:lo?-.22:-.15,.190], o=_hsP; for(let i=0;i<3;i++) pk[i]=lerp(lerp(H.b0[i],E[i],.5),pk[i],G);
+    motPath([hdKey(0,0,H.b0,0,0,0,.60,-.50,-.45),hdKey(1,.48,pk,0,0,0,.62,-.55,-.35),hdKey(2,1,E,0,0,0,.55,-.70,-.10)],null,k,o);
+    H.b1.copy(H.b); H.b.set(C.x+o[0]*h,C.y+o[1]*h,C.z+o[2]*h); const zm=C.z+.085*h;   // a palm between the ball and his own chest stays in front of the chest
+    for(let i=0;i<2;i++){ const t=D[i], sd=i?-1:1, n=H.n[i], me=H.one<0||i===H.one, a=H.one<0?.80:me?.22:.94, b=H.one<0?.55:me?.93:.10; n.set(-sd*a*fz+b*fx,hi?(me?.42:.25):lo?(me?-.12:.22):(me?.10:.24),sd*a*fx+b*fz).normalize();
+      t.n.x=n.x; t.n.y=n.y; t.n.z=n.z; t.palm.x=H.b.x-n.x*BALL_R*.985; t.palm.y=H.b.y-n.y*BALL_R*.985; t.palm.z=Math.max(H.b.z-n.z*BALL_R*.985,Math.min(zm,H.b.z)); t.pole.x=sd*o[6]; t.pole.y=o[7]; t.pole.z=o[8]; H.w[i]=dt>0?Math.min(1,H.w[i]+dt/.05):1; D.w[i]=smooth(H.w[i]); }
+    H.e=[0,1].map(i=>[(D[i].palm.x-C.x)/h,(D[i].palm.y-C.y)/h,(D[i].palm.z-C.z)/h]); return D;
+  }
+  H.on=false; H.tr+=dt; const go=has||p.fall>0||!(st==='idle'||st==='move')||!H.e; if(go||H.tr>HD_PS.hold) for(let i=0;i<2;i++) H.w[i]=Math.max(0,H.w[i]-dt/(go?.12:HD_PS.down)); else for(let i=0;i<2;i++) H.w[i]=Math.min(1,H.w[i]+dt/.05);
+  if(!H.e){ D.w[0]=D.w[1]=0; return D; }
+  const u=1-Math.exp(-H.tr*22), g=smooth(H.tr/.26), y1=H.ty==='lob'?.20:H.ty==='bounce'?-.20:-.015; for(let i=0;i<2;i++){ const t=D[i], sd=i?-1:1, e=H.e[i], me=H.one<0||i===H.one; let x=e[0], y=e[1], z=e[2];
+    if(me){ const l=H.one<0?.050:.030; x+=(H.fx*.345+sd*l*H.fz-x)*u; y+=(y1-y)*u; z+=(H.fz*.345-sd*l*H.fx-z)*u; t.n.x=H.fx*lerp(.8,.45,u)+sd*.35*u; t.n.y=lerp(.05,-.80,u); t.n.z=H.fz*lerp(.8,.45,u); t.pole.x=sd*.75; t.pole.y=lerp(-.70,-.35,u); t.pole.z=-.05; }
+    else { x+=(sd*.135-x)*g; y+=(-.17-y)*g; z+=(.185-z)*g; t.n.x=-sd*.80; t.n.y=-.10; t.n.z=.50; t.pole.x=sd*.65; t.pole.y=-.60; t.pole.z=-.35; }
+    t.palm.x=C.x+x*h; t.palm.y=C.y+y*h; t.palm.z=C.z+z*h; D.w[i]=smooth(H.w[i]); }
+  return D;
+}
 const hdLive=m=>!!(m.hs&&m.hs.on);   // the ball is on its way up in his hands
 function hdTrunk(p,m,Q,dt){   // the chest goes down with the ball and opens to the side of the other hand; each a little differently
   let ln=0, tw=0; if(p.state==='shoot'&&m.act==='shoot'){ const S=hdSig(p), g=p.gather||.3, u=clamp(p.t/g,0,1.6); if(p.pump) ln=.11*(1-hdFakeUp(p.pump.t)); else ln=p.released?-S.ln*.6:u<1?.13*Math.sin(Math.PI*clamp(u/.95,0,1)):-S.ln*smooth((u-1)/.5); tw=p.pump?S.tw*.4:S.tw*smooth(u); }
+  else if(p.passW) ln=.035; else if(m.hp&&m.hp.tr<.20) ln=m.hp.ty==='lob'?-.03:.10;   // he steps into a pass
+  else if(p.catchT>0&&p.grab&&game.ball.holder===p&&!(p.y>.03)) ln=.07*Math.sin(Math.PI*clamp((game.time-p.grab.t)/.30,0,1));   // and gives with a catch
+  else if(p.rc){ const b=rxTrunk(p); if(b){ ln=b[0]; tw=b[1]*(m.mir?-1:1); } }   // and a fist is pumped with the whole back
   const o=m.ht||(m.ht={a:0,b:0}); motFollow(o,'a',ln,20,dt); motFollow(o,'b',tw*(m.mir?-1:1),14,dt); if(Math.abs(o.a)>.002) for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(S_X,o.a*f)); if(Math.abs(o.b)>.002) for(const [f,l] of _wind) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(_up,o.b*f));
 }
 

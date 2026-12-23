@@ -36,7 +36,7 @@ function faceMood(p,F,t){   // the expression he is on his way to
   if(st==='steal'){ add('effort',.38); add('press',.25); return W; }
   if(e&&!live){
     const on=t-(RX.ev?RX.ev.t0:t)-(e.w||0), big=RX.ev?RX.ev.big||0:0;
-    if(e.k==='hero'){ const g=e.g, r=g==='flex'||g==='wide'||g==='pump'||g==='leap'; if(r&&on<1.5){ add('effort',.62); add('open',g==='pump'?.45:.95); } else { add('smile',.55+.2*big); add('open',g==='cheer'||g==='leap'?.45:.12); } return W; }
+    if(e.k==='hero'){ const g=e.g, r=g==='flex'||g==='wide'||g==='pump'||g==='leap'||g==='fists'||g==='chest'; if(r&&on<1.5){ add('effort',.62); add('open',g==='pump'?.45:g==='chest'?.25:.95); } else { add('smile',.55+.2*big); add('open',g==='crowd'||g==='leap'?.45:.12); } return W; }
     if(e.k==='mate'||e.k==='glad'||e.k==='mob'){ add('smile',e.k==='mob'?1:.60+.14*big); add('open',(e.k==='mob'?.50:.16+.16*big)*(.6+.4*Math.sin(t*5+F.cool*9))); return W; }
     if(e.k==='beaten'||e.k==='lost'){ if(on<.7&&e.k==='beaten'){ add('effort',.5); add('press',.2); } else { add('press',.75); add('blink',.18); add('brow',.12); } return W; }
     if(e.k==='fouler'&&e.g&&on<2.4){ const q=Math.max(0,Math.sin(t*9+F.cool*6))*Math.max(0,Math.sin(t*2.3+1)); add('brow',.85); add('open',.18+.42*q); return W; }

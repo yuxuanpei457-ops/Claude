@@ -114,8 +114,9 @@ function rpFace(E){   // and then the man himself: how he takes it, close by and
   for(const c of L){ if(c.g+2.5<=bs) break; let v=0, low=1, near=0, front=0, bad=false;   // from where: nobody in between, nobody right in front of the lens, and no broad back that fills half the picture
     for(let i=0;i<5;i++){ const t=c.t0+c.len*i/4; put(c,i/4,C); const cz=C.z>14?28-C.z:C.z; if(C.x<-8.1||C.x>9.1||cz<-2.2||cz<-.9&&Math.abs(C.x)<2.15||cz<-.55&&Math.abs(C.x)>3.7){ bad=true; break; } rpAt(s,9,t,H); rpAt(s,3,t,X); const see=.6*rpClearView(C,H,t,s,f)+.4*rpClearView(C,X,t,s,f); v+=see/5; low=Math.min(low,see); for(let k=0;k<RP.S;k++) if(k!==s){ rpAt(k,1,t,X); near=Math.max(near,1.2-Math.hypot(X.x-C.x,X.z-C.z)); const dx=H.x-C.x, dz=H.z-C.z, d=Math.hypot(dx,dz), al=((X.x-C.x)*dx+(X.z-C.z)*dz)/d; if(al>.2&&al<d-.2) front+=Math.max(0,1-Math.abs((X.x-C.x)*dz-(X.z-C.z)*dx)/d/al/.55)/5; } }
     const g=c.g+v+1.5*low-1.4*near-1.3*front; if(!bad&&g>bs){ bs=g; best=c; } }
-  if(!best) return null; const T=[]; for(let x=best.t0;x<best.t0+best.len&&T.length<240;x+=.58/60) T.push(x); const n=T.length, M=Math.max(2,Math.ceil(n/3)), pos=[], ya=[], pi=[], fo=[], tall=photo?.62:.37;
-  for(let i=0;i<M;i++){ const u=i/(M-1), c=put(best,u,V(),1.06-.12*u); at(best.t0+best.len*u,X); pos.push(c); const dx=X.x-c.x, dz=X.z-c.z, d=Math.hypot(dx,dz), y=X.y-tall*.30-c.y; ya.push(i?ya[i-1]+angDiff(ya[i-1],Math.atan2(dx,dz)):Math.atan2(dx,dz)); pi.push(Math.atan2(y,d)); fo.push(clamp(2*Math.atan(tall/Math.hypot(d,y))*180/Math.PI,11,40)); }
+  if(!best) return null; const T=[]; for(let x=best.t0;x<best.t0+best.len&&T.length<240;x+=.58/60) T.push(x); const n=T.length, M=Math.max(2,Math.ceil(n/3)), pos=[], ya=[], pi=[], fo=[]; let tall=photo?.62:.37, off=.30, top=0;
+  for(let i=0;i<=10;i++){ const t=best.t0+best.len*i/10; at(t,X); for(const j of [9,13]){ rpAt(s,HUM.S.meta.crep[j],t,H); top=Math.max(top,H.y+.13-X.y); } } if(top>.55*tall){ tall=clamp(top/.78,tall,1); off=Math.max(.05,.85-top/tall); }   // fists in the air belong in the picture
+  for(let i=0;i<M;i++){ const u=i/(M-1), c=put(best,u,V(),1.06-.12*u); at(best.t0+best.len*u,X); pos.push(c); const dx=X.x-c.x, dz=X.z-c.z, d=Math.hypot(dx,dz), y=X.y-tall*off-c.y; ya.push(i?ya[i-1]+angDiff(ya[i-1],Math.atan2(dx,dz)):Math.atan2(dx,dz)); pi.push(Math.atan2(y,d)); fo.push(clamp(2*Math.atan(tall/Math.hypot(d,y))*180/Math.PI,11,40)); }
   const hide=RP.who.map((q,i)=>{ if(i===s) return false; for(let k=0;k<=8;k++){ const c=pos[Math.round(k/8*(M-1))]; rpAt(i,1,T[Math.round(k/8*(n-1))],X); if(Math.hypot(X.x-c.x,X.z-c.z)<.75) return true; } return false; });
   return {T,key:cap+9,kind:'face',pos,hide,yaw:ya,pit:pi,fov:fo,dir:best.w-(f?Math.PI:0),flip:f,sound:true,score:bs,w:best.w};
 }
@@ -155,19 +156,10 @@ function rpTick(dt){   // called for every picture while a replay runs; true = i
   // the camera moves on its rail, breathes a little, and feels the slam
   const M=K.pos.length, v=clamp(RP.u/(K.T.length-1),0,1)*(M-1), a=Math.min(M-2,Math.floor(v)), w=v-a, C=camera3, T=(RP.wob=(RP.wob||0)+dt), hit=K.kind==='dunk'&&t>K.key?Math.exp(-(t-K.key)*9)*.006*Math.sin((t-K.key)*70):0;
   C.position.lerpVectors(K.pos[a],K.pos[a+1],w); const y=lerp(K.yaw[a],K.yaw[a+1],w)+.0028*Math.sin(T*1.7)+.0016*Math.sin(T*3.9+1), p=lerp(K.pit[a],K.pit[a+1],w)+.0022*Math.sin(T*2.1+.6)+hit; C.up.set(0,1,0);
-  C.lookAt(C.position.x+Math.sin(y)*Math.cos(p),C.position.y+Math.sin(p),C.position.z+Math.cos(y)*Math.cos(p)); C.fov=lerp(K.fov[a],K.fov[a+1],w); C.aspect=W/H; C.updateProjectionMatrix(); C.updateMatrixWorld(); GFX.near=.1; GFX.soft=K.kind==='face'?7.6:lerp(4.2,2.4,clamp((C.fov-18)/30,0,1));
+  C.lookAt(C.position.x+Math.sin(y)*Math.cos(p),C.position.y+Math.sin(p),C.position.z+Math.cos(y)*Math.cos(p)); C.fov=lerp(K.fov[a],K.fov[a+1],w); C.aspect=W/H; C.updateProjectionMatrix(); C.updateMatrixWorld(); GFX.near=.1; GFX.clear=null; GFX.soft=K.kind==='face'?7.6:lerp(4.2,2.4,clamp((C.fov-18)/30,0,1));
   for(let s=0;s<RP.S;s++) RP.who[s].rig.g.visible=!K.hide[s];
-  rpPose(t,K.flip,adv); rings.forEach(r=>r.visible=false); for(const m of [zoneFan,zoneEdge,zoneBack,laneMark]) if(m) m.visible=false;
+  rpPose(t,K.flip,adv); marksHide();
   for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; crowdUpdate(dt*.7,C,ballMesh.position,Math.max(1.6,game.cheer||0)); cubeUpdate(); audioTick(dt);
   const s=RP.who.indexOf(RP.E.who); rpAt(s,1,t,_rpv); RP.foc.x=_rpv.x; RP.foc.z=_rpv.z; return true;
 }
 const RP_NAME={dunk:'扣篮',oop:'空中接力',block:'封盖',ankle:'晃倒对手',three:'三分命中',layup:'上篮得分',shot:'中投命中',buzzer:'压哨命中',win:'制胜一球',andone:'打进加罚'};
-function rpHUD(){   // two dark bars, what is shown and who it is
-  const E=RP.E; if(!E||RP.on<2) return; const g=ctx, p=E.who, T=TEAMS[p.team], in_=RP.on===2?smooth(clamp((RP.clock-.12)/.4,0,1)):1, bar=Math.round(H*.075), s=p.stats, x=SAFE.l+22, y=H-SAFE.b-bar-50;
-  g.save(); g.textBaseline='middle'; g.fillStyle='#000'; g.fillRect(0,0,W,bar); g.fillRect(0,H-bar,W,bar);
-  g.globalAlpha=in_; g.translate((1-in_)*-40,0); const title=E.text||RP_NAME[E.kind]||'精彩回放'; g.font=`800 21px ${FONT}`; const line=[s.pts+' 分',s.reb+' 篮板',s.ast+' 助攻'].concat(s.blk?[s.blk+' 盖帽']:[]).join('   '), w1=g.measureText(p.name+'  '+title).width; g.font=`600 12px ${FONT}`; const w=Math.max(w1,g.measureText('本场 '+line).width)+40;
-  g.fillStyle='rgba(9,11,17,.80)'; g.beginPath(); g.moveTo(x,y); g.lineTo(x+w,y); g.lineTo(x+w-11,y+44); g.lineTo(x-11,y+44); g.closePath(); g.fill(); g.fillStyle=T.color; g.beginPath(); g.moveTo(x,y); g.lineTo(x+7,y); g.lineTo(x-4,y+44); g.lineTo(x-11,y+44); g.closePath(); g.fill();
-  g.textAlign='left'; g.fillStyle='#fff'; g.font=`800 19px ${FONT}`; g.fillText(p.name+'  '+title,x+16,y+15); g.fillStyle='rgba(255,255,255,.75)'; g.font=`600 12px ${FONT}`; g.fillText('本场 '+line,x+12,y+33);
-  const bx=SAFE.l+22, by=SAFE.t+bar+12; g.fillStyle='#e02a35'; g.beginPath(); g.moveTo(bx+5,by); g.lineTo(bx+59,by); g.lineTo(bx+54,by+23); g.lineTo(bx,by+23); g.closePath(); g.fill(); g.fillStyle='#fff'; g.font=`800 13px ${FONT}`; g.textAlign='center'; g.fillText('回放',bx+29.5,by+12);
-  g.restore(); g.save(); g.globalAlpha=.55*in_; g.textAlign='right'; g.textBaseline='middle'; g.fillStyle='#fff'; g.font=`600 12px ${FONT}`; g.fillText('点一下跳过',W-SAFE.r-22,H-SAFE.b-bar-16); g.restore();
-}
