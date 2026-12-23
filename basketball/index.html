@@ -1631,7 +1631,7 @@ function updateJumpBall(dt){
     if(q.y<0.05) continue;
     const top=q.h*1.33+q.y+0.12, hd=Math.hypot(b.x-q.x,b.z-q.z);
     if(hd<0.85&&b.vy<0.3&&b.y<=top&&b.y>top-0.45){   // a legal tap once the ball has peaked
-      J.tipped=true; game.jbWinner=q.team;
+      J.tipped=true; game.jbWinner=q.team; game.tipT=game.time;
       const mates=game.teams[q.team].filter(m=>m!==q), t=mates[(Math.random()*mates.length)|0];
       const dx=t.x-b.x,dz=t.z-b.z,l=Math.hypot(dx,dz)||1; b.vx=dx/l*4.2; b.vz=dz/l*4.2; b.vy=0.8;
       b.state='loose'; b.fromShot=false; b.lastTeam=q.team; game.jbLive=true; sPoke();
@@ -1796,10 +1796,20 @@ function think(p,dt){
   if(p.state!=='idle'||p.stumbleT>0||p.fall>0||p.biteT>0) return;
   if(game.mode==='practice') return;
   if(b.state==='dead') return;
-  if(b.state==='shot'||b.state==='loose'){ if(!boxOut(p)){ reboundAI(p,dt); giveWay(p); } return; }
+  if(b.state==='shot'||b.state==='loose'){ if(tipBack(p)) giveWay(p); else if(!boxOut(p)){ reboundAI(p,dt); giveWay(p); } return; }
   if(b.holder===p){ handlerAI(p,dt); return; }
-  if(p.team===game.off) offBallAI(p,dt); else defenseAI(p,dt);
+  if(p.team===game.off) offBallAI(p,dt); else { defenseAI(p,dt); tipBack(p); }
   giveWay(p);
+}
+// The tip has gone to the others: nobody stands around in the circle. Everybody turns, runs back towards his own basket at once and picks his man up there
+function tipBack(p){
+  const b=game.ball, h=b.holder; if(!game.full||p.team===game.jbWinner||!(game.time-game.tipT<4.5)) return false;
+  if(game.jbLive){   // the ball is still on its way: only the man next to it goes for it
+    let c=null, cd=1e9; for(const q of game.players){ const d=Math.hypot(q.x-b.x-b.vx*.35,q.z-b.z-b.vz*.35); if(d<cd){ cd=d; c=q; } } if(c===p) return false;
+    const far=game.off===p.team, z=far?28-p.z:p.z; setDesire(p,p.x*.86,far?28-Math.min(z-1.6,8.6):Math.min(z-1.6,8.6),true); return true; }
+  const m=manOf(p); if(!m||!h||h.team===p.team||h.z<11||p.contestT>=0) return false; const on=m===h; if(!on&&m.z<8.4) return false;
+  const z=on?Math.min(h.z-3,10.8):Math.min(m.z-2.2,8.2), x=on?h.x*.8:m.x*.66; if(p.z<z-.6&&m.z-p.z<4) return false;
+  setDesire(p,x,z,Math.hypot(x-p.x,z-p.z)>1.2); return true;
 }
 function giveWay(p){   // nobody runs straight into somebody he can see coming: both turn a shoulder and go past each other (his own man is another matter)
   const D=p.desire, b=game.ball, pl=game.play, live=b.state!=='dead', loose=b.state==='shot'||b.state==='loose'; if(p.state!=='idle') return; let ax=0, az=0;
