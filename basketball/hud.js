@@ -1,7 +1,7 @@
 // Everything that lies over the picture: score board, line-up of the opening, call line, energy of the players, messages, hints, shot meter, stick and the look of the buttons.
 // One family of shapes: dark glass plates with slanted ends, team colours, gold for what counts right now. What seldom changes is painted once and copied.
 'use strict';
-const HUD={B:{c:null,key:''},sc:[0,0],pop:[null,null],strip:{key:'',t:-99},in:1,used:{move:0,gest:0},ink:'9,11,17',ivory:'#f4f1ea',gold:'#e8b54a',hot:'#ff4b32',
+const HUD={row:[],B:{c:null,key:''},sc:[0,0],pop:[null,null],strip:{key:'',t:-99},in:1,used:{move:0,gest:0},ink:'9,11,17',ivory:'#f4f1ea',gold:'#e8b54a',hot:'#ff4b32',
   num:'"C3 Cond","Avenir Next Condensed","HelveticaNeue-CondensedBold","Arial Narrow",sans-serif'};
 try{ Object.assign(HUD.used,JSON.parse(localStorage.getItem('cs3_used')||'{}')); }catch(_){}
 function hudUsed(k,n){ const U=HUD.used; if(U[k]>=n) return; U[k]=(U[k]||0)+1; try{ localStorage.setItem('cs3_used',JSON.stringify(U)); }catch(_){} }   // a hint goes once he has done it a few times
@@ -18,7 +18,7 @@ function hudPlate(t,cx,y,o={}){   // a line of text on a slanted plate; o: size,
 // ---------- the score board ----------
 // Emblem, name, timeouts and fouls outside, the score inside, the clocks in the middle; the shot clock hangs below. The side that has the ball is underlined in gold.
 const HUD_H=36, HUD_TAB=19, HUD_C=88;
-const hudTeamW=()=>game.full?120:108;
+const hudTeamW=()=>game.full?132:108;
 function hudBoard(){
   const B=HUD.B, tw=hudTeamW(), w=HUD_C+2*tw, h=HUD_H, H1=h+HUD_TAB+6, K=9, full=game.full, warn=game.gameClock<(full?10:30)&&!game.sudden, on=!full||game.gameClock>game.shotClock, s=Math.ceil(game.shotClock), hot=on&&s<=5;
   const clk=game.sudden?'先得2分':fmtClock(game.gameClock), poss=game.dead?-1:game.off, bo=[inBonus(0),inBonus(1)];
@@ -31,9 +31,9 @@ function hudBoard(){
     q=g.createLinearGradient(0,0,0,h); q.addColorStop(0,'rgba(255,255,255,.18)'); q.addColorStop(.48,'rgba(255,255,255,.02)'); q.addColorStop(.50,'rgba(0,0,0,.08)'); q.addColorStop(1,'rgba(0,0,0,.24)'); g.fillStyle=q; g.fillRect(0,0,w,h);
     (t?wolfSign:flameSign)(g,X(23),h/2-.3,t?25:27); g.textAlign=t?'right':'left'; g.textBaseline='middle'; g.fillStyle='#fff'; g.font=`800 14px ${FONT}`; g.fillText(T.name,X(39),13.2);
     const n=full?7:1, a=full?3.8:12, d=full?1.8:0; for(let k=0;k<n;k++){ g.fillStyle=k<game.timeouts[t]?'rgba(255,255,255,.92)':'rgba(255,255,255,.24)'; const x=39+k*(a+d); g.fillRect(t?w-x-a:x,24.4,a,2.4); }   // timeouts left
-    g.font=`700 9px ${FONT}`; g.fillStyle=bo[t]?HUD.gold:'rgba(255,255,255,.72)'; g.fillText(bo[t]?'罚球':'犯'+game.teamFouls[t],X(full?39+7*5.6+4:56),26);
+    g.font=`700 9px ${FONT}`; g.fillStyle=bo[t]?HUD.gold:'rgba(255,255,255,.72)'; g.fillText(bo[t]?'罚球':'犯'+game.teamFouls[t],X(full?71:56),full?14:26);
     if(poss===t){ q=g.createLinearGradient(X(0),0,X(tw),0); q.addColorStop(0,HUD.gold); q.addColorStop(1,'#fff3cf'); g.fillStyle=q; g.fillRect(0,h-2.6,w,2.6); }
-    g.fillStyle='rgba(0,0,0,.45)'; hudDigits(g,String(game.score[t]),X(tw-10),h/2+11.6,30,t?0:1); g.fillStyle='#fff'; hudDigits(g,String(game.score[t]),X(tw-10),h/2+10.4,30,t?0:1); g.restore(); }
+    const sc=String(game.score[t]), z=sc.length>2?26:30; g.fillStyle='rgba(0,0,0,.45)'; hudDigits(g,sc,X(tw-10),h/2+z*.387,z,t?0:1); g.fillStyle='#fff'; hudDigits(g,sc,X(tw-10),h/2+z*.347,z,t?0:1); g.restore(); }
   // the middle: wider below, so that it carries the shot clock
   const l=tw, r=w-tw, cx=w/2; g.beginPath(); g.moveTo(l+K*.5+1.2,0); g.lineTo(r-K*.5-1.2,0); g.lineTo(r+K*.5-1.2,h); g.lineTo(l-K*.5+1.2,h); g.closePath(); let q=g.createLinearGradient(0,0,0,h); q.addColorStop(0,'#1c212e'); q.addColorStop(1,'#0b0d14'); g.fillStyle=q; g.fill();
   g.textAlign='center'; g.textBaseline='middle'; g.font=`700 9px ${FONT}`; g.fillStyle='rgba(244,241,234,.66)'; g.fillText(full?(game.quarter>4?'加时'+(game.quarter-4):'第'+game.quarter+'节'):game.sudden?'加时':'先得21分',cx,8.8);
@@ -77,12 +77,34 @@ function staColor(f){ return f>0.6?'#36d27a':f>0.3?'#ffc93d':'#ff5a3a'; }
 function drawStamina(){
   const u=game.user, g=ctx; if(!u||game.auto||game.mode!=='game') return; const blink=p=>p.exh&&Math.sin(game.time*14)>0;
   const mp=project3(u.rx??u.x,0,u.rz??u.z); if(mp){ const f=staF(u), mx=u.staMax/100, w=44, x=mp.x-w/2, y=mp.y+11; hudClip(g,x-2.5,y-1.7,w+5,6.4,1.7); g.fillStyle=`rgba(${HUD.ink},.70)`; g.fill(); hudClip(g,x,y,w*mx,3,.8); g.fillStyle='rgba(255,255,255,.18)'; g.fill(); if(f>.02){ hudClip(g,x,y,w*Math.min(1,f),3,.8); g.fillStyle=blink(u)?'#fff':staColor(f); g.fill(); } }
-  const T=game.teams[0], x0=SAFE.l+13, y0=SAFE.t+(game.size>1?78:56), rh=16.5, low=T.some(p=>staF(p)<.45||(p.pf||0)>=4); g.save(); g.globalAlpha*=low?1:.86; g.textBaseline='middle';
-  const q=g.createLinearGradient(x0,0,x0+142,0); q.addColorStop(0,`rgba(${HUD.ink},.66)`); q.addColorStop(.70,`rgba(${HUD.ink},.42)`); q.addColorStop(1,`rgba(${HUD.ink},0)`); g.fillStyle=q; g.fillRect(x0-3,y0,145,T.length*rh+5);
-  T.forEach((p,i)=>{ const y=y0+2.5+i*rh+rh/2, me=p===u; if(me){ g.fillStyle=HUD.gold; g.fillRect(x0-3,y-rh/2+1.5,2.6,rh-3); } g.fillStyle=me?HUD.gold:'rgba(244,241,234,.74)'; hudDigits(g,String(p.num),x0+17,y+4.9,14,1); g.textBaseline='middle'; g.textAlign='left'; g.font=`${me?700:600} 11px ${FONT}`; g.fillStyle=me?'#fff':'rgba(244,241,234,.90)'; g.fillText(p.name,x0+23,y+.5);
-    if(p.pf>=3){ g.font=`700 9px ${FONT}`; g.fillStyle=p.pf>=5?HUD.hot:HUD.gold; g.fillText('犯'+p.pf,x0+120,y+.5); }
-    const f=staF(p), bx=x0+74, w=40; g.fillStyle='rgba(255,255,255,.18)'; g.fillRect(bx,y-1.3,w*p.staMax/100,2.8); g.fillStyle=blink(p)?'#fff':staColor(f); g.fillRect(bx,y-1.3,w*Math.max(.02,f),2.8); });
-  g.restore(); brHUD(x0-3,y0+T.length*rh+13);
+  // the list: everybody while the game stands, else only who is tired or close to fouling out
+  const T=game.teams[0], x0=SAFE.l+13, y0=SAFE.t+(game.size>1?78:56), rh=16.5, now=performance.now(), dt=Math.min(.1,(now-(HUD.lt||now))/1000), all=game.dead||game.ft||game.inb||game.jb||game.time<5, k=1-Math.exp(-dt*7); HUD.lt=now; let y=y0+2.5, sum=0; g.save(); g.textBaseline='middle';
+  T.forEach((p,i)=>{ const v=HUD.row[i]=(HUD.row[i]||0)+((all||staF(p)<.42||p.pf>=4&&game.full?1:0)-(HUD.row[i]||0))*k; sum+=v; }); if(sum>.05){ const q=g.createLinearGradient(x0,0,x0+142,0); q.addColorStop(0,`rgba(${HUD.ink},.70)`); q.addColorStop(.70,`rgba(${HUD.ink},.46)`); q.addColorStop(1,`rgba(${HUD.ink},0)`); g.fillStyle=q; g.globalAlpha=Math.min(1,sum); g.fillRect(x0-3,y0,145,sum*rh+5); }
+  T.forEach((p,i)=>{ const v=HUD.row[i]; if(v<.03) return; const me=p===u; y+=rh*v; const Y=y-rh/2; g.globalAlpha=v*v; if(me){ g.fillStyle=HUD.gold; g.fillRect(x0-3,Y-rh/2+1.5,2.6,rh-3); } g.fillStyle=me?HUD.gold:'rgba(244,241,234,.74)'; hudDigits(g,String(p.num),x0+17,Y+4.9,14,1); g.textBaseline='middle'; g.textAlign='left'; g.font=`${me?700:600} 11px ${FONT}`; g.fillStyle=me?'#fff':'rgba(244,241,234,.90)'; g.fillText(p.name,x0+23,Y+.5);
+    if(p.pf>=3){ g.font=`700 9px ${FONT}`; g.fillStyle=p.pf>=5?HUD.hot:HUD.gold; g.fillText('犯'+p.pf,x0+120,Y+.5); }
+    const f=staF(p), bx=x0+74, w=40; g.fillStyle='rgba(255,255,255,.18)'; g.fillRect(bx,Y-1.3,w*p.staMax/100,2.8); g.fillStyle=blink(p)?'#fff':staColor(f); g.fillRect(bx,Y-1.3,w*Math.max(.02,f),2.8); });
+  g.restore(); brHUD(x0-3,y0+sum*rh+(sum>.05?10:0));
+}
+
+// ---------- marks on the floor ----------
+// Under the man you control a thin gold ring whose tip shows where he faces; a blue one under the man who would get the pass, an orange one under the man who sets the screen.
+// In front of the shooter an arc of light: a defender inside it takes from his green zone. Its colour says how much.
+const MARK={all:[],col:new THREE.Color()};
+function markMesh(n,size,paint,o){ const c=document.createElement('canvas'); c.width=c.height=n; paint(c.getContext('2d'),n); const m=new THREE.Mesh(new THREE.PlaneGeometry(size,size),new THREE.MeshBasicMaterial({map:canvasTex(c),transparent:true,opacity:1,depthWrite:false})); m.rotation.x=-Math.PI/2; m.position.y=.0115; m.renderOrder=2; m.visible=false; m.layers.set(L_MAIN); o.add(m); MARK.all.push(m); return m; }
+function marksBuild(root){
+  const ring=(tip)=>(g,n)=>{ const c=n/2, R=n*.31; g.lineCap='butt'; g.strokeStyle='#fff'; g.shadowColor='#fff'; g.shadowBlur=n*.055; g.globalAlpha=.55; g.lineWidth=n*.012; g.beginPath(); g.arc(c,c,R,tip?.42:0,Math.PI*2-(tip?.42:0)); g.stroke(); g.shadowBlur=0; g.globalAlpha=1; g.lineWidth=n*.026; g.beginPath(); g.arc(c,c,R,tip?.42:0,Math.PI*2-(tip?.42:0)); g.stroke(); g.globalAlpha=.42; g.lineWidth=n*.008; g.beginPath(); g.arc(c,c,R*.86,0,7); g.stroke();
+    if(tip){ g.globalAlpha=1; g.fillStyle='#fff'; g.beginPath(); g.moveTo(c+R*1.50,c); g.lineTo(c+R*.98,c-R*.36); g.lineTo(c+R*1.13,c); g.lineTo(c+R*.98,c+R*.36); g.closePath(); g.fill(); } };
+  MARK.user=markMesh(256,1.56,ring(true),root); MARK.pass=markMesh(192,1.30,ring(false),root); MARK.screen=markMesh(192,1.42,ring(false),root); MARK.user.material.color.set(0xffc648); MARK.pass.material.color.set(0x4da3ff); MARK.screen.material.color.set(0xff8a1a);
+  const S=ZONE_R*2.12; MARK.zone=markMesh(384,S,(g,n)=>{ const D=g.createImageData(n,n), d=D.data; for(let y=0,i=0;y<n;y++) for(let x=0;x<n;x++,i+=4){ const X=(x+.5-n/2)*S/n, Y=(y+.5-n/2)*S/n, r=Math.hypot(X,Y), a=Math.abs(Math.atan2(Y,X)); d[i]=d[i+1]=d[i+2]=255; if(r>ZONE_R*1.05||a>ZONE_HALF) continue; const e=smooth((ZONE_HALF-a)/.55), q=(r-ZONE_R*.985)/.026, u=(r-ZONE_R)/.30; d[i+3]=255*Math.min(1,e*(.95*Math.exp(-q*q)+(r<ZONE_R?.26*Math.exp(-u*u)+.13*smooth((r-.8)/1.3):0))); } g.putImageData(D,0,0); },root);
+  MARK.lane=markMesh(8,1,()=>{},root); { const c=document.createElement('canvas'); c.width=128; c.height=152; const g=c.getContext('2d'); g.fillStyle='rgba(255,255,255,.34)'; g.fillRect(0,0,128,152); g.fillStyle='#fff'; g.fillRect(0,0,3,152); g.fillRect(125,0,3,152); g.fillRect(0,149,128,3); MARK.lane.geometry=new THREE.PlaneGeometry(4.88,5.79); MARK.lane.material.map=canvasTex(c); MARK.lane.position.set(0,.0095,2.895); }   // the lane lights up while the player's three seconds run out
+}
+function marksHide(){ for(const m of MARK.all) m.visible=false; }
+function marksUpdate(){   // once a picture, after the players have been placed
+  marksHide(); const u=game.user, b=game.ball, P=game.play, own=u&&!game.auto, at=(m,p,k=1)=>{ m.visible=true; m.position.x=p.rx??p.x; m.position.z=p.rz??p.z; m.scale.setScalar(k); }; if(!MARK.user||game.mode==='menu'||INTRO.t<INTRO.T&&game.mode==='game') return;
+  if(own){ at(MARK.user,u); MARK.user.rotation.z=(u.ryaw??u.yaw)-Math.PI/2; } if(u&&b.holder===u&&game.size>1){ const t=pickPassTarget(u); if(t) at(MARK.pass,t); } if(P&&P.screener&&P.stage!=='roll') at(MARK.screen,P.screener);
+  const t=own&&game.mode==='game'?Math.max(u.lane3||0,u.lane3D||0):0, on=clamp((t-.9)/.5,0,1), L=MARK.lane; if(on>.01){ L.visible=true; L.material.color.set(t>2?0xff2a1e:t>1.5?0xff7a1a:0xffc23a); L.material.opacity=on*(t>2?.62+.3*Math.sin(game.time*16):.5); }
+  if(!own||b.state==='dead') return; const mine=b.holder===u&&(u.state==='idle'||u.state==='move'||u.state==='shoot'||u.state==='layup'), who=mine?u:game.mode==='game'&&b.holder&&b.holder.team!==u.team?b.holder:null; if(!who) return;   // the other side's shooter has one too, so that you know where to stand
+  const Z=MARK.zone, x=who.rx??who.x, z=who.rz??who.z, lv=game.mode==='game'?contestInfo(who,who.x,who.z).level:0; at(Z,who); Z.rotation.z=Math.atan2(-(RIM.z-z),RIM.x-x); MARK.col.set(CONTEST[lv].color).convertSRGBToLinear(); if(MARK.was===who) Z.material.color.lerp(MARK.col,.18); else Z.material.color.copy(MARK.col); MARK.was=who; Z.material.opacity=(mine?.80:.42)+(lv>=3?.2*Math.sin(game.time*9):0);
 }
 
 // ---------- how closely the man with the ball is guarded ----------
@@ -146,8 +168,17 @@ function rpHUD(){
   hudPlate('回放',SAFE.l+58,SAFE.t+bar+12,{size:13,weight:800,h:24,bg:'#d32a35',col:'#fff'}); g.restore(); hudPlate('点一下跳过',W-SAFE.r-66,H-SAFE.b-bar-34,{size:11.5,h:22,a:.72*i});
 }
 
+// ---------- after the game: the score, the best man, what everybody did ----------
+function hudFinal(win){
+  const id=k=>document.getElementById(k), S=game.score, all=[0,1].map(t=>game.teams[t].concat(game.bench&&game.bench[t]||[])), worth=s=>s.pts+.4*s.fgm-.7*(s.fga-s.fgm)-.4*(s.fta-s.ftm)+.7*s.reb+.7*s.ast+s.stl+.7*s.blk-.4*s.pf, w=S[0]===S[1]?-1:S[0]>S[1]?0:1; let best=null; for(const T of w<0?all:[all[w]]) for(const p of T) if(!best||worth(p.stats)>worth(best.stats)) best=p;
+  const side=t=>`<div class="${w===1-t?'lost':''}" style="background:linear-gradient(${t?270:90}deg,${TEAMS[t].color},${TEAMS[t].dark} 62%,rgba(11,13,20,.9))">${t?`<i>${S[1]}</i><b>${TEAMS[1].name}</b><canvas width="126" height="138"></canvas>`:`<canvas width="126" height="138"></canvas><b>${TEAMS[0].name}</b><i>${S[0]}</i>`}</div>`;
+  id('endTitle').innerHTML=side(0)+`<p><strong>${w<0?'平局':win?'胜利':'失利'}</strong>${game.full&&game.quarter>4||game.sudden?'加时结束':'比赛结束'}</p>`+side(1); id('endTitle').querySelectorAll('canvas').forEach((c,t)=>{ const g=c.getContext('2d'); g.scale(3,3); (t?wolfSign:flameSign)(g,21,23,t?38:42); });
+  const s=best.stats, L=[[s.pts,'分'],[s.reb,'篮板'],[s.ast,'助攻']]; if(s.stl) L.push([s.stl,'抢断']); if(s.blk) L.push([s.blk,'盖帽']); id('endBest').innerHTML=`<em>本场最佳</em><b>${best.num} 号 ${best.name}</b>`+L.map(([n,k])=>`<u><strong>${n}</strong>${k}</u>`).join('');
+  id('boxScore').innerHTML=all.map((T,t)=>`<table class="box" style="--tc:${TEAMS[t].color}"><thead><tr><th>${TEAMS[t].name}</th>${['得分','篮板','助攻','抢断','盖帽','投篮','三分','罚球','犯规'].map(k=>`<th>${k}</th>`).join('')}</tr></thead><tbody>${T.map(p=>{ const s=p.stats, sub=!game.teams[t].includes(p); return `<tr class="${p===best?'best':sub?'sub':''}"><td><i>${p.num}</i>${p.name}</td>${[s.pts,s.reb,s.ast,s.stl,s.blk,s.fgm+'/'+s.fga,s.tpm+'/'+s.tpa,s.ftm+'/'+s.fta,s.pf].map(v=>`<td>${v}</td>`).join('')}</tr>`; }).join('')}</tbody></table>`).join('');
+}
+
 // ---------- the buttons ----------
 const HUD_ICON={ ball:'<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4v17.2M6 5.900c3.300 3.200 3.300 9 0 12.200M18 5.900c-3.300 3.200-3.300 9 0 12.200"/>', pass:'<path d="M3 8.500h6M2 12h15M3 15.500h6M13 6.500l5.800 5.500-5.800 5.500"/>', shield:'<path d="M12 3.200l7.200 2.700v5.300c0 4.700-3 8-7.200 9.800-4.200-1.800-7.200-5.100-7.200-9.800V5.900z"/>', auto:'<path d="M12 3.200l7.200 2.700v5.300c0 4.700-3 8-7.200 9.800-4.200-1.800-7.200-5.100-7.200-9.800V5.900z"/><path d="M8.600 12l2.400 2.500 4.600-5"/>',
   man:'<circle cx="12" cy="7.600" r="3.700"/><path d="M4.800 20c.3-4.500 3.200-6.800 7.200-6.800s6.900 2.300 7.200 6.800"/>', hand:'<path d="M7.800 12.500V6.200a1.400 1.400 0 012.800 0V11M10.600 10.500V4.300a1.400 1.400 0 012.800 0V11M13.400 10.500V5.400a1.400 1.400 0 012.800 0V12M16.200 11.500V8.200a1.400 1.400 0 012.800 0V14c0 4.200-2.600 6.900-6.200 6.900-3 0-4.700-1.300-6-4L4.700 13.400a1.500 1.500 0 012.600-1.500l1.600 2.400"/>', swap:'<path d="M4 8.500h14l-3.600-3.600M20 15.500H6l3.600 3.600"/>', bolt:'<path d="M13.500 2.800L5.500 13.400h5.300l-1.300 7.800 8.200-10.800h-5.400z"/>', up:'<path d="M12 20.500V4.500M5.600 10.700L12 4.300l6.400 6.400"/>', back:'<path d="M19 5L6.500 17.500M6 8.500V18h9.500"/>' };
 const HUD_USE={'投篮':'ball','罚球':'ball','跳球':'up','起跳':'up','盖帽':'hand','要球':'hand','发球':'pass','传球':'pass','切换':'swap','叫掩护':'shield','抢断':'bolt','后撤步':'back','点名':'man','自动防守':'auto'};
-function hudButton(el,t){ el.dataset.l=t; el.classList.toggle('off',t==='—'); el.innerHTML=t==='—'?'':`<svg viewBox="0 0 24 24" aria-hidden="true">${HUD_ICON[HUD_USE[t]]||''}</svg><span>${t}</span>`; }
+function hudButton(el,t){ el.dataset.l=t; const none=!t||t==='—'; el.classList.toggle('off',none); el.innerHTML=none?'':`<svg viewBox="0 0 24 24" aria-hidden="true">${HUD_ICON[HUD_USE[t]]||''}</svg><span>${t}</span>`; }

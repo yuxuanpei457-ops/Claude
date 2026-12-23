@@ -157,7 +157,7 @@ function rpTick(dt){   // called for every picture while a replay runs; true = i
   C.position.lerpVectors(K.pos[a],K.pos[a+1],w); const y=lerp(K.yaw[a],K.yaw[a+1],w)+.0028*Math.sin(T*1.7)+.0016*Math.sin(T*3.9+1), p=lerp(K.pit[a],K.pit[a+1],w)+.0022*Math.sin(T*2.1+.6)+hit; C.up.set(0,1,0);
   C.lookAt(C.position.x+Math.sin(y)*Math.cos(p),C.position.y+Math.sin(p),C.position.z+Math.cos(y)*Math.cos(p)); C.fov=lerp(K.fov[a],K.fov[a+1],w); C.aspect=W/H; C.updateProjectionMatrix(); C.updateMatrixWorld(); GFX.near=.1; GFX.clear=null; GFX.soft=K.kind==='face'?7.6:lerp(4.2,2.4,clamp((C.fov-18)/30,0,1));
   for(let s=0;s<RP.S;s++) RP.who[s].rig.g.visible=!K.hide[s];
-  rpPose(t,K.flip,adv); rings.forEach(r=>r.visible=false); for(const m of [zoneFan,zoneEdge,zoneBack,laneMark]) if(m) m.visible=false;
+  rpPose(t,K.flip,adv); marksHide();
   for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; crowdUpdate(dt*.7,C,ballMesh.position,Math.max(1.6,game.cheer||0)); cubeUpdate(); audioTick(dt);
   const s=RP.who.indexOf(RP.E.who); rpAt(s,1,t,_rpv); RP.foc.x=_rpv.x; RP.foc.z=_rpv.z; return true;
 }

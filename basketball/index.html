@@ -35,7 +35,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
   --c:255,255,255;background:radial-gradient(circle at 50% 18%,rgba(70,78,102,.62),rgba(12,14,22,.70) 68%);box-shadow:inset 0 0 0 2px rgba(var(--c),.50),inset 0 -12px 20px -10px rgba(var(--c),.60),0 3px 10px rgba(0,0,0,.34)}
 .btn svg,.tact svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .btn span{pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.65)}
-.btn.off{opacity:.16}
+.btn.off{opacity:0;pointer-events:none}
 body.intro :is(.btn,.topbtn,#numRow,#ipRow){opacity:0;pointer-events:none}
 body.playing .btn{display:flex}
 body.playing.solo #bB{display:none}
@@ -125,13 +125,29 @@ body.replay :is(.btn,.topbtn,.nb,.ipb){display:none!important}
 .opts>span{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:1px}
 .opts .chip{padding:7px 11px}
 .gnote{font-size:12px;line-height:1.5;color:var(--muted);max-width:560px;text-align:left}
-table.box{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
-table.box td:not(:first-child){font:700 16px/1.1 var(--font-num)}
-table.box th,table.box td{padding:4px 6px;text-align:right;border-bottom:1px solid var(--line)}
-table.box th:first-child,table.box td:first-child{text-align:left}
-table.box th{color:var(--muted);font-weight:600}
+.result.mid::after{margin:8px auto 0}
+.wrap.final{grid-template-columns:1fr;max-width:none;gap:11px;align-content:center}
+.fhead{display:flex;justify-content:center;align-items:stretch;height:62px}
+.fhead div{display:flex;align-items:center;gap:12px;width:min(33vw,300px);padding:0 20px 0 26px;clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%);margin-right:-13px;color:#fff}
+.fhead div:last-child{justify-content:flex-end;margin:0 0 0 -13px;padding:0 26px 0 20px}
+.fhead canvas{width:42px;height:46px;flex:none}
+.fhead b{font-size:20px;font-weight:800}.fhead i{font:700 50px/1 var(--font-num);margin:0 0 0 auto}.fhead div:last-child i{margin:0 auto 0 0}
+.fhead .lost{opacity:.62}
+.fhead p{margin:0;width:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%);background:var(--gold);color:#1a1205;font-size:11px;font-weight:700;line-height:1.25}
+.fhead p strong{font-size:23px;font-weight:800;line-height:1.1}
+.fbest{display:flex;justify-content:center;align-items:baseline;gap:16px;font-size:13px;color:var(--muted)}
+.fbest em{font-style:normal;font-weight:800;color:var(--gold)}.fbest b{color:var(--fg);font-size:16px}.fbest u{text-decoration:none}.fbest u strong{font:700 21px/1 var(--font-num);color:var(--fg);margin-right:3px}
+.fbox{display:grid;grid-template-columns:1fr 1fr;gap:22px;width:100%;max-width:880px;margin:0 auto}
+table.box{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;border-top:3px solid var(--tc)}
+table.box td:not(:first-child){font:700 15px/1.1 var(--font-num)}
+table.box th,table.box td{padding:3.500px 3px;text-align:right;border-bottom:1px solid rgba(255,255,255,.09);white-space:nowrap}
+table.box th:first-child,table.box td:first-child{text-align:left;padding-left:6px}
+table.box td:first-child i{display:inline-block;width:21px;margin-right:5px;text-align:right;font:700 14px/1 var(--font-num);color:var(--muted)}
+table.box th{color:var(--muted);font-weight:600;font-size:11px}
+table.box tr.sub td{color:rgba(244,241,234,.62)}
+table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 .result{font-family:var(--font-num);font-size:clamp(28px,5.800vw,46px);font-weight:700;line-height:1.05}
-.result::after{content:"";display:block;width:92px;height:4px;margin:8px auto 0;transform:skewX(-24deg);background:linear-gradient(90deg,var(--accent),var(--gold))}
+.result::after{content:"";display:block;width:92px;height:4px;margin:8px 0 0 3px;transform:skewX(-24deg);background:linear-gradient(90deg,var(--accent),var(--gold))}
 .result.small{font-size:24px}
 .boxwrap{overflow-x:auto}
 .tacgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -145,7 +161,7 @@ table.box th{color:var(--muted);font-weight:600}
 <div id="wipe"><i></i><b>COURTSIDE<em>3V3</em></b></div>
 <div id="safe"></div>
 <button id="pauseBtn" class="topbtn" aria-label="暂停"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3.4"/></svg></button>
-<button id="tacBtn" class="topbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.500" cy="17.500" r="2.700"/><path d="M15.500 4.500l4.500 4.500M20 4.500L15.500 9M9 15c1.500-5 4-3 6.500-1.500M13.300 15.500l3-1.700-1-3.300"/></svg>战术</button>
+<button id="tacBtn" class="topbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.500" cy="17" r="3.600"/><path d="M14.500 4l6 6M20.500 4l-6 6M10.500 14l2.500-2.800"/></svg>战术</button>
 <div class="btn" id="bA"></div>
 <div class="btn" id="bB"></div>
 <div class="btn" id="bC"></div>
@@ -257,7 +273,7 @@ table.box th{color:var(--muted);font-weight:600}
 
 <div class="overlay" id="pauseMenu">
   <div class="wrap single" style="text-align:center;justify-items:center">
-    <div class="result">暂停</div>
+    <div class="result mid">暂停</div>
     <div class="opts">
       <span>画质</span><div class="chips gqChips"></div>
       <span>帧率</span><div class="chips gfChips"></div>
@@ -319,10 +335,11 @@ table.box th{color:var(--muted);font-weight:600}
 </div>
 
 <div class="overlay" id="endMenu">
-  <div class="wrap single">
-    <div class="result" id="endTitle">比赛结束</div>
-    <div class="boxwrap" id="boxScore"></div>
-    <div class="row">
+  <div class="wrap final">
+    <div class="fhead" id="endTitle"></div>
+    <div class="fbest" id="endBest"></div>
+    <div class="fbox" id="boxScore"></div>
+    <div class="row" style="justify-content:center">
       <button class="big" id="again">再来一局</button>
       <button class="big alt" id="endMenuBtn">主菜单</button>
     </div>
@@ -1591,7 +1608,6 @@ function startJumpBall(){
   game.jb={t:0,tossed:false,tipped:false,jumpers:[cA,cB]}; game.crossed=false;
   if(!game.auto) game.user=cA;
   game.refs.forEach((r,i)=>{ r.x=i?(game.flip?8.1:-8.1):-0.66; r.z=14; r.vx=r.vz=0; r.yaw=Math.PI/2; r.yawV=0; });
-  banner('跳球',1.2);
 }
 function updateJumpBall(dt){
   const J=game.jb; if(!J) return; const b=game.ball; J.t+=dt;
@@ -2563,7 +2579,7 @@ function update(dt){
   updateIconPass(dt); updateNumRow(dt); updateLabels(); audioTick(dt);
   clearEdges();
 }
-function floatText(text,x,y,z,color,size){ floats.push({text,x,y,z,color,size,t:0}); }
+function floatText(text,x,y,z,color,size){ for(const f of floats) if(f.t<1&&Math.hypot(f.x-x,f.z-z)<1.2&&Math.abs(f.y+f.t*.6-y)<.7) f.t=Math.max(f.t,1.22); floats.push({text,x,y,z,color,size,t:0}); }
 function banner(text,dur){ game.banner={text,dur,t:0}; }
 let lastLabelsKey='';
 function updateLabels(){
@@ -2587,7 +2603,7 @@ function updateLabels(){
 // ===================== 3D RENDERING =====================
 let renderer=null, scene=null, camera3=null, ballMesh=null, dirLight=null;
 let clockCanvas=null, clockTex=null, lastClockVal='';
-const ledTex=[], rings=[];
+const ledTex=[];
 let _up,_v,_p,_bq,_ax;
 const std=(c,r=0.7,m=0)=>new THREE.MeshStandardMaterial({color:new THREE.Color(c).convertSRGBToLinear(),roughness:r,metalness:m});
 function canvasTex(c){ const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.anisotropy=renderer.capabilities.getMaxAnisotropy(); return t; }
@@ -2608,14 +2624,7 @@ function init3D(){
   const hB=new THREE.Group(); hB.rotation.y=Math.PI; hB.position.z=28; scene.add(hB); HOOPM.push(buildHoop(hB)); HOOPM[1].root=hB;
   buildBall(); lookBeams(); cubeBuild(scene); loadPeople();
   try{ const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(buildEnvScene(),0.035).texture; pm.dispose(); }catch(e){ console.warn(e); }
-  const zm=()=>new THREE.MeshBasicMaterial({color:0x36d27a,transparent:true,opacity:0.3,depthWrite:false,side:THREE.DoubleSide});
-  zoneFan=new THREE.Mesh(new THREE.RingGeometry(0.5,ZONE_R,36,1,-ZONE_HALF,ZONE_HALF*2),zm()); zoneFan.renderOrder=2;
-  zoneEdge=new THREE.Mesh(new THREE.RingGeometry(ZONE_R-0.06,ZONE_R,48,1,-ZONE_HALF,ZONE_HALF*2),zm()); zoneEdge.material.opacity=0.85;
-  zoneBack=new THREE.Mesh(new THREE.RingGeometry(0.5,ZONE_BACK,36,1,ZONE_HALF,Math.PI*2-ZONE_HALF*2),zm()); zoneBack.material.opacity=0.14;
-  { const c=document.createElement('canvas'); c.width=128; c.height=152; const g=c.getContext('2d'); g.fillStyle='rgba(255,255,255,.34)'; g.fillRect(0,0,128,152); g.fillStyle='#fff'; g.fillRect(0,0,3,152); g.fillRect(125,0,3,152); g.fillRect(0,149,128,3);
-    laneMark=new THREE.Mesh(new THREE.PlaneGeometry(4.88,5.79),new THREE.MeshBasicMaterial({color:0xff3b2e,map:canvasTex(c),transparent:true,opacity:0,depthWrite:false})); laneMark.rotation.x=-Math.PI/2; laneMark.position.set(0,.0095,2.895); laneMark.renderOrder=2; laneMark.visible=false; laneMark.layers.set(L_MAIN); simRoot.add(laneMark); }   // the lane lights up while the player's three seconds run out
-  for(const m of [zoneFan,zoneEdge,zoneBack]){ m.position.y=0.011; m.visible=false; m.layers.set(L_MAIN); simRoot.add(m); }
-  for(let i=0;i<3;i++){ const m=new THREE.Mesh(new THREE.RingGeometry(0.42,0.52,40),new THREE.MeshBasicMaterial({color:0xffd34d,transparent:true,opacity:0.9,depthWrite:false})); m.rotation.x=-Math.PI/2; m.position.y=0.012; m.visible=false; m.layers.set(L_MAIN); simRoot.add(m); rings.push(m); }
+  marksBuild(simRoot);
   gfxCasters(scene);
 }
 function setCrowd(on){ game.crowdOn=on; crowdShow(on); }
@@ -2634,7 +2643,7 @@ function buildEnvScene(){
   box(8,3,0.2,new THREE.Color().setRGB(2.4,2.4,2.6),0,11,8);
   return s;
 }
-let zoneFan=null, zoneEdge=null, zoneBack=null, laneMark=null, simRoot=null; const HOOPM=[];
+let simRoot=null; const HOOPM=[];
 function placeSeg(m,A,B){ _v.set(B.x-A.x,B.y-A.y,B.z-A.z); const L=_v.length(); m.position.set((A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2); m.scale.set(1,L||1e-4,1); if(L>1e-6) m.quaternion.setFromUnitVectors(_up,_v.divideScalar(L)); }
 // ----- player models -----
 function strideAmp(p,sp){ const S=p.h/2; return Math.max(0.1*S,Math.min(0.44*S,sp*0.105)); }
@@ -4013,21 +4022,6 @@ function updateNet(dt){   // cords, ring and board of both baskets (hoop.js)
     H.rimMesh.position.y=RIM.y+y; H.boardGroup.position.y=k*0.008*Math.sin(game.time*60); if(on){ _nv.x=b.vx||0; _nv.y=b.vy||0; _nv.z=b.vz||0; } netStep(H.net,q,_nv,dt||0,y,camera3,px); }
 }
 function updateCrowd(dt){ crowdUpdate(dt,camera3,ballMesh.position,game.cheer||0); }
-function updateZone(){
-  const u=game.user, b=game.ball;
-  for(const m of [zoneFan,zoneEdge,zoneBack]) m.visible=false;
-  if(!u||game.auto||game.mode==='menu') return;
-  let who=null, mine=false;
-  if(b.state==='dead') return;
-  if(b.holder===u&&(u.state==='idle'||u.state==='move'||u.state==='shoot'||u.state==='layup')){ who=u; mine=true; }
-  else if(game.mode==='game'&&b.holder&&b.holder.team!==u.team) who=b.holder;   // show the shooter's zone so you know where to stand
-  if(!who) return;
-  const x=who.rx??who.x, z=who.rz??who.z, hx=RIM.x-x, hz=RIM.z-z, th=Math.atan2(-hz,hx);
-  const lv=game.mode==='game'?contestInfo(who,who.x,who.z).level:0, col=new THREE.Color(CONTEST[lv].color).convertSRGBToLinear();
-  const pulse=0.5+0.5*Math.sin(game.time*6);
-  for(const m of [zoneFan,zoneEdge,zoneBack]){ m.visible=true; m.position.x=x; m.position.z=z; m.rotation.set(-Math.PI/2,0,th); m.material.color.copy(col); }
-  zoneFan.material.opacity=(mine?0.22:0.12)+(lv>=3?0.1*pulse:0); zoneEdge.material.opacity=mine?0.85:0.45; zoneBack.material.opacity=mine?0.12:0.06;
-}
 function placeBall(dt){   // held: exactly in the drawn hand; let go: it carries on from there
   const b=game.ball, q=b.holder&&b.holder.vb, bo=MOT.bo||(MOT.bo={x:0,y:0,z:0,h:null}), pm=ballMesh.position; pm.set(b.rx??b.x,b.ry??b.y,b.rz??b.z);
   if(q){ const h=b.holder, y=h.ryaw??h.yaw, c=Math.cos(y), sn=Math.sin(y); pm.set((h.rx??h.x)+q.x*c+q.z*sn,(h.mo?h.rig.g.position.y:h.ry??h.y)+q.y,(h.rz??h.z)-q.x*sn+q.z*c); bo.x=bo.y=bo.z=0; }
@@ -4049,13 +4043,7 @@ function syncScene(dt){
   if(game.mode==='game'){ const v=(!game.full||game.gameClock>game.shotClock)?Math.ceil(game.shotClock):0, t=game.full?fmtClock(game.gameClock):game.score.join(' : '), key=v+'|'+t; if(key!==lastClockVal){ lastClockVal=key; hoopClock(v,t); } }
   for(const t of ledTex) t.offset.x=(t.offset.x+dt*0.03)%1;
   updateCrowd(dt); cubeUpdate();
-  rings.forEach(r=>r.visible=false);
-  const u=game.user;
-  if(u&&!game.auto){ rings[0].visible=true; rings[0].position.x=u.x; rings[0].position.z=u.z; rings[0].material.color.set(0xffd34d); }
-  if(u&&b.holder===u&&game.size>1){ const t=pickPassTarget(u); if(t){ rings[1].visible=true; rings[1].position.x=t.x; rings[1].position.z=t.z; rings[1].material.color.set(0x4da3ff); rings[1].scale.setScalar(0.8);} }
-  updateZone();
-  { const t=u&&!game.auto&&game.mode==='game'?Math.max(u.lane3||0,u.lane3D||0):0, on=clamp((t-.9)/.5,0,1); laneMark.visible=on>.01; if(on>.01){ laneMark.material.color.set(t>2?0xff2a1e:t>1.5?0xff7a1a:0xffc23a); laneMark.material.opacity=on*(t>2?.62+.3*Math.sin(game.time*16):.5); } }
-  const pl=game.play; if(pl&&pl.screener&&pl.stage!=='roll'){ rings[2].visible=true; rings[2].position.x=pl.screener.x; rings[2].position.z=pl.screener.z; rings[2].material.color.set(0xff8a1a); rings[2].scale.setScalar(0.9); }
+  marksUpdate();
 }
 
 // ===== HUD (2D overlay, its parts are in hud.js) =====
@@ -4267,7 +4255,7 @@ function menuCast(){   // a fresh game that nobody plays yet
 function menuScene(dt){
   GFX.near=.1; GFX.clear=null; const t=MENU.t+=dt; if(HUM.ready&&!MENU.on&&!startWant) menuCast();
   if(MENU.on){ const a=t*.16; camera3.fov=22; camera3.position.set(7.4+.5*Math.sin(a),1.62+.10*Math.sin(a*.7),12.9+.75*Math.sin(a*.53)); camera3.lookAt(0,1.22,13.85+.25*Math.sin(a*.53));
-    const b=game.ball; b.x=b.rx=camera3.position.x; b.y=b.ry=1.8; b.z=b.rz=camera3.position.z-.5; ballMesh.position.set(b.x,b.y,b.z); ballMesh.visible=false; for(const p of game.players) poseRig(p,dt); for(const r of rings) r.visible=false; updateZone(); }
+    const b=game.ball; b.x=b.rx=camera3.position.x; b.y=b.ry=1.8; b.z=b.rz=camera3.position.z-.5; ballMesh.position.set(b.x,b.y,b.z); ballMesh.visible=false; for(const p of game.players) poseRig(p,dt); marksHide(); }
   else { camera3.fov=40; camera3.position.set(2+14*Math.cos(t*.12),6.5,7+9*Math.sin(t*.12)); camera3.lookAt(0,1.6,4); }
   camera3.aspect=W/H; camera3.updateProjectionMatrix(); updateNet(dt); for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; updateCrowd(dt); cubeUpdate();
 }
@@ -4374,14 +4362,7 @@ function toMenu(){ game.mode='menu'; MENU.on=false; game.paused=false; document.
 document.addEventListener('visibilitychange',()=>{ if(document.hidden&&(game.mode==='game'||game.mode==='practice')&&!game.paused){ game.paused=true; show('pauseMenu',true);} });
 function endGame(){
   game.mode='ended'; document.body.classList.remove('playing');
-  const win=game.score[0]>game.score[1];
-  $('endTitle').textContent=(win?'胜利! ':'失利 ')+game.score[0]+' : '+game.score[1];
-  let html='<table class="box"><thead><tr><th>球员</th><th>得分</th><th>篮板</th><th>助攻</th><th>抢断</th><th>盖帽</th><th>投篮</th><th>三分</th><th>罚球</th><th>犯规</th></tr></thead><tbody>';
-  for(const t of [0,1]){
-    html+=`<tr><td colspan="10" style="color:${TEAMS[t].color};font-weight:800;text-align:left;padding-top:8px">${TEAMS[t].name}</td></tr>`;
-    for(const p of game.teams[t].concat((game.bench&&game.bench[t])||[])){ const s=p.stats; html+=`<tr><td>#${p.num} ${p.name}</td><td>${s.pts}</td><td>${s.reb}</td><td>${s.ast}</td><td>${s.stl}</td><td>${s.blk}</td><td>${s.fgm}/${s.fga}</td><td>${s.tpm}/${s.tpa}</td><td>${s.ftm}/${s.fta}</td><td>${s.pf}</td></tr>`; }
-  }
-  $('boxScore').innerHTML=html+'</tbody></table>'; show('endMenu',true);
+  hudFinal(game.score[0]>game.score[1]); show('endMenu',true);
 }
 brInit();
 window.__cs={game,newGame,update,start,input,camS,CAMCFG,fireGesture,callPlay,syncScene,updateCamera,startMove,sideInbound,giveBall,startDunk};
