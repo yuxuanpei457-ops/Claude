@@ -52,63 +52,53 @@
     const p = new T.PMREMGenerator(r), t = p.fromScene(s, 0.02, 0.1, 100).texture; p.dispose(); sky.geometry.dispose(); sky.material.dispose(); return t;
   };
 
-  // —— 单位材质：一个着色器覆盖布、皮、金属、皮革、头发、木、釉、石、丝 ——
+  // —— 特效模型和展台的材质：一个着色器覆盖布、金属、木、釉、石、丝 ——
   // 种类编号写在顶点属性 aMat 里
-  M.MK = { cloth: 0, skin: 1, gold: 2, steel: 3, leather: 4, hair: 5, wood: 6, glaze: 7, stone: 8, silk: 9, ornate: 10, face: 11, crystal: 12, tile: 13, leaf: 14, scale: 15 };
-  const MATV = `attribute vec4 aGM; varying float vGlow; varying float vMat; varying vec3 vOP; varying vec3 vON; varying vec2 vFUv;\n`;
-  const MATF = `varying float vGlow; varying float vMat; varying vec3 vOP; varying vec3 vON; varying vec2 vFUv; uniform float uFlash; uniform vec3 uRim; uniform vec3 uTint; uniform float uFade; uniform float uTime; uniform sampler2D uDet; uniform sampler2D uFace;
-    float gM; float gR; vec2 gH; float isK(float k){ return step(abs(vMat-k),.5); } float h1f(float x){ return fract(sin(x*12.9898)*43758.5453); }\n`;
-  M.matCount = 0;
+  M.MK = { cloth: 0, gold: 2, steel: 3, wood: 6, glaze: 7, stone: 8, silk: 9, ornate: 10 };
+  const MATV = `attribute vec4 aGM; varying float vGlow; varying float vMat; varying vec3 vOP; varying vec3 vON;\n`;
+  const MATF = `varying float vGlow; varying float vMat; varying vec3 vOP; varying vec3 vON; uniform float uFlash; uniform vec3 uRim; uniform vec3 uTint; uniform float uFade; uniform float uTime; uniform sampler2D uDet;
+    float gM; float gR; vec2 gH; float isK(float k){ return step(abs(vMat-k),.5); }\n`;
   function unitMat(o = {}) {
     const m = new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, side: o.side === undefined ? T.DoubleSide : o.side, transparent: !!o.transparent });
-    const U = (m.userData.U = { uFlash: { value: 0 }, uRim: { value: new T.Color(o.rim || '#bfe0ff') }, uTint: { value: new T.Color('#ffffff') }, uFade: { value: 1 }, uTime: M.uTime, uDet: { value: M.TEX.detail || null }, uFace: { value: o.face || M.white } });
-    const war = o.war && M.WARF, cr = o.creep, soft = (m.userData.soft = !!(war && !cr && M.msaa)); // 有多重采样时用覆盖率做半透明，没有噪点
+    const U = (m.userData.U = { uFlash: { value: 0 }, uRim: { value: new T.Color(o.rim || '#bfe0ff') }, uTint: { value: new T.Color('#ffffff') }, uFade: { value: 1 }, uTime: M.uTime, uDet: { value: M.TEX.detail || null } });
+    const war = o.war && M.WARF, soft = (m.userData.soft = !!(war && M.msaa)); // 有多重采样时用覆盖率做半透明，没有噪点
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, U, war ? M.WU : null); let vs = MATV; if (cr) vs += 'attribute vec3 aPivot; attribute vec2 aSwing; attribute vec4 aInst; varying vec4 vInst;\nvec3 swing(vec3 p, vec3 c, float a){ float s=sin(a), k=cos(a); vec3 q=p-c; return vec3(q.x, q.y*k-q.z*s, q.y*s+q.z*k)+c; }\n'; if (war) vs += 'varying vec3 vWP;\n'; if (o.face || o.fuv) vs += 'attribute vec2 aFUv;\n'; if (o.sway) vs += 'uniform float uTime;\n';
-      let v = vs + s.vertexShader; if (cr) v = v.replace('#include <beginnormal_vertex>', 'float sw = aSwing.x*sin(aInst.x)*aInst.y + aSwing.y*aInst.z; vInst=aInst; vec3 objectNormal = swing(normal, vec3(0.), sw);').replace('#include <begin_vertex>', 'vec3 transformed = swing(position, aPivot, sw);'); if (o.sway) v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\n vec3 ip=instanceMatrix[3].xyz; float swk=max(0.,position.y-.6)*.03; transformed.x+=sin(uTime*1.3+ip.x*.7+position.y*1.3)*swk+sin(uTime*4.1+position.x*9.+ip.z)*swk*.25; transformed.z+=cos(uTime*1.1+ip.z*.8)*swk;');
-      v = v.replace('#include <fog_vertex>', `#include <fog_vertex>\n vGlow=aGM.y/255.; vMat=aGM.x; vOP=position; vON=normal; vFUv=${o.face || o.fuv ? 'aFUv' : 'vec2(0.)'};` + (war ? '\n vec4 wp4=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wp4=instanceMatrix*wp4;\n#endif\n vWP=(modelMatrix*wp4).xyz;' : '')); s.vertexShader = v;
-      let f = MATF + (cr ? 'varying vec4 vInst;\n' : '') + (war ? M.WARF : '') + s.fragmentShader;
+      Object.assign(s.uniforms, U, war ? M.WU : null);
+      s.vertexShader = MATV + (war ? 'varying vec3 vWP;\n' : '') + s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n vGlow=aGM.y/255.; vMat=aGM.x; vOP=position; vON=normal;' + (war ? '\n vec4 wp4=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wp4=instanceMatrix*wp4;\n#endif\n vWP=(modelMatrix*wp4).xyz;' : ''));
+      let f = MATF + (war ? M.WARF : '') + s.fragmentShader;
       f = f.replace('#include <color_fragment>', `
         #include <color_fragment>
         ${soft ? '' : 'if(uFade<.995){ vec2 q=floor(mod(gl_FragCoord.xy,4.)); float b=mod(q.x*2.+q.y*3.+mod(q.x*q.y,2.)*5.,8.)/8.; if(b>=uFade) discard; }'}
-        { vec3 an=abs(vON); vec2 du=an.x>.65?vOP.zy:an.y>.75?vOP.xz:vOP.xy; ${o.big ? 'du*=.42;' : ''} vec4 A=texture2D(uDet,du*1.6), B=texture2D(uDet,du*4.7+.3);
+        { vec3 an=abs(vON); vec2 du=an.x>.65?vOP.zy:an.y>.75?vOP.xz:vOP.xy; vec4 A=texture2D(uDet,du*1.6), B=texture2D(uDet,du*4.7+.3);
           float k=vMat; vec3 vc=vColor.rgb*vColor.rgb; vec3 c=diffuse*vc; float n=A.r,n2=B.r; vec2 bu=du*1.6; vec4 bm=vec4(0.);
           if(k<.5){ gM=0.; gR=.86; bm=vec4(.55,.10,0.,0.); c*=.74+.34*n+.20*B.g; }
-          else if(k<1.5){ gM=0.; gR=.50; c*=.95+.10*n; }
           else if(k<2.5){ gM=1.; gR=.24+.2*n2; bm=vec4(.12,0.,0.,.32); c=mix(c,vec3(1.,.70,.28),.45)*(.94-.22*A.a+.12*n); }
           else if(k<3.5){ gM=.96; gR=.27+.25*n2+.1*A.b; bm=vec4(.16,0.,-.10,0.); c=c*(.70+.35*n)*.95; }
-          else if(k<4.5){ gM=0.; gR=.50+.25*n2; bu=du*4.7; bm=vec4(.42,0.,0.,0.); c*=.72+.45*n2; }
-          else if(k<5.5){ bu=vec2(du.x*9.,du.y*.7); vec4 S=texture2D(uDet,bu); gM=.05; gR=.36+.2*S.r; bm=vec4(.30,0.,0.,0.); c*=.62+.75*S.r; }
           else if(k<6.5){ bu=vec2(du.x*7.,du.y*.6); vec4 S=texture2D(uDet,bu); gM=0.; gR=.62; bm=vec4(.45,0.,0.,0.); c*=.6+.75*S.r; }
           else if(k<7.5){ gM=.0; gR=.10+.10*n; bm=vec4(.05,0.,0.,.06); c*=.84+.28*n; }
           else if(k<8.5){ gM=0.; gR=.82+.14*n2; bm=vec4(1.25,0.,0.,0.); c*=.54+.56*n+.32*n2; }
           else if(k<9.5){ vec4 S=texture2D(uDet,du*3.1+.17); gM=.08; gR=.44-.12*S.a; bu=du*3.1+.17; bm=vec4(.10,0.,0.,.035); c*=.86+.18*n; c=mix(c,min(c*1.28+.015,vec3(1.)),S.a*.42); }
-          else if(k<10.5){ gM=.97; gR=mix(.34+.2*n2,.20,A.a); bm=vec4(.10,0.,0.,.50); c=mix(c*(.70+.35*n),vec3(1.,.70,.30),A.a*.85); }
-          else if(k<11.5){ gM=0.; gR=.50; ${o.face ? 'vec4 fc=texture2D(uFace,vFUv); c=mix(c,fc.rgb*fc.rgb,fc.a);' : ''} }
-          else if(k<12.5){ gM=.1; gR=.06; bm=vec4(.3,0.,0.,0.); }
-          else if(k<13.5){ vec2 tp=vFUv; float has=step(.001,tp.y), fy=fract(tp.y), cx=abs(fract(tp.x)-.5)*2.; float ridge=smoothstep(.62,.0,cx), lap=smoothstep(.0,.22,fy); gM=0.; gR=.44+.26*n2; bm=vec4(.22,0.,0.,0.); c*=.62+.45*n; c*=mix(1.,(.42+.68*ridge)*(.45+.60*lap)*(.92+.22*h1f(floor(tp.y)*7.+floor(tp.x))),has); }
-          else if(k<14.5){ gM=0.; gR=.62; c*=.8+.35*n; }
-          else { vec2 p=vFUv; float rw=floor(p.y); vec2 q=vec2(fract(p.x+.5*mod(rw,2.))-.5,fract(p.y)); float d=length(vec2(q.x*1.75,(q.y-1.)*1.02)); float e=smoothstep(1.0,.66,d); gM=.22; gR=.24+.2*n2; c*=.50+.62*e+.12*n; c+=c*.35*smoothstep(.75,.35,d); }
-          ${o.cheap ? 'gH=vec2(0.);' : 'vec2 bx=dFdx(bu), by=dFdy(bu); float h0=dot(texture2D(uDet,bu),bm); gH=vec2(dot(texture2D(uDet,bu+bx),bm)-h0,dot(texture2D(uDet,bu+by),bm)-h0)*step(dot(bx,bx)+dot(by,by),.03);'}
+          else { gM=.97; gR=mix(.34+.2*n2,.20,A.a); bm=vec4(.10,0.,0.,.50); c=mix(c*(.70+.35*n),vec3(1.,.70,.30),A.a*.85); }
+          vec2 bx=dFdx(bu), by=dFdy(bu); float h0=dot(texture2D(uDet,bu),bm); gH=vec2(dot(texture2D(uDet,bu+bx),bm)-h0,dot(texture2D(uDet,bu+by),bm)-h0)*step(dot(bx,bx)+dot(by,by),.03);
           diffuseColor.rgb=c; }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;')
-        .replace('#include <normal_fragment_maps>', o.cheap ? '' : `{ vec3 vp=-vViewPosition; vec3 sx=dFdx(vp), sy=dFdy(vp); vec3 R1=cross(sy,normal), R2=cross(normal,sx); float dt=dot(sx,R1)*faceDirection; vec2 dh=gH*.0125; vec3 gr=sign(dt)*(dh.x*R1+dh.y*R2); normal=normalize(abs(dt)*normal-gr); }`)
+        .replace('#include <normal_fragment_maps>', `{ vec3 vp=-vViewPosition; vec3 sx=dFdx(vp), sy=dFdy(vp); vec3 R1=cross(sy,normal), R2=cross(normal,sx); float dt=dot(sx,R1)*faceDirection; vec2 dh=gH*.0125; vec3 gr=sign(dt)*(dh.x*R1+dh.y*R2); normal=normalize(abs(dt)*normal-gr); }`)
         .replace('#include <opaque_fragment>', `
         { vec3 vCl=vColor.rgb*vColor.rgb; vec3 vd=normalize(vViewPosition); float nv=saturate(dot(normal,vd)); float rim=pow(1.-nv,3.2); vec3 base=diffuseColor.rgb;
-          float skn=isK(1.)+isK(11.); outgoingLight+=base*skn*vec3(.14,.045,.03)*(1.-nv); outgoingLight=mix(outgoingLight,base*vec3(1.16,.98,.92),isK(11.)*.36+isK(1.)*.24); outgoingLight+=base*isK(9.)*pow(1.-nv,1.6)*.55; 
+          outgoingLight+=base*isK(9.)*pow(1.-nv,1.6)*.55;
           outgoingLight+=uRim*rim*${o.rimK === undefined ? '.55' : o.rimK.toFixed(2)}*(.35+.65*saturate(normal.y*.6+.5));
           outgoingLight=mix(outgoingLight, vCl*vCl*.9+vCl*(1.25+.25*sin(uTime*2.3+vOP.y*3.))+pow(1.-nv,2.)*vCl*1.3, vGlow);
-          outgoingLight*=uTint; outgoingLight=mix(outgoingLight, vec3(1.9,1.65,1.35), ${cr ? 'vInst.w' : 'uFlash'}*.55); ${war ? 'outgoingLight=warMix(outgoingLight);' : ''} }
+          outgoingLight*=uTint; outgoingLight=mix(outgoingLight, vec3(1.9,1.65,1.35), uFlash*.55); ${war ? 'outgoingLight=warMix(outgoingLight);' : ''} }
         ${soft ? 'gl_FragColor=vec4(outgoingLight,uFade);' : '#include <opaque_fragment>'}`);
       s.fragmentShader = f;
     };
-    m.customProgramCacheKey = () => ['u', cr ? 'c' : '', war ? 'w' : '', o.face ? 'f' : o.fuv ? 'v' : '', o.big ? 'b' : '', o.sway ? 's' : '', o.cheap ? 'q' : '', soft ? 'm' : '', o.rimK].join('|'); return m;
+    m.customProgramCacheKey = () => ['u', war ? 'w' : '', soft ? 'm' : '', o.rimK].join('|'); return m;
   }
   // 半透明只在需要时打开，平时按不透明画，手机显卡最省力
   M.setFade = (mat, f) => { const v = f > 0.98 ? 1 : f; mat.userData.U.uFade.value = v; if (mat.userData.soft) mat.alphaToCoverage = v < 1; };
   // 投影用的材质按 实例、骨骼、普通 三类分开，避免同一帧里反复检查着色器
   const DM = {}; M.depthMat = (k) => DM[k] || (DM[k] = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }));
-  M.unitMat = unitMat; M.toon = unitMat; { const d = new Uint8Array([255, 255, 255, 0]); M.white = new T.DataTexture(d, 1, 1); M.white.needsUpdate = true; }
+  M.unitMat = unitMat; { const d = new Uint8Array([255, 255, 255, 0]); M.white = new T.DataTexture(d, 1, 1); M.white.needsUpdate = true; }
 
   // —— 后期 ——
   // 主画面渲染到一张固定大小的 HDR 贴图；降分辨率时只缩小绘制区域（scale），不重新分配显存，所以不会卡

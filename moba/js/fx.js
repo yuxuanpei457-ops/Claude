@@ -129,7 +129,7 @@
     void main(){ float f=pow(1.-abs(dot(normalize(n),normalize(e))),2.4); if(uK>.5){ float w=texture2D(uN,p.xz*.35+p.y*.2+uT*.1).r; float a=(f*1.2+.05)*smoothstep(.25,.65,w+f*.3)*uA; gl_FragColor=vec4(uC*a*2.6,0.); return; } vec2 q=vec2(atan(p.x,p.z)*3.2,p.y*3.6); float h=smoothstep(.10,.0,hx(q)); float sw=smoothstep(.35,.0,abs(fract(p.y*.5-uT*.45)-.5)); float a=f*1.0+h*(.10+.35*sw+.4*f)+.03; gl_FragColor=vec4(uC*a*uA*1.9,a*uA*.12); }` }, PRE));
 
   // —— 弹道与道具模型 ——
-  const PK = {}; const kit = (f) => { const k = new M.Kit(K.stone); k.bone('b', null, 0, 0, 0); f((gm, c, o) => k.add('b', gm, c, o), k); return k.geometry(false); }; const GD = '#e8b048';
+  const PK = {}; const kit = (f) => { const k = new M.Kit(K.stone); k.bone('b', null, 0, 0, 0); f((gm, c, o) => k.add('b', gm, c, o), k); return k.geometry(); }; const GD = '#e8b048';
   const PM = {
     bolt: (a) => a(g.oct(), '#fff2b0', { s: [0.09, 0.09, 0.32], gl: 1 }),
     tower: (a) => { a(g.oct(), '#ffffff', { s: [0.17, 0.17, 0.42], gl: 1 }); a(g.tor(0.08, 24), GD, { s: 0.3, m: K.gold }); },

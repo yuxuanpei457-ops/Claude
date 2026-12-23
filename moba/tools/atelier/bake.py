@@ -56,6 +56,16 @@ def spin(p, i, V, n=False):
     k, cx, cz = p.sym; a = i / k * 2 * math.pi; c, s = math.cos(a), math.sin(a); q = np.asarray(V, float) - (0 if n else np.array([cx, 0, cz])); return q @ np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]]) + (0 if n else np.array([cx, 0, cz]))
 
 
+def flipx(p, V):
+    """左右镜像，以这件东西自己的中线为准"""
+    return np.asarray(V, float) * [-1, 1, 1] + [2 * (p.sym[1] if getattr(p, 'sym', None) else 0.0), 0, 0]
+
+
+def swap(b, bi):
+    """左右骨头名字互换；没有成对的就不变"""
+    a, bar, c = b.partition('|'); q = a[:-1] + ('R' if a[-1] == 'L' else 'L') + bar + c if a[-1] in 'LR' else b; return q if q in bi else b
+
+
 def turned(lo):
     """低模的面翻过来；lo 可能是现成的网格，也可能是按面数生成的函数"""
     if lo is None: return None
@@ -68,7 +78,7 @@ def ao_pass(parts, dist=0.22, samples=48, floor=1.0):
     m = S.simple('ao', (0.8, 0.8, 0.8))
     for p in parts:
         o = p.obj(m); a = o.data.color_attributes.new('AO', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = a; obs.append(o)
-        if p.mir: V = p.V * [-1, 1, 1]; q = S.mesh(p.name + '_m', V, p.F[:, ::-1]); obs.append(q)
+        if p.mir: q = S.mesh(p.name + '_m', flipx(p, p.V), p.F[:, ::-1]); obs.append(q)
         if getattr(p, 'sym', None) and p.sym[0] > 1: mk = [S.mesh(p.name + '_s%d' % i, spin(p, i, p.V), p.F) for i in range(1, p.sym[0])]; extra += mk
     fl = S.mesh('floor', np.array([[-2, 0, -2], [-2, 0, 2], [2, 0, 2], [2, 0, -2]]) * [floor, 1, floor], np.array([[0, 1, 2, 3]]))
     for p in parts:
@@ -250,11 +260,11 @@ def export(path, lows, bones, tex, meta, size, hid='x'):
             for mir in ((0, 1) if q.p.mir else (0,)):
                 W = np.zeros((len(q.V), len(names)))
                 for b, w in q.W.items():
-                    if mir: b = b[:-1] + ('R' if b[-1] == 'L' else 'L') if b[-1] in 'LR' and (b[:-1] + 'L') in bi and (b[:-1] + 'R') in bi else b
+                    if mir: b = swap(b, bi)
                     W[:, bi[b]] += w
                 o = np.argsort(-W, 1)[:, :4]; w4 = np.take_along_axis(W, o, 1); w4 = np.maximum(w4, 0); w4 /= np.maximum(w4.sum(1, keepdims=True), 1e-9); w4 = np.where(w4 < 0.02, 0, w4); w4 /= np.maximum(w4.sum(1, keepdims=True), 1e-9); o = np.where(w4 > 0, o, 0)
                 _, fi, inv = np.unique(q.vk, return_index=True, return_inverse=True); T = q.T.reshape(-1); f = inv.reshape(-1, 3); P = q.V[T[fi]]; n = q.N.reshape(-1, 3)[fi]
-                if mir: P = P * [-1, 1, 1]; n = n * [-1, 1, 1]; f = f[:, ::-1]
+                if mir: P = flipx(q.p, P); n = n * [-1, 1, 1]; f = f[:, ::-1]
                 Ps.append(P); Ns.append(n); Us.append((q.X.reshape(-1, 2) / size)[fi]); Is.append(o[T[fi]]); Ws.append(w4[T[fi]]); Cs.append(np.full(len(fi), q.p.cls)); idx.append(f + base); base += len(fi)
         P, N, U, I, W, C, F = [np.concatenate(x) for x in (Ps, Ns, Us, Is, Ws, Cs, idx)]
         if base > 65535: raise RuntimeError('too many verts %d' % base)
@@ -276,7 +286,7 @@ def preview(lows, tex, size):
     for q, sy in [(q, i) for q in lows for i in range(q.p.sym[0] if getattr(q.p, 'sym', None) else 1)]:
         for mir in ((0, 1) if q.p.mir else (0,)):
             uv = np.stack([q.X[..., 0] / size, 1 - q.X[..., 1] / size], -1); V, T, C = (q.V, q.T, q.N) if not sy else (spin(q.p, sy, q.V), q.T, spin(q.p, sy, q.N.reshape(-1, 3), True).reshape(-1, 3, 3))
-            if mir: V = V * [-1, 1, 1]; T = T[:, ::-1]; uv = uv[:, ::-1]; C = C[:, ::-1] * [-1, 1, 1]
+            if mir: V = flipx(q.p, V); T = T[:, ::-1]; uv = uv[:, ::-1]; C = C[:, ::-1] * [-1, 1, 1]
             o = S.mesh('L_' + q.p.name, V, T, uv=uv.reshape(-1, 2), mat=m); 
             try: o.data.normals_split_custom_set(C.reshape(-1, 3).tolist())
             except Exception as ex: pass
