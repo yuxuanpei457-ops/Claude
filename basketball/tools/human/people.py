@@ -35,7 +35,8 @@ def relief(m, hv, k):
     b, W = m.bodyv, m.W[m.bodyv]; mp = -np.ones(len(hv), int); mp[b] = np.arange(len(b)); t = mp[tri(m.bq)]; v = hv[b]; n = cloth.vnormals(v, t); g = lambda *a: sum(W[:, DI[x+s]] for x in a for s in ('.L', '.R'))
     d = ((v-cloth.smooth(v, t, 5))*n).sum(1)[:, None]; d = cloth.smooth(d-cloth.smooth(d, t, 25), t, 1)[:, 0]
     w = g('upperarm01', 'upperarm02', 'lowerarm01', 'upperleg01', 'upperleg02')+.7*g('lowerleg01')+.9*g('shoulder01')+.6*g('lowerleg02')+.7*g('clavicle', 'lowerarm02')+.5*sum(W[:, DI[x]] for x in ('spine05', 'spine04', 'spine03', 'spine02', 'spine01'))+.4*W[:, DI['neck01']]
-    out = hv.copy(); out[b] = v+n*(k*np.clip(w, 0, 1)*np.clip(d, -.12, .12))[:, None]; return out
+    bare = np.clip(g('upperarm01', 'upperarm02', 'lowerarm01', 'lowerleg01')+.6*g('lowerarm02', 'shoulder01', 'lowerleg02'), 0, 1)          # what no cloth covers may show more of it
+    out = hv.copy(); out[b] = v+n*(k*np.clip(w, 0, 1)*(1+.75*bare)*np.clip(d, -.12, .12))[:, None]; return out
 
 class Person:
     def __init__(self, root, targets, H, shoes='clothes/shoes06', muscle=0.0, head=None, dome=0.0):

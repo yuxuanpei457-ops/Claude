@@ -199,8 +199,8 @@ function crowdPerson(o){
 function crowdStaff(){
   const A=CROWD.all, r=Math.random, X=-BOWL.X+.35, near=1.6, add=o=>A.push(crowdPerson(Object.assign({near},o)));
   [[0,2.6],[1,18.4]].forEach(([t,z0])=>{ const col=['#a81c2e','#1f4fa8'][t]; for(let i=0;i<8;i++){ const z=z0+.45+i*.86, n=t?i:7-i;   // the assistants sit next to the head coach
-      add(n<2?{x:X,y:0,z,ry:Math.PI/2,who:n?6:5,team:t,tint:t?'#1d2740':'#2a2c33',low:'#2e3138',clip:['sit5','sit0'][n]}:{x:X,y:0,z,ry:Math.PI/2+(r()-.5)*.24,who:[0,1,2,3,0,2][n-2],team:t,tint:col,low:'#1b1d24',clip:['sit5','sit0','sit9','sit9','sit8','sit3'][(n-2+t)%6],scale:1.10,head:.9}); }
-    add({x:X+1.05,y:0,z:z0+(t?.6:6.6),ry:Math.PI/2+(t?-.2:.2),who:4,clip:'coach',stay:1,tint:t?'#22304e':'#34363e',low:'#3a3d46',mirror:t?1:-1,head:1}); });
+      add(n<2?{x:X,y:0,z,ry:Math.PI/2,who:n?6:5,team:t,tint:t?'#1d2740':'#2a2c33',low:'#2e3138',clip:['sit5','sit0'][n]}:{x:X,y:0,z,ry:Math.PI/2+(r()-.5)*.24,who:[[0,1,2,3,0,2],[3,0,1,2,3,1]][t][n-2],team:t,tint:col,low:'#1b1d24',clip:[['sit12','sit3','sit9','sit6','sit8','sit5'],['sit8','sit5','sit3','sit2','sit11','sit6']][t][n-2],scale:[1.08,1.13,1.05,1.15,1.10,1.06][(n+t*2)%6],head:.55+r()*.4}); }   // no two next to each other sit alike
+    add({x:X+1.05,y:0,z:z0+(t?.6:6.6),ry:Math.PI/2+(t?-.2:.2),who:4,clip:'coach',stay:1,tint:t?'#22304e':'#34363e',low:'#3a3d46',mirror:t?1:-1,head:1}); const c=A[A.length-1], k=CROWD.C; c.coach={ry:c.v[3],a:0,s:t,w:0,to:0,at:3+r()*5}; c.team=t; c.v[6]=k.stand[2]; c.v[7]=k.stand[3]; c.v[8]=k.stand_clap[2]; c.v[9]=k.stand_clap[3]; });
   const S=[]; for(let i=0;i<6;i++){ const z=11.2+i*1.12; S.push([X+.12,0,z,Math.PI/2]); add({x:X+.12,y:0,z,ry:Math.PI/2,who:[13,6,5,11,6,5][i],clip:['sit11','sit11','sit0','sit11','sit0','sit11'][i],stay:1,tint:['#ffffff','#24262e','#30333c','#26324a','#3a2430','#24262e'][i],low:i?'#2e3138':'#ffffff',mirror:i%2?1:-1}); } crowdChairs(S,'#17181d');
   const P=[]; for(const [x,end] of [[-6.3,0],[-4.6,0],[4.7,0],[6.3,0],[-5.2,1],[-6.6,1],[5.6,1]]){ const o=crowdPerson({x,y:-.02,z:end?29.5:-1.5,ry:Math.atan2(-x*.35,5)*(end?-1:1)+(end?Math.PI:0),who:7,clip:'photo',stay:1,tint:['#2a2c30','#5d5644','#3c4250'][P.length%3],low:['#3f5877','#2b2e36','#4d4f55'][P.length%3],mirror:1,head:0,near}); A.push(o); P.push(o); } crowdCameras(P);
 }
@@ -277,9 +277,11 @@ function crowdUpdate(dt,cam,ball,cheer){
   const pl=_crowdF.f.planes, e=cam.position, k=1.3/(2*Math.tan(cam.fov*Math.PI/360))*(.5+.5*CROWD.bias), S=CROWD.sets; for(const s of S) s.n=0; const side=typeof game==='undefined'?0:game.cheerT||0;
   for(const p of CROWD.all){
     if(p.tc<9){ const h=p.team<0?CROWD.cheer:p.team===side?CROWD.cheer*1.25:0; p.c=clamp(p.c+(h>p.tc?dt*3.4:-dt*1.7),0,1); p.u=clamp(p.u+(h>p.tu?dt*p.ru:-dt*p.ru*.55),0,1); const u=p.u*p.u*(3-2*p.u); p.v[10]=p.c*(1-u); p.v[11]=u; if(p.team>=0){ p.v[0]=p.x+Math.sin(p.v[3])*.26*u; p.v[2]=p.z+Math.cos(p.v[3])*.26*u; } }   // a bench only gets up for its own team, and steps forward
+    if(p.coach){ const o=p.coach, a=Math.atan2(ball.x-p.x,ball.z-p.z)-o.ry, w=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-.75,.75); if(Math.abs(w-o.a)>.35) o.go=1; else if(Math.abs(w-o.a)<.06) o.go=0; if(o.go) o.a+=clamp(w-o.a,-dt*.8,dt*.8); p.v[3]=o.ry+o.a;   // he turns with the play, now with his hands on his hips, now with his arms down, and claps for his team
+      if((o.at-=dt)<0){ o.at=4+Math.random()*9; o.to=o.to?0:1; } o.w+=clamp(o.to-o.w,-dt*1.2,dt*1.2); const h=CROWD.cheer>.35&&p.team===side?1:0; p.u=clamp(p.u+(h?dt*1.6:-dt*1.1),0,1); const u=p.u*p.u*(3-2*p.u), q=o.w*o.w*(3-2*o.w); p.v[11]=u; p.v[10]=q*(1-u); }
     let out=false; for(let i=0;i<6;i++){ const q=pl[i]; if(q.normal.x*p.x+q.normal.y*p.y+q.normal.z*p.z+q.constant<-1.0){ out=true; break; } } if(out) continue;
     const d=Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z); if(d<1.6) continue; const h=k/d, a=p.lod===0?.24:.28, b=p.lod>=0&&p.lod<2?.062:.072; p.lod=h>a?0:h>b?1:2;
-    const s=crowdPick(p.u>.5?p.twin:p.who,p.lod,p.near>1); if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(p.v,s.n*28); s.n++;   // the twin wears clothes that were draped on somebody who stands
+    const s=crowdPick(p.u>.5&&p.twin?p.twin:p.who,p.lod,p.near>1); if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(p.v,s.n*28); s.n++;   // the twin wears clothes that were draped on somebody who stands
   }
   for(const s of S){ s.mesh.visible=s.n>0; s.g.instanceCount=s.n; if(s.n){ s.b.updateRange.offset=0; s.b.updateRange.count=s.n*28; s.b.needsUpdate=true; } }
 }
