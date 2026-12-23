@@ -28,11 +28,11 @@ def occlusion(pts, nrm, meshes, rays=64, far=.32, lift=.0016, seed=1):
         loc, ir, _ = I.intersects_location(pts+n*lift, d, multiple_hits=False); hit = np.zeros(len(pts)); dist = np.linalg.norm(loc-pts[ir], axis=1); hit[ir] = np.clip(1-dist/far, 0, 1)**.7; acc += hit
     return 1-acc/rays
 
-def drape(key, P, L):
+def drape(key, P, L):          # KEEP_KIT=1: only heads, hair or gear changed, the uniform of the last build still fits
     f = f'{CACHE}/{key}_kit.npz'; sig = json.dumps([roster.P[key]['m'], roster.P[key]['body'], roster.strong(key), roster.relief(key), roster.skull(key), roster.P[key]['face'], P.H, round(float(P.s), 6), hashlib.sha1(P.bv.round(4).tobytes()).hexdigest(), open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'garments.py')).read()], default=str)
     if os.path.exists(f):
         z = np.load(f, allow_pickle=True)
-        if str(z['sig']) == sig: return z['jx'], z['jt'], z['sx'], z['st']
+        if str(z['sig']) == sig or os.environ.get('KEEP_KIT'): return z['jx'], z['jt'], z['sx'], z['st']
     k = L['k']; sdf = SDF(P.bv, P.bt, np.array([-.5, .55, -.3])*k, np.array([.5, 1.80, .4])*k, .006, smooth=.004); a, jx, jt = drape_jersey(P.bv, P.bt, P.J, L, sdf); b, sx, st = drape_shorts(P.bv, P.J, L, sdf); np.savez(f, jx=jx, jt=jt, sx=sx, st=st, sig=sig); return jx, jt, sx, st
 
 def cell(q, i):
@@ -49,7 +49,7 @@ def locks(P, p, masks, band=None):
     return a
 
 def character(root, key):
-    p = roster.P[key]; ref = key.startswith('ref'); T = roster.targets(load(root), key); P = Person(root, T, p['h'], 'clothes/shoes01' if ref else roster.SHOES, roster.relief(key), roster.skull(key))
+    p = roster.P[key]; ref = key.startswith('ref'); T = roster.targets(load(root), key); P = Person(root, T, p['h'], 'clothes/shoes01' if ref else roster.SHOES, roster.relief(key), roster.skull(key), roster.dome(key))
     if 'head' in p: stars.meet(P, p['head'], HEADS)
     k = P.H/1.98; out = dict(key=key, P=P); L = kit_levels(P.J, P.H); solid = []
     hid = np.zeros(len(P.bv), bool); team = roster.TEAM.get(key); C = roster.KIT[team] if team is not None else None
