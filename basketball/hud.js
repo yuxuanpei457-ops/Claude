@@ -41,9 +41,13 @@ function hudBoard(){
   const a=27, b=21; g.beginPath(); g.moveTo(cx-a,h+1.2); g.lineTo(cx+a,h+1.2); g.lineTo(cx+b,h+HUD_TAB+1.2); g.lineTo(cx-b,h+HUD_TAB+1.2); g.closePath(); g.fillStyle=hot?'#d32a1c':'rgba(11,13,20,.94)'; g.fill(); g.fillStyle=hot?'#fff':'#ffb02e'; hudDigits(g,on?String(s):'--',cx,h+HUD_TAB-2.4,18,.5);
   return B;
 }
+function hudVeil(x,y,w,h){   // the ball flies behind the score: it lets him through for that moment
+  const b=game.ball, t=game.time, d=clamp(t-(HUD.vt??t),0,.1); HUD.vt=t; let on=0; if(b&&!b.holder&&b.state!=='dead'&&ballMesh){ const q=ballMesh.position, p=project3(q.x,q.y,q.z); if(p&&p.x>x-10&&p.x<x+w+10&&p.y<y+h+14&&p.y>-30) on=p.y<y+h+8||Math.abs(p.x-W/2)<40&&p.y<y+h+HUD_TAB+8?1:0; }
+  HUD.veil=clamp((HUD.veil||0)+(on?d*9:-d*4),0,1); return 1-.74*HUD.veil;
+}
 function drawScore(y){   // gives back its lower edge
-  const g=ctx, B=hudBoard(), x=Math.round(W/2-B.w/2), now=game.time, tw=hudTeamW(), h=HUD_H; g.save(); g.drawImage(B.c,x,y,B.w,B.h);
-  const hot=game.shotClock<=5&&!game.dead&&(!game.full||game.gameClock>game.shotClock), ph=game.shotClock%1; if(hot&&ph>.55){ g.globalAlpha=(ph-.55)*1.6; g.fillStyle='#fff'; g.beginPath(); g.moveTo(W/2-27,y+h+1.2); g.lineTo(W/2+27,y+h+1.2); g.lineTo(W/2+21,y+h+HUD_TAB+1.2); g.lineTo(W/2-21,y+h+HUD_TAB+1.2); g.closePath(); g.fill(); g.globalAlpha=1; }   // flashes with the beeps
+  const g=ctx, B=hudBoard(), x=Math.round(W/2-B.w/2), now=game.time, tw=hudTeamW(), h=HUD_H, V=hudVeil(x,y,B.w,h); g.save(); g.globalAlpha=V; g.drawImage(B.c,x,y,B.w,B.h); g.globalAlpha=1;
+  const hot=game.shotClock<=5&&!game.dead&&(!game.full||game.gameClock>game.shotClock), ph=game.shotClock%1; if(hot&&ph>.55){ g.globalAlpha=(ph-.55)*1.6*V; g.fillStyle='#fff'; g.beginPath(); g.moveTo(W/2-27,y+h+1.2); g.lineTo(W/2+27,y+h+1.2); g.lineTo(W/2+21,y+h+HUD_TAB+1.2); g.lineTo(W/2-21,y+h+HUD_TAB+1.2); g.closePath(); g.fill(); g.globalAlpha=1; }   // flashes with the beeps
   for(let t=0;t<2;t++){ const s=game.score[t]; if(s!==HUD.sc[t]){ if(s>HUD.sc[t]&&now>.5) HUD.pop[t]={t:now,n:s-HUD.sc[t]}; HUD.sc[t]=s; }
     const P=HUD.pop[t]; if(!P) continue; const u=now-P.t; if(!(u>=0)||u>1.9){ HUD.pop[t]=null; continue; } const X=v=>t?x+B.w-v:x+v;   // points: a light runs over the side that scored and a gold tag drops out of it
     if(u<.7){ g.save(); g.beginPath(); g.moveTo(X(9),y); g.lineTo(X(tw+4.5),y); g.lineTo(X(tw-4.5),y+h); g.lineTo(X(0),y+h); g.closePath(); g.clip(); const v=tw*1.5*smooth(u/.7)-24, q=g.createLinearGradient(X(v-28),0,X(v+28),0); q.addColorStop(0,'rgba(255,255,255,0)'); q.addColorStop(.5,'rgba(255,255,255,.80)'); q.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=q; g.fillRect(x,y,B.w,h); g.restore(); }
