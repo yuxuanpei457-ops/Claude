@@ -10,7 +10,7 @@ const GFX_TIERS=[
   {name:'流畅',dpr:1.3,shadow:1536,post:0,bg:.55,bias:.52,cost:.26,folds:false},
   {name:'省电',dpr:1,shadow:1024,post:0,bg:0,bias:.42,cost:.17,folds:false}];
 // tier, T: the level in use; want: the level the player asked for (-1: the game decides); fps: pictures a second he asked for (0: as many as there can be); moving: textures that change during the game
-const GFX={near:.1,far:[],mid:[],moving:[],tier:0,T:GFX_TIERS[0],want:-1,fps:0,show:true,floor:0,rt:{},w:0,h:0,U:null,key:null,post:null};
+const GFX={clear:null,ratio:0,near:.1,far:[],mid:[],moving:[],tier:0,T:GFX_TIERS[0],want:-1,fps:0,show:true,floor:0,rt:{},w:0,h:0,U:null,key:null,post:null};
 // far: what is always as soft as the stands, though the floor mirrors it; mid: boards round the court, soft only behind a face close by
 const L_BOTH=0, L_STANDS=1, L_MAIN=2, L_CAST=3;   // layers: seen in the floor too / the soft background / only in the main picture / what throws a shadow
 
@@ -64,7 +64,7 @@ function floorBuild(scene){
       float inside(float d){ float f=max(fwidth(d),1e-4); return clamp(.5-d/f,0.,1.); }
       vec3 stands(vec3 P,vec3 R){   // rows rise by .588 per metre from 1 m, 10.6 m from the middle line and 17.6 m from mid-court
         vec3 o=vec3(P.x,P.y-1.15,P.z-14.); vec2 s=sign(R.xz); float tx=(.588*(o.x*s.x-10.6)-o.y)/(R.y-.588*abs(R.x)), tz=(.588*(o.z*s.y-17.6)-o.y)/(R.y-.588*abs(R.z)); if(tx<0.) tx=1e3; if(tz<0.) tz=1e3; float t=min(tx,tz);
-        vec3 H=P+R*t; if(t>90.||H.y>7.2) return vec3(.006,.007,.010); vec4 c=uVP*vec4(H,1.); vec2 u=c.xy/max(c.w,.01)*.5+.5; vec2 e=smoothstep(vec2(-.02),vec2(.06),u)*smoothstep(vec2(1.02),vec2(.94),u); vec3 g=texture2D(tStand,clamp(u,.005,.995),4.2).rgb; g=min(g*g,vec3(.22)); return mix(vec3(.030,.028,.034),g,e.x*e.y*step(0.,c.w)); }
+        vec3 H=P+R*t; if(t>90.||H.y>7.2) return vec3(.006,.007,.010); vec4 c=uVP*vec4(H,1.); vec2 u=c.xy/max(c.w,.01)*.5+.5; vec2 e=smoothstep(vec2(-.02),vec2(.06),u)*smoothstep(vec2(1.02),vec2(.94),u); vec3 g=texture2D(tStand,clamp(u,.005,.995)).rgb; g=min(g*g,vec3(.22)); return mix(vec3(.030,.028,.034),g,e.x*e.y*step(0.,c.w)); }
       // the lamps as the lacquer shows them: drawn out along the line of sight, brighter than any picture could hold
       float rowg(float x,float s,float w){ float d=(fract(x/s+.5)-.5)*s; return exp(-d*d/(w*w)); }
       float lamps(vec3 P,vec3 R){ vec2 a=abs(R.xz)/max(length(R.xz),1e-3); float u=1./max(R.y,.03),bx=mix(1.15,7.5,a.x),bz=mix(1.15,7.5,a.y),k=1./(bx*bz); vec2 H=P.xz+R.xz*(12.6-P.y)*u,d;
@@ -128,7 +128,7 @@ function gfxQuad(rn,tex,target,dx,dy,mode){
 function gfxTargets(rn){
   const T=GFX.T, v=rn.getDrawingBufferSize(new THREE.Vector2()), key=[v.x,v.y,GFX.tier].join(); if(key===GFX.rtKey) return; GFX.rtKey=key; for(const k in GFX.rt) GFX.rt[k].dispose(); GFX.rt={};
   const mk=(w,h,ms,depth)=>{ w=Math.max(8,Math.round(w)); h=Math.max(8,Math.round(h)); const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:depth,stencilBuffer:false}, r=ms&&rn.capabilities.isWebGL2?new THREE.WebGLMultisampleRenderTarget(w,h,o):new THREE.WebGLRenderTarget(w,h,o); r.texture.generateMipmaps=false; r.texture.encoding=depth?THREE.sRGBEncoding:THREE.LinearEncoding; if(depth) gfxDepth(rn,r); return r; };
-  GFX.rt.none=mk(8,8,false,false); if(T.bg){ GFX.rt.g=mk(v.x*T.bg,v.y*T.bg,true,true); GFX.rt.gb=mk(v.x*T.bg,v.y*T.bg,false,false); }
+  GFX.rt.none=mk(8,8,false,false); if(T.bg){ GFX.rt.g=mk(v.x*T.bg,v.y*T.bg,true,true); GFX.rt.gb=mk(v.x*T.bg,v.y*T.bg,false,false); GFX.rt.fa=mk(256,128,false,false); GFX.rt.fb=mk(256,128,false,false); }   // fa, fb: the stands as the floor shows them
 }
 // Whatever changes from picture to picture goes to the graphics chip before the first pass. An upload between two draws makes a phone put the half-drawn picture aside and fetch it back.
 function gfxUploads(rn){
@@ -159,13 +159,15 @@ function gfxShadows(rn,scene,cam,fx,fz){   // the shadow map in a pass of its ow
 function gfxNear(cam,n){ if(cam.near!==n){ cam.near=n; cam.updateProjectionMatrix(); } }
 // The main picture is drawn beside the screen: GFX.post.target(rn) gives the place, GFX.post.finish(rn) brings it to the screen (look.js). Without WebGL 2 it goes to the screen directly.
 function gfxRender(rn,scene,cam,fx,fz){
+  if(GFX.ratio&&rn.getPixelRatio()!==GFX.ratio) rn.setPixelRatio(GFX.ratio);
+  for(const H of HOOPM) if(H.root) H.root.visible=H.root!==GFX.clear;   // clear: a basket in the way of the camera
   const P=rn.capabilities.isWebGL2?GFX.post:null, screen=()=>rn.setRenderTarget(P?P.target(rn):null);
   if(!GFX.ready||GFX.plain){ cam.layers.enableAll(); screen(); rn.render(scene,cam); if(P) P.finish(rn); return; }
   scene.updateMatrixWorld(); scene.autoUpdate=false; cam.updateMatrixWorld(); gfxTargets(rn); humNear(rn,cam); gfxUploads(rn); const R=GFX.rt, bg=scene.background; let over=false; scene.background=null; rn.setClearColor(0x000000,0);
   foldRender(rn); gfxShadows(rn,scene,cam,fx,fz); GFX.U.uPool.value.set(fx,fz); SOFT.eye=cam.position; softRender(rn,ballMesh); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH);
   lookMirror(rn,cam);   // what the floor shows (look.js)
   for(const o of GFX.far) o.layers.set(L_STANDS); if(near) for(const o of GFX.mid) o.layers.set(L_STANDS);
-  if(R.g&&!GFX.flat){ cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); R.g.depthBuffer=false; const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; GFX.U.tStand.value=R.gb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }   // depthBuffer: only the colours are brought from the four samples to one
+  if(R.g&&!GFX.flat){ cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); R.g.depthBuffer=false; const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; gfxQuad(rn,R.gb.texture,R.fa,.010,.030,14); gfxQuad(rn,R.fa.texture,R.fb,.007,.022,14); GFX.U.tStand.value=R.fb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }   // depthBuffer: only the colours are brought from the four samples to one
   else if(GFX.near>.1&&!GFX.flat){ cam.layers.set(L_STANDS); screen(); GFX.hold=true; gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); GFX.hold=false; cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; over=true; }   // into the same picture, the game over it
   else { cam.layers.set(L_BOTH); cam.layers.enable(L_STANDS); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; }
   humLevel(0); screen(); rn.autoClearColor=!over; rn.render(scene,cam); rn.autoClearColor=true; if(P) P.finish(rn); scene.background=bg; GFX.back.visible=false; scene.autoUpdate=true;
@@ -175,8 +177,8 @@ function gfxInit(rn,scene){
 }
 
 // ---------- quality level ----------
-function gfxTier(rn,i){
-  const T=GFX.T=GFX_TIERS[GFX.tier=clamp(i,GFX.floor,GFX_TIERS.length-1)]; const d=Math.min(window.devicePixelRatio||1,T.dpr), k=GFX.key; if(rn.getPixelRatio()!==d) rn.setPixelRatio(d); if(k&&k.shadow.mapSize.x!==T.shadow){ k.shadow.mapSize.set(T.shadow,T.shadow); if(k.shadow.map){ k.shadow.map.dispose(); k.shadow.map=null; } }
+function gfxTier(rn,i){   // the size of the picture changes only when the next one is drawn (gfxRender): a new size wipes the canvas, and right after drawing that would be a black flash
+  const T=GFX.T=GFX_TIERS[GFX.tier=clamp(i,GFX.floor,GFX_TIERS.length-1)]; const d=Math.min(window.devicePixelRatio||1,T.dpr), k=GFX.key; GFX.ratio=d; if(k&&k.shadow.mapSize.x!==T.shadow){ k.shadow.mapSize.set(T.shadow,T.shadow); if(k.shadow.map){ k.shadow.map.dispose(); k.shadow.map=null; } }
   if(typeof CROWD!=='undefined') CROWD.bias=T.bias; GFX.rtKey=null; PACE.skip=4; PACE.n=PACE.ms=PACE.js=0;
 }
 // What the player chose. A level he picked himself stays, whatever the frame rate does; the note about a crash (see below) no longer counts once he picks again.
