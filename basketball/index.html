@@ -835,7 +835,7 @@ function contestInfo(p,x,z){
   let best=0,sum=0,who=[];
   for(const d of game.players){
     if(d.team===p.team||d.fall>0) continue;
-    const dx=d.x-x,dz=d.z-z,dr=Math.hypot(dx,dz), dd=Math.max(0,dr-(dr>0.01?0.11*smooth((-(Math.sin(d.yaw)*dx+Math.cos(d.yaw)*dz)/dr-0.45)/0.4)*(1-smooth((dr-0.95)/0.45)):0)); if(dr>ZONE_R) continue;   // a man who looks the shooter in the face stands a head further off (faceRoom), his hand is just as near
+    const dx=d.x-x,dz=d.z-z,dr=Math.hypot(dx,dz), dd=Math.max(0,dr-(dr>0.01&&p.state!=='layup'&&p.state!=='dunk'?0.11*smooth((-(Math.sin(d.yaw)*dx+Math.cos(d.yaw)*dz)/dr-0.45)/0.4)*(1-smooth((dr-0.95)/0.45)):0)); if(dr>ZONE_R) continue;   // a man who looks the shooter in the face stands a head further off (faceRoom), his hand is just as near
     const ang=dr>0.01?Math.acos(clamp((dx*ux+dz*uz)/dr,-1,1)):0;
     let k;
     if(ang<=ZONE_HALF) k=1-dd/ZONE_R*0.78;            // in front of the shooter: strongest when close and square
