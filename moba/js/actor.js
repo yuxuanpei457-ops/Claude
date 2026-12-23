@@ -61,7 +61,7 @@
   const fetchJS = async (id, has) => { for (let i = 0; ; i++) { try { if (!has()) { if (direct) try { await stream(id); } catch (e) { direct = false; } if (!has()) await script(DIR + id + '.js'); } NET[id] = 1; return; } catch (e) { if (i > 3) throw e; await new Promise((f) => setTimeout(f, 400 * 2 ** i)); } } };
   // 地面贴图、特效图集：几组图片，全解出来再交出去
   const sheets = (id, K = id.toUpperCase()) => { let job; return () => job || (job = (async () => { await fetchJS(id, () => M[K]); const L = M[K], o = {}; await Promise.all(Object.keys(L).map(async (k) => { o[k] = await Promise.all(L[k].map(picture)); })); M[K] = null; return o; })().catch((e) => { job = null; throw e; })); };
-  M.loadLand = sheets('land'); M.loadVfx = sheets('vfx');
+  M.loadLand = sheets('land'); M.loadVfx = sheets('vfx'); M.loadVoice = () => script('assets/voice.js');
   // 下载并还原一个英雄
   async function load(id) { await fetchJS(id, () => PACK[id]); const P = PACK[id], a = decode(P, id); [a.col, a.sheet] = await Promise.all([picture(P.col), picture(P.sheet)]); delete PACK[id]; return (ACT[id] = a); }
   const jobs = {}; M.loadActor = (id) => jobs[id] || (jobs[id] = load(id).catch((e) => { delete jobs[id]; throw e; }));

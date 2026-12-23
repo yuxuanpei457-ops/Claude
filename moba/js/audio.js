@@ -56,6 +56,43 @@
   // 脚步：鞋底落地的闷响加一点沙砾，踩水是另一种
   BAKE.step = [0.16, (d) => { const h = 0.8 + random() * 0.4; thump(d, 0, 132 * h, 60 * h, 0.012, 0.026, 0.7, 1.5); hiss(d, 0.002, 2300 * h, 800, 0.012, 0.9, 0.016, 0.42, BAND, 0.0008); hiss(d, 0.016 + random() * 0.01, 4300, 2500, 0.02, 1.1, 0.02, 0.2, BAND, 0.003); }];
   BAKE.wade = [0.34, (d) => { hiss(d, 0, 700, 2100, 0.06, 0.9, 0.06, 0.7, BAND, 0.006); thump(d, 0, 110, 58, 0.02, 0.03, 0.4, 1.3); for (let j = 0; j < 4; j++) { let p = 0; const s = ((0.03 + random() * 0.14) * SR) | 0, f = 520 + random() * 800; for (let i = 0; i < 0.025 * SR; i++) { const t = i / SR; p += TAU * f * (1 + t * 26) / SR; if (s + i < d.length) d[s + i] += sin(p) * 0.14 * exp(-t / 0.008) * min(1, t * 900); } } }];
+  // —— 技能的声音：每招都有自己的一套，和画面里的东西对得上 ——
+  // 一声滑音：哨子、窜天猴、气流；vb 抖动的快慢和深浅
+  function glide(d, t0, f0, f1, dur, v, vb = 0, vd = 0, shape = 1) { let p = 0; const s = (t0 * SR) | 0, n = (dur * SR) | 0; for (let i = 0; i < n && s + i < d.length; i++) { const u = i / n, t = i / SR, f = f0 * Math.pow(f1 / f0, Math.pow(u, shape)) * (1 + vd * sin(TAU * vb * t)); p += TAU * f / SR; d[s + i] += (sin(p) + 0.18 * sin(p * 2) + 0.07 * sin(p * 3)) * v * min(1, u * 14, (1 - u) * 5); } }
+  // 忽强忽弱：转动、扑翅、抖布
+  function flutter(d, f0, f1, k) { let p = 0; const n = d.length; for (let i = 0; i < n; i++) { p += (f0 + (f1 - f0) * i / n) / SR; const w = p % 1; d[i] *= 1 - k + k * Math.pow(0.5 + 0.5 * Math.cos(w * TAU), 1.6); } }
+  // 青铜的声音：泛音不成整倍，低的留得久，两根相近的音叠出嗡嗡的拍子
+  function bronze(d, t0, f, T, v) { ring(d, t0, [[f * 0.5, 0.42, T], [f, 0.6, T * 0.82], [f * 1.004, 0.42, T * 0.8], [f * 1.19, 0.4, T * 0.5], [f * 1.5, 0.24, T * 0.36], [f * 2, 0.34, T * 0.3], [f * 2.52, 0.2, T * 0.2], [f * 3.01, 0.16, T * 0.15], [f * 4.17, 0.12, T * 0.1], [f * 5.43, 0.08, T * 0.06]], v); }
+  // 弹拨：弦振动加一点拨片声
+  function string(d, t0, f, v, br = 0.6, T = 0.996) { const N = max(2, Math.round(SR / f)), l = new Float32Array(N), s = (t0 * SR) | 0; let q = 0; for (let i = 0; i < N; i++) { q += (random() * 2 - 1 - q) * br; l[i] = q; } for (let i = 0, j = 0; s + i < d.length; i++) { const a = l[j], k = (j + 1) % N; l[j] = (a + l[k]) * 0.5 * T; d[s + i] += a * v * min(1, i / 40); j = k; } }
+  Object.assign(BAKE, {
+    mud: [0.7, (d) => { hiss(d, 0, 1300, 180, 0.05, 2.4, 0.1, 0.9, LOW, 0.004); thump(d, 0.004, 130, 44, 0.03, 0.1, 1, 2); for (let j = 0; j < 9; j++) glide(d, 0.02 + random() * 0.3, 150 + random() * 160, 420 + random() * 260, 0.035, 0.26); hiss(d, 0.05, 520, 260, 0.1, 3, 0.12, 0.4, LOW, 0.02); }],
+    wheel: [1.0, (d) => { hiss(d, 0, 300, 900, 0.3, 1.6, 0.34, 1, BAND, 0.06); hiss(d, 0, 120, 210, 0.3, 1.4, 0.4, 0.8, LOW, 0.05); flutter(d, 11, 24, 0.75); thump(d, 0, 150, 60, 0.03, 0.09, 0.6, 1.8); }],
+    grind: [1.3, (d) => { hiss(d, 0, 90, 240, 0.6, 1.2, 0.6, 1.2, LOW, 0.12); hiss(d, 0.02, 700, 1500, 0.5, 0.8, 0.4, 0.3, BAND, 0.1); flutter(d, 19, 31, 0.4); for (let i = 0; i < 9; i++) { const t = i * 0.075; thump(d, t, 210, 74, 0.014, 0.03, 0.55, 2); shards(d, t, 3, 0.05, 420, 1500, 0.014, 0.3); } }],
+    bellS: [1.6, (d) => { bronze(d, 0, 880, 0.42, 0.6); TAP(d, 0.25); hiss(d, 0, 6000, 3000, 0.02, 1, 0.02, 0.2); }],
+    bellM: [2.2, (d) => { bronze(d, 0, 466, 0.7, 0.7); thump(d, 0, 190, 80, 0.02, 0.05, 0.5, 1.6); TAP(d, 0.3); }],
+    bellL: [3.0, (d) => { bronze(d, 0, 147, 1.15, 0.9); bronze(d, 0.004, 220, 0.7, 0.4); thump(d, 0, 96, 34, 0.06, 0.24, 1.1, 2.6); hiss(d, 0, 2600, 260, 0.05, 0.7, 0.1, 0.5, LOW); }],
+    ice: [0.9, (d) => { TAP(d, 0.5); hiss(d, 0, 7000, 4200, 0.05, 1.2, 0.05, 0.45, HIGH); shards(d, 0, 30, 0.42, 1900, 7600, 0.05, 0.36); ring(d, 0, [[2093, 0.3, 0.14], [3136, 0.22, 0.12], [4186, 0.16, 0.09]], 0.4); thump(d, 0.002, 220, 90, 0.014, 0.04, 0.4, 1.6); }],
+    rise: [0.5, (d) => { hiss(d, 0, 240, 2600, 0.24, 1.4, 0.3, 1, BAND, 0.18); glide(d, 0, 110, 420, 0.4, 0.22, 0, 0, 1.6); }],
+    anvil: [1.1, (d) => { TAP(d, 0.9); ring(d, 0, [[523, 0.4, 0.3], [1310, 0.42, 0.24], [2190, 0.32, 0.19], [3440, 0.2, 0.13], [4870, 0.12, 0.08]], 0.6); thump(d, 0, 170, 44, 0.03, 0.14, 1.1, 2.8); hiss(d, 0, 5600, 900, 0.03, 0.8, 0.05, 0.5); for (let i = 0; i < 8; i++) hiss(d, 0.03 + random() * 0.3, 6800, 5200, 0.004, 1, 0.005, 0.22, BAND, 0.0002); }],
+    gulp: [0.5, (d) => { for (let i = 0; i < 3; i++) { glide(d, i * 0.12, 170 + i * 24, 390 + i * 40, 0.07, 0.6); thump(d, i * 0.12, 120, 70, 0.02, 0.03, 0.4, 1.4); hiss(d, i * 0.12 + 0.02, 900, 500, 0.03, 2, 0.02, 0.2, LOW, 0.004); } }],
+    snip: [0.32, (d) => { hiss(d, 0, 3200, 7000, 0.05, 1.3, 0.05, 0.5, BAND, 0.02); ring(d, 0, [[3320, 0.2, 0.05], [5210, 0.14, 0.04]], 0.5); ring(d, 0.085, [[2640, 0.4, 0.05], [4150, 0.3, 0.04], [6900, 0.16, 0.03]], 0.7); hiss(d, 0.085, 7000, 4600, 0.01, 0.9, 0.01, 0.8, HIGH, 0.0002); }],
+    paper: [0.6, (d) => { hiss(d, 0, 4200, 2400, 0.2, 0.8, 0.16, 1, HIGH, 0.01); hiss(d, 0, 1500, 900, 0.2, 1, 0.12, 0.5, BAND, 0.01); flutter(d, 34, 20, 0.85); for (let i = 0; i < 6; i++) hiss(d, random() * 0.3, 5200, 3000, 0.006, 0.8, 0.006, 0.5, HIGH, 0.0004); }],
+    flap: [0.8, (d) => { hiss(d, 0, 420, 900, 0.3, 1.1, 0.3, 1, LOW, 0.03); hiss(d, 0, 1700, 2600, 0.3, 0.8, 0.22, 0.45, BAND, 0.03); flutter(d, 9, 15, 0.9); }],
+    ting: [0.7, (d) => { for (let i = 0; i < 3; i++) { const f = [2960, 3520, 4440][i], t = i * 0.045; ring(d, t, [[f, 0.4, 0.09], [f * 1.51, 0.2, 0.06], [f * 2.3, 0.1, 0.04]], 0.6); hiss(d, t, 7100, 4600, 0.02, 1.2, 0.018, 0.4, HIGH); } }],
+    silk: [0.6, (d) => { hiss(d, 0, 900, 4200, 0.12, 1.5, 0.14, 1, BAND, 0.04); hiss(d, 0.03, 300, 900, 0.12, 1, 0.12, 0.4, LOW, 0.04); flutter(d, 26, 44, 0.45); }],
+    zheng: [1.7, (d) => { [587, 659, 784, 880, 1047, 1175, 1397, 1568].forEach((f, i) => string(d, i * 0.042, f, 0.5, 0.75, 0.9965)); }],
+    snap: [0.4, (d) => { TAP(d, 0.9); hiss(d, 0, 2600, 5200, 0.02, 1, 0.02, 0.8); string(d, 0, 330, 0.7, 0.9, 0.985); thump(d, 0, 260, 90, 0.012, 0.04, 0.8, 2); }],
+    brush: [0.7, (d) => { hiss(d, 0, 700, 1900, 0.16, 1.1, 0.18, 1, BAND, 0.05); hiss(d, 0, 260, 420, 0.2, 1, 0.16, 0.5, LOW, 0.05); for (let j = 0; j < 5; j++) glide(d, 0.26 + random() * 0.24, 300 + random() * 260, 760 + random() * 400, 0.03, 0.2); }],
+    seal: [0.7, (d) => { TAP(d, 0.6); thump(d, 0, 175, 46, 0.026, 0.13, 1.2, 2.8); ring(d, 0, [[246, 0.5, 0.06], [512, 0.4, 0.045], [905, 0.3, 0.03]], 0.7); hiss(d, 0, 1900, 300, 0.03, 0.8, 0.07, 0.5, LOW); }],
+    lantern: [0.8, (d) => { hiss(d, 0, 260, 760, 0.16, 0.9, 0.2, 1, LOW, 0.05); ring(d, 0.02, [[523, 0.3, 0.2], [784, 0.24, 0.17], [1568, 0.1, 0.1]], 0.5); hiss(d, 0.02, 1500, 2600, 0.16, 0.9, 0.1, 0.2, BAND, 0.05); }],
+    chimes: [1.8, (d) => { [1175, 1397, 1568, 1760, 2093, 2349].forEach((f, i) => ring(d, i * 0.07 + random() * 0.03, [[f, 0.3, 0.34], [f * 2.76, 0.12, 0.14], [f * 5.4, 0.05, 0.06]], 0.6)); }],
+    swirl: [1.0, (d) => { hiss(d, 0, 360, 1700, 0.24, 2.6, 0.26, 1, BAND, 0.09); hiss(d, 0.16, 1500, 480, 0.24, 2.4, 0.26, 0.7, BAND, 0.09); flutter(d, 6, 11, 0.45); }],
+    bowbig: [0.9, (d) => { string(d, 0, 98, 1, 0.5, 0.993); string(d, 0.003, 147, 0.6, 0.6, 0.99); thump(d, 0, 140, 52, 0.02, 0.08, 0.8, 2.2); hiss(d, 0.01, 1200, 4600, 0.09, 1.4, 0.12, 0.6, BAND, 0.02); }],
+    fuse: [0.6, (d) => { hiss(d, 0, 6200, 5200, 0.3, 0.9, 0.24, 0.7, HIGH, 0.02); for (let i = 0; i < 16; i++) hiss(d, random() * 0.42, 5600, 3600, 0.004, 1, 0.004, 0.6, BAND, 0.0002); }],
+    rocket: [0.9, (d) => { glide(d, 0, 620, 2500, 0.62, 0.34, 27, 0.02, 0.8); hiss(d, 0, 1500, 4600, 0.3, 1.1, 0.26, 0.8, BAND, 0.01); hiss(d, 0, 500, 160, 0.06, 0.8, 0.1, 0.8, LOW); }],
+    burst: [1.7, (d) => { TAP(d, 0.8); thump(d, 0, 118, 32, 0.05, 0.26, 1.2, 3.2); hiss(d, 0, 4600, 160, 0.05, 0.7, 0.18, 0.9, LOW); for (let i = 0; i < 44; i++) { const t = 0.16 + Math.pow(random(), 1.4) * 1.2; hiss(d, t, 6400, 3200, 0.004, 0.9, 0.004 + random() * 0.005, 0.5 * (1.2 - t * 0.6), BAND, 0.0002); } }],
+  });
   function TAPS(d, t) { hiss(d, t, 7000, 5000, 0.01, 0.8, 0.003, 0.6, HIGH, 0.0002); }
   // 常听到的声音各算三种，重复播放也不机械
   const MANY = { cut: 3, smash: 3, punch: 3, stab: 3, orb: 3, ink: 2, spark: 3, clay: 3, stone: 2, light: 2, big: 2, wood: 2, jar: 2, step: 5, wade: 3 }; const WAVES = {};
@@ -67,7 +104,7 @@
   let live = 0; A.ear = { x: 0, z: 0 };
   // 播放一段：v 音量，rate 音高，pan 左右位置
   function shot(n, v, rate, pan) { if (live > 22 && v < 0.5) return; const L = bufs(n), s = ac.createBufferSource(), g = ac.createGain(); s.buffer = L[(random() * L.length) | 0]; s.playbackRate.value = rate * (0.94 + random() * 0.12); g.gain.value = v; s.connect(g); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(sfx); } else g.connect(sfx); live++; s.onended = () => { live--; }; s.start(); }
-  const VOL = { step: 0.2, wade: 0.26, cut: 0.85, smash: 1.15, punch: 1.05, stab: 0.8, orb: 0.75, ink: 0.8, spark: 0.95, crit: 1.1, hurt: 0.8, clay: 0.6, wood: 0.8, stone: 0.95, jar: 0.75, splash: 0.7, light: 0.3, big: 0.42, whoosh: 0.6, heavy: 1.05, metal: 0.9, boom: 1.25, crash: 1.35, crack: 0.85, fire: 0.8, arrow: 0.5, gun: 0.85, bolt: 0.6 };
+  const VOL = { mud: 0.85, wheel: 0.7, grind: 1, bellS: 0.45, bellM: 0.6, bellL: 1, ice: 0.6, rise: 0.4, anvil: 0.95, gulp: 0.6, snip: 0.6, paper: 0.6, flap: 0.6, ting: 0.5, silk: 0.6, zheng: 0.6, snap: 0.8, brush: 0.7, seal: 1, lantern: 0.6, chimes: 0.4, swirl: 0.6, bowbig: 0.8, fuse: 0.35, rocket: 0.55, burst: 1.1, step: 0.2, wade: 0.26, cut: 0.85, smash: 1.15, punch: 1.05, stab: 0.8, orb: 0.75, ink: 0.8, spark: 0.95, crit: 1.1, hurt: 0.8, clay: 0.6, wood: 0.8, stone: 0.95, jar: 0.75, splash: 0.7, light: 0.3, big: 0.42, whoosh: 0.6, heavy: 1.05, metal: 0.9, boom: 1.25, crash: 1.35, crack: 0.85, fire: 0.8, arrow: 0.5, gun: 0.85, bolt: 0.6 };
   const FX = {
     needle: () => { tone(2400, 3400, 0.08, 0.1); noise(6000, 4000, 0.06, 0.12, 2); }, chime: () => { tone(620, 940, 0.12, 0.12); tone(930, 1200, 0.1, 0.06); }, bellbig: () => { bell(196, 2.2, 0.5); bell(294, 1.6, 0.2, 0.02); tone(70, 40, 0.5, 0.6); }, bell: () => bell(784, 0.9, 0.22), paper: () => { for (let i = 0; i < 3; i++) noise(5200, 2600, 0.05, 0.25, 0.8, 'highpass', i * 0.045); }, heal: () => { [523, 659, 784].forEach((f, i) => tone(f, f, 0.3, 0.12, 'sine', i * 0.06)); }, blink: () => { tone(400, 1700, 0.13, 0.2); noise(1200, 5000, 0.16, 0.25); },
     coin: () => { tone(1320, 1320, 0.07, 0.13, 'triangle'); tone(1980, 1980, 0.12, 0.13, 'triangle', 0.05); }, buy: () => { [660, 880, 1175].forEach((f, i) => tone(f, f, 0.12, 0.15, 'triangle', i * 0.05)); }, click: () => tone(700, 500, 0.05, 0.14, 'triangle'), deny: () => tone(190, 150, 0.12, 0.2, 'square'), level: () => { [523, 659, 784, 1047].forEach((f, i) => pluck(f, 0.5, i * 0.07, sfx, 0.7)); }, recall: () => { [392, 440, 587].forEach((f, i) => bell(f, 1.2, 0.08, i * 0.25)); }, die: () => { shot('heavy', 0.8, 0.8); tone(330, 80, 0.8, 0.3, 'triangle'); }, kill: () => { shot('crit', 1.1, 0.8); [392, 587, 784].forEach((f, i) => pluck(f, 0.8, i * 0.08, sfx, 0.8)); }, multi: () => { FX.kill(); [784, 988, 1175, 1568].forEach((f, i) => pluck(f, 0.7, 0.2 + i * 0.07, sfx, 0.8)); }, bad: () => { shot('heavy', 0.9, 0.75); [392, 330, 262].forEach((f, i) => pluck(f, 0.6, i * 0.1, sfx, 0.5)); }, horn: () => { tone(147, 147, 0.8, 0.25, 'sawtooth'); tone(220, 220, 0.8, 0.18, 'sawtooth', 0.02); }, win: () => [392, 494, 587, 784, 988, 1175].forEach((f, i) => { pluck(f, 0.9, i * 0.13, sfx, 0.7); bell(f, 1, 0.08, i * 0.13); }), lose: () => [392, 349, 311, 262, 196].forEach((f, i) => pluck(f, 0.8, i * 0.2, sfx, 0.4)), ping: () => { tone(880, 880, 0.12, 0.2); tone(1175, 1175, 0.18, 0.2, 'sine', 0.1); },
@@ -78,8 +115,27 @@
     if (!ac || !A.on || ac.state !== 'running') return; const b = BAKE[n]; if (!b && !FX[n]) return; const t = ac.currentTime; if (t - (last[n] || -9) < (GAP[n] || 0.035)) return; last[n] = t;
     try { if (!b) return void FX[n](); let pan = 0; if (o) { const dx = o.x - A.ear.x, dz = o.z - A.ear.z, r = Math.hypot(dx, dz); v *= max(0, 1 - max(0, r - 3) / 15); if (v < 0.03) return; pan = max(-0.7, min(0.7, dx / 13)); } shot(n, v * (VOL[n] || 1), rate, pan); } catch (e) { /* 声音失败不影响对局 */ }
   };
-  // 英雄技能音色
-  A.SK = { tieyun: ['metal', 'whoosh', 'heavy'], zuichuan: ['fire', 'whoosh', 'boom'], caiyue: ['paper', 'paper', 'paper'], xiuli: ['needle', 'needle', 'needle'], yanqiu: ['ink', 'ink', 'ink'], dengye: ['fire', 'chime', 'fire'], yuanfei: ['arrow', 'whoosh', 'whoosh'], yantang: ['crack', 'crack', 'crack'], taoyuan: ['heavy', 'whoosh', 'heavy'], lingshuang: ['bell', 'bell', 'bellbig'] };
+  // 英雄技能的声音：一层一层叠起来。[名字, 晚多少秒, 音量, 音高]
+  A.SK = {
+    taoyuan: [[['big', 0, 1, 0.8], ['mud', 0.06, 0.7, 1.15]], [['wheel'], ['stone', 0.05, 0.4, 0.9]], [['grind'], ['fire', 0.25, 0.6, 0.7]]],
+    lingshuang: [[['bellS'], ['ice', 0.05, 0.6]], [['bellM', 0, 0.9], ['chimes', 0.08, 0.5]], [['rise', 0, 0.8, 0.8], ['chimes', 0.1, 0.4, 0.7]]],
+    tieyun: [[['rise', 0, 0.6, 1.3], ['big', 0.1, 1, 0.85]], [['whoosh'], ['fire', 0.03, 0.8, 1.1]], [['rise', 0, 1, 0.9], ['whoosh', 0.1, 0.7, 0.8]]],
+    zuichuan: [[['gulp', 0, 0.7, 1.1], ['splash', 0.12, 0.8], ['fire', 0.2, 1]], [['whoosh', 0, 0.8], ['splash', 0.05, 0.6, 1.2]], [['gulp', 0, 1, 0.9], ['jar', 0.3, 0.9], ['splash', 0.32, 1, 0.8]]],
+    caiyue: [[['snip'], ['light', 0.02, 1.6, 0.9]], [['paper'], ['flap', 0.08, 0.5, 1.5]], [['paper', 0, 1, 0.8], ['snip', 0.12, 0.5, 0.85]]],
+    xiuli: [[['ting'], ['light', 0, 1.2, 1.4]], [['silk'], ['ting', 0.04, 0.5, 0.8]], [['zheng', 0, 0.9], ['silk', 0.05, 0.9, 0.8], ['snap', 0.42, 0.7]]],
+    yanqiu: [[['brush'], ['ink', 0.14, 0.8]], [['brush', 0, 0.9, 0.8]], [['paper', 0, 0.9, 0.7], ['brush', 0.12, 1, 0.65]]],
+    dengye: [[['lantern'], ['big', 0.06, 0.8, 1.1]], [['chimes', 0, 0.9, 0.75], ['lantern', 0.04, 0.8, 0.8]], [['chimes'], ['lantern', 0.05, 1, 0.7], ['fire', 0.12, 0.7, 0.8]]],
+    yuanfei: [[['swirl'], ['arrow', 0.1, 0.7, 1.3]], [['swirl', 0, 0.8, 1.2], ['flap', 0.05, 0.9]], [['bowbig'], ['flap', 0.1, 1, 0.75], ['fuse', 0.05, 0.6]]],
+    yantang: [[['fuse', 0, 0.6], ['rocket', 0.06, 0.9]], [['fuse'], ['swirl', 0.05, 0.6, 1.5]], [['fuse', 0, 0.9], ['rocket', 0.1, 1, 0.8]]],
+  };
+  // 特效落地时的声音，名字和 js/spells.js 里的一样；同名特效不同英雄用，写成“英雄.名字”
+  A.LAND = {
+    eruption: [['boom'], ['fire', 0.03, 0.9], ['jar', 0.05, 0.6, 0.8]], 'tieyun.eruption': [['anvil'], ['boom', 0.01, 0.9], ['fire', 0.05, 0.5]], impact: [['heavy'], ['stone', 0.02, 0.6]], 'lingshuang.impact': [['bellL'], ['ice', 0.03, 0.9], ['heavy', 0, 0.8]], slam: [['anvil', 0, 0.9, 1.1], ['heavy', 0, 0.8], ['fire', 0.05, 0.5]], spark: [['anvil', 0, 0.8, 1.25]],
+    firebreath: [['fire'], ['boom', 0.04, 0.55, 1.2]], 'zuichuan.ring': [['jar'], ['splash', 0.02, 1], ['boom', 0, 0.6]], 'lingshuang.ring': [['bellM', 0, 0.9], ['ice', 0.03, 0.6]], thousand: [['paper', 0, 1, 1.1], ['snip', 0.03, 0.9], ['snip', 0.1, 0.7, 1.2]], fold: [['paper', 0, 0.8, 1.3]], pins: [['ting', 0, 0.8, 1.2]], embroider: [['snap', 0, 0.8]],
+    inkburst: [['ink', 0, 1, 0.8], ['splash', 0.02, 0.5, 0.8]], circle: [['seal'], ['ink', 0.03, 0.8]], inkpop: [['ink', 0, 0.7, 1.2]], inkmount: [['stone', 0, 0.9, 0.7], ['brush', 0, 0.6, 1.2], ['heavy', 0, 0.4, 1.1]],
+    firepop: [['fire'], ['boom', 0, 0.6, 1.15], ['lantern', 0.02, 0.4]], 'yantang.firepop': [['boom', 0, 0.8, 1.2], ['burst', 0.02, 0.5, 1.25]], firework: [['burst', 0, 0.8]], 'yuanfei.firework': [['burst'], ['boom', 0, 0.9]],
+    blink: [['blink']], mend: [['heal']], revive: [['heal']], echo: [['bellS', 0, 0.35, 1.3]], smite: [['seal', 0, 1, 0.8], ['boom', 0.02, 0.8]], reap: [['metal'], ['snip', 0.02, 0.7, 0.8]], haste: [['swirl', 0, 0.7, 1.2]], splash: [['splash']],
+  };
   // 出手的风声，和打中时的声音
   A.SWING = { tieyun: 'big', zuichuan: 'big', taoyuan: 'big', caiyue: 'light', xiuli: 'light', yanqiu: 'light', dengye: 'chime', lingshuang: 'chime', yuanfei: 'arrow', yantang: 'gun' };
   A.HIT = { tieyun: 'smash', zuichuan: 'punch', taoyuan: 'punch', caiyue: 'cut', xiuli: 'stab', yanqiu: 'ink', dengye: 'orb', lingshuang: 'orb', yuanfei: 'stab', yantang: 'spark' };
@@ -87,11 +143,19 @@
   const SC = [0, 2, 4, 7, 9]; const note = (d, base) => base * Math.pow(2, (SC[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5)) / 12); let beat = 0, next = 0, deg = 5, mode = 'menu', timer; const PAT = [[1, 0, 1, 1, 0, 1, 0, 1], [1, 1, 0, 1, 1, 0, 1, 0], [1, 0, 0, 1, 0, 1, 1, 1], [1, 0, 1, 0, 1, 0, 0, 0]]; let pat = PAT[0], root = 0;
   A.mode = (m) => { mode = m; if (!timer) timer = setInterval(tick, 90); };
   function tick() { if (!ac || ac.state !== 'running' || !A.music) { next = 0; return; } if (!next || next < ac.currentTime) next = ac.currentTime + 0.05; const spb = mode === 'menu' ? 0.36 : mode === 'fight' ? 0.2 : 0.27; while (next < ac.currentTime + 0.25) { const t = next - ac.currentTime, b = beat % 8, bar = Math.floor(beat / 8); if (b === 0) { pat = PAT[(Math.random() * 4) | 0]; root = [0, 3, 1, 4][bar % 4]; pluck(note(root, 73.4), 0.75, t, mus, 0.3); } if (b === 4) pluck(note(root + 2, 73.4), 0.45, t, mus, 0.3); if (pat[b] && !(mode === 'menu' && Math.random() < 0.25)) { deg += [-2, -1, -1, 0, 1, 1, 2][(Math.random() * 7) | 0]; deg = Math.max(2, Math.min(12, deg)); pluck(note(deg, 293.7), 0.42 + Math.random() * 0.15, t, mus, 0.55); if (Math.random() < 0.12) pluck(note(deg + 1, 293.7), 0.25, t + spb * 0.5, mus, 0.55); } if (mode !== 'menu' && ac) { const o = ac.createOscillator(), g = ac.createGain(), tt = next; if (b % 4 === 0 || (mode === 'fight' && b % 2 === 0)) { o.frequency.setValueAtTime(120, tt); o.frequency.exponentialRampToValueAtTime(48, tt + 0.16); env(g, tt, 0.004, 0.2, mode === 'fight' ? 0.85 : 0.5); o.connect(g); g.connect(mus); o.start(tt); o.stop(tt + 0.3); } if (mode === 'fight' && b % 2) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g2 = ac.createGain(); s.buffer = noiseB; f.type = 'highpass'; f.frequency.value = 5000; env(g2, tt, 0.002, 0.05, 0.16); s.connect(f); f.connect(g2); g2.connect(mus); s.start(tt); s.stop(tt + 0.1); } } beat++; next += spb; } }
-  // 播报：设备有中文语音就念出来，没有就只显示文字。嗓音提前找好，念的时候也不占用当前这一帧
-  const SP = G.speechSynthesis; let zh = null, primed = false;
-  const findVoice = () => { try { const L = SP.getVoices(); zh = L.find((v) => /^(zh|cmn)[-_]?(cn|hans)/i.test(v.lang)) || L.find((v) => /^(zh|cmn)/i.test(v.lang)) || null; } catch (e) { zh = null; } };
-  if (SP) { findVoice(); if (SP.addEventListener) SP.addEventListener('voiceschanged', findVoice); }
-  // 手机浏览器要求第一次发声来自手指操作，所以首次点击时先念一句空白
-  A.prime = () => { if (primed || !SP) return; primed = true; try { if (!zh) findVoice(); const u = new G.SpeechSynthesisUtterance(' '); u.volume = 0; SP.speak(u); } catch (e) { /* 没有语音就算了 */ } };
-  A.say = (t) => { if (!A.on || !A.voice || !ac || !zh) return; setTimeout(() => { try { if (SP.speaking || SP.pending) SP.cancel(); const u = new G.SpeechSynthesisUtterance(t); u.lang = zh.lang; u.voice = zh; u.rate = 1.15; u.pitch = 0.85; u.volume = Math.min(1, A.vol); SP.speak(u); } catch (e) { /* 没有语音就算了 */ } }, 0); };
+  // —— 播报：提前录好的人声（tools/voice），用到哪句解哪句，念的时候音乐和音效让一让 ——
+  const CLIP = new Map(), turn = {}, RANK = { win: 4, lose: 4, penta: 3, quad: 3, ace: 3, aced: 3, core: 3, triple: 2, first: 2, firstx: 2, double: 2, tower: 2, towerx: 2 }; let vo = null, talk = null;
+  const bytes = (b) => { const t = atob(b), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u.buffer; };
+  const clip = (k, i) => { const n = k + i; let c = CLIP.get(n); if (!c) { c = new Promise((ok, no) => { const p = ac.decodeAudioData(bytes(M.VOICE[k][i]), ok, no); if (p && p.catch) p.catch(no); }); c.catch(() => CLIP.delete(n)); CLIP.set(n, c); if (CLIP.size > 16) CLIP.delete(CLIP.keys().next().value); } return c; };
+  // 开局前先把最急的几句解好，双杀三杀时不用等
+  A.voiceReady = () => { if (!ac || !M.VOICE) return; ['welcome', 'move', 'first', 'kill', 'dead', 'double', 'triple', 'tower', 'towerx'].forEach((k, n) => M.VOICE[k] && setTimeout(() => clip(k, 0).catch(() => {}), 300 + n * 180)); };
+  A.hush = () => { if (!talk) return; const t = ac.currentTime; try { talk.g.gain.cancelScheduledValues(t); talk.g.gain.setTargetAtTime(0, t, 0.03); talk.s.stop(t + 0.2); } catch (e) { /* 已经停了 */ } talk = null; };
+  A.say = (k) => {
+    const L = M.VOICE && M.VOICE[k]; if (!L || !A.on || !A.voice || !ac || ac.state !== 'running') return; const i = (turn[k] = ((turn[k] === undefined ? (random() * L.length) | 0 : turn[k]) + 1) % L.length), born = ac.currentTime;
+    clip(k, i).then((b) => {
+      const p = RANK[k] || 1; if (!ac || ac.currentTime - born > 1.2 || (talk && talk.p > p && talk.end - ac.currentTime > 0.9)) return; A.hush(); if (!vo) { vo = ac.createGain(); vo.connect(out); } vo.gain.value = 0.95 * A.vol; const t = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.connect(g); g.connect(vo); s.start(t); talk = { s, g, p, end: t + b.duration }; s.onended = () => { if (talk && talk.s === s) talk = null; };
+      // 让路：音乐压到三成，打击音效压到六成，念完慢慢回来
+      const n = Math.max(0.4, b.duration - 0.9); for (const [q, v, d] of [[sfx, A.on ? 0.55 * A.vol : 0, 0.62], [mus, A.music ? 0.26 * A.vol : 0, 0.3], [send, A.music ? 0.5 * A.vol : 0, 0.3]]) { q.gain.cancelScheduledValues(t); q.gain.setTargetAtTime(v * d, t, 0.05); q.gain.setTargetAtTime(v, t + n, 0.25); }
+    }).catch(() => { /* 声音失败不影响对局 */ });
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

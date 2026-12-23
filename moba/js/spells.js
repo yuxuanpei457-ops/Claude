@@ -2,7 +2,7 @@
 // 一招按四步搭：蓄力（光往身上收、图案在地上画出来）→ 爆发（亮闪、形状、碎屑）→ 余韵（带子、烟、火星）→ 残留（地上的痕迹慢慢散掉）。
 // 登记在三张表里：SPELL[英雄] = { cast: [三招起手], fx: { 事件名 }, hit }，SHOT[弹道]，FIELD[区域]。
 (function (G) {
-  const M = (G.M = G.M || {}), { rr, pick, at, hyp, lerp, TC, STONE } = M.FXU, P = M.PK, S = M.SIG, D = M.BD, SP = M.SPELL, SHOT = M.SHOT, FIELD = M.FIELD; const R = Math.random, TAU = Math.PI * 2, PI = Math.PI, sin = Math.sin, cos = Math.cos, min = Math.min, max = Math.max;
+  const M = (G.M = G.M || {}), { rr, pick, at, hyp, lerp, TC, STONE } = M.FXU, P = M.PK, S = M.SIG, D = M.BD, SP = M.CASTFX, SHOT = M.SHOT, FIELD = M.FIELD; const R = Math.random, TAU = Math.PI * 2, PI = Math.PI, sin = Math.sin, cos = Math.cos, min = Math.min, max = Math.max;
   const dirOf = (e) => Math.atan2(e.dx, e.dz), spin = () => R() * TAU;
   // 绕一圈均匀地做 n 次
   const round = (n, f, a0) => { for (let i = 0; i < n; i++) { const a = (a0 || 0) + (i / n) * TAU; f(sin(a), cos(a), a, i); } };

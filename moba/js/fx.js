@@ -90,7 +90,7 @@
   const pgeo = (v) => PG[v] || (PG[v] = kit(PM[v] || PM.bolt));
 
   // 每个英雄的技能、弹道、区域，写在 spells.js 里登记到这三张表
-  const SPELL = (M.SPELL = {}), SHOT = (M.SHOT = {}), FIELD = (M.FIELD = {}); const at = (u) => (u.rx === undefined ? { x: u.x, z: u.z } : { x: u.rx, z: u.rz });
+  const SPELL = (M.CASTFX = {}), SHOT = (M.SHOT = {}), FIELD = (M.FIELD = {}); const at = (u) => (u.rx === undefined ? { x: u.x, z: u.z } : { x: u.rx, z: u.rz });
   const val = (v, e) => (typeof v === 'number' ? v : v[0] + (v[1] - v[0]) * e), big = (v) => (typeof v === 'number' ? v : max(v[0], v[1]));
   // 条带图案长是宽的 8.5 倍：按弧长和带宽算出该铺几遍，绕满一圈的取整，接缝才对得上
   const reps = (ty, s) => { const R1 = big(s.R), W0 = big(s.W), W = ty === 3 ? W0 : Math.abs(W0), H = Math.abs(big(s.H)), sp = Math.abs(s.span || TAU), w = ty === 1 ? W : ty === 2 ? hyp(W, H) : ty === 3 ? ((R1 + H) / 2) * (1.57 + W - (s.x4 || 0)) : ty === 4 ? W : H, l = ty === 4 ? hyp(R1 * sp * 0.85, H) : R1 * sp * (ty === 3 ? cos((1.57 - (s.x4 || 0) - W0) / 2) : 1), n = (l / (8.5 * max(0.1, w))) * 1.35; return sp > 6.2 && ty !== 4 ? max(1, Math.round(n)) : max(0.3, n); };
