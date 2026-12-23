@@ -3,7 +3,7 @@
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
 const HUM={lean:{maxiao:1,leiming:1,baotie:.9,sga:.7,curry:.75,wemby:.75,ref0:.45,ref1:.35,coach0:.3,coach1:.3},   // how clearly muscles and veins show under the skin (everybody else .85)
-  ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:25,build:15,loaded:0,total:32.13e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+  ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:26,build:15,loaded:0,total:32.13e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   NEW:new Set('gaoxiang maxiao songyu heqing hanxiao luyuan baotie chengfeng ouyang jiangbei leiming'.split(' ')),   // made anew for version 17, under a new file name: who has the other files does not load them again
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
@@ -266,7 +266,7 @@ function stripMaterial(M){
 }
 const _hl=new THREE.Vector3(), _hm=new THREE.Vector3();
 function stripLod(R,rn,cam){   // far away fewer, wider strips are drawn: all of them only where one hair can be told from the next
-  const g=R.C.geo.strips, t=rn.getRenderTarget(), d=Math.max(.3,_hl.setFromMatrixPosition(R.head.matrixWorld).distanceTo(_hm.setFromMatrixPosition(cam.matrixWorld))), px=(t?t.height:rn.domElement.height)/(2*Math.tan(cam.fov*Math.PI/360)*d), f=clamp(px/1500,.14,1); g.instanceCount=Math.max(1,Math.round(g.userData.n*f)); R.C.M.wide.value=Math.pow(f,-.62);
+  const g=R.C.geo.strips, t=rn.getRenderTarget(), d=Math.max(.3,_hl.setFromMatrixPosition(R.head.matrixWorld).distanceTo(_hm.setFromMatrixPosition(cam.matrixWorld))), px=(t?t.viewport.w:rn.domElement.height)/(2*Math.tan(cam.fov*Math.PI/360)*d), f=clamp(px/1500,.14,1); g.instanceCount=Math.max(1,Math.round(g.userData.n*f)); R.C.M.wide.value=Math.pow(f,-.62);
 }
 const IRIS={brown:[[.026,.010,.004],[.150,.066,.025]],hazel:[[.042,.026,.008],[.200,.128,.044]],grey:[[.046,.050,.050],[.240,.255,.250]],blue:[[.032,.050,.068],[.165,.245,.315]]};   // the dark and the bright fibres
 function eyeMaterial(M){   // both eyes of the picture have their middle at a known place: the iris is coloured from there, the lid shades the top, a lamp is reflected in it

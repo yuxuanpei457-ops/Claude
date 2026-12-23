@@ -54,13 +54,16 @@ function drawScore(y){   // gives back its lower edge
 // ---------- the opening: who plays whom ----------
 // Each name arrives with the light on its side (look.js): the red one, then the blue one, and both leave as the lamps of the hall come on, so the emblems on the floor stay in view before and the first pass after.
 function drawLineup(u){   // u: seconds since the opening shot began
-  const at=[INTRO.mid+.15,INTRO.mid+.95], I=at.map(t=>smooth((u-t)/.42)), o=smooth((u-INTRO.rows-.35)/.4), a=I[0]*(1-o); if(!(a>.004)) return; const g=ctx, h=56, w=Math.min(250,W*.27), y=Math.round(H*.70), cx=W/2, k=h*.26, gap=31, one=game.size===1; g.save(); g.textBaseline='middle';
+  const at=[INTRO.mid+.15,INTRO.mid+.95], I=at.map(t=>smooth((u-t)/.42)), o=smooth((u-INTRO.rows-.35)/.4), a=I[0]*(1-o); if(!(a>.004)) return; const g=ctx, h=56, w=Math.min(250,W*.27), one=game.size===1, y=Math.round(Math.min(H*.70,H-SAFE.b-h-(one?36:64))), cx=W/2, k=h*.26, gap=31; g.save(); g.textBaseline='middle';
   for(let t=0;t<2;t++){ const TM=TEAMS[t], off=(1-I[t])*150+o*70, x0=t?cx+gap+off:cx-gap-w-off, a=I[t]*(1-o); if(!(a>.004)) continue; g.globalAlpha=a; g.save(); hudClip(g,x0,y,w,h,k); g.clip(); g.fillStyle='#0b0d14'; g.fillRect(x0-2,y,w+4,h); const X=v=>t?x0+w-v:x0+v; let q=g.createLinearGradient(X(0),0,X(w),0); q.addColorStop(0,TM.color); q.addColorStop(.6,TM.dark); q.addColorStop(1,'rgba(11,13,20,.35)'); g.fillStyle=q; g.fillRect(x0-2,y,w+4,h);
     q=g.createLinearGradient(0,y,0,y+h); q.addColorStop(0,'rgba(255,255,255,.18)'); q.addColorStop(.5,'rgba(255,255,255,0)'); q.addColorStop(1,'rgba(0,0,0,.28)'); g.fillStyle=q; g.fillRect(x0-2,y,w+4,h);
     g.save(); g.globalAlpha=a*.16; (t?wolfSign:flameSign)(g,X(w*.80),y+h*.52,h*1.7); g.restore(); (t?wolfSign:flameSign)(g,X(38),y+h/2,t?40:43);
-    const p=one&&game.teams[t]&&game.teams[t][0]; g.textAlign=t?'right':'left'; g.fillStyle='#fff'; g.font=`800 23px ${FONT}`; g.fillText(p?p.name:TM.name,X(70),y+h*.40); g.fillStyle='rgba(255,255,255,.80)'; g.font=`italic 800 14px ${HUD.num}`; g.fillText(p?'NO. '+p.num:(TM.word||(TM.cloth&&TM.cloth.word)||''),X(70),y+h*.76); g.restore(); }
+    const p=one&&game.teams[t]&&game.teams[t][0]; g.textAlign=t?'right':'left'; g.fillStyle='#fff'; g.font=`800 23px ${FONT}`; g.fillText(p?p.name:TM.name,X(70),y+h*.40); g.fillStyle='rgba(255,255,255,.80)'; g.font=`italic 800 14px ${HUD.num}`; g.fillText(p?'NO. '+p.num:(TM.word||(TM.cloth&&TM.cloth.word)||''),X(70),y+h*.76); g.restore();
+    if(!one&&game.teams[t]){ const F=game.teams[t].slice(0,game.size), y2=y+h+6, h2=24, nf=`italic 800 13px ${HUD.num}`, tf=`700 11.5px ${FONT}`, b=smooth((u-at[t]-.30)/.25)*a, M=F.map(q=>{ g.font=nf; const n=g.measureText(''+q.num).width; g.font=tf; return [n,g.measureText(q.name).width]; }), L=M.reduce((s,m)=>s+m[0]+m[1]+18,0); let x=t?x0-2:x0+w-L-10;   // who starts, one name after the other
+      g.globalAlpha=b; hudClip(g,x,y2,L+12,h2,h2*.26); g.fillStyle=`rgba(${HUD.ink},.80)`; g.fill(); g.fillStyle=TM.color; g.fillRect(x+h2*.26,y2,L+12-h2*.26,2); x+=14; g.textAlign='left';
+      F.forEach((q,i)=>{ const e=smooth((u-at[t]-.42-i*.08)/.22), d=(1-e)*(t?12:-12); g.globalAlpha=b*e; g.font=nf; g.fillStyle=HUD.gold; g.fillText(''+q.num,x+d,y2+h2/2+1.5); g.font=tf; g.fillStyle='#fff'; g.fillText(q.name,x+d+M[i][0]+4,y2+h2/2+1); x+=M[i][0]+M[i][1]+18; }); } }
   const v=smooth((u-at[1]-.22)/.25), s=.8+.2*v; g.globalAlpha=v*(1-o); g.translate(cx,y+h/2); g.scale(s,s); hudClip(g,-27,-h/2,54,h,k); g.fillStyle=HUD.gold; g.fill(); g.fillStyle='#1a1205'; g.font=`italic 800 28px ${HUD.num}`; g.textAlign='center'; g.fillText('VS',-1,1.5); g.scale(1/s,1/s); g.translate(-cx,-(y+h/2));
-  const l=smooth((u-at[1]-.45)/.3)*(1-o); if(l>.01) hudPlate(game.full?'全场 5 对 5  ·  四节  ·  NBA 规则':`半场 ${game.size} 对 ${game.size}  ·  先得 21 分`,cx,y+h+8,{size:12,h:24,a:l,bg:`rgba(${HUD.ink},.78)`}); g.restore();
+  const l=smooth((u-at[1]-.45)/.3)*(1-o); if(l>.01) hudPlate(game.full?'全场 5 对 5  ·  四节  ·  NBA 规则':`半场 ${game.size} 对 ${game.size}  ·  先得 21 分`,cx,y+h+(one?8:36),{size:12,h:24,a:l,bg:`rgba(${HUD.ink},.78)`}); g.restore();
 }
 
 // ---------- what both sides are playing: shown when it changes, then out of the way ----------
@@ -109,11 +112,12 @@ function marksUpdate(){   // once a picture, after the players have been placed
 }
 
 // ---------- how closely the man with the ball is guarded ----------
+let pillA=0;   // the bars over the other side's man are only there while somebody bothers him
 function drawContestPill(){
   const u=game.user, b=game.ball, g=ctx; if(!u||game.auto||game.mode!=='game'||b.state==='dead') return; let who=null;
   if(b.holder===u&&(u.state==='idle'||u.state==='move'||u.state==='shoot')) who=u; else if(b.holder&&b.holder.team!==u.team) who=b.holder; if(!who) return;
-  const ci=contestInfo(who,who.x,who.z), C=CONTEST[ci.level], mp=project3(who.rx??who.x,headY(who)+(who===u?.52:.40),who.rz??who.z); if(!mp) return; const own=who===u;
-  g.save(); g.globalAlpha*=own?.96:.72; g.font=`700 11px ${FONT}`; const tw=own?g.measureText(C.name).width+5:0, w=26+tw+10, x=mp.x-w/2, y=mp.y-9; hudClip(g,x,y,w,18,4.6); g.fillStyle=`rgba(${HUD.ink},.76)`; g.fill();
+  const ci=contestInfo(who,who.x,who.z), C=CONTEST[ci.level], mp=project3(who.rx??who.x,headY(who)+(who===u?.52:.40),who.rz??who.z); if(!mp) return; const own=who===u; pillA+=((own?.96:ci.level?.72:0)-pillA)*.2; if(pillA<.03) return;
+  g.save(); g.globalAlpha*=pillA; g.font=`700 11px ${FONT}`; const tw=own?g.measureText(C.name).width+5:0, w=26+tw+10, x=mp.x-w/2, y=mp.y-9; hudClip(g,x,y,w,18,4.6); g.fillStyle=`rgba(${HUD.ink},.76)`; g.fill();
   for(let i=0;i<4;i++){ const h=4+i*2; hudClip(g,x+7+i*5.6,y+13.8-h,4,h,.9*h/6); g.fillStyle=i<ci.level?C.color:'rgba(255,255,255,.22)'; g.fill(); }
   if(own){ g.textAlign='left'; g.textBaseline='middle'; g.fillStyle=ci.level?'#fff':C.color; g.fillText(C.name,x+33,y+9.5); } g.restore();
 }

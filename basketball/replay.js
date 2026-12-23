@@ -70,6 +70,12 @@ function rpClearView(C,P,t,self,flip){   // 1: nothing between the camera and P,
   for(let s=0;s<RP.S;s++) if(s!==self){ rpAt(s,1,t,_rpv); const y=_rpv.y-.92*RP.who[s].h/2; test(_rpv.x,Math.max(0,y),_rpv.z,.27,RP.who[s].h+.02); }
   for(const [x,y,z,r,h] of RP_POLE) test(flip?-x:x,y,flip?28-z:z,r,h); return v;
 }
+const RP_LIMB=[7,8,9,11,12,13];
+function rpArms(C,P,t,self){   // how much an arm of somebody else covers who stands nearer to the lens than the man himself: 0 nothing, 1 an arm across the middle, half way
+  const dx=P.x-C.x, dy=P.y-C.y, dz=P.z-C.z, d=Math.hypot(dx,dy,dz), J=HUM.S.meta.crep; let v=0; for(let k=0;k<RP.S;k++) if(k!==self){ rpAt(k,1,t,_rpv); if(Math.hypot(_rpv.x-C.x,_rpv.z-C.z)<.75) continue;
+    for(const j of RP_LIMB){ rpAt(k,J[j],t,_rpv); const x=_rpv.x-C.x, y=_rpv.y-C.y, z=_rpv.z-C.z, al=(x*dx+y*dy+z*dz)/d; if(al<.15||al>d-.35) continue; v+=Math.max(0,1-Math.sqrt(Math.max(0,x*x+y*y+z*z-al*al))/al/.42)*Math.min(1.6,d/al-1); } }
+  return v;
+}
 function rpCamera(E,T,key,o){   // o: rim (keep the ring in view), avoid (direction of the camera before), low, far
   const s=RP.who.indexOf(E.who), q=E.with?RP.who.indexOf(E.with):-1, f=E.flip, V=()=>new THREE.Vector3(), S=rpAt(s,1,key,V()), ring=V().set(f?-RIM.x:RIM.x,RIM.y,f?28-RIM.z:RIM.z), C=V(), H=V(), B=V(), X=V(), n=T.length, at=[.1,.3,.45,.55,.65,.75,.9].map(x=>T[Math.min(n-1,Math.floor(x*n))]);
   const h0=rpAt(s,9,key,V()), h1=(()=>{ const F=rpFind(key), a=(F.a*RP.S+s)*RP_B+198+9*4, D=RP.bone, y=RP.root[(F.a*RP.S+s)*4+3]; const v=V().set(0,0,1).applyQuaternion(_rpr.set(D[a]/RP_Q,D[a+1]/RP_Q,D[a+2]/RP_Q,D[a+3]/RP_Q).normalize()); return v.applyAxisAngle(new THREE.Vector3(0,1,0),y); })();   // where he looks
@@ -79,7 +85,7 @@ function rpCamera(E,T,key,o){   // o: rim (keep the ring in view), avoid (direct
     if(C.x<-8.1||C.x>9.1||cz<-2.2||cz<-.9&&Math.abs(C.x)<2.15||cz<-.55&&Math.abs(C.x)>3.7) continue;   // boards, basket stand, photographers
     let v=0, W=0, near=0; for(const t of at){ const k=Math.exp(-Math.pow((t-key)/.5,2))+.25; rpAt(s,9,t,H); rpAt(s,3,t,X); rpBall(t,B); v+=k*(.38*rpClearView(C,H,t,s,f)+.30*rpClearView(C,X,t,s,f)+.32*rpClearView(C,B,t,s,f)); W+=k; for(let i=0;i<RP.S;i++) if(i!==s&&i!==q){ rpAt(i,1,t,X); const e=Math.hypot(X.x-C.x,X.z-C.z); const cone=Math.abs(angDiff(Math.atan2(X.x-C.x,X.z-C.z),Math.atan2(S.x-C.x,S.z-C.z)))<.62; near=Math.max(near,e<1.3?1.6-e:0,cone&&e<3.2?.25+.45*(3.2-e):0); } }
     let g=2.6*v/W-1.1*near, dm=99, y0=null, y1=0, y2=0; for(let i=0;i<=8;i++){ rpAt(s,1,T[Math.round(i/8*(n-1))],X); dm=Math.min(dm,Math.hypot(X.x-C.x,X.z-C.z)); const z=Math.atan2(X.x-C.x,X.z-C.z), e=y0===null?0:angDiff(y0,z); y0=y0??z; y1=Math.min(y1,e); y2=Math.max(y2,e); } g-=2.5*Math.max(0,2.5-dm)+.9*Math.max(0,y2-y1-.9); _rpv.copy(C).sub(h0).normalize(); g+=.42*Math.max(-.4,_rpv.dot(h1)); if(moved>.6) g+=(o.side??.22)*Math.abs(Math.sin(w-run)); if(y<.8) g+=o.low??.10; if(o.rim) g+=.25*rpClearView(C,ring,key,s,f); if(q>=0){ rpAt(q,3,key,X); g+=.4*rpClearView(C,X,key,q,f); const e=Math.abs(angDiff(Math.atan2(C.x-S.x,C.z-S.z),Math.atan2(X.x-S.x,X.z-S.z))); g+=.35*Math.sin(Math.min(e,Math.PI)); }
-    if(o.avoid!==undefined) g-=.9*Math.max(0,Math.cos(angDiff(w,o.avoid))-.35); if(RP.dir!==undefined) g-=.12*Math.max(0,Math.cos(angDiff(w-(f?Math.PI:0),RP.dir))); g-=.04*Math.abs(d-(o.d0||4.8)); g+=rand(0,.08); if(g>bs){ bs=g; best={p:C.clone(),w,d,score:g}; } }   // seen well, nobody in front, he does not run past the lens, his face, from the side of the run
+    if(o.avoid!==undefined) g-=.9*Math.max(0,Math.cos(angDiff(w,o.avoid))-.35); if(RP.dir!==undefined) g-=.12*Math.max(0,Math.cos(angDiff(w-(f?Math.PI:0),RP.dir))); g-=.04*Math.abs(d-(o.d0||4.8)); g+=rand(0,.08); if(g>bs){ let m=0; for(const t of at){ rpAt(s,3,t,X); m+=Math.min(1.5,rpArms(C,X,t,s))/at.length; } g-=1.8*m; } if(g>bs){ bs=g; best={p:C.clone(),w,d,score:g}; } }   // seen well, nobody in front, he does not run past the lens, his face, from the side of the run
   return best;
 }
 function rpTake(E,kind,key,pace,o={}){
@@ -113,7 +119,8 @@ function rpFace(E){   // and then the man himself: how he takes it, close by and
   L.sort((a,b)=>b.g-a.g); let best=null, bs=2.2; const put=(c,u,o,k)=>{ const w=c.w+c.turn*(u-.5), d=c.d*(k||1); at(c.t0+c.len*u,o); o.x+=Math.sin(w)*d; o.y+=c.h; o.z+=Math.cos(w)*d; return o; };
   for(const c of L){ if(c.g+2.5<=bs) break; let v=0, low=1, near=0, front=0, bad=false;   // from where: nobody in between, nobody right in front of the lens, and no broad back that fills half the picture
     for(let i=0;i<5;i++){ const t=c.t0+c.len*i/4; put(c,i/4,C); const cz=C.z>14?28-C.z:C.z; if(C.x<-8.1||C.x>9.1||cz<-2.2||cz<-.9&&Math.abs(C.x)<2.15||cz<-.55&&Math.abs(C.x)>3.7){ bad=true; break; } rpAt(s,9,t,H); rpAt(s,3,t,X); const see=.6*rpClearView(C,H,t,s,f)+.4*rpClearView(C,X,t,s,f); v+=see/5; low=Math.min(low,see); for(let k=0;k<RP.S;k++) if(k!==s){ rpAt(k,1,t,X); near=Math.max(near,1.2-Math.hypot(X.x-C.x,X.z-C.z)); const dx=H.x-C.x, dz=H.z-C.z, d=Math.hypot(dx,dz), al=((X.x-C.x)*dx+(X.z-C.z)*dz)/d; if(al>.2&&al<d-.2) front+=Math.max(0,1-Math.abs((X.x-C.x)*dz-(X.z-C.z)*dx)/d/al/.55)/5; } }
-    const g=c.g+v+1.5*low-1.4*near-1.3*front; if(!bad&&g>bs){ bs=g; best=c; } }
+    let g=c.g+v+1.5*low-1.4*near-1.3*front; if(!bad&&g>bs){ let m=0; for(let i=0;i<9;i++){ const t=c.t0+c.len*i/8; put(c,i/8,C); rpAt(s,9,t,H); m+=Math.min(1.5,rpArms(C,H,t,s))/9; } g-=1.6*m; }
+    if(!bad&&g>bs){ bs=g; best=c; } }
   if(!best) return null; const T=[]; for(let x=best.t0;x<best.t0+best.len&&T.length<240;x+=.58/60) T.push(x); const n=T.length, M=Math.max(2,Math.ceil(n/3)), pos=[], ya=[], pi=[], fo=[]; let tall=photo?.62:.37, off=.30, top=0;
   for(let i=0;i<=10;i++){ const t=best.t0+best.len*i/10; at(t,X); for(const j of [9,13]){ rpAt(s,HUM.S.meta.crep[j],t,H); top=Math.max(top,H.y+.13-X.y); } } if(top>.55*tall){ tall=clamp(top/.78,tall,1); off=Math.max(.05,.85-top/tall); }   // fists in the air belong in the picture
   for(let i=0;i<M;i++){ const u=i/(M-1), c=put(best,u,V(),1.06-.12*u); at(best.t0+best.len*u,X); pos.push(c); const dx=X.x-c.x, dz=X.z-c.z, d=Math.hypot(dx,dz), y=X.y-tall*off-c.y; ya.push(i?ya[i-1]+angDiff(ya[i-1],Math.atan2(dx,dz)):Math.atan2(dx,dz)); pi.push(Math.atan2(y,d)); fo.push(clamp(2*Math.atan(tall/Math.hypot(d,y))*180/Math.PI,11,40)); }
@@ -141,7 +148,7 @@ function rpPose(t,flip,dt){   // everybody, the ball, the ring and the net as th
     const e=R.face; if(e){ for(let i=0;i<9;i++) e.w[i]=(D[i0+i]+(D[i1+i]-D[i0+i])*w)/RP_P; faceShow(R); }
     humMatrices(R,p.h); R.head.position.copy(P[9]); R.head.quaternion.copy(Q[9]); }
   const B=RP.ball, a=ka*7, b=kb*7, m=ballMesh; m.position.set(lerp(B[a],B[b],w),lerp(B[a+1],B[b+1],w),lerp(B[a+2],B[b+2],w)); { const c=B[a+3]*B[b+3]+B[a+4]*B[b+4]+B[a+5]*B[b+5]+B[a+6]*B[b+6]<0?-w:w, e=1-w; m.quaternion.set(B[a+3]*e+B[b+3]*c,B[a+4]*e+B[b+4]*c,B[a+5]*e+B[b+5]*c,B[a+6]*e+B[b+6]*c).normalize(); }
-  const d=Math.max(1e-3,RP.t[kb]-RP.t[ka]), sh=lerp(RP.rim[ka],RP.rim[kb],w), px=renderer.domElement.height||720;
+  const d=Math.max(1e-3,RP.t[kb]-RP.t[ka]), sh=lerp(RP.rim[ka],RP.rim[kb],w), px=(renderer.domElement.height||720)*GFX.scale;
   for(const H of HOOPM){ const on=H===HOOPM[flip?1:0], y=on?sh*.02*Math.sin(t*55):0, k=flip?-1:1; H.rimMesh.position.y=RIM.y+y; H.boardGroup.position.y=on?sh*.008*Math.sin(t*60):0; const q=_rpq; if(on){ q.x=m.position.x*k; q.y=m.position.y; q.z=flip?28-m.position.z:m.position.z; _nv.x=(B[b]-B[a])/d*k; _nv.y=(B[b+1]-B[a+1])/d; _nv.z=(B[b+2]-B[a+2])/d*k; } else { q.x=0; q.y=-5; q.z=0; } netStep(H.net,q,_nv,dt,y,camera3,px); }
 }
 const _rpq={x:0,y:0,z:0};
