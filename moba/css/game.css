@@ -170,7 +170,8 @@ m-i{display:block;width:100%;height:100%;background:url(../img/icons.webp) 0 0/1
 .mvp{background:linear-gradient(180deg,#ffe9ae,#e09a2c);color:#3a1a02;border-radius:3px;font-weight:800;font-size:12px;line-height:15px;padding:0 5px;display:inline-block}
 @media (prefers-reduced-motion:reduce){#vs .rw,#vs .v,.ab .up,.an,.qb,#tip,.ab.ready::after,#end .crest{animation:none}}
 /* 窄屏：击杀数据挪到按钮下面，给顶部比分让位置 */
-.narrow #top{right:calc(var(--sr) + 92px)}.narrow .wing{gap:5px;padding:0 19px 4px 25px}.narrow .wing.z{padding:0 25px 4px 19px}.narrow #top .hs{gap:3px}
+.narrow #top{right:calc(var(--sr) + 135px)}.narrow .wing{gap:5px;padding:0 19px 4px 25px}.narrow .wing.z{padding:0 25px 4px 19px}.narrow #top .hs{gap:3px}
 .narrow #tr{flex-wrap:wrap;width:121px;justify-content:flex-end}.narrow #tr span{order:3;flex:none;line-height:24px;padding:0 9px 0 16px}
+.tight .wing{gap:4px;padding:0 13px 4px 20px}.tight .wing.z{padding:0 20px 4px 13px}.tight #top .hs{gap:2px}.tight #top .mini{width:19px;height:19px}.tight #top .mini em{font-size:11px;line-height:19px}.tight #top b{font-size:19px}
 .narrow #feed{margin-top:34px}
 #game.kb #joy{display:none}

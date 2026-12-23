@@ -230,7 +230,7 @@
       // 顺着力道飞出去的火花
       this.burst(STREAK, (kind === 'spark' ? 10 : 6) + lv * 4, { ...o, fan: kind === 'stab' ? 0.45 : 0.8, sp0: 3.5, sp: 10 * q, up0: -0.8, up: 5.5, g: 14, drag: 2.6, life: 0.32 + lv * 0.06, s: 0.15 + lv * 0.02, st: 0.05, c: [c, c, '#ffe2a0'], h: 2.6 });
       // 崩下来的碎块：小兵掉陶片，野怪掉石屑，塔掉石头，英雄溅一点亮片
-      if (sm || st || u.kind === 'monster') this.burst(CHIP, 3 + lv * 3, { ...o, fan: 1.0, sp0: 1.2, sp: 5 * q, up0: 1.4, up: 5.6, g: 15, life: 0.8, s: st ? 0.24 : 0.2, vr: 13, c: st ? STONE : CHIPS[sm ? u.team : 2] }); else if (lv > 1) this.burst(FLAKE, lv * 3, { ...o, fan: 1.2, sp0: 1, sp: 4.5, up0: 1, up: 4, g: 6, drag: 1.4, life: 0.8, s: 0.17, vr: 10, c: [c, '#f4ead8'] });
+      if (sm || st || u.kind === 'monster') this.burst(CHIP, 3 + lv * 3, { ...o, fan: 1.0, sp0: 1.2, sp: 5 * q, up0: 1.4, up: 5.6, g: 15, life: 0.85, s: st ? 0.42 : 0.33, vr: 13, c: st ? STONE : CHIPS[sm ? u.team : 2] }); else if (lv > 1) this.burst(FLAKE, lv * 3, { ...o, fan: 1.2, sp0: 1, sp: 4.5, up0: 1, up: 4, g: 6, drag: 1.4, life: 0.8, s: 0.17, vr: 10, c: [c, '#f4ead8'] });
       if (st || sm) this.burst(SMOKE, 1 + lv, { ...o, fan: 1.2, sp0: 0.4, sp: 1.8, up: 0.7, drag: 2, life: 0.65, s: st ? 0.65 : 0.5, grow: 1.2, c: st ? '#b8ae9e' : '#8f7c66', a: 0.45 }); if (lv && !st) this.kickUp(x0 + fx * 0.25, z0 + fz * 0.25, 0.4 + lv * 0.25, 1, dir);
       if (lv > 1) { this.light(x, y, z, 3.5 + lv, c, 0.9 + lv * 0.3, 0.2); this.decal(1, x0, z0, 1 + lv * 0.35, 1 + lv * 0.35, 0, c, 0.26, { add: 1, h: 1.6 }); this.quake(x0, z0, 1.6 + lv * 0.6, 0.35 + lv * 0.12); } else if (lv && !sm) this.quake(x0, z0, 1.7, 0.3);
       if (lv > 2) { this.decal(10, x0, z0, 1.5, 1.5, R() * TAU, c, 1.5, { hold: 1 }); this.shock(x0, z0, 0.012, 0.26); }
@@ -238,16 +238,18 @@
     // 小兵是陶土烧的，倒下时摔碎；自己补的刀碎得更响亮，还蹦出金光
     shatter(u, dx, dz, mine) {
       const x = u.x + dx * 1.15, z = u.z + dz * 1.15, C = CHIPS[u.team] || CHIPS[2], o = { x, z, y: 0.35, dir: Math.atan2(dx, dz), fan: 2.2 }, k = mine ? 1.25 : 0.85, b = u.type === 'super' || u.type === 'siege' ? 1.4 : 1;
-      this.burst(SMOKE, 4, { ...o, sp0: 0.3, sp: 1.7, up0: 0.2, up: 0.9, drag: 2, life: 0.7, s: 0.6 * b, grow: 1.3, c: '#9c8870', a: 0.5 }); this.burst(CHIP, 18 * k, { ...o, rad: 0.25, sp0: 0.8, sp: 4.6 * k, up0: 1.8, up: 6 * k, g: 15, life: 1.05, s: 0.28 * b, vr: 13, c: C }); this.burst(ROCK, 5 * k, { ...o, sp0: 0.5, sp: 2.6, up0: 1, up: 4.4, g: 15, life: 0.9, s: 0.2 * b, vr: 10, c: C });
+      this.burst(SMOKE, 4, { ...o, sp0: 0.3, sp: 1.7, up0: 0.2, up: 0.9, drag: 2, life: 0.7, s: 0.6 * b, grow: 1.3, c: '#9c8870', a: 0.5 }); this.burst(CHIP, 18 * k, { ...o, rad: 0.25, sp0: 0.8, sp: 4.6 * k, up0: 1.8, up: 6 * k, g: 15, life: 1.05, s: 0.42 * b, vr: 13, c: C }); this.burst(ROCK, 5 * k, { ...o, sp0: 0.5, sp: 2.6, up0: 1, up: 4.4, g: 15, life: 0.9, s: 0.2 * b, vr: 10, c: C });
       this.burst(GLOW, 5, { ...o, sp: 1.2, up0: 1, up: 3, drag: 1, life: 0.6, s: 0.13, c: TC[u.team], h: 3 }); if (mine) { this.p(RING, x, 0.5, z, { s: 0.7, grow: 2.2, life: 0.24, c: '#ffc850', h: 1.6 }); this.p(SPIKE, x, 0.5, z, { s: 1.9, life: 0.13, c: '#ffd070', h: 1.8, grow: 0.3 }); this.burst(STREAK, 8, { x, z, y: 0.5, sp0: 2.5, sp: 5.5, up0: 2, up: 6, g: 13, drag: 1.8, life: 0.42, s: 0.13, c: ['#ffc040', '#fff0b0'], h: 2.6 }); }
     }
     // 路边的坛子碎成瓷片，木箱散成木条，果篮里的柿子滚一地
     wreck(b, dx, dz, a) {
       const W = WRECK[b.k], s = b.s, o = { x: b.x, z: b.z, y: b.y + 0.32 * s, dir: Math.atan2(dx, dz), fan: 2.0 }, v = 0.85 + Math.min(1.2, a) * 0.5;
-      this.burst(CHIP, 9, { ...o, rad: 0.24 * s, sp0: 0.8, sp: 4.2 * v, up0: 1.8, up: 5.6 * v, g: 15, life: 1.05, s: W.s * s, vr: 12, c: W.c }); this.burst(CHIP, 9, { ...o, rad: 0.2 * s, sp0: 0.4, sp: 2.6 * v, up0: 0.8, up: 3.4, g: 15, life: 0.95, s: W.s * 0.55 * s, vr: 14, c: W.c });
+      // 大片先炸开，小碴子跟着蹦，最后有几片留在原地，过一会儿才消失
+      this.burst(CHIP, 11, { ...o, rad: 0.22 * s, sp0: 0.5, sp: 3.4 * v, up0: 1.8, up: 5 * v, g: 13, drag: 1.1, life: 1.5, s: W.s * 2.9 * s, vr: 10, c: W.c }); this.burst(CHIP, 11, { ...o, rad: 0.2 * s, sp0: 0.6, sp: 4.2 * v, up0: 1, up: 4.2, g: 14, drag: 0.8, life: 1.15, s: W.s * 1.5 * s, vr: 14, c: W.c });
+      this.burst(CHIP, 7, { x: b.x + dx * 0.25, z: b.z + dz * 0.25, y: b.y + 0.07, rad: 0.5 * s, life: 5, s: W.s * 2.3 * s, c: W.c, dl: 0.12, dls: 0.15 });
       if (W.bits) this.burst(ROCK, W.bits, { ...o, rad: 0.15, sp0: 0.8, sp: 3.4, up0: 1.8, up: 4.6, g: 15, life: 1.2, s: 0.15 * s, vr: 5, c: W.bc });
       if (W.wet) { this.burst(INK, 9, { ...o, sp0: 0.5, sp: 3.2, up0: 1.4, up: 4.2, g: 14, life: 0.6, s: 0.19 * s, c: W.wet, a: 0.85 }); this.decal(4, b.x + dx * 0.35, b.z + dz * 0.35, 0.95 * s, 0.95 * s, R() * TAU, W.wet[0], 5, { a: 0.5, hold: 1 }); }
-      this.burst(SMOKE, 4, { ...o, y: b.y + 0.15, rad: 0.2, sp0: 0.4, sp: 1.8, up0: 0.2, up: 1.0, drag: 2.2, life: 0.75, s: 0.5 * s, grow: 1.4, vr: 0.6, c: W.dust, a: 0.42 }); this.p(SPIKE, b.x, b.y + 0.4 * s, b.z, { s: 0.95 * s, life: 0.09, c: '#ffdca0', h: 1.2, grow: 0.3 });
+      this.burst(SMOKE, 6, { ...o, fan: 3.1, y: b.y + 0.2, rad: 0.25 * s, sp0: 0.5, sp: 2.2, up0: 0.3, up: 1.3, drag: 2.4, life: 0.8, s: 0.62 * s, grow: 1.5, vr: 0.6, c: W.dust, a: 0.55 });
     }
     dustStep(x, z, wet) { if (wet) { this.decal(1, x, z, 0.75, 0.75, 0, '#c8ecff', 0.7, { a: 0.55, add: 1, h: 0.8 }); this.burst(DUST, 2, { x, z, y: 0.05, sp: 0.8, up0: 1, up: 2.2, g: 9, life: 0.4, s: 0.35, c: '#d0f0ff', h: 0.9 }); } else this.p(SMOKE, x + rr(-0.1, 0.1), 0.12, z + rr(-0.1, 0.1), { vx: rr(-0.3, 0.3), vz: rr(-0.3, 0.3), vy: 0.35, life: 0.55, s: 0.3, grow: 1.4, c: '#b8a890', a: 0.3 }); }
 
