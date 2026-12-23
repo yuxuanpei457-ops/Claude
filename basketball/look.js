@@ -61,7 +61,7 @@ function lookPost(rn){
       fin:m(`varying vec2 vU; uniform sampler2D t,b0,b1; uniform vec2 d; uniform float uBloom,uVig,uSharp;
         void main(){ vec3 c=texture2D(t,vU).rgb, n=texture2D(t,vU+vec2(d.x,0.)).rgb+texture2D(t,vU-vec2(d.x,0.)).rgb+texture2D(t,vU+vec2(0.,d.y)).rgb+texture2D(t,vU-vec2(0.,d.y)).rgb; c=max(c+clamp(c-n*.25,-.06,.06)*uSharp,0.); c*=c;
           vec3 g=texture2D(b0,vU).rgb*.50+texture2D(b1,vU).rgb*.45; c=c+g*uBloom*(1.-c*.6); vec2 q=(vU-vec2(.5,.47))*vec2(1.,.92); c*=1.-uVig*smoothstep(.30,.78,length(q));
-          c=sqrt(max(c,0.)); c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/255.; gl_FragColor=vec4(c,1.); }`,{t:t(),b0:t(),b1:t(),d:d(),uBloom:{value:.55},uVig:{value:.42},uSharp:{value:.55}})}; P.mesh.frustumCulled=false; P.scene.add(P.mesh); }
+          c=sqrt(max(c,0.)); c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/255.; gl_FragColor=vec4(c,1.); }`,{t:t(),b0:t(),b1:t(),d:d(),uBloom:{value:.55},uVig:{value:.17},uSharp:{value:.55}})}; P.mesh.frustumCulled=false; P.scene.add(P.mesh); }
   if(P.key!==key){ P.key=key; for(const k of ['main','a','a2','b','b2']) if(P[k]) P[k].dispose(); const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,stencilBuffer:false}, small=k=>{ const r=new THREE.WebGLRenderTarget(Math.max(4,mw>>k),Math.max(4,mh>>k),Object.assign({depthBuffer:false},o)); r.texture.generateMipmaps=false; return r; };
     P.main=new THREE.WebGLMultisampleRenderTarget(mw,mh,o); P.main.samples=4; P.main.texture.generateMipmaps=false; P.main.texture.encoding=THREE.sRGBEncoding; P.a=small(2); P.a2=small(2); P.b=small(4); P.b2=small(4); }
   return P;
@@ -73,3 +73,25 @@ function lookFinish(rn){
   go(P.main,P.pick,P.a,1,1); go(P.a,P.blur,P.a2,1,0); go(P.a2,P.blur,P.a,0,1); go(P.a,P.blur,P.b,1.5,1.5); go(P.b,P.blur,P.b2,1.2,0); go(P.b2,P.blur,P.b,0,1.2);
   const F=P.fin.uniforms; F.t.value=P.main.texture; F.b0.value=P.a.texture; F.b1.value=P.b.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
 }
+
+// ---------- shafts of light under the lamps ----------
+function lookBeams(){
+  const P=[],K=[],I=[], N=10, cone=(x,y,z,dx,dz,len,r0,r1)=>{ const b=P.length/3; for(let i=0;i<=N;i++){ const a=i/N*Math.PI*2, c=Math.cos(a), s=Math.sin(a); P.push(x+c*r0,y,z+s*r0, x+dx+c*r1,y-len,z+dz+s*r1); K.push(1,0); if(i<N) I.push(b+i*2,b+i*2+1,b+i*2+2,b+i*2+2,b+i*2+1,b+i*2+3); } };
+  for(const s of [-1,1]) for(let j=0;j<5;j++) cone(s*17.5,12.5,-4.4+j*9.2,-s*4,(14-(-4.4+j*9.2))*.12,8.5,.22,1.9); for(const z of [-10.6,38.6]) for(const x of [-8.8,0,8.8]) cone(x,12.5,z,-x*.15,z<0?4:-4,8.5,.22,1.9);
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('k',new THREE.Float32BufferAttribute(K,1)); g.setIndex(I); g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,blending:THREE.AdditiveBlending,vertexShader:'attribute float k; varying float vK; varying vec3 vN,vP; void main(){ vK=k; vN=normal; vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
+    fragmentShader:'varying float vK; varying vec3 vN,vP; void main(){ float e=abs(dot(normalize(vN),normalize(cameraPosition-vP))); float a=vK*vK*pow(e,1.6)*.42*smoothstep(1.,6.,distance(cameraPosition,vP)); gl_FragColor=vec4(vec3(.86,.94,1.)*a,a); }'})); m.frustumCulled=false; m.renderOrder=3; m.layers.set(L_STANDS); scene.add(m);
+}
+
+// ---------- the opening ----------
+// A crane shot: from under the roof, past the scoreboard, down to the place of the television camera. The game waits until it has arrived; a touch cuts it short.
+const INTRO={t:9,T:3.4,p:null,q:null,f:0};
+function introStart(){ if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.soft=GFX.soft; }
+function introHold(){ return INTRO.t<INTRO.T-.25; }
+function introEnd(){ if(INTRO.t<INTRO.T){ INTRO.t=INTRO.T; if(INTRO.soft!==undefined) GFX.soft=INTRO.soft; } }
+function introCam(cam,dt){   // called after the game camera has found its place: bends the way towards it
+  if(INTRO.t>=INTRO.T) return; if(dt<.5) INTRO.t+=dt; if(INTRO.t>=INTRO.T){ GFX.soft=INTRO.soft; return; }
+  const V=INTRO.V||(INTRO.V=[0,0,0].map(()=>new THREE.Vector3())), u=clamp(INTRO.t/INTRO.T,0,1), e=u*u*u*(u*(u*6-15)+10), [a,b,c]=V, fov=cam.fov; cam.getWorldDirection(c); b.copy(cam.position).addScaledVector(c,18);   // what the game camera looks at
+  a.set(lerp(-7.5,cam.position.x,e)+Math.sin(e*Math.PI)*6,lerp(11.5,cam.position.y,e),lerp(37,cam.position.z,e)); c.set(0,10.2,12); c.lerp(b,smooth(clamp(e*1.15,0,1))); cam.position.copy(a); cam.lookAt(c); cam.fov=lerp(56,fov,e); GFX.soft=lerp(.3,INTRO.soft,e);
+}
+addEventListener('pointerdown',()=>{ if(INTRO.t>.5) introEnd(); },true);

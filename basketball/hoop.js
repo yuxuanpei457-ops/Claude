@@ -15,9 +15,9 @@ function hoopSoft(g,deg=48){   // rounded edges shade smoothly, flat faces stay 
   for(const l of M.values()) for(const i of l){ let x=0,y=0,z=0; for(const j of l) if(N[i]*N[j]+N[i+1]*N[j+1]+N[i+2]*N[j+2]>c){ x+=N[j]; y+=N[j+1]; z+=N[j+2]; } const s=1/(Math.hypot(x,y,z)||1); O[i]=x*s; O[i+1]=y*s; O[i+2]=z*s; }
   g.attributes.normal.array.set(O); return g;
 }
-function hoopPad(w,h,d,r,x,y,z,b=r){   // foam block with rounded edges, r corners of the outline, b of the front
+function hoopPad(w,h,d,r,x,y,z,b=r,bs=4,cs=6){   // foam block with rounded edges, r corners of the outline, b of the front
   const s=new THREE.Shape(), X=w/2-b, Y=h/2-b, R=Math.max(.001,r-b*.5); s.moveTo(-X+R,-Y); s.lineTo(X-R,-Y); s.quadraticCurveTo(X,-Y,X,-Y+R); s.lineTo(X,Y-R); s.quadraticCurveTo(X,Y,X-R,Y); s.lineTo(-X+R,Y); s.quadraticCurveTo(-X,Y,-X,Y-R); s.lineTo(-X,-Y+R); s.quadraticCurveTo(-X,-Y,-X+R,-Y);
-  const g=new THREE.ExtrudeGeometry(s,{depth:d-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:4,curveSegments:6}); g.translate(x,y,z-d/2+b); return hoopSoft(g);
+  const g=new THREE.ExtrudeGeometry(s,{depth:d-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:bs,curveSegments:cs}); g.translate(x,y,z-d/2+b); return hoopSoft(g);
 }
 const _hpm=new THREE.Matrix4(), _hpq=new THREE.Quaternion(), _hpa=new THREE.Vector3(), _hpb=new THREE.Vector3(), _hpu=new THREE.Vector3(0,1,0), _hp1=new THREE.Vector3(1,1,1);
 function hoopTube(a,b,r,seg=14,r2=r){ _hpa.set(...a); _hpb.set(...b).sub(_hpa); const l=_hpb.length(), g=new THREE.CylinderGeometry(r2,r,l,seg,1); g.translate(0,l/2,0); g.applyMatrix4(_hpm.compose(_hpa,_hpq.setFromUnitVectors(_hpu,_hpb.multiplyScalar(1/l)),_hp1)); return g; }
@@ -27,10 +27,10 @@ function hoopBeam(a,b,w,h){   // rectangular tube; h is measured in the plane of
 const hoopBox=(w,h,d,x,y,z)=>{ const g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); return g; };
 
 // ---------- the stand, the board, the ring ----------
-function hoopPadTex(){   // lettering on the pads
-  const c=document.createElement('canvas'); c.width=512; c.height=1024; const g=c.getContext('2d'); g.clearRect(0,0,512,1024); g.textAlign='center'; g.textBaseline='middle';
-  g.fillStyle='rgba(255,255,255,.95)'; g.save(); g.translate(256,560); g.rotate(-Math.PI/2); g.font='700 170px Oswald, Arial Narrow, sans-serif'; g.fillText('COURTSIDE',0,6,800); g.restore();
-  g.font='700 120px Oswald, Arial Narrow, sans-serif'; g.fillStyle='#ffb648'; g.fillText('3V3',256,72); const t=canvasTex(c); return t;
+function hoopPadTex(){   // the picture on the tall pad: slanted bands, the emblem, the name reading upwards
+  const c=document.createElement('canvas'); c.width=512; c.height=1024; const g=c.getContext('2d'), q=g.createLinearGradient(0,0,0,1024); q.addColorStop(0,'#a31a2c'); q.addColorStop(.6,'#7c1220'); q.addColorStop(1,'#4c0a14'); g.fillStyle=q; g.fillRect(0,0,512,1024);
+  g.fillStyle='rgba(255,120,80,.10)'; for(let i=0;i<7;i++){ g.beginPath(); g.moveTo(-200,1024-i*210); g.lineTo(712,560-i*210); g.lineTo(712,470-i*210); g.lineTo(-200,934-i*210); g.fill(); }
+  flameSign(g,256,138,210); g.save(); g.translate(256,628); g.rotate(-Math.PI/2); fitText(g,'COURTSIDE',-350,-88,700,176,{wide:1.35}); g.restore(); g.fillStyle='#e8b54a'; g.fillRect(0,1000,512,10); return canvasTex(c);
 }
 let hoopTex=null;
 function buildHoop(scene){
@@ -38,8 +38,8 @@ function buildHoop(scene){
   if(!hoopTex){ hoopTex=hoopPadTex(); WORDS.push(()=>{ hoopTex.image=hoopPadTex().image; hoopTex.needsUpdate=true; }); }
   // base: tall pad towards the court, low padded chassis behind it
   add(red,hoopMerge([hoopPad(1.06,1.98,.34,.07,0,1.03,-1.86,.045),hoopPad(1.24,.66,.30,.07,-0,.37,-1.95,.045),hoopPad(.24,.62,1.55,.06,-.55,.35,-2.82,.045),hoopPad(.24,.62,1.55,.06,.55,.35,-2.82,.045)]));
-  { const m=new THREE.MeshStandardMaterial({map:hoopTex,transparent:true,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2}), p=new THREE.PlaneGeometry(.86,1.72); p.translate(0,1.05,-1.86+.17+.0015); const o=add(m,p,false); o.renderOrder=1;
-    const S=[-1,1].map(s=>{ const q=new THREE.PlaneGeometry(.29,.58); q.rotateZ(Math.PI/2); q.rotateY(s*Math.PI/2); q.translate(s*(.67+.0015),.36,-2.84); return q; }); if(S) S.forEach(q=>q.dispose()); }
+  { const m=new THREE.MeshStandardMaterial({map:hoopTex,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2}), p=new THREE.PlaneGeometry(.95,1.87); p.translate(0,1.05,-1.86+.17+.0015); const o=add(m,p,false); o.renderOrder=1;
+     }
   add(cover,hoopMerge([hoopPad(1.0,.52,1.75,.05,0,.33,-2.95,.03),hoopPad(.62,.62,1.0,.05,0,.82,-2.95,.04)]));
   // mast, lifting arms (a parallelogram), hydraulic cylinder, frame behind the board
   const zE=.93, G=[hoopBeam([0,.5,-2.42],[0,2.42,-2.42],.40,.30)];
