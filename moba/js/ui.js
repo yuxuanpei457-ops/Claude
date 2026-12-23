@@ -12,7 +12,7 @@
     add(h) { const e = el(h); this.root.append(e); this.faces(e); return e; }
 
     // 背景音乐开关：首页、选英雄和对局里各放一个，点一下马上生效，并记住选择
-    musicBtn(id) { return `<button class="sq mus" id="${id}">${ic('note')}</button>`; }
+    musicBtn(id) { return `<button class="sq mus" id="${id}">${ic('music')}</button>`; }
     musicShow() { const on = this.app.save.music; for (const b of $$('.mus', this.root)) { b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? '关闭背景音乐' : '打开背景音乐'); } }
     musicBind(b) { b.onclick = () => { const s = this.app.save; s.music = !s.music; this.app.persist(); this.app.applySave(); this.musicShow(); this.toast(s.music ? '背景音乐已打开' : '背景音乐已关闭'); }; this.musicShow(); }
 
