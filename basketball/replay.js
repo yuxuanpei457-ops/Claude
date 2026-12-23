@@ -162,12 +162,3 @@ function rpTick(dt){   // called for every picture while a replay runs; true = i
   const s=RP.who.indexOf(RP.E.who); rpAt(s,1,t,_rpv); RP.foc.x=_rpv.x; RP.foc.z=_rpv.z; return true;
 }
 const RP_NAME={dunk:'扣篮',oop:'空中接力',block:'封盖',ankle:'晃倒对手',three:'三分命中',layup:'上篮得分',shot:'中投命中',buzzer:'压哨命中',win:'制胜一球',andone:'打进加罚'};
-function rpHUD(){   // two dark bars, what is shown and who it is
-  const E=RP.E; if(!E||RP.on<2) return; const g=ctx, p=E.who, T=TEAMS[p.team], in_=RP.on===2?smooth(clamp((RP.clock-.12)/.4,0,1)):1, bar=Math.round(H*.075), s=p.stats, x=SAFE.l+22, y=H-SAFE.b-bar-50;
-  g.save(); g.textBaseline='middle'; g.fillStyle='#000'; g.fillRect(0,0,W,bar); g.fillRect(0,H-bar,W,bar);
-  g.globalAlpha=in_; g.translate((1-in_)*-40,0); const title=E.text||RP_NAME[E.kind]||'精彩回放'; g.font=`800 21px ${FONT}`; const line=[s.pts+' 分',s.reb+' 篮板',s.ast+' 助攻'].concat(s.blk?[s.blk+' 盖帽']:[]).join('   '), w1=g.measureText(p.name+'  '+title).width; g.font=`600 12px ${FONT}`; const w=Math.max(w1,g.measureText('本场 '+line).width)+40;
-  g.fillStyle='rgba(9,11,17,.80)'; g.beginPath(); g.moveTo(x,y); g.lineTo(x+w,y); g.lineTo(x+w-11,y+44); g.lineTo(x-11,y+44); g.closePath(); g.fill(); g.fillStyle=T.color; g.beginPath(); g.moveTo(x,y); g.lineTo(x+7,y); g.lineTo(x-4,y+44); g.lineTo(x-11,y+44); g.closePath(); g.fill();
-  g.textAlign='left'; g.fillStyle='#fff'; g.font=`800 19px ${FONT}`; g.fillText(p.name+'  '+title,x+16,y+15); g.fillStyle='rgba(255,255,255,.75)'; g.font=`600 12px ${FONT}`; g.fillText('本场 '+line,x+12,y+33);
-  const bx=SAFE.l+22, by=SAFE.t+bar+12; g.fillStyle='#e02a35'; g.beginPath(); g.moveTo(bx+5,by); g.lineTo(bx+59,by); g.lineTo(bx+54,by+23); g.lineTo(bx,by+23); g.closePath(); g.fill(); g.fillStyle='#fff'; g.font=`800 13px ${FONT}`; g.textAlign='center'; g.fillText('回放',bx+29.5,by+12);
-  g.restore(); g.save(); g.globalAlpha=.55*in_; g.textAlign='right'; g.textBaseline='middle'; g.fillStyle='#fff'; g.font=`600 12px ${FONT}`; g.fillText('点一下跳过',W-SAFE.r-22,H-SAFE.b-bar-16); g.restore();
-}
