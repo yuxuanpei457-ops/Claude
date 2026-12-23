@@ -208,7 +208,7 @@ function cubeArt(){   // one side: the two teams, the score, the clock
   g.fillStyle='rgba(0,0,0,.14)'; for(let y=0;y<H;y+=4) g.fillRect(0,y,W,1); CUBE.t.needsUpdate=true;
 }
 function cubeBuild(scene){
-  const jg=CUBE.g=new THREE.Group(); jg.position.set(0,14.6,14); jg.scale.setScalar(1.35); scene.add(jg); CUBE.c=document.createElement('canvas'); CUBE.c.width=768; CUBE.c.height=384; CUBE.t=canvasTex(CUBE.c); WORDS.push(()=>{ CUBE.key=''; });
+  const jg=CUBE.g=new THREE.Group(); jg.position.set(0,14.6,14); jg.scale.setScalar(1.35); scene.add(jg); CUBE.c=document.createElement('canvas'); CUBE.c.width=768; CUBE.c.height=384; CUBE.t=canvasTex(CUBE.c); GFX.moving.push(CUBE.t); WORDS.push(()=>{ CUBE.key=''; });
   const put=(g,m)=>{ const o=new THREE.Mesh(g,m); jg.add(o); return o; }, D=[], S=[], B=[], G=[], side=(g,l,i)=>{ g.rotateY(i*Math.PI/2); l.push(g); }, t=movingTex(ribbonArt), T=(w,h,y,z,tilt,at)=>{ const g=new THREE.PlaneGeometry(w,h), u=g.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,at+u.getX(i)*w/(h*32)); g.rotateX(tilt); g.translate(0,y,z); return g; };
   for(let i=0;i<4;i++){   // four pictures that lean towards the seats below, a band over each, lights along the edges
     const f=new THREE.PlaneGeometry(6.6,3.3); f.rotateX(.13); f.translate(0,.05,3.70); side(f,S,i); side(T(6.6,.52,2.02,3.96,.13,i*.25),B,i); const b=hoopPad(6.95,4.4,.30,.12,0,.25,0,.05,1,3); b.rotateX(.13); b.translate(0,0,3.50); side(b,D,i); for(const s of [-1,1]){ const e=hoopBox(.05,4.2,.05,s*3.50,.25,.13); e.rotateX(.13); e.translate(0,0,3.52); side(e,G,i); } const e=hoopBox(6.9,.05,.05,0,-1.97,.14); e.rotateX(.13); e.translate(0,0,3.5); side(e,G,i); }

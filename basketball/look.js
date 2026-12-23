@@ -69,7 +69,8 @@ function lookPost(rn){
 GFX.post={target:rn=>lookPost(rn).main,finish:rn=>lookFinish(rn)};
 function lookPass(rn,m,to){ const P=LOOK.post; P.mesh.material=m; rn.setRenderTarget(to); rn.render(P.scene,P.cam); }
 function lookFinish(rn){
-  const P=LOOK.post, B=P.blur.uniforms, go=(src,m,to,x,y)=>{ m.uniforms.t.value=src.texture; m.uniforms.d.value.set(x/src.width,y/src.height); lookPass(rn,m,to); };
+  const P=LOOK.post; P.main.depthBuffer=P.main.stencilBuffer=false;   // from now on only the colours are brought from the four samples to one
+  const B=P.blur.uniforms, go=(src,m,to,x,y)=>{ m.uniforms.t.value=src.texture; m.uniforms.d.value.set(x/src.width,y/src.height); lookPass(rn,m,to); };
   go(P.main,P.pick,P.a,1,1); go(P.a,P.blur,P.a2,1,0); go(P.a2,P.blur,P.a,0,1); go(P.a,P.blur,P.b,1.5,1.5); go(P.b,P.blur,P.b2,1.2,0); go(P.b2,P.blur,P.b,0,1.2);
   const F=P.fin.uniforms; F.t.value=P.main.texture; F.b0.value=P.a.texture; F.b1.value=P.b.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
 }
@@ -87,10 +88,10 @@ function lookBeams(){
 // A crane shot: from under the roof, past the scoreboard, down to the place of the television camera. The game waits until it has arrived; a touch cuts it short.
 const INTRO={t:9,T:3.4,p:null,q:null,f:0};
 function introStart(){ if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.soft=GFX.soft; }
-function introHold(){ return INTRO.t<INTRO.T-.25; }
+function introHold(dt){ if(INTRO.t<INTRO.T){ if(INTRO.t+dt>=INTRO.T) introEnd(); else INTRO.t+=dt; } return INTRO.t<INTRO.T-.25; }   // called by every step of the game, drawn or not: the opening can never keep the game waiting for good
 function introEnd(){ if(INTRO.t<INTRO.T){ INTRO.t=INTRO.T; if(INTRO.soft!==undefined) GFX.soft=INTRO.soft; } }
 function introCam(cam,dt){   // called after the game camera has found its place: bends the way towards it
-  if(INTRO.t>=INTRO.T) return; if(dt<.5) INTRO.t+=dt; if(INTRO.t>=INTRO.T){ GFX.soft=INTRO.soft; return; }
+  if(INTRO.t>=INTRO.T) return;
   const V=INTRO.V||(INTRO.V=[0,0,0].map(()=>new THREE.Vector3())), u=clamp(INTRO.t/INTRO.T,0,1), e=u*u*u*(u*(u*6-15)+10), [a,b,c]=V, fov=cam.fov; cam.getWorldDirection(c); b.copy(cam.position).addScaledVector(c,18);   // what the game camera looks at
   a.set(lerp(-7,cam.position.x,e)+Math.sin(e*Math.PI)*6,lerp(17,cam.position.y,e),lerp(41,cam.position.z,e)); c.set(0,13.2,13); c.lerp(b,smooth(clamp(e*1.15,0,1))); cam.position.copy(a); cam.lookAt(c); cam.fov=lerp(60,fov,e); GFX.soft=lerp(.3,INTRO.soft,e); GFX.near=lerp(.1,GFX.near,smooth(clamp((e-.7)/.25,0,1)));
 }
