@@ -787,10 +787,10 @@ function contestAt(p,x,z){ return contestInfo(p,x,z).cf; }
 // Shot meter: releasing inside the green window always scores, whatever the contest. The window still narrows under
 // pressure but never below what a thumb can hit. Outside the green the shot falls back to the normal make chance.
 function greenWin(level){ return Math.max(CONTEST[level].win,0.02); }
-function layupSigma(p,cf){return (0.30-0.0024*p.a.inside)*0.6*cf;}
+function layupSigma(p,cf){return (0.30-0.0024*p.a.inside)*0.6*(1+(cf-1)*0.85);}
 function estMake(p,x,z){   // expected make chance for a typical release at this spot, with the current contest and legs
   const d=Math.hypot(x-RIM.x,z-RIM.z), ci=contestInfo(p,x,z);
-  if(d<2.6){ const s=layupSigma(p,ci.cf)*(1+0.35*tiredK(p,0.5)); return makeP(s,s*0.6); }
+  if(d<2.6){ const s=layupSigma(p,ci.cf)*(1+0.35*tiredK(p,0.5)); return clamp(erf(0.2/(Math.SQRT2*s))*erf(0.267/(Math.SQRT2*s)),0,0.99); }   // measured with the real ball
   const three=isThree(x,z), ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set;
   const rating=three?p.a.three:(d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2), cf=1+(ci.cf-1)*ss.cmul, win=CONTEST[ci.level].win, tk=1+0.55*tiredK(p,0.6);
   const s1=jumperSigma(rating,d,0,cf,win)*tk, s2=jumperSigma(rating,d,0.06,cf,win)*tk;
@@ -901,10 +901,11 @@ function releaseFloater(p){
   const cf=1+(contestAt(p,p.x,p.z)-1)*0.5;   // the high arc gets over big men
   const s=(0.30-0.0024*(p.a.inside+p.a.mid)/2)*(0.9+D*0.18)*cf*(1+0.4*tiredK(p,0.55));
   const green=layGreen(p), along=0.02+(green?0:gauss()*s), lat=green?0:gauss()*s*0.55;
-  launch(p,pos,solveShot(pos,{x:RIM.x+ux*along-uz*lat,y:RIM.y,z:RIM.z+uz*along+ux*lat},66,6),inPts()); b.green=green;
+  launch(p,pos,solveShot(pos,{x:RIM.x+ux*along-uz*lat,y:RIM.y,z:RIM.z+uz*along+ux*lat},66,6),inPts()); b.green=green; b.how='抛投得分';
 }
-// The kinds of lay-ups: how long from the take-off until the ball leaves the hand, a little more spring where he needs the time in the air, what the replay calls it.
-const LAYUPS={std:{rel:.26,vy:0},roll:{rel:.30,vy:.12,n:'挑篮得分'},clutch:{rel:.40,vy:.42,n:'拉杆上篮'},rev:{rel:.38,vy:.34,n:'反手上篮'},power:{rel:.28,vy:0}};
+// The kinds of lay-ups: how long from the take-off until the ball leaves the hand (rel), a little more spring where he needs the time in the air (vy),
+// how far from the middle of the ring he is by then (d), what the replay calls it (n).
+const LAYUPS={std:{rel:.26,vy:0,d:1.0},roll:{rel:.30,vy:.12,d:1.15,n:'挑篮得分'},clutch:{rel:.40,vy:.42,d:.95,n:'拉杆上篮'},rev:{rel:.38,vy:.34,d:.9,n:'反手上篮'},power:{rel:.28,vy:0,d:.95}};
 function pickLayup(p,dh,sp){   // where he comes from, how fast, and who is in the way decide how he finishes
   const sx=p.x-RIM.x, sz=p.z-RIM.z, near=nearestOpp(p), o=near.p, front=!!o&&near.d<1.9&&(o.x-p.x)*(RIM.x-p.x)+(o.z-p.z)*(RIM.z-p.z)>0, r=Math.random();
   if(Math.abs(sx)>1.7&&sz>-.5&&sz<Math.abs(sx)*.62+.35&&sp>2.4&&!opponents(p).some(q=>Math.hypot(q.x-RIM.x,q.z-RIM.z-.4)<.8)) return r<.72?'rev':'std';   // along the base line: under the ring and up on the other side
@@ -919,9 +920,9 @@ function startLayup(p,side,kind){
   if(p.layK==='rev'){   // he runs past the ring, close to it, and lays the ball up over his shoulder
     const s=p.x>RIM.x?1:-1, ax=RIM.x-s*.25-p.x, az=RIM.z+.42-p.z, l=Math.hypot(ax,az)||1, v=clamp(Math.hypot(p.vx,p.vz),3.1,4.5); layupInit(p,clamp((l-1.2)/v,.3,.62),b0); p.lay.hand=-s; p.lay.turn=s*.85; p.lvF={x:ax/l*v,z:az/l*v}; p.euro=null; p.lv={x:p.lvF.x,z:p.lvF.z}; return; }
   // three-step layup: gather the dribble, two steps (outside foot, then inside foot), take off from the inside foot.
-  // The run-up is timed so the take-off happens about 1.3 m from the rim; from close in the steps simply get shorter.
-  const jt=side?0.28:clamp((dh-1.6)/clamp(Math.hypot(p.vx,p.vz),2.6,4.4),0.36,0.6);   // he keeps the speed he came in with; the two steps cover what is left to the take-off spot
-  const v=side?Math.min(clamp(Math.hypot(p.vx,p.vz),1.5,3.8),Math.max(0,dh-0.9)/0.5+0.3):clamp((dh-1.6)/jt,0.5,4.6);
+  // Two steps and the flight end about a metre from the ring, never under it: from there the ball has a way in. Too close already: he steps away from it as he goes up.
+  const L=LAYUPS[p.layK], jt=side?0.28:clamp((dh-L.d)/clamp(Math.hypot(p.vx,p.vz),2.6,4.4)-L.rel,0.36,0.6);   // he keeps the speed he came in with
+  const v=side?Math.min(clamp(Math.hypot(p.vx,p.vz),1.5,3.8),clamp((dh-L.d)/(jt+L.rel),-0.5,3.8)):clamp((dh-L.d)/(jt+L.rel),-0.9,4.6);
   layupInit(p,jt,b0);
   p.lvF={x:ux*v,z:uz*v};
   p.euro=null;
@@ -958,6 +959,13 @@ function layGreen(p){   // settle the meter at release; true = green = the ball 
   floatText(green?'绿了！必进':err<-0.08?'过早':err<0?'稍早':err>0.08?'过晚':'稍晚',p.x,p.y+p.h+0.6,p.z,green?'#36d27a':Math.abs(err)<0.08?'#ffd34d':'#ff5a5a',18);
   return green;
 }
+// From close under the ring the ball has to go up steeply, or it hits the iron from below: the flattest flight that clears it.
+function overIron(pos,aim,a0){
+  let v; for(let a=a0;a<=84;a+=2){ v=solveShot(pos,aim,a,8); let ok=true;
+    for(let t=0;t<v.vy/9.81;t+=0.015){ const r=Math.hypot(pos.x+v.vx*t-RIM.x,pos.z+v.vz*t-RIM.z); if(Math.hypot(r-RIM.r,pos.y+v.vy*t-4.9*t*t-RIM.y)<BALL_R+0.02){ ok=false; break; } }
+    if(ok) break; }
+  return v;
+}
 function releaseLayup(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return;
   const D=distHoop(p)||1; const ux=(p.x-RIM.x)/D; let uz=(p.z-RIM.z)/D;
@@ -969,7 +977,7 @@ function releaseLayup(p){
   const cf=contestAt(p,p.x,p.z), s=layupSigma(p,cf)*(1+0.35*tiredK(p,0.5));
   const green=layGreen(p), along=-0.02+(green?0:gauss()*s), lat=green?0:gauss()*s*0.6;
   const aim={x:RIM.x-ux*along-uz*lat,y:RIM.y,z:RIM.z-uz*along+ux*lat};
-  launch(p,pos,solveShot(pos,aim,green&&rd<1.0?76:62,8),inPts()); b.green=green; b.how=LAYUPS[p.lay?p.lay.k:'std'].n||null;   // green from right under the ring: loft it over the iron
+  launch(p,pos,overIron(pos,aim,62),inPts()); b.green=green; b.how=LAYUPS[p.lay?p.lay.k:'std'].n||null;
 }
 // The kinds of dunks: name for the replay, how long he is in the air before the ball goes down (tf), both hands, a turn of the body, how long he holds on to the ring.
 const DUNKS={one:{n:'单臂暴扣',tf:.30,hang:.32},two:{n:'双手暴扣',tf:.32,hang:.36,two:true},toma:{n:'战斧扣篮',tf:.38,hang:.20},pump:{n:'拉杆双手扣',tf:.44,hang:.30,two:true},wind:{n:'大风车扣篮',tf:.50,hang:.16},rev:{n:'反身双手扣',tf:.44,hang:.26,two:true,turn:Math.PI}};
@@ -1772,13 +1780,15 @@ function handlerAI(p,dt){
   if(p.decT<=0){
     p.decT=rand(0.2,0.38);
     const clock=game.shotClock, n=nearestOpp(p);
+    if(dh<3.4&&p.mode==='drive'&&game.size>1&&p.passCool<=0&&clock>1.2){   // the defence has closed in on him: out to the man who is free at the line
+      const lv=contestInfo(p,p.x,p.z).level; if(lv>=2){ let best=null,bo=1.7; for(const t of teammates(p)){ if(!isThree(t.x,t.z)||t.a.three<66||!laneClear(p,t)) continue; const o=nearestOpp(t).d+(t.a.three-75)*0.03; if(o>bo){bo=o;best=t;} } if(best&&Math.random()<(lv>=3?0.7:0.45)){ doPass(p,best,choosePassType(p,best)); return; } } }
     if(dh<2.4&&(p.mode==='drive'||n.d>1.2)){
       if(n.p&&n.d<1.5&&Math.random()<0.35&&dh>1.0){ const ax=p.x-n.p.x, az=p.z-n.p.z; startLayup(p,{x:ax,z:az}); } else tryShoot(p,false);
       return;
     }
     const ep=shotEP(p,p.x,p.z);
     let thr=(1.08-(SC()-clock)*0.012*24/SC()); if(clock<3) thr=0;
-    if(ep>thr&&p.holdT>0.6){ tryShoot(p,false); return; }
+    if(ep>thr&&p.holdT>(isThree(p.x,p.z)&&n.d>1.8?0.22:0.6)){ tryShoot(p,false); return; }   // free at the line: up with it as soon as he has it
     const iso=pl&&pl.type==='iso';
     if(n.p&&n.d<1.9&&p.moveCool<=0&&p.holdT>0.4&&Math.random()<(0.22+p.a.handle/400)*(iso?1.6:1)){
       const toD=((n.p.x-p.x)*(RIM.x-p.x)+(n.p.z-p.z)*(RIM.z-p.z))/((n.d||1)*(dh||1));

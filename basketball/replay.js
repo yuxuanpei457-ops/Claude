@@ -48,7 +48,7 @@ function rpCall(){   // asked by the rules just before the next ball in play: tr
 function rpSkip(){ if(RP.on===2&&RP.clock>.7&&!RP.skip){ RP.skip=true; rpOut(); } }
 function rpOut(){ if(RP.on!==2) return; RP.on=3; RP.clock=0; tvWipe(); if(window.sWhoosh) sWhoosh(); }
 function rpLeave(){   // back to the game, hidden by the wipe
-  if(RP.on>=2){ setFlip(game.flip); GFX.soft=RP.soft; } RP.on=0; RP.E=null; RP.ev.length=0; RP.last=game.time; document.body.classList.remove('replay'); if(game.dead>0) game.dead=1e-4;
+  if(RP.on>=2){ setFlip(game.flip); GFX.soft=RP.soft; for(const p of RP.who) if(p.rig) p.rig.g.visible=p.onCourt!==false; } RP.on=0; RP.E=null; RP.ev.length=0; RP.last=game.time; document.body.classList.remove('replay'); if(game.dead>0) game.dead=1e-4;
 }
 
 // ---------- the director ----------
@@ -98,7 +98,8 @@ function rpTake(E,kind,key,pace,o={}){
       y0-=Math.atan((xa+xb)/2)/Math.max(.3,cp); p0+=Math.atan((ya+yb)/2); need=2*Math.atan(Math.max((yb-ya)/2,(xb-xa)/2/asp)*(o.room||1.20))*180/Math.PI; }
     yaw.push(i?yaw[i-1]+angDiff(yaw[i-1],y0):y0); pit.push(p0); fov.push(clamp(need,o.fmin||16,52)); }
   const soft=(A,sg)=>A.map((_,i)=>{ let v=0,w=0; for(let j=Math.max(0,i-3*sg|0);j<=Math.min(A.length-1,i+3*sg);j++){ const k=Math.exp(-(i-j)*(i-j)/(2*sg*sg)); v+=A[j]*k; w+=k; } return v/w; });   // the whole shot is known, so the camera can lead instead of lagging behind
-  return {T,key,kind,pos,yaw:soft(yaw,4),pit:soft(pit,4),fov:soft(fov,6),dir:c.w-(f?Math.PI:0),flip:f,sound:false,score:c.score||0,w:c.w};
+  const hide=RP.who.map((p,i)=>{ if(!p.ref) return false; for(let k=0;k<=12;k++){ const u=k/12, C=pos[Math.round(u*(M-1))]; rpAt(i,1,T[Math.round(u*(n-1))],P); const dx=P.x-C.x, dz=P.z-C.z, d=Math.hypot(dx,dz); if(d<.9||d<3.1&&Math.abs(angDiff(yaw[Math.round(u*(M-1))],Math.atan2(dx,dz)))<.95) return true; } return false; });   // a referee right in front of the lens is left out of the shot
+  return {T,key,kind,pos,hide,yaw:soft(yaw,4),pit:soft(pit,4),fov:soft(fov,6),dir:c.w-(f?Math.PI:0),flip:f,sound:false,score:c.score||0,w:c.w};
 }
 function rpPlan(E){
   const A=[], add=t=>{ if(t) A.push(t); return t; }, big=E.w>=2.9, k=E.kind==='oop'?'dunk':E.kind, cap=RP.t[RP.i]-.02;
@@ -136,6 +137,7 @@ function rpTick(dt){   // called for every picture while a replay runs; true = i
   const M=K.pos.length, v=clamp(RP.u/(K.T.length-1),0,1)*(M-1), a=Math.min(M-2,Math.floor(v)), w=v-a, C=camera3, T=(RP.wob=(RP.wob||0)+dt), hit=K.kind==='dunk'&&t>K.key?Math.exp(-(t-K.key)*9)*.006*Math.sin((t-K.key)*70):0;
   C.position.lerpVectors(K.pos[a],K.pos[a+1],w); const y=lerp(K.yaw[a],K.yaw[a+1],w)+.0028*Math.sin(T*1.7)+.0016*Math.sin(T*3.9+1), p=lerp(K.pit[a],K.pit[a+1],w)+.0022*Math.sin(T*2.1+.6)+hit; C.up.set(0,1,0);
   C.lookAt(C.position.x+Math.sin(y)*Math.cos(p),C.position.y+Math.sin(p),C.position.z+Math.cos(y)*Math.cos(p)); C.fov=lerp(K.fov[a],K.fov[a+1],w); C.aspect=W/H; C.updateProjectionMatrix(); C.updateMatrixWorld(); GFX.soft=lerp(4.2,2.4,clamp((C.fov-18)/30,0,1));
+  for(let s=0;s<RP.S;s++) RP.who[s].rig.g.visible=!K.hide[s];
   rpPose(t,K.flip,adv); rings.forEach(r=>r.visible=false); for(const m of [zoneFan,zoneEdge,zoneBack,laneMark]) if(m) m.visible=false;
   for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; crowdUpdate(dt*.7,C,ballMesh.position,Math.max(1.6,game.cheer||0),renderer.domElement.height); updateExtras(); audioTick(dt);
   const s=RP.who.indexOf(RP.E.who); rpAt(s,1,t,_rpv); RP.foc.x=_rpv.x; RP.foc.z=_rpv.z; return true;
