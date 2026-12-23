@@ -34,7 +34,7 @@ THREE.ShaderChunk.lights_fragment_begin=THREE.ShaderChunk.lights_fragment_begin.
 THREE.ShaderChunk.lights_physical_pars_fragment=THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometry.normal, directLight.direction ) );','float dotNL = saturate( dot( geometry.normal, directLight.direction ) );\n#ifndef CLEARCOAT\n if(dotNL<=0.) return;\n#endif\n');
 THREE.ShaderChunk.lights_fragment_end+=`
 #if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 0 )
-  { float gk=mix(1.,mix(.36,1.,gfxKey),smoothstep(.0,.35,dot(geometry.normal,directionalLights[0].direction))); reflectedLight.directDiffuse*=gk; reflectedLight.indirectDiffuse*=gk; reflectedLight.indirectSpecular*=gk; reflectedLight.directSpecular*=gk; }
+  { float gk=mix(1.,mix(.50,1.,gfxKey),smoothstep(-.10,.75,dot(geometryNormal,directionalLights[0].direction))); reflectedLight.directDiffuse*=gk; reflectedLight.indirectDiffuse*=gk; reflectedLight.indirectSpecular*=gk; reflectedLight.directSpecular*=gk; }
 #endif
 `;
 
