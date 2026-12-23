@@ -126,7 +126,8 @@ def make_masks(root, grow=dict(side=1, must=1, chin=1), line='line', size=2048):
     L, at = places(root, size); h, w, y0, nh, nw = layout(size); out = np.zeros((y0+nh, w, 3)); hits = np.zeros((y0+nh, w), bool); rise = np.zeros((y0+nh, w)); wavy = .0006 if line in ('line', 'round') else .0014
     for r0, H, W, pm, hit, own in at:
         has, shave = beard_regions(pm, L, grow); edge, fade = hairline(pm, L, line); ear = np.abs(pm[..., 0])/L['k'] > .083
-        hairs = sm(-.0010-.0012*(wavy > .001), .0030+.0032*(wavy > .001), edge+wavy*ripple(pm))*fade if r0 == 0 else 0*has; a = np.stack([has*~ear, shave*~ear, hairs], 2)*own[..., None]
+        y, z = (pm[..., 1]-L['eye'][1])/L['k'], (pm[..., 2]-L['eye'][2])/L['k']; tp = sm(.066, .046, y)*sm(-.064, -.050, z)*(line != 'line')          # at the temples it does not begin at an edge: over a centimetre it grows denser and denser
+        hairs = sm(-.0010-.0012*(wavy > .001)-.0010*tp, .0030+.0032*(wavy > .001)+.0110*tp, edge+wavy*ripple(pm))*fade if r0 == 0 else 0*has; a = np.stack([has*~ear, shave*~ear, hairs], 2)*own[..., None]
         rise[r0:r0+H, :W] = np.clip(gaussian_filter(a[..., 2], 13)*2-1, 0, 1)[:H, :W]
         for i in range(3): a[..., i] = gaussian_filter(a[..., i], 1.0)
         out[r0:r0+H, :W] = a[:H, :W]; hits[r0:r0+H, :W] = hit[:H, :W]

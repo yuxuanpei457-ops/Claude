@@ -20,12 +20,13 @@ STYLES = dict(
     thin=([(1.20, .16, .14), (1.5, .24, .25), (2.0, .39, .26), (2.7, .53, .25), (3.4, .67, .22), (4.1, .76, .18), (4.7, .70, .13), (5.2, .50, .08), (5.5, .35, .04)], 330, 7.0, 6),
     wild=([(0.98, .18, .20), (1.35, .26, .36), (2.0, .42, .37), (2.7, .53, .36), (3.4, .65, .35), (4.1, .72, .31), (4.7, .64, .25), (5.2, .46, .17), (5.6, .28, .08)], 380, 11.0, 18))
 NAMES = list(STYLES)
+FULL = 1.32          # all of them that much thicker than drawn above
 # how steep a hair stands, from the nose to the temple: for those that start at the lower and at the upper edge
 WAY, LOW, HIGH = [0, .08, .22, .5, .8, 1], [92, 70, 50, 32, 18, 8], [84, 46, 14, -8, -13, -8]
 
 def hairs(name, seed):
     """-> list of (points of the hair on the lower brow, thickness, brightness)"""
-    line, count, longest, wild = STYLES[name]; r = np.random.default_rng(seed); line = np.array(line); u0, u1 = np.interp(line[[0, -1], 0], X, PX); cu = np.interp(line[:, 0], X, PX); out = []
+    line, count, longest, wild = STYLES[name]; count = int(count*1.5); r = np.random.default_rng(seed); line = np.array(line); line[:, 2] *= FULL; u0, u1 = np.interp(line[[0, -1], 0], X, PX); cu = np.interp(line[:, 0], X, PX); out = []
     wave = gaussian_filter(r.normal(size=(40, 400)), (3, 7)); wave /= np.abs(wave).max(); L = longest/.123
     while len(out) < count:
         f = r.random(); t = r.random()*2-1; u = u0+(u1-u0)*f; mid, half = np.interp(u, cu, line[:, 1])*90, np.interp(u, cu, line[:, 2])*90
@@ -42,12 +43,12 @@ def hairs(name, seed):
 def cell(name, seed=0):
     """-> the picture of one style: brightness of the hair, alpha"""
     n = CELL*UP; grey, cover = Image.new('L', (n, n), 0), Image.new('L', (n, n), 0); G, C = ImageDraw.Draw(grey), ImageDraw.Draw(cover); skin = np.zeros((CELL, CELL), np.float32); yy, xx = np.mgrid[0:CELL, 0:CELL]
-    line = np.array(STYLES[name][0]); cu = np.interp(line[:, 0], X, PX)
+    line = np.array(STYLES[name][0]); line[:, 2] *= FULL; cu = np.interp(line[:, 0], X, PX)
     for b, y0 in enumerate(LINE):
         for p, w, g in hairs(name, seed*2+b+11):
             x, y = p[:, 0], y0-p[:, 1]; x = CELL-x if b == 0 else x; d = np.gradient(np.c_[x, y], axis=0); d /= np.linalg.norm(d, axis=1)[:, None]+1e-9; s = np.linspace(0, 1, len(x)); h = (w*np.where(s < .25, .75+s, 1.0-(s-.25)*1.05)/2)[:, None]; o = np.c_[-d[:, 1], d[:, 0]]*h; c = np.c_[x, y]; q = [tuple(v) for v in np.concatenate([c+o, (c-o)[::-1]])*UP]
             G.polygon(q, fill=int(255*g)); C.polygon(q, fill=255)
         x = CELL-1-xx if b == 0 else xx; t = np.abs((y0-yy)-np.interp(x, cu, line[:, 1])*90-7)/np.maximum(np.interp(x, cu, line[:, 2])*90, 1); skin = np.maximum(skin, np.clip(1.15-t, 0, 1)**.8*(x > cu[0])*(x < cu[-1]))          # so many roots darken the skin a little
     f = lambda im: np.asarray(im.resize((CELL, CELL), Image.BOX)).astype(np.float32)/255
-    a, g = f(cover), f(grey); g = g/np.maximum(a, 1e-3); under = gaussian_filter(skin, 5)*.20; al = a+(1-a)*under; g = (g*a+.55*(1-a)*under)/np.maximum(al, 1e-3)
+    a, g = f(cover), f(grey); g = g/np.maximum(a, 1e-3); under = gaussian_filter(skin, 6)*.42; al = a+(1-a)*under; g = (g*a+.55*(1-a)*under)/np.maximum(al, 1e-3)
     m = al > .02; e = gaussian_filter(np.where(m, g*al, 0), 4)/np.maximum(gaussian_filter(np.where(m, al, 0), 4), 1e-4); return np.where(m, g, np.where(e > 0, e, .7)), al
