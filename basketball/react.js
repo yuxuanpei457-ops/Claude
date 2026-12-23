@@ -45,6 +45,7 @@ function rxWhistle(kind,o={}){   // play is stopped: foul (d did it to q), out, 
   for(const p of game.players) p.re={k:'go',r:Math.random(),w:rand(.1,.6),v:1.3,hips:Math.random()<.45};
   if(d){ const r=Math.random(); d.re={k:'fouler',g:r<.30?'what':r<.52?'shrug':r<.70?'argue':r<.88?'hand':'',r,w:.12}; E.cam=[d]; } if(q){ q.re={k:'fouled',r:Math.random(),w:.2}; if(E.cam) E.cam.push(q); }
   if(kind!=='foul'&&!d){ const h=o.loser; if(h){ const r=Math.random(); h.re={k:'fouler',g:r<.4?'damn':r<.65?'head':r<.85?'what':'',r,w:.1}; } }
+  { const h=game.ball.holder; if(h&&h.letGo&&h.re) h.re.w=Math.max(h.re.w||0,h.letGo-game.time+.12); }   // first the ball has to go
   if(!(kind==='foul'&&game.time-(RX.sigT??-9)<2.5)) rxRef(kind,{x:at.x,z:at.z,to:o.to,charge:o.charge});
 }
 function rxEnd(){   // the horn: the winners run to the one who carried them, the others can hardly believe it
@@ -76,8 +77,8 @@ function deadAI(p,dt){   // where he goes and what he does; called for everybody
   if(e.k==='ball'){ if(b.holder===p){ if(!e.got) e.got=game.time; if(game.time-e.got>.45) rxGo(p,game.full?1.2:spot.x*.6,game.full?-.35:Math.min(spot.z,p.z+3),1.9); return; } if(b.holder){ e.k='go'; return; }
     const y=b.y, T=.30, x=b.x+b.vx*T, z=b.z+b.vz*T, D=rxGo(p,clamp(x,-7.4,7.4),clamp(z,.35,courtLen()-.4),3.1); if(D<.18) p.desire.mag=0; p.face=b; if(t>.55&&b.vy<3.5&&y<1.15*p.h*.62+.35&&y>.05&&Math.hypot(b.x-p.x,b.z-p.z)<.62&&left>.25) rxPick(p); return; }
   if(e.k==='fouler'){ const r=e.ref||(e.ref=(game.refs||[]).slice().sort((a,c)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(c.x-p.x,c.z-p.z))[0]); if(t<0) return; if(!e.did){ e.did=true; const g=e.g; if(g==='hand') rxUp(p,1,'open',1.0); else if(g) rxPlay(p,g,{full:g!=='what'}); if(g&&g!=='hand'&&r&&g!=='damn'&&g!=='head'){ p.face=r; p.eye=rxEye(r); } if(g) return; } if(!rxBusy(p)&&!(p.rc&&p.rc[1])){ if(!e.h&&e.r<.6){ e.h=true; rxPlay(p,'hips',{T:3}); } rxGo(p,spot.x,spot.z,1.25); } else if(r&&(e.g==='what'||e.g==='argue'||e.g==='shrug')){ p.face=r; p.eye=rxEye(r); } return; }
-  if(e.k==='fouled'){ if(t<0) return; if(!e.did){ e.did=true; if(e.r<.35) rxPlay(p,'clap'); else if(e.r<.55) rxHand(p,1,{loc:true,path:'pump',nx:.5,ny:.1,nz:-.4,pole:[.45,-.9,-.35],w:1,up:.16,dn:.34,hand:'fist',t1:game.time+.85}); } rxGo(p,spot.x,spot.z,1.6); return; }
-  if(t<0) return; if(e.hips&&!e.did&&t>.25){ e.did=true; rxPlay(p,'hips',{T:4}); } rxGo(p,spot.x,spot.z,e.v||2.3);
+  if(e.k==='fouled'){ if(t<0) return; if(!e.did){ e.did=true; if(b.holder===p); else if(e.r<.35) rxPlay(p,'clap'); else if(e.r<.55) rxHand(p,1,{loc:true,path:'pump',nx:.5,ny:.1,nz:-.4,pole:[.45,-.9,-.35],w:1,up:.16,dn:.34,hand:'fist',t1:game.time+.85}); } rxGo(p,spot.x,spot.z,1.6); return; }
+  if(t<0) return; if(e.hips&&!e.did&&t>.25&&b.holder!==p){ e.did=true; rxPlay(p,'hips',{T:4}); } rxGo(p,spot.x,spot.z,e.v||2.3);
 }
 function rxCam(p){ const c=camera3?camera3.position:{x:12,z:7}, x=game.flip?-c.x:c.x, z=game.flip?28-c.z:c.z; return {x:p.x+(x-p.x)*.8+((+p.num||0)%5-2)*1.1,z:p.z+(z-p.z)*.8}; }   // he shows it to the people on the side of the cameras
 function rxFocus(){   // whom the camera looks at while play is stopped; near: how close it may come (share of the full lens)
@@ -85,7 +86,7 @@ function rxFocus(){   // whom the camera looks at while play is stopped; near: h
 }
 const rxEye=q=>({x:q.x,z:q.z,y:(q.y||0)+.92*q.h});
 function rxPoint(p,i,sx,sz,y,up){ const l=.35*p.h, q=p.rc&&p.rc[i]&&p.rc[i].pt?p.rc[i]:null, o=q||{pt:true,w:1,up:.24,dn:.36,hand:'point',pole:[.8,-.45,-.1]}; o.x=sx+Math.sin(y)*l; o.z=sz+Math.cos(y)*l; o.y=(.84+up)*p.h; o.nx=-Math.cos(y)*.25; o.nz=Math.sin(y)*.25; o.ny=-.95; o.t1=game.time+.06; if(!q) rxHand(p,i,o); }
-function rxPick(p){ const b=game.ball, c=Math.cos(p.yaw), s=Math.sin(p.yaw), dx=b.x-p.x, dz=b.z-p.z; rxClear2(p); p.grab={x:clamp(dx*c-dz*s,-.6,.6),y:clamp(b.y-p.y,.2,1.3*p.h),z:clamp(dx*s+dz*c,-.2,.75),t:game.time}; p.catchT=Math.max(p.catchT||0,.4); p.passAnim=0; b.holder=p; p.holdT=0; }   // for the eye only: whose ball it is next was decided by the whistle
+function rxPick(p){ const b=game.ball, c=Math.cos(p.yaw), s=Math.sin(p.yaw), dx=b.x-p.x, dz=b.z-p.z; rxClear2(p); p.grab={x:clamp(dx*c-dz*s,-.6,.6),y:clamp(b.y-p.y,.2,1.3*p.h),z:clamp(dx*s+dz*c,-.2,.75),t:game.time}; p.catchT=Math.max(p.catchT||0,.4); p.passAnim=0; b.holder=p; p.holdT=0; p.letGo=0; }   // for the eye only: whose ball it is next was decided by the whistle
 function rxClear2(p){ p.gs=null; p.rc=null; }
 // Two men walk towards each other, each keeps the other on his right, and the right hands meet. Both arms follow the two halves of one captured high five.
 function rxMeet(p,F){
@@ -105,6 +106,7 @@ function rxFive(){
 }
 function rxTick(dt){   // after everybody has moved
   const b=game.ball; if(!b||game.mode!=='game') return; const all=game.players.concat(game.refs||[]), live=b.state!=='dead';
+  { const h=b.holder; if(h&&!live&&h.letGo&&game.time>=h.letGo&&h.state==='idle'&&!(h.y>.02)){ h.letGo=0; b.holder=null; b.vx=h.vx*.5+rand(-.5,.5); b.vz=h.vz*.5+rand(-.5,.5); b.vy=.5; } }   // no longer theirs: he lets it bounce away
   if(live&&RX.ev){ RX.ev=null; RX.five=null; for(const p of game.players) rxClear(p); }
   for(const p of all){ const G=p.gs; if(G){ if(!motGestOn(G)) p.gs=null; else if(G.full&&!G.stay&&(p.desire&&p.desire.mag>.12||Math.hypot(p.vx,p.vz)>.9)) G.full=false; } const R=p.rc; if(R){ for(let i=0;i<2;i++) if(R[i]&&R[i].t1<game.time) R[i]=null; if(!R[0]&&!R[1]) p.rc=null; } }
   for(const r of game.refs||[]) if(r.sig&&game.time>=r.sig.t){ const g=r.sig; r.sig=null; if(g.k==='dir'){ const y=!game.full?Math.atan2(-r.x,7-r.z):g.to?Math.PI:0; rxPoint(r,1,r.x-.09*r.h*Math.cos(r.yaw),r.z+.09*r.h*Math.sin(r.yaw),y,.10); r.rc[1].t1=game.time+.95; r.rc[1].hand='flat'; } else rxPlay(r,g.k); }
