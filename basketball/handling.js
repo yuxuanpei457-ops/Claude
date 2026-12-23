@@ -91,7 +91,7 @@ function hdRnd(p,k){ const x=Math.sin((p.num||0)*7.1+(p.lay?p.lay.jt:p.dkT||0)*9
 // The two steps before a lay-up or a dunk: he takes the ball in both hands, swings it low past the far hip, away from the man beside him, and brings it up on the side he finishes on. How far he swings it differs from one time to the next, and now and then he keeps it high, away from the hands below.
 const HD_GA=[[-.085,-.27,.165],[.105,-.255,.175],[.060,-.02,.205]];
 function hdGather(p,m,h,B,Q,pos,has,dt){
-  const H=m.hg||(m.hg={w:0,on:false,b:new THREE.Vector3(),b1:new THREE.Vector3(),b0:[0,0,0],n:[new THREE.Vector3(),new THREE.Vector3()],e:null,D:_hdD()}), D=H.D, lay=p.state==='layup', jt=lay?(p.lay?p.lay.jt:.1):p.dkT||.08, live=(lay&&!p.floater||p.state==='dunk')&&!p.jumped&&has&&!p.released&&m.ball.ph!==2;
+  const H=m.hg||(m.hg={w:0,on:false,b:new THREE.Vector3(),b1:new THREE.Vector3(),b0:[0,0,0],n:[new THREE.Vector3(),new THREE.Vector3()],e:null,D:_hdD()}), D=H.D, lay=p.state==='layup', jt=lay?(p.lay?p.lay.jt:.1):p.dkT||.08, live=(lay||p.state==='dunk')&&!p.jumped&&has&&!p.released&&m.ball.ph!==2;
   if(!D.w){ D.w=[0,0]; } D.two=D.lay=true; if(!live&&!(H.w>0)){ H.on=false; return null; } const C=hdMid(B,Q,pos,h,_hs1), o=_hsP;
   if(live&&(H.on||jt-p.t>.13)){
     const s=lay?(p.lay&&p.lay.hand>0?1:-1):p.dkHand===0?1:-1;
