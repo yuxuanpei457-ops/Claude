@@ -2636,7 +2636,7 @@ function init3D(){
   renderer=new THREE.WebGLRenderer(gl2?Object.assign({canvas:glc,context:gl2},best):{canvas:glc,antialias:true,stencil:false,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1.12;   // curve: gfx.js
-  scene=new THREE.Scene(); scene.background=new THREE.Color(0x07080c); scene.fog=new THREE.Fog(0x07080c,34,80);
+  scene=new THREE.Scene(); scene.background=new THREE.Color(0x07080c); scene.fog=new THREE.Fog(0x27324a,34,140);
   camera3=new THREE.PerspectiveCamera(40,1,0.1,200);
   dirLight=gfxLights(scene); gfxInit(renderer,scene); guardInit(glc);
   simRoot=new THREE.Group(); scene.add(simRoot);
