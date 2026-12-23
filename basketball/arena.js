@@ -97,9 +97,10 @@ const FAN_FRAG=`
 #include <common>
 #include <dithering_pars_fragment>
 uniform sampler2D tA,tB; uniform vec3 uFolk,fogColor; uniform float fogNear,fogFar,uSat; varying vec2 vUv; varying vec3 vT,vB; varying float vS,vL,vD;
+${CROWD_SOFT}
 void main(){
   vec4 c=texture2D(tA,vUv,-.6), k=texture2D(tB,vUv,-.6); if(c.a<.5) discard; vec3 a=c.rgb/c.a, m=k.rgb/max(k.a,.05); a*=a; a*=mix(vec3(1.),vT,min(m.r,1.))*mix(vec3(1.),vB,min(m.g,1.))*mix(vec3(1.),vec3(1.06,.97,.90)*vS,min(m.b,1.));
-  a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,uSat); gl_FragColor=vec4(a*uFolk*vL,1.); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar,vD));
+  a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,uSat); gl_FragColor=vec4(crowdSoft(a*uFolk*vL,vD),1.); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar,vD));
   #include <tonemapping_fragment>
   #include <encodings_fragment>
   #include <dithering_fragment>

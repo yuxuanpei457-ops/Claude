@@ -92,9 +92,12 @@ void main(){
 #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
 }`;
+// White shirts in the stands must not outshine the game: what is very bright there comes down, and behind a close picture of the players the rows lie a little darker.
+const CROWD_SOFT='vec3 crowdSoft(vec3 f,float d){ f*=mix(.72,1.,smoothstep(9.,30.,d)); return f/(1.+1.2*max(0.,dot(f,vec3(.3,.6,.1))-.20)); }';
 const CROWD_FRAG=`
 #include <common>
 #include <dithering_pars_fragment>
+${CROWD_SOFT}
 uniform sampler2D map; uniform vec3 uSky,uGround,uKey,uGlow,uFolk,fogColor; uniform float fogNear,fogFar;
 #ifdef STAND
 uniform vec3 uColor;
@@ -123,8 +126,8 @@ void main(){
   L=(uFolk*(.70+.42*clamp(dot(n,l)*.7+.3,0.,1.))*(230./(100.+d))+uSky*rim*.35)*vAo;
 #endif
   L*=1.25+2.2*smoothstep(6.,15.,vP.y);   // the upper tiers have lamps of their own
-  gl_FragColor=vec4(a*L,1.);
-  float fd=smoothstep(fogNear,fogFar,distance(cameraPosition,vP)); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fd);
+  float far=distance(cameraPosition,vP); gl_FragColor=vec4(a*L,1.); if(max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3)>0.) gl_FragColor.rgb=crowdSoft(gl_FragColor.rgb,far);
+  float fd=smoothstep(fogNear,fogFar,far); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fd);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
   #include <dithering_fragment>
