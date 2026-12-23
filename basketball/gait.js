@@ -30,6 +30,8 @@ function gaitInit(){
   const side=c=>{ for(let k=1;k<=K;k++) for(let j=0;j<22;j++){ const a=(k-1)*88+j*4, b=k*88+j*4; if(c.q[a]*c.q[b]+c.q[a+1]*c.q[b+1]+c.q[a+2]*c.q[b+2]+c.q[a+3]*c.q[b+3]<0) for(let i=0;i<4;i++) c.q[b+i]=-c.q[b+i]; } c.y=0; for(let k=0;k<K;k++) c.y+=c.h[k*3+1]/K; return c; };
   for(const g of ['F','B']) GAIT[g]=GAIT_SRC[g].map(s=>side(even(loop(s,0,s[3]),s[4])));
   const s=GAIT_SRC.S[0], R=side(loop(s,0,s[3])), L=side(loop(s,1,s[3]+s[4])); R.r=s[4]; L.r=1-s[4]; GAIT.S=[L,R];
+  // the side step was captured with the toes of the free foot straight up: no foot is bent further against its shin than an ankle allows
+  for(const g of ['F','B','S']) for(const c of GAIT[g]) for(let k=0;k<=K;k++) for(const f of [16,20]){ const o=k*88+f*4; _gA[0].fromArray(c.q,o-4); _gA[1].fromArray(c.q,o); _gA[2].fromArray(c.q,o+4); const a=_gA[0].angleTo(_gA[1]), l=motSoft(a,.80); if(a>l+1e-4){ _gA[2].premultiply(_gq.copy(_gA[1]).invert()); _gA[1].copy(_gA[0]).slerp(_gq.fromArray(c.q,o),l/a); _gA[2].premultiply(_gA[1]); for(const [q,p] of [[_gA[1],o],[_gA[2],o+4]]){ if(q.x*c.q[p]+q.y*c.q[p+1]+q.z*c.q[p+2]+q.w*c.q[p+3]<0) q.set(-q.x,-q.y,-q.z,-q.w); q.toArray(c.q,p); } } }
   // the calmest piece of the captured waiting, for a man who has nothing to do
   let best=null; for(const T of MOT.byTag.I||[]){ let a=0; for(let i=0;i<T.n;i++){ const o=(T.at+i)*3; if(Math.hypot(MOT.rv[o],MOT.rv[o+1])>.22||Math.abs(MOT.rv[o+2])>.5) a=i+1; else if(!best||i-a>best[2]-best[1]) best=[T,a,i]; } } GAIT.idle=best;
   GAIT.ready=true;
@@ -77,6 +79,7 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
     for(let i=0;i<2;i++){ const f=G.f[i], F=m.feet[i], o=home(i,_gv,yaw,0), ok=!put&&F.ox!==undefined&&Math.hypot(F.ox-px-o.x,F.oz-pz-o.z)<1.1*h, far=ok&&Math.hypot(F.ox-px-o.x,F.oz-pz-o.z)>.42*h; f.x=ok?F.ox:px+o.x; f.z=ok?F.oz:pz+o.z; f.yaw=ok&&F.fy!==undefined?F.fy:yaw; f.st=!ok||!far&&!((F.oy||0)>.10*h); f.lx=f.x; f.lz=f.z; f.lyaw=f.yaw; f.tx=f.x; f.tz=f.z; f.w=0; }
     if(!G.f[0].st||!G.f[1].st){ const i=G.f[0].st?1:0; G.f[1-i].st=true; G.mv=true; G.ph=.5*i+.72; G.f[i].w=0; }
   }
+  else if(m.up) for(let i=0;i<2;i++){ const f=G.f[i], F=m.feet[i]; if(F.ox===undefined) continue; f.x=f.lx=F.ox; f.z=f.lz=F.oz; if(F.fy!==undefined) f.yaw=f.lyaw=F.fy; f.st=true; }   // a hop: the steps go on from where the feet come down, not from where they left the floor
   if(!(dt>0)) return;
   // which way he goes, seen from him: forwards, sideways, backwards. The hips turn towards it, the chest less
   const cur=sp>.3?[vx,vz]:ws>.2?[W.x,W.z]:null, hl=sp/HLm; G.v+=(hl-G.v)*(1-Math.exp(-dt*(hl>G.v?13:16)));
@@ -92,6 +95,7 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
     else { const e0=err(0)+tw(0)*.10, e1=err(1)+tw(1)*.10, i=e0>e1?0:1, e=Math.max(e0,e1); if(e>(G.t>.5?.075:.10)&&(G.t>.09||e>.2)){ G.mv=true; G.fix=true; G.go=lift(i); } } }
   const jump=u=>{ const d=((u-G.ph+1.5)%1+1)%1-.5; if(G.A>.02) G.dl=(G.dl||0)+d; else G.dl=0; G.ph=(u%1+1)%1; };   // the clock may skip to the next step; the body runs after it
   if(G.go!==undefined){ jump(G.go); G.go=undefined; }
+  if(m.up&&G.mv&&!(motHigh(p)>.02)){ const q=f=>f.x*vx+f.z*vz; jump(q(G.f[0])>q(G.f[1])?.02:.52); }   // he lands on the foot that is ahead
   { let q=0; if(G.mv&&sp>.4) for(let i=0;i<2;i++){ const f=G.f[i]; if(f.st&&!G.f[1-i].st) q=clamp((((px-f.x)*vx+(pz-f.z)*vz)/sp/h-.27)/.10,0,1); } if(jam&&!G.fix&&(!G.f[0].st||!G.f[1].st)) q=1; if(G.hu===undefined) G.hu=0; motFollow(G,'hu',q,jam?22:18,dt); }   // the body gets away from the foot it stands on: the other one has to hurry
   if(G.mv) G.ph=(G.ph+dt/T*(1+.7*clamp(G.hu,0,1)))%1; motFollow(G,'dl',0,13,dt); if(G.lw===undefined) G.lw=0; motFollow(G,'lw',G.lo||0,11,dt);
   for(let i=0;i<2;i++){ const f=G.f[i], u=((G.ph-.5*i)%1+1)%1; let st=!G.mv||u<D;
