@@ -448,9 +448,9 @@ function humMatrices(R,h){
 // finger curls (radians per joint, thumb first): relaxed, on the ball, open and ready, reaching, a loose fist while running, snapped follow-through, laid on somebody. A hand at rest is never flat: every
 // finger is bent a little more than the one before it. HAND_CLOSE: how near the fingers are to each other (0 as they grow, more = closer)
 const HAND_POSE={ relax:[.14,.24,.18, .30,.46,.24, .42,.58,.30, .50,.66,.32, .54,.64,.30], ball:[-.20,.12,.10, .06,.24,.16, .08,.26,.18, .10,.27,.18, .12,.28,.18], open:[-.04,.10,.08, .10,.22,.12, .14,.26,.14, .18,.28,.15, .20,.26,.14],
-  run:[.28,.42,.32, .64,.90,.46, .74,.98,.50, .80,1.02,.52, .82,1.0,.50], follow:[.05,.12,.08, .24,.30,.15, .32,.34,.17, .36,.36,.18, .36,.34,.17], reach:[-.02,.12,.10, .16,.28,.15, .22,.33,.17, .27,.36,.18, .30,.34,.17],
+  run:[.28,.42,.32, .64,.90,.46, .74,.98,.50, .80,1.02,.52, .82,1.0,.50], follow:[.05,.12,.08, .24,.30,.15, .32,.34,.17, .36,.36,.18, .36,.34,.17], snap:[.02,.16,.10, .18,.30,.16, .24,.36,.18, .30,.40,.20, .34,.42,.20], reach:[-.02,.12,.10, .16,.28,.15, .22,.33,.17, .27,.36,.18, .30,.34,.17],
   fist:[.42,.62,.55, 1.30,1.62,.95, 1.36,1.66,1.0, 1.36,1.66,1.0, 1.32,1.62,1.0], point:[.42,.62,.50, .02,.08,.05, 1.24,1.52,.90, 1.30,1.56,.92, 1.30,1.56,.92], three:[.45,.70,.55, -.02,.07,.04, .00,.07,.04, .04,.10,.05, 1.25,1.55,.90], flat:[-.02,.10,.08, .10,.16,.10, .12,.18,.10, .15,.20,.11, .18,.20,.11] };
-const HAND_CLOSE={relax:1.7,run:1.6,follow:.8,reach:.5,flat:.6,open:-.2,ball:-.5,fist:1.2,point:1,three:0};
+const HAND_CLOSE={relax:1.7,run:1.6,follow:.8,snap:.9,reach:.5,flat:.6,open:-.2,ball:-.5,fist:1.2,point:1,three:0};
 function humFingers(R,s,name,k,lift,who){   // lift: how far the wrist is bent back; a hand that hangs from a bent wrist opens, one that is bent back closes by itself
   const T=HAND_POSE[name]||HAND_POSE.relax, F=R.fing[s], C=R.close||(R.close=[1,1]), free=name==='relax'||name==='open'||name==='reach'||name==='run'||name==='follow', t=game.time*.9+(who||0)*1.7+s*2.6; C[s]+=((HAND_CLOSE[name]??1)-C[s])*k;
   for(let i=0;i<15;i++){ const f=(i/3)|0, own=free&&f?1+.13*Math.sin((who||0)*2.3+f*1.9+s*4.1)+.10*Math.sin(t*(.7+.13*f)+f*2.2):1; F[i]+=(T[i]*own+(free&&f&&i%3<2?.30*clamp(lift||0,-.5,.7):0)-F[i])*k; }
