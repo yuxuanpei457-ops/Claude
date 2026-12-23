@@ -151,18 +151,18 @@ function crowdMaterial(def){
 }
 
 // ---------- files ----------
-function crowdClips(F){   // captured frames -> matrices relative to the pose the meshes are stored in
+function crowdClips(F,more){   // captured frames -> matrices relative to the pose the meshes are stored in
   const M=F.meta, rest=M.rest.map(r=>new THREE.Vector3(...r)), par=M.par, mid=rest[14].clone().add(rest[18]).multiplyScalar(.5), hl=M.hl, N=M.clips.reduce((a,c)=>Math.max(a,c[2]+c[3]),0), un=k=>{ const a=F.raw(k), n=a.length/N, o=new Int16Array(a.length); for(let c=0;c<n;c++){ let v=0; for(let f=0;f<N;f++){ v=(v+a[c*N+f])<<16>>16; o[f*n+c]=v; } } return o; };
-  const q=un('q'), h=un('hip'), bq=F.raw('bq'), bp=F.raw('bp'), D=new Float32Array(N*22*12), Q=Array.from({length:22},()=>new THREE.Quaternion()), P=Array.from({length:22},()=>new THREE.Vector3()), IB=[], e=new THREE.Vector3(), r=new THREE.Quaternion();
+  const q=un('q'), h=un('hip'), bq=F.raw('bq'), bp=F.raw('bp'), D=new Float32Array((N+more.length)*22*12), Q=Array.from({length:22},()=>new THREE.Quaternion()), P=Array.from({length:22},()=>new THREE.Vector3()), IB=[], e=new THREE.Vector3(), r=new THREE.Quaternion();
   for(let j=0;j<22;j++) IB.push(new THREE.Quaternion(bq[j*4],bq[j*4+1],bq[j*4+2],bq[j*4+3]).normalize().invert());
-  for(let f=0;f<N;f++) for(let j=0;j<22;j++){
-    const o=(f*22+j)*4; Q[j].set(q[o],q[o+1],q[o+2],q[o+3]).normalize();
-    if(j===0) P[0].copy(rest[0]).sub(mid).applyQuaternion(Q[0]).add(e.set(h[f*3],h[f*3+1],h[f*3+2]).multiplyScalar(hl/8000)); else P[j].copy(rest[j]).sub(rest[par[j]]).applyQuaternion(Q[par[j]]).add(P[par[j]]);
-    r.copy(Q[j]).multiply(IB[j]); const x=r.x,y=r.y,z=r.z,w=r.w, bx=bp[j*3],by=bp[j*3+1],bz=bp[j*3+2], d=(f*22+j)*12;
+  const chain=(from=1)=>{ for(let j=from;j<22;j++) P[j].copy(rest[j]).sub(rest[par[j]]).applyQuaternion(Q[par[j]]).add(P[par[j]]); };
+  for(let g=0;g<N+more.length;g++){ const f=g<N?g:more[g-N].from; for(let j=0;j<22;j++){ const o=(f*22+j)*4; Q[j].set(q[o],q[o+1],q[o+2],q[o+3]).normalize(); }
+    P[0].copy(rest[0]).sub(mid).applyQuaternion(Q[0]).add(e.set(h[f*3],h[f*3+1],h[f*3+2]).multiplyScalar(hl/8000)); chain(); if(g>=N){ more[g-N].row=g; fanPose(more[g-N],Q,P,chain); }   // the frames after the captured ones are made from them (arena.js)
+   for(let j=0;j<22;j++){ r.copy(Q[j]).multiply(IB[j]); const x=r.x,y=r.y,z=r.z,w=r.w, bx=bp[j*3],by=bp[j*3+1],bz=bp[j*3+2], d=(g*22+j)*12;
     const m=[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)], t=[P[j].x,P[j].y,P[j].z];
     for(let i=0;i<3;i++){ D[d+i*4]=m[i*3]; D[d+i*4+1]=m[i*3+1]; D[d+i*4+2]=m[i*3+2]; D[d+i*4+3]=t[i]-m[i*3]*bx-m[i*3+1]*by-m[i*3+2]*bz; }
-  }
-  CROWD.take={q,h,hl,bq:null}; const T=new THREE.DataTexture(D,66,N,THREE.RGBAFormat,THREE.FloatType); T.needsUpdate=true; return T;
+  } }
+  CROWD.take={q,h,hl,bq:null}; const T=new THREE.DataTexture(D,66,N+more.length,THREE.RGBAFormat,THREE.FloatType); T.needsUpdate=true; return T;
 }
 const CROWD_IN=['iPos','iClip','iCheer','iVar','iTint','iMisc','iLow'];
 function crowdSet(F,who,lod,floor){
@@ -177,7 +177,7 @@ function crowdRoom(S,cap){
 async function crowdLoad(){
   try{
     const F=await humGet('crowd'), map=humTex('crowd.webp',{flip:false,linear:true,aniso:4}); await map.ready; const M=F.meta; CROWD.F=F;
-    CROWD.U.map.value=map; CROWD.U.tBones.value=crowdClips(F); CROWD.U.uHead.value.fromArray(F.raw('bp'),15);
+    CROWD.U.map.value=map; CROWD.U.tBones.value=crowdClips(F,typeof fanPoses==='function'?fanPoses(F):[]); CROWD.U.uHead.value.fromArray(F.raw('bp'),15);
     CROWD.C={}; for(const c of M.clips) CROWD.C[c[0]]=c; CROWD.kinds=[0,1,2,3].map(k=>M.clips.filter(c=>c[1]===k));
     crowdStaff(); for(const p of CROWD.all) for(const w of [p.who,p.twin]) if(w) for(let l=0;l<3;l++) crowdPick(w,l,true); fanMake(renderer); CROWD.ready=true;
   }catch(e){ CROWD.failed=true; console.warn('no spectators',e); }
