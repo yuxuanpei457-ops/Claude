@@ -123,12 +123,12 @@ function sndWatch(){   // what has happened since the last picture
 function sndLate(){ const g=game, d=Math.abs(g.score[0]-g.score[1]); return g.full?g.quarter>=4&&g.gameClock<=60&&d<=6:Math.max(g.score[0],g.score[1])>=17&&d<=4; }
 function sndCueEnd(sec){ if(SND.cue){ sndEnd(SND.cue,sec); SND.cue=null; } }
 function audioTick(){   // once a picture
-  const c=AC.ctx, now=performance.now()/1000, dt=SND.dt=clamp(now-(SND.t||now),0,.1); if(!c||!SND.on||SND.state!==2||c.state!=='running'){ SND.t=now; return; } SND.t=now;
+  const c=AC.ctx, now=performance.now()/1000, dt=SND.dt=clamp(now-(SND.t||now),0,.1); if(!c||!SND.on||SND.state!==2||c.state!=='running'){ SND.t=now; SND.ch=game.chant=null; return; } SND.t=now;
   const g=game, on=g.mode==='game', end=g.mode==='ended', pit=g.mode==='practice', t=c.currentTime, still=g.paused, fans=g.crowdOn!==false?1:0, show=on&&INTRO.run&&INTRO.t<INTRO.T, L=(n,v,s,bus,at)=>sndLevel(n,v,s,bus,at); if(!on){ SND.w=null; if(!end){ SND.won=false; SND.hot=0; } }
   if(on&&!still&&g.ball) sndWatch(); SND.hot=Math.max(0,SND.hot-dt*(SND.hot>.6?.10:.17)); SND.clap=Math.max(0,(SND.clap||0)-dt);
   // the opening goes with the light show, second by second, and rings out over the tip-off; a tap that ends the show ends the music too
   let C=SND.cue; if(C&&t>C.end) C=SND.cue=null; if(C&&(C.k==='open'?!on||!show&&t<C.end-2.5:!on&&!end)){ sndCueEnd(.5); C=null; }
-  if(show&&!C&&SND.tune&&INTRO.t<5.6&&(C=SND.cue=sndPlay('opening',.62,{bus:'music',off:Math.max(0,INTRO.t),fade:.02}))){ C.k='open'; C.end=t+8.6-INTRO.t; }
+  if(show&&!C&&SND.tune&&INTRO.t<5.6&&(C=SND.cue=sndPlay('opening',.54,{bus:'music',off:Math.max(0,INTRO.t),fade:.02}))){ C.k='open'; C.end=t+8.6-INTRO.t; }
   if(SND.won&&(on||end)){ SND.won=false; if(SND.tune){ sndCueEnd(.1); C=SND.cue=sndPlay('fanfare',.60,{bus:'music',at:t+.9}); if(C){ C.k='win'; C.end=t+11.3; } } }
   const b=g.ball, live=on&&b&&!(g.dead>0)&&!g.ft&&!g.jb&&!g.inb&&!g.over&&!g.qBreak&&!show&&RP.on<1, late=on&&!show&&sndLate(), set=live&&!g.needClear&&(b.state==='held'||b.state==='pass')&&(!g.full||g.crossed!==false), pause=on&&(g.qBreak||SHOW_AT.to>0||g.over);
   // who shouts, and what: decided once for each time a side has the ball

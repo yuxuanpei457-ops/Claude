@@ -19,7 +19,7 @@ def hat(v=1, d=.032): t = T(d * 6); x = sum(np.sign(np.sin(2 * np.pi * f * t)) f
 def tom(f=110, v=1, d=.16): t = T(d * 5); return (np.sin(2 * np.pi * (f * t + f * .5 * .05 * (1 - np.exp(-t / .05)))) * np.exp(-t / d) + sos(nz(len(t)), 'band', [200, 2200]) * np.exp(-t / .012) * .3) * v
 def boom(v=1): t = T(1.7); return (np.sin(2 * np.pi * (41 * t + 62 * .07 * (1 - np.exp(-t / .07)))) * np.exp(-t / .42) * 1.2 + np.sin(2 * np.pi * (82 * t + 60 * .05 * (1 - np.exp(-t / .05)))) * np.exp(-t / .22) * .55 + sos(nz(len(t)), 'low', 260) * np.exp(-t / .05) * .35 + sos(nz(len(t)), 'band', [500, 2600]) * np.exp(-t / .010) * .22) * v
 def crash(v=1, d=.75): t = T(d * 4); x = sos(nz(len(t)), 'band', [2600, 13000], 1) + .35 * sum(np.sin(2 * np.pi * f * t + f) for f in (3137, 4211, 5279, 6353, 7717, 8839)); return x * np.exp(-t / d) * (1 - .5 * np.exp(-t / .02)) * .20 * v
-def rise(sec, v=1): t = T(sec); u = t / sec; x = nz(len(t)); saw = sum(np.sin(2 * np.pi * n * np.cumsum(58.27 * 2 ** (u * 2)) / FS) / n for n in range(1, 24)); y = sos(saw, "low", 2600) * 1.1 + .45 * sum(sos(x, 'band', [a, a * 1.9], 1) * np.exp(-((u - c) / .22) ** 2) for a, c in ((260, .1), (520, .3), (1040, .5), (2080, .7), (4160, .88), (7000, 1.))); return y * u ** 1.8 * .30 * v
+def rise(sec, v=1): t = T(sec); u = t / sec; x = nz(len(t)); y = sum(sos(x, 'band', [a, a * 1.9], 1) * np.exp(-((u - c) / .22) ** 2) for a, c in ((520, .3), (1040, .5), (2080, .7), (4160, .88), (7000, 1.))); return y * u ** 2 * .10 * v   # air, hardly more than a breath
 def lamp(k): t = T(.5); f = 210 * 2 ** (k * 2 / 12); return (sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t / d) for r, a, d in ((1, .5, .09), (2.76, .35, .06), (5.4, .2, .035), (.5, .7, .12))) + sos(nz(len(t)), 'band', [900, 6500]) * np.exp(-t / .006) * .7 + kick(.7)[:len(t)].sum() * 0) * .8
 
 # ---------- recorded notes ----------
@@ -87,9 +87,10 @@ def menu():
     return s.mix({'d': .72, 'ba': .62, 'pn': 1.1, 'ld': .85}, pa=(45, 9000), echo=.12, drive=1.)
 def opening():   # to the light show of look.js: down on the floor at 2.25, the red side at 2.4, the blue at 3.2, six rows of lamps from 4.45 on, .21 apart, tip-off at 6.35
     s = Song(120, sec=8.6, loop=False); d = 'd'
-    for at, v in ((0., 1), (.62, .5), (.80, .7), (1.24, .8), (1.55, .6), (1.86, .7), (2.02, .8)): s.add(tom(62, v, .24), at, d, .9)
+    for at, v in ((0., 1), (.62, .6), (.80, .8), (1.24, .9)): s.add(tom(62, v, .24), at, d, .9)
+    for i in range(14): s.add(tom(74 + i, .18 + .055 * i, .10), 1.35 + i * .072, d, .8)   # a roll on the drums that runs into the first light
     s.add(boom(1), 0, d); s.add(rise(2.35), .05, 'fx'); X = lambda ins, at, sec, P, g, **k: [s.add(note(ins, p, sec, **k), at - .045, 'br', g) for p in P]
-    X(STR, 0, 2.2, [Bb - 24, F - 12, Bb - 12], .55, att=.7); X(HRN, .6, 1.6, [Bb - 24, F - 24], .6, att=.5)
+    X(STR, 0, 2.3, [Bb - 24, F - 12, Bb - 12, Db], .60, att=1.2); X(HRN, .6, .55, [Bb - 24, F - 24], .8, att=.05); X(TBN, 1.24, .95, [Bb - 24, F - 12, Ab - 12], .7, att=.30, bend=-1)
     for at, P, top in ((2.4, [Bb - 24, F - 12, Bb - 12, Db, F], [Bb + 12, F + 12]), (3.2, [Gb - 24, Db - 12, Gb - 12, Bb, Db], [Bb + 12, Gb + 12])): s.add(boom(1.1), at, d, 1.1); s.add(crash(1), at, 'fx', .75); X(HRN, at, .72, P[:2], .9); X(TBN, at, .72, P[1:4], .8, bend=-1); X(TPT, at, .70, P[3:] + top[:1], .6, bend=-1)
     for at, v in ((2.8, .5), (3., .7), (3.6, .5), (3.8, .7), (4.0, .8), (4.2, .9)): s.add(tom(78, v, .2), at, d, .8)
     s.add(rise(1.35, 1.1), 4.35, 'fx')
