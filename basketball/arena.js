@@ -186,9 +186,9 @@ function arenaBuild(scene){
   for(const s of [-1,1]) for(let j=0;j<9;j++){ lamp(.55,1.1,s*17.5,12.6,j*4.6-4.4); lamp(.4,.8,s*20.4,14.4,j*4.6-2.1); }
   for(const z of [-10.6,38.6]) for(let i=-3;i<=3;i++) lamp(1.1,.55,i*4.4,12.6,z);
   scene.add(new THREE.Mesh(hoopMerge(L),lm));
-  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=glowMat({map:t1},1.05), m2=glowMat({map:t2},.85), body=std('#0d0e13',.62,.1), F=[], S=[];
+  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=glowMat({map:t1},1.2), m2=glowMat({map:t2},.85), body=std('#0d0e13',.62,.1), F=[], S=[];
   // a display w long and h high on a dark case, face towards ry; k: how much of the picture one metre holds
-  const board=(w,h,x,y,z,ry,at)=>{ const p=new THREE.PlaneGeometry(w-.10,h-.13), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,at+u.getX(i)*(w-.1)/14.4*(.77/(h-.13))); p.translate(0,y+.01,.082); const c=hoopBox(w,h,.15,0,y,0), r=hoopPad(w+.02,.07,.19,.03,0,y+h/2,0,.022,1,2); for(const [g,l] of [[p,S],[c,F],[r,F]]){ g.rotateY(ry); g.translate(x,0,z); l.push(g); } };
+  const board=(w,h,x,y,z,ry,at)=>{ const p=new THREE.PlaneGeometry(w-.10,h-.13), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,at+u.getX(i)*(w-.1)/14.4*(.77/(h-.13))); p.translate(0,y+.01,.095); const c=hoopBox(w,h,.15,0,y,0), r=hoopPad(w+.02,.07,.19,.03,0,y+h/2,0,.022,1,2); for(const [g,l] of [[p,S],[c,F],[r,F]]){ g.rotateY(ry); g.translate(x,0,z); l.push(g); } };
   for(const [z,ry] of [[-2.75,0],[30.75,Math.PI]]) for(const x of [-4.92,4.92]) board(8.15,.9,x,.45,z,ry,(x<0)===(z<14)?0:.5);   // left and right of the stand
   board(26,.9,9.6,.45,14,-Math.PI/2,0);   // in front of the near seats
   const add=(g,m)=>{ const o=new THREE.Mesh(g,m); o.name='boards'; scene.add(o); GFX.mid.push(o); return o; }; add(hoopMerge(S),m1); add(hoopMerge(F),body);

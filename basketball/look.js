@@ -63,7 +63,7 @@ function lookPost(rn){
           vec3 g=texture2D(b0,vU).rgb*.50+texture2D(b1,vU).rgb*.45; c=c+g*uBloom*(1.-c*.6); vec2 q=(vU-vec2(.5,.47))*vec2(1.,.92); c*=1.-uVig*smoothstep(.30,.78,length(q));
           c=sqrt(max(c,0.)); c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/255.; gl_FragColor=vec4(c,1.); }`,{t:t(),b0:t(),b1:t(),d:d(),uBloom:{value:.55},uVig:{value:.17},uSharp:{value:.55}})}; P.mesh.frustumCulled=false; P.scene.add(P.mesh); }
   if(P.key!==key){ P.key=key; for(const k of ['main','a','a2','b','b2']) if(P[k]) P[k].dispose(); const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,stencilBuffer:false}, small=k=>{ const r=new THREE.WebGLRenderTarget(Math.max(4,mw>>k),Math.max(4,mh>>k),Object.assign({depthBuffer:false},o)); r.texture.generateMipmaps=false; return r; };
-    P.main=new THREE.WebGLMultisampleRenderTarget(mw,mh,o); P.main.samples=4; P.main.texture.generateMipmaps=false; P.main.texture.encoding=THREE.sRGBEncoding; P.a=small(2); P.a2=small(2); P.b=small(4); P.b2=small(4); }
+    P.main=new THREE.WebGLMultisampleRenderTarget(mw,mh,Object.assign({},o,{stencilBuffer:true})); P.main.samples=4; P.main.texture.generateMipmaps=false; P.main.texture.encoding=THREE.sRGBEncoding; P.a=small(2); P.a2=small(2); P.b=small(4); P.b2=small(4); }
   return P;
 }
 GFX.post={target:rn=>lookPost(rn).main,finish:rn=>lookFinish(rn)};
