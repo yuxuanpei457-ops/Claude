@@ -2,7 +2,7 @@
 // Every character: skin, uniform, shoes and bands, hair, eyes, brows. 66 bones bend the mesh; the game animates 22 joints and
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
-const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',build:10,loaded:0,total:22.12e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+const HUM={ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',build:11,loaded:0,total:22.33e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
 
@@ -90,7 +90,8 @@ function skinMaterial(M){   // M: meta of the character
   const box=HUM.S.meta.headbox, u={tA:hU(humTex(`skin_${M.skin[0]}.jpg`)),tB:hU(humTex(`skin_${M.skin[1]}.jpg`)),uMix:hU(M.skin[2]),uTint:hU(new THREE.Vector3(...M.tint)),tMask:hU(humTex('masks.jpg',{linear:true})),uBeard:hU(new THREE.Vector3(...M.beard)),uScalp:hU(M.scalp),uHair:hU(humColor(M.haircol)),uBox:hU(new THREE.Vector4(box[0],box[1],box[2],box[3])),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uSss:hU(new THREE.Vector3(.27,.12,.075)),uSweat:HUM.sweat||(HUM.sweat=hU(0.25))};
   const m=new THREE.MeshStandardMaterial({roughness:.6,metalness:0,skinning:true,envMapIntensity:.50});
   return humPatch(m,'skin',u,'attribute float aCut; varying vec2 hUv;','hUv=uv;',`varying vec2 hUv; uniform sampler2D tA,tB,tMask,tFur; uniform float uMix,uScalp,uSweat; uniform vec3 uTint,uBeard,uHair,uSss; uniform vec4 uBox;`+HUM_BUMP,`
-    vec3 sa=pow(texture2D(tA,hUv).rgb,vec3(2.2)), sb=pow(texture2D(tB,hUv).rgb,vec3(2.2)); vec3 s0=mix(sa,sb,uMix); float lip=smoothstep(2.15,3.0,s0.r/max(s0.g,.01)); s0=mix(s0,dot(s0,vec3(.3,.6,.1))*vec3(1.50,.86,.70),lip*.55); vec3 sk=s0*uTint, sm=pow(mix(texture2D(tA,hUv,5.).rgb,texture2D(tB,hUv,5.).rgb,uMix),vec3(2.2))*uTint; sk=sm*pow(clamp(sk/max(sm,vec3(.004)),.2,3.),vec3(1.45));   // veins, folds and freckles a little clearer than in the picture
+    vec3 sa=pow(texture2D(tA,hUv).rgb,vec3(2.2)), sb=pow(texture2D(tB,hUv).rgb,vec3(2.2)), pal=mix(vec3(.37,.21,.135),vec3(.44,.235,.165)/max(uTint,vec3(.02)),.6); sa=mix(sa,pal*(.70+.30*sa.g),smoothstep(.42,.85,sa.b)); sb=mix(sb,pal*(.70+.30*sb.g),smoothstep(.42,.85,sb.b)); vec3 s0=mix(sa,sb,uMix), s5=mix(texture2D(tA,hUv,5.).rgb,texture2D(tB,hUv,5.).rgb,uMix); float hnd=smoothstep(.46,.62,s5.b);   // the palms are burnt out white in the dark picture: they get the paler, pinker colour of a palm
+    float lip=smoothstep(2.15,3.0,s0.r/max(s0.g,.01)); s0=mix(s0,dot(s0,vec3(.3,.6,.1))*vec3(1.50,.86,.70),lip*.55); vec3 sk=s0*uTint, sm=pow(s5,vec3(2.2))*uTint; sk=mix(sm*pow(clamp(sk/max(sm,vec3(.004)),.2,3.),vec3(1.45)),sk,hnd);   // veins, folds and freckles a little clearer than in the picture
     vec2 hb=(vec2(hUv.x,1.-hUv.y)-uBox.xy)/(uBox.zw-uBox.xy); float inH=step(0.,hb.x)*step(hb.x,1.)*step(0.,hb.y)*step(hb.y,1.); vec3 mk=texture2D(tMask,vec2(hb.x,1.-hb.y)).rgb*inH; vec3 mk2=texture2D(tMask,vec2(hb.x,1.-hb.y),2.2).rgb*inH;
     vec2 bd=mix(mk.rg,mk2.rg,.55); float hr=max(max(clamp((bd.x*uBeard.x+bd.y*uBeard.y)*.92+mk2.r*uBeard.z*.55,0.,1.)*.92,smoothstep(.18,.62,mk2.r)*uBeard.x*.86),max(smoothstep(0.,.9,mix(mk2.b,mk.b,.6))*uScalp*.985,smoothstep(.28,.60,mk2.b)*step(.95,uScalp)*.96));
     float pore=texture2D(tFur,hUv*vec2(46.)).b*.6+texture2D(tFur,hUv*vec2(150.)).r*.4; float lum=dot(sk,vec3(.3,.6,.1)); sk*=mix(vec3(1.),vec3(.88,.80,.73),smoothstep(.26,.60,lum));   // fair skin under arena light is still skin, not paper
@@ -112,7 +113,7 @@ function kitMaterial(p,T){
       // cloth gathers over the waistband, hangs in long folds from the chest and the shoulder blades and pulls towards the armpit
       float w0=exp(-c.y*c.y*70.), f0=texture2D(tFold,vec2(c.x*1.75+c.y*.22,c.y*.8+.1)).r, f1=texture2D(tFold,vec2((abs(c.x)*.80+c.y*.62)*1.35+(back?.37:0.),(abs(c.x)*.62-c.y*.80)*.55)).r, f2=texture2D(tFold,vec2(c.x*.95+(back?.21:.63),c.y*.33+.4)).r;
       fold=(f0-.35)*w0*.0085+(f1-.35)*.0052*smoothstep(.02,.16,abs(c.x))*(1.-w0)*smoothstep(.54,.36,c.y)+(f2-.35)*.0060*smoothstep(.40,.16,c.y)*(1.-.6*w0); }
-    else { float pw=.047; col=mix(col,uD,band(seam,-1.,pw)); col=mix(col,uT,band(seam,pw+.0030,pw+.0070)); col=mix(col,uD,band(trim,-1.,.0105)); col=mix(col,uT,band(trim,.0130,.0162)); float wb=smoothstep(.4335,.4355,c.y); col=mix(col,uD*.8,wb); col=mix(col,uT,.9*(band(c.y,.4375,.4400)+band(c.y,.4610,.4635))); raise=wb*.0006*(.5+.5*sin(c.x*620.))*(1.-smoothstep(.5,1.5,fwidth(c.x*620.)))+.0006*band(trim,-1.,.0100);
+    else { float pw=.047; col=mix(col,uD,band(seam,-1.,pw)); col=mix(col,uT,band(seam,pw+.0030,pw+.0070)); col=mix(col,uD,band(trim,-1.,.0105)); col=mix(col,uT,band(trim,.0130,.0162)); float wb=smoothstep(.4335,.4355,c.y); col=mix(col,uD*.8,wb); raise=wb*.0006*(.5+.5*sin(c.x*620.))*(1.-smoothstep(.5,1.5,fwidth(c.x*620.)))+.0006*band(trim,-1.,.0100);
       float f0=texture2D(tFold,vec2(c.x*1.5+.2,c.y*.45)).r, w1=exp(-(c.y-.43)*(c.y-.43)*70.), f1=texture2D(tFold,vec2(c.x*1.05+(c.y-.30)*sign(c.x)*.9+(back?.5:0.),c.y*.5)).r, f2=texture2D(tFold,vec2(c.x*.80+(back?.1:.6),c.y*.30+.2)).r; fold=((f0-.35)*.0070*w1+((f1-.35)*.0060+(f2-.35)*.0060*smoothstep(.34,.10,c.y))*(1.-w1))*(1.-wb); }
     float se=band(seam,-1.,.0016); col*=1.-.35*se; raise+=fold-.0008*se; col*=1.+clamp(fold*46.,-.24,.07);
     vec3 wv=texture2D(tWeave,mUv*46.).rgb; float vd=length(vViewPosition), nearF=smoothstep(9.,1.5,vd); col*=mix(1.,.80+.34*wv.r,nearF*(jersey?.85:.55)); diffuseColor.rgb=gl_FrontFacing?col:col*.55;`,
@@ -304,5 +305,6 @@ function humMatrices(R,h){
 }
 // finger curls (radians per joint, thumb first): relaxed, on the ball, open hand, loose fist while running, snapped follow-through
 const HAND_POSE={ relax:[.10,.18,.12, .22,.34,.20, .28,.42,.24, .34,.48,.28, .40,.52,.30], ball:[-.20,.12,.10, .06,.24,.16, .08,.26,.18, .10,.27,.18, .12,.28,.18], open:[-.12,.05,.04, .02,.08,.05, .03,.10,.06, .05,.12,.07, .08,.15,.08],
-  run:[.25,.40,.30, .62,.85,.45, .70,.92,.50, .76,.96,.52, .80,.98,.52], follow:[.05,.10,.06, .30,.28,.14, .36,.30,.15, .38,.32,.16, .36,.32,.16], reach:[-.10,.10,.08, .10,.20,.10, .14,.24,.12, .18,.28,.14, .22,.32,.16] };
+  run:[.25,.40,.30, .62,.85,.45, .70,.92,.50, .76,.96,.52, .80,.98,.52], follow:[.05,.10,.06, .30,.28,.14, .36,.30,.15, .38,.32,.16, .36,.32,.16], reach:[-.10,.10,.08, .10,.20,.10, .14,.24,.12, .18,.28,.14, .22,.32,.16],
+  fist:[.42,.62,.55, 1.30,1.62,.95, 1.36,1.66,1.0, 1.36,1.66,1.0, 1.32,1.62,1.0], point:[.42,.62,.50, -.02,.06,.04, 1.30,1.60,.95, 1.34,1.62,.95, 1.32,1.60,.95], three:[.45,.70,.55, -.04,.05,.03, -.02,.05,.03, .02,.08,.04, 1.25,1.55,.90], flat:[-.05,.06,.04, .02,.07,.04, .02,.08,.05, .03,.09,.06, .05,.12,.07] };
 function humFingers(R,s,name,k){ const T=HAND_POSE[name]||HAND_POSE.relax, F=R.fing[s]; for(let i=0;i<15;i++) F[i]+=(T[i]-F[i])*k; }

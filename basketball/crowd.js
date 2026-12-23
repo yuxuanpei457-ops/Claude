@@ -49,6 +49,40 @@ function bowlBuild(root){
   for(const [a,b] of rails){ seg(a,b); for(const t of [0,.5,1]){ const p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]; seg([p[0],p[1]-.92,p[2]],p); } } root.add(rm); rm.layers.set(L_STANDS);
 }
 
+// The hall over the stands: a second tier, the roof with its trusses, banners. Only cameras down on the floor look up there, and it is always out of focus,
+// so its people are painted. One picture shows 32 m of the tier.
+function tierTex(){
+  const W=2048, H=512, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), R=Math.random, k=W/32, rows=11, rh=H/rows; g.fillStyle='#06070b'; g.fillRect(0,0,W,H);
+  const wear=['#7d1a26','#8c2230','#23406f','#2a4f93','#3a3d46','#22242c','#55585f','#6f6a60','#8b8f97','#31343c','#4a2a2c','#1b2c4c'], skin=['#c79a7c','#a8765a','#7c5138','#5a3a28','#b98a6c'];
+  for(let r=rows-1;r>=0;r--){ const y=H-r*rh, dim=.86-r*.052; g.globalAlpha=1; g.fillStyle='#0d0f15'; g.fillRect(0,y-rh*.22,W,rh*.22);
+    for(let i=0;i<58;i++){ const x=(i+.5+(R()-.5)*.25)*W/58; if(R()<.08) continue; const w=k*(.19+R()*.05), top=y-rh*(.80+R()*.14), up=R()<.13; g.globalAlpha=dim; g.fillStyle=wear[R()*wear.length|0]; g.beginPath(); g.ellipse(x,y-rh*.30,w,rh*.40,0,0,7); g.fill(); g.fillStyle='rgba(255,240,220,.10)'; g.beginPath(); g.ellipse(x-w*.2,y-rh*.44,w*.62,rh*.20,0,0,7); g.fill();
+      g.fillStyle=skin[R()*skin.length|0]; g.beginPath(); g.ellipse(x,top+rh*.10,k*.075,k*.10,0,0,7); g.fill(); g.fillStyle='rgba(16,12,10,.85)'; g.beginPath(); g.ellipse(x,top+rh*.055,k*.08,k*.066,0,0,7); g.fill();
+      if(up){ g.strokeStyle=g.fillStyle=skin[R()*skin.length|0]; g.lineWidth=k*.06; g.beginPath(); g.moveTo(x-w*.8,y-rh*.42); g.lineTo(x-w*1.1,top-rh*.10); g.moveTo(x+w*.8,y-rh*.42); g.lineTo(x+w*1.1,top-rh*.14); g.stroke(); } if(R()<.012){ g.globalAlpha=1; g.fillStyle='#dfe9ff'; g.fillRect(x+w*.4,y-rh*.45,3,4); } } }
+  g.globalAlpha=1; for(const x of [0,W/4,W/2,W*3/4]){ g.fillStyle='#0b0c11'; g.fillRect(x-k*.55,0,k*1.1,H); for(let r=0;r<rows*2;r++){ g.fillStyle='rgba(255,214,150,.42)'; g.fillRect(x-k*.5,H-r*rh/2-2,k,2); } }
+  const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.wrapS=THREE.RepeatWrapping; t.anisotropy=4; return t;
+}
+function bannerTex(){   // eight banners side by side
+  const c=document.createElement('canvas'); c.width=1024; c.height=256; const g=c.getContext('2d'); g.textAlign='center'; g.textBaseline='middle'; const F='Oswald, "Arial Narrow", "PingFang SC", "Microsoft YaHei", sans-serif';
+  for(let i=0;i<8;i++){ const x=i*128, red=i%2===0, s=g.createLinearGradient(x,0,x+128,0); for(let j=0;j<=8;j++) s.addColorStop(j/8,j%2?(red?'#9c1c2c':'#1c3f86'):(red?'#7f1522':'#16336e')); g.fillStyle=s; g.fillRect(x+3,0,122,256); g.fillStyle='rgba(255,255,255,.85)'; g.fillRect(x+3,0,122,5); g.fillStyle='#e8b54a'; g.fillRect(x+3,236,122,6);
+    g.fillStyle='#f4f1ea'; if(i%4<2){ g.font='700 25px '+F; g.fillText(red?'赤焰':'苍狼',x+64,48); g.font='700 74px '+F; g.fillText([23,7,30,11,1,50,2,9][i],x+64,128); g.font='700 20px '+F; g.fillText('退役球衣',x+64,200); } else { g.font='700 26px '+F; g.fillText('COURTSIDE',x+64,50); g.font='700 46px '+F; g.fillText('冠军',x+64,120); g.font='700 40px '+F; g.fillText(2019+i,x+64,184); } }
+  const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.anisotropy=4; return t;
+}
+function hallBuild(root,lamps){   // lamps: [x,y,z,size]
+  const put=(g,m,l)=>{ const o=new THREE.Mesh(g,m); o.layers.set(l); root.add(o); return o; }, band=(o0,y0,o1,y1,m)=>{   // a strip all round, between two heights and two distances from the inner edge of the stands
+    const A=bowlSegs(o0), B=bowlSegs(o1), pos=[], uv=[], idx=[]; let u=0; A.forEach(([la,fa,kind],s)=>{ const [lb,fb]=B[s], n=kind==='corner'?8:1, lm=(la+lb)/2; for(let i=0;i<n;i++){ const o=pos.length/3; for(const [f,l,t,y,v] of [[fa,la,i/n,y0,0],[fa,la,(i+1)/n,y0,0],[fb,lb,(i+1)/n,y1,1],[fb,lb,i/n,y1,1]]){ const p=f(l*t); pos.push(p[0],y,p[1]); uv.push((u+lm*t)/32,v); } idx.push(o,o+1,o+2,o,o+2,o+3); } u+=lm; });
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx); return put(g,m,L_STANDS); };
+  const flat=(c,o)=>new THREE.MeshBasicMaterial(Object.assign({color:new THREE.Color(c).convertSRGBToLinear(),side:THREE.DoubleSide},o)), t=tierTex(); band(10.45,8.35,19.6,15.6,new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide,color:new THREE.Color(.62,.60,.62)}));
+  band(10.4,6.2,10.4,8.35,flat('#15171e')); band(10.35,8.20,10.35,8.38,flat('#b9a37c')); band(19.6,15.6,19.6,24,flat('#0b0c11'));
+  // roof: trusses both ways, catwalk lights
+  const G=[], bar=(w,h,d,x,y,z)=>{ const g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); G.push(g); }; for(let j=-3;j<=7;j++){ const z=j*6-1; bar(62,.16,.16,0,16.2,z); bar(62,.16,.16,0,17.6,z); for(let i=-10;i<=10;i++){ const g=new THREE.BoxGeometry(.09,1.9,.09); g.rotateZ(i%2?.78:-.78); g.translate(i*2.9,16.9,z); G.push(g); } } for(const x of [-18,-6,6,18]){ bar(.2,.2,68,x,16.1,14); bar(.2,.2,68,x,17.7,14); }
+  put(hoopMerge(G),flat('#262932'),L_STANDS); const roof=new THREE.PlaneGeometry(90,100); roof.rotateX(Math.PI/2); roof.translate(0,18.6,14); put(roof,flat('#08090d'),L_STANDS);
+  { const bt=bannerTex(), P=[]; const hang=(x,z,ry,i)=>{ const g=new THREE.PlaneGeometry(1.7,3.4), u=g.attributes.uv; for(let k=0;k<u.count;k++) u.setX(k,(i%8+u.getX(k))/8); g.rotateY(ry); g.translate(x,13.6,z); P.push(g); }; for(let i=0;i<8;i++){ const x=(i-3.5)*2.5; hang(x,-9.5,0,i); hang(-x,37.5,Math.PI,i+3); } for(let i=0;i<6;i++){ hang(-16.5,4+i*4,Math.PI/2,i+1); hang(16.5,24-i*4,-Math.PI/2,i+2); }
+    const m=put(hoopMerge(P),new THREE.MeshBasicMaterial({map:bt,side:THREE.DoubleSide,color:new THREE.Color(.55,.55,.55)}),L_STANDS); WORDS.push(()=>{ m.material.map=bannerTex(); m.material.needsUpdate=true; }); }
+  // what a lens makes of a lamp
+  { const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d'), s=g.createRadialGradient(64,64,0,64,64,64); s.addColorStop(0,'rgba(255,246,226,.85)'); s.addColorStop(.10,'rgba(255,240,212,.42)'); s.addColorStop(.34,'rgba(255,232,196,.11)'); s.addColorStop(1,'rgba(255,226,186,0)'); g.fillStyle=s; g.fillRect(0,0,128,128); g.globalAlpha=.30; g.fillStyle='#fff2d8'; g.beginPath(); g.ellipse(64,64,62,1.1,0,0,7); g.fill();
+    const by={}; for(const l of lamps) (by[l[3]]||(by[l[3]]=[])).push(l[0],l[1]-.08,l[2]); for(const z in by){ const pg=new THREE.BufferGeometry(); pg.setAttribute('position',new THREE.Float32BufferAttribute(by[z],3)); const o=new THREE.Points(pg,new THREE.PointsMaterial({map:new THREE.CanvasTexture(c),size:+z,sizeAttenuation:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false})); o.frustumCulled=false; o.renderOrder=4; o.layers.set(L_MAIN); root.add(o); } }
+}
+
 // ---------- the look ----------
 const CROWD_VERT=`
 #include <common>
