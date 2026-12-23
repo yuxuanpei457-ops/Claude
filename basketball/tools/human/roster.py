@@ -74,10 +74,14 @@ def strong(k):
     a, f, l, t = FIT[k]
     return {**both({'armslegs/upperarm-muscle-incr': .75*a, 'armslegs/upperarm-shoulder-muscle-incr': .9*a, 'armslegs/lowerarm-muscle-incr': .95*f, 'armslegs/upperleg-muscle-incr': .9*l, 'armslegs/lowerleg-muscle-incr': .34*l}),
         'measure/measure-wrist-circ-incr': .38*f, 'measure/measure-ankle-circ-incr': .10*l, 'measure/measure-shoulder-dist-incr': .55*t, 'torso/torso-muscle-dorsi-incr': .55*t, 'torso/torso-muscle-pectoral-incr': .6*t, 'measure/measure-neck-circ-incr': .30*t}
+# the faces that come out of the general sliders are boyish: a heavier brow, a broader jaw, leaner cheeks and thinner lips. p['man'] scales it
+MAN = {'eyebrows/eyebrows-trans-forward': .40, 'eyebrows/eyebrows-trans-down': .30, 'chin/chin-bones-incr': .45, 'chin/chin-prominent-incr': .20, 'chin/chin-height-incr': .12, 'mouth/mouth-lowerlip-volume-decr': .25, 'mouth/mouth-upperlip-volume-decr': .20,
+    'mouth/mouth-scale-horiz-incr': .20, 'nose/nose-scale-horiz-incr': .10, 'head/head-age-incr': .22, **both({'cheek/cheek-volume-decr': .30, 'cheek/cheek-bones-incr': .15})}
+def man(k): p = P[k]; return {} if 'head' in p else {n: w*p.get('man', 1) for n, w in MAN.items()}
 def relief(k): return 1.25 if k in FIT and k != 'wemby' else .9 if k in FIT else .3
 def targets(mh, k):
     p = P[k]; mu, we, he, pr = p['m']; t = mh.macro(age=p['age'], muscle=mu, weight=we, height=he, proportions=pr, race=p['race'])
-    for d in (p['face'], p['sym'], p['body'], strong(k)):
+    for d in (p['face'], p['sym'], p['body'], strong(k), man(k)):
         for n, w in d.items():
             assert mh.has(n), n
             t[n] = t.get(n, 0)+w

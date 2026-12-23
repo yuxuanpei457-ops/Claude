@@ -67,7 +67,7 @@ def headband(P, pts, colour, press=(), share=92, width=.047, tilt=-.20, flare=.0
     if bare:            # bare skull: nothing of it may stand out of the band
         top = np.array([[max([0, *r[(np.abs((an-x+np.pi) % (2*np.pi)-np.pi) < .06) & (np.abs(h-y*width) < .0025)]]) for x in A] for y in rows]); ear = np.abs(np.abs((A+np.pi) % (2*np.pi)-np.pi)-np.pi/2) < .55; top[:, ear] = 0; prof = np.maximum(prof, top+.0008); prof = np.maximum(prof, uniform_filter1d(prof, 5, axis=1, mode='wrap'))
     for j, s in enumerate(rows):
-        bulge = .0010+.0034*np.sqrt(np.clip(1-(2*s)**2, 0, 1)); R = prof[j]+bulge; A1 = np.r_[A, 2*np.pi]+np.pi; R = np.roll(R, -N//2); R = np.r_[R, R[0]]; d = np.sin(A1)[:, None]*np.array([1, 0, 0])+np.cos(A1)[:, None]*fw       # the seam is at the back
+        bulge = .0010+.0022*np.clip(1-(2*s)**6, 0, 1); R = prof[j]+bulge; A1 = np.r_[A, 2*np.pi]+np.pi; R = np.roll(R, -N//2); R = np.r_[R, R[0]]; d = np.sin(A1)[:, None]*np.array([1, 0, 0])+np.cos(A1)[:, None]*fw       # the seam is at the back
         V.append(c+d*R[:, None]+ax*(s*width)); nn.append(d*np.sqrt(np.clip(1-(1.7*s)**2, .1, 1))+ax*1.7*s); uv.append(np.stack([A1*.1, np.full(N+1, s*width)], 1))
     t = [];
     for j in range(len(rows)-1):

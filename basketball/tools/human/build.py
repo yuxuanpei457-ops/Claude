@@ -76,7 +76,7 @@ def character(root, key, masks):
     B = P.body(); vis = P.bt[~hid[P.bt].all(1)]; solid += [(P.bv, vis), (out['gear'].v, out['gear'].t)]
     if 'suit' in out: solid.append((out['suit'].v, out['suit'].t))
     if 'star' in out: solid = [(P.bv, vis[(out['starcut'][vis] < .05).all(1)])]+[s for s in solid if s[0] is not P.bv]+[(out['star'].v, out['star'].t)]
-    if hk == 'card': solid.append((out['hair'].v, out['hair'].t))
+    if hk in ('card', 'twists'): solid.append((out['hair'].v, out['hair'].t))
     out['ao'] = {}
     for n in ('kit', 'gear', 'suit', 'star', 'eyes', 'hair'):
         if n in out: out['ao'][n] = occlusion(out[n].v, out[n].n, solid, rays=48 if n != 'hair' else 16)
