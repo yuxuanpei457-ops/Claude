@@ -107,6 +107,8 @@
     gun: { hip: [0, -0.12, -0.05], legL: [-0.1, 0.42, 0.15], shinL: [0.22], legR: [0.08, -0.32, -0.13], shinR: [0.1], spine: [-0.05, 0.1, 0.09], head: [0.02, -0.08, -0.10], h: [-0.02, -0.018] },
     heavy: { hip: [0, 0.1, 0.02], legL: [-0.08, 0.28, 0.14], shinL: [0.14], legR: [0.08, -0.3, -0.16], shinR: [0.14], spine: [0.06, -0.08, -0.03], head: [-0.04, 0, 0], armL: [-0.12, 0, 0.44], foreL: [-0.7, 0, -0.2], armR: [0.05, 0, -0.5], foreR: [-0.85, 0, 0.2], h: [0, -0.03] },
   };
+  // 站着不动时两只脚的位置（身体坐标），走完停下来要收回到这里
+  M.idleFeet = function (rig) { const Q = STANCE[rig.def.heavy ? 'heavy' : rig.atk], T = G.THREE, e = new T.Euler(), o = rig.B.hip.userData.o, h = Q.h || [0, 0]; let lo = 9; const E = (a, v) => v.applyEuler(e.set(a[0] || 0, a[1] || 0, a[2] || 0)), R = ['L', 'R'].map((s) => { const v = E(Q['shin' + s], new T.Vector3(0, -rig.l2, 0)); v.y -= rig.l1; E(Q['leg' + s], v).add(rig.B['leg' + s].userData.o); E(Q.hip, v); lo = Math.min(lo, v.y); return [o.x + h[0] + v.x, o.z + v.z]; }); R.hx = h[0] / rig.mk; R.hy = (rig.B.legL.userData.o.y - rig.l1 - rig.l2 - lo) / rig.mk; return R; };
   // st: {move 0..1, act, k 0..1, dead 0..1, stun, spin, dash, glide, idle}
   M.pose = function (rig, st, dt, time) {
     if (rig.kind === 'm') return M.beastPose(rig, st, dt, time);

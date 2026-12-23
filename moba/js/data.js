@@ -8,6 +8,7 @@
     startGold: 300, goldPerSec: 2.6, supGold: 1.5,
     firstWave: 10, waveEvery: 30, waveGap: 0.75,
     towerRange: 8.2, sight: { hero: 11, minion: 8, tower: 11, ward: 7 },
+    asK: 1.2, basicK: 0.84, // 普攻节奏：出手更密，单下轻一点，总伤害不变
     recallTime: 7, regenCd: 90, xpRange: 13,
     carpFirst: 120, carpEvery: 150, kilnFirst: 360, kilnEvery: 210, driftFirst: 35, driftEvery: 70,
     campFirst: 28, campEvery: 70, buffEvery: 90,
@@ -35,10 +36,10 @@
     kiln: { name: '炉荒', hp: 19000, ad: 420, arm: 190, mr: 150, as: 0.55, range: 4.5, ms: 0, gold: 160, xp: 260, r: 1.9, grow: 0.045, epic: 1, team: 1 },
   };
   M.TOWER = {
-    1: { name: '一塔', hp: 13500, ad: 400, arm: 110, mr: 110, as: 1, gold: 160 },
-    2: { name: '二塔', hp: 16000, ad: 460, arm: 140, mr: 140, as: 1, gold: 160 },
-    3: { name: '高地塔', hp: 19000, ad: 520, arm: 170, mr: 170, as: 1, gold: 180 },
-    core: { name: '窑心', hp: 30000, ad: 560, arm: 180, mr: 180, as: 1, gold: 0 },
+    1: { name: '一塔', hp: 11500, ad: 400, arm: 110, mr: 110, as: 1, gold: 160 },
+    2: { name: '二塔', hp: 13000, ad: 460, arm: 140, mr: 140, as: 1, gold: 160 },
+    3: { name: '高地塔', hp: 19500, ad: 520, arm: 170, mr: 170, as: 1, gold: 180 },
+    core: { name: '窑心', hp: 32000, ad: 560, arm: 180, mr: 180, as: 1, gold: 0 },
   };
 
   // 召唤技能

@@ -70,7 +70,7 @@
       S.ad += u.jgs * 2; const T = this.team[u.team]; if (T.carp) S.amp += Math.min(4, T.carp) * 0.04;
       if (u.pas.apmul) S.ap *= 1.28; if (S.adm) S.ad *= 1 + S.adm;
       S.bad = S.ad - bad; S.cdr = Math.min(0.4, S.cdr); S.crit = Math.min(1, S.crit); S.ten = Math.min(0.6, S.ten);
-      S.as = Math.min(2.5, B.as * (1 + (g.as || 0.02) * L + S.as)); S.ms = B.ms * (1 + S.ms);
+      S.as = Math.min(2.6, B.as * CFG.asK * (1 + (g.as || 0.02) * L + S.as)); S.ms = B.ms * (1 + S.ms);
       const oh = u.S.hp, om = u.S.mp; u.S = S; if (oh && S.hp !== oh) u.hp = Math.max(1, u.hp * (S.hp > oh ? 1 : S.hp / oh) + (S.hp > oh ? S.hp - oh : 0)); if (om && S.mp > om) u.mp += S.mp - om; u.hp = Math.min(u.hp, S.hp); u.mp = Math.min(u.mp || 0, S.mp);
     }
     speed(u) {
@@ -132,7 +132,7 @@
       if (hero) {
         amt *= 1 + (s.amp || 0); if (src.handicap) amt *= src.handicap; if (src.pas.giant && t.hp / t.S.hp > src.hp / s.hp) amt *= 1.12;
         if (t.kind === 'monster') { amt *= src.pas.jg2 ? 1.45 : src.pas.jg1 ? 1.3 : 1; if (src.spell === 'smite') amt *= 1.25; }
-        if (t.kind === 'tower' || t.kind === 'core') { const cover = this.units.some((q) => q.alive && q.kind === 'minion' && q.team === src.team && M.dist(q, t) < 9.5); amt *= 0.72; if (!cover) amt *= 0.35; if (this.time < 240) amt *= 0.75; }
+        if (t.kind === 'tower' || t.kind === 'core') { const cover = this.units.some((q) => q.alive && q.kind === 'minion' && q.team === src.team && M.dist(q, t) < 9.5); amt *= 0.72; if (!cover) amt *= 0.35; if (this.time < 240) amt *= 0.75; else if (this.time > 660 && t.tier !== 3) amt *= 1 + Math.min(0.5, (this.time - 660) / 900); } // 开局塔更硬；打得越久塔越撑不住，后期一波团就能分胜负
       } else if (src && src.kind === 'minion') { if (t.kind === 'hero') amt *= 0.55; else if (t.kind === 'tower' || t.kind === 'core') amt *= src.type === 'siege' ? 1.1 : src.type === 'super' ? 1 : 0.55; }
       else if (src && src.kind === 'tower' && t.kind === 'minion') amt = Math.max(amt, t.S.hp * (t.type === 'melee' ? 0.46 : t.type === 'range' ? 0.72 : t.type === 'siege' ? 0.2 : 0.1));
       if (t.kind === 'hero') {
@@ -207,7 +207,7 @@
     }
     heroDeath(t, src, old) {
       let k = src && src.kind === 'hero' ? src : null; if (!k) { let bt = -1; for (const i in t.log) if (this.time - t.log[i] < 10 && t.log[i] > bt) { bt = t.log[i]; k = this.heroes[i]; } }
-      t.d++; t.dstreak++; const min = this.time / 60; t.respawn = this.practice ? 3 : Math.min(45, 5 + t.lv * 1.5 + min * 0.9); t.respMax = t.respawn;
+      t.d++; t.dstreak++; const min = this.time / 60; t.respawn = this.practice ? 3 : Math.min(56, 5 + t.lv * 1.5 + min * 0.9 + Math.max(0, min - 13) * 2); t.respMax = t.respawn;
       const helpers = []; for (const i in t.log) { const h = this.heroes[i]; if (h !== k && h.team !== t.team && this.time - t.log[i] < 10) helpers.push(h); } t.log = {};
       if (k) {
         let g = t.streak >= 3 ? 220 + Math.min(300, t.streak * 40) : Math.max(90, 220 - Math.max(0, t.dstreak - 2) * 35); const fb = !this.firstBlood; if (fb) { this.firstBlood = true; g += 80; }
@@ -306,7 +306,7 @@
     }
     deadHero(u, dt) {
       u.respawn -= dt; this.income(u, dt); for (let i = 0; i < 5; i++) if (u.cd[i] > 0) u.cd[i] -= dt; if (u.bot && M.AI) M.AI.shop(this, u);
-      if (u.respawn <= 0) { const f = map.fountain[u.team]; u.alive = true; u.x = u.px = f.x + (this.rand() - 0.5) * 3; u.z = u.pz = f.z + (this.rand() - 0.5) * 5; u.hp = u.S.hp; u.mp = u.S.mp; u.buffs = []; this.recalc(u); u.hp = u.S.hp; u.shield = 0; u.face = u.team ? -Math.PI / 2 : Math.PI / 2; u.jump = (u.jump || 0) + 1; u.target = null; this.buff(u, { k: 'spawnms', t: 6, haste: 0.35 }); this.ev('respawn', { u }); if (u.D.init) u.D.init(this, u); }
+      if (u.respawn <= 0) { const f = u.spot || map.fountain[u.team], o = u.spot ? 0 : 1; u.alive = true; u.x = u.px = f.x + (this.rand() - 0.5) * 3 * o; u.z = u.pz = f.z + (this.rand() - 0.5) * 5 * o; u.hp = u.S.hp; u.mp = u.S.mp; u.buffs = []; this.recalc(u); u.hp = u.S.hp; u.shield = 0; u.face = u.team ? -Math.PI / 2 : Math.PI / 2; u.jump = (u.jump || 0) + 1; u.target = null; this.buff(u, { k: 'spawnms', t: 6, haste: 0.35 }); this.ev('respawn', { u }); if (u.D.init) u.D.init(this, u); }
     }
     income(u, dt) { if (this.time > CFG.firstWave) { const g = (CFG.goldPerSec + (u.lane === 'sup' ? CFG.supGold : 0)) * dt; u.gold += g; u.tgold += g; this.team[u.team].gold += g; } }
 
@@ -327,13 +327,19 @@
       if (this.doDash(u, dt)) return; if (this.stunned(u)) { u.wind = null; const c = this.has(u, 'charm'); if (c && c.src && c.src.alive) this.moveDir(u, c.src.x - u.x, c.src.z - u.z, dt, 0.5); return; }
       this.combat(u, dt);
     }
-    // 普攻：前摇 → 出手 → 后摇可被移动取消
+    // 普攻：蓄力 → 打出去 → 收招随时能走开。推着摇杆时边走边打，脚步稍慢；近战差一两步够不着，会往前跨一步贴上去
+    windup(u) { return Math.min(0.2, 0.24 / u.S.as); }
     combat(u, dt) {
       u.atkCd -= dt; if (u.target && (!u.target.alive || this.untar(u.target) || (!u.target.vis[u.team] && !(u.target.bush && M.dist(u, u.target) < 1.5)))) { u.target = null; u.wind = null; }
-      if (u.wind) { u.wind.t -= dt; const t = u.wind.tgt; if (!t.alive || M.dist(u, t) > u.range + t.r + 2.2) { u.wind = null; } else { u.face = angLerp(u.face, Math.atan2(t.x - u.x, t.z - u.z), 0.5); if (u.wind.t <= 0) { u.wind = null; u.hitN = u.swing; this.strike(u, t); } return; } }
+      if (u.wind) {
+        const w = u.wind, t = w.tgt, d = M.dist(u, t); w.t -= dt; if (!t.alive || d > u.range + t.r + 2.2) u.wind = null; else {
+          u.face = angLerp(u.face, Math.atan2(t.x - u.x, t.z - u.z), 0.6); if (!this.cc(u, 'root')) { if (w.go > 0 && d > w.near) { const v = Math.min(w.go, w.v * dt); w.go -= v; this.moveDir(u, t.x - u.x, t.z - u.z, dt, 9, v, true); } else if (u.joy && (u.joy.x || u.joy.z)) this.moveDir(u, u.joy.x, u.joy.z, dt, u.range < 3 ? 0.75 : 0.66, 0, true); }
+          if (w.t <= 0) { u.wind = null; u.hitN = u.swing; this.strike(u, t); } return;
+        }
+      }
       if (u.act === 'channel') return this.walk(u, dt, u.chMove || 0.5);
       const j = u.joy && (u.joy.x || u.joy.z); const t = u.target;
-      if (t && !(j && !u.holdAtk && !(u.tapT > this.time))) { const d = M.dist(u, t), R = this.atkRange(u) + t.r; if (d <= R) { u.path = null; if (u.atkCd <= 0) { const per = 1 / u.S.as; u.wind = { t: Math.min(0.32, per * 0.28), tgt: t }; u.atkCd = per; u.act = 'atk'; u.actT = 0; u.actD = Math.min(0.75, per); u.swing = (u.swing || 0) + 1; this.stealth(u) && this.unbuff(u, 'stealth'); this.ev('swing', { u, tgt: t }); return; } if (j) return this.walk(u, dt); u.face = angLerp(u.face, Math.atan2(t.x - u.x, t.z - u.z), 0.35); return; }
+      if (t && !(j && !u.holdAtk && !(u.tapT > this.time))) { const d = M.dist(u, t), R = this.atkRange(u) + t.r, step = u.range < 3 && d > R && u.atkCd <= 0 && !this.cc(u, 'root') && (!j || (t.x - u.x) * u.joy.x + (t.z - u.z) * u.joy.z > -0.3 * d) ? 1.1 : 0; if (d <= R + step) { u.path = null; if (u.atkCd <= 0) { const per = 1 / u.S.as, w = this.windup(u); u.wind = { t: w, tgt: t, go: d > R ? d - R + 0.3 : 0, v: (d - R + 0.3) / w * 1.2, near: R - 0.3 }; u.atkCd = per; u.act = 'atk'; u.actT = 0; u.actD = Math.min(0.75, per); u.swing = (u.swing || 0) + 1; this.stealth(u) && this.unbuff(u, 'stealth'); this.ev('swing', { u, tgt: t }); return; } if (j) return this.walk(u, dt); u.face = angLerp(u.face, Math.atan2(t.x - u.x, t.z - u.z), 0.35); return; }
         if (j) return this.walk(u, dt); // 目标在攻击范围外：追击
         if (!this.cc(u, 'root')) { if (map.los(u.x, u.z, t.x, t.z, 0.2)) { u.path = null; this.moveDir(u, t.x - u.x, t.z - u.z, dt); } else { if (!u.path || this.time > (u.repath || 0)) { u.repath = this.time + 0.5; u.path = map.path(u.x, u.z, t.x, t.z); } this.follow(u, dt); } } return; }
       this.walk(u, dt);
@@ -341,7 +347,7 @@
     atkRange(u) { let r = u.range; for (const b of u.buffs) if (b.rangeUp) r += b.rangeUp; return r; }
     walk(u, dt, k) { if (this.cc(u, 'root')) return; if (u.joy && (u.joy.x || u.joy.z)) { if (u.recall) this.interrupt(u); u.path = null; this.moveDir(u, u.joy.x, u.joy.z, dt, k); } else if (u.path) this.follow(u, dt, k); }
     follow(u, dt, k) { const p = u.path && u.path[0]; if (!p) { u.path = null; return; } if (hyp(p.x - u.x, p.z - u.z) < 0.25) { u.path.shift(); if (!u.path.length) { u.path = null; return; } } const q = u.path[0]; this.moveDir(u, q.x - u.x, q.z - u.z, dt, k, hyp(q.x - u.x, q.z - u.z)); }
-    moveDir(u, dx, dz, dt, k, cap) { const l = hyp(dx, dz); if (l < 1e-4) return; const v = Math.min(this.speed(u) * (k || 1) * dt, cap || 1e9); dx /= l; dz /= l; u.x += dx * v; u.z += dz * v; map.resolve(u, u.r * 0.85); u.face = angLerp(u.face, Math.atan2(dx, dz), u.kind === 'hero' ? 0.42 : 0.25); u.moving = this.frame; }
+    moveDir(u, dx, dz, dt, k, cap, keep) { const l = hyp(dx, dz); if (l < 1e-4) return; const v = Math.min(this.speed(u) * (k || 1) * dt, cap || 1e9); dx /= l; dz /= l; u.x += dx * v; u.z += dz * v; map.resolve(u, u.r * 0.85); if (!keep) u.face = angLerp(u.face, Math.atan2(dx, dz), u.kind === 'hero' ? 0.42 : 0.25); u.moving = this.frame; }
     doDash(u, dt) {
       const d = u.dash; if (!d) return false; const v = Math.min(d.left, d.speed * dt); const ox = u.x, oz = u.z; u.x += d.dx * v; u.z += d.dz * v; d.left -= v;
       if (!d.wall) { const before = map.at(u.x, u.z); if (before < u.r * 0.7) { map.resolve(u, u.r * 0.85); const prog = (u.x - ox) * d.dx + (u.z - oz) * d.dz; if (prog < v * 0.35) { d.left = 0; if (d.onWall) d.onWall(this, u); } } }
@@ -352,8 +358,9 @@
       if (u.kind === 'hero') { u.reveal = 1; if (t.kind === 'hero') t.reveal = Math.max(t.reveal, 0.4); const D = u.D; if (D.strike && D.strike(this, u, t)) return; if (u.range > 3) this.home(u, t, { speed: D.projSpeed || 17, vis: D.proj || 'bolt', basic: true, onHit: (S, q) => S.basicHit(u, q) }); else this.basicHit(u, t); return; }
       if (u.range > 3) this.home(u, t, { speed: u.proj || 13, vis: u.kind === 'tower' || u.kind === 'core' ? 'tower' : u.kind === 'monster' ? 'mon_' + u.type : 'min_' + u.type, y: u.kind === 'tower' ? 4.6 : u.kind === 'core' ? 4 : 1, basic: true, onHit: (S, q) => { let a = u.S.ad; if (u.kind === 'tower' || u.kind === 'core') { if (q.kind === 'hero') { a *= 1 + 0.4 * Math.min(4, u.ramp || 0); u.ramp = (u.ramp || 0) + 1; } } S.hurt(u, q, a, 'p', { basic: true }); if (u.epic) for (const w of S.foes(2, q.x, q.z, 2.2, { hero: true })) if (w !== q) S.hurt(u, w, a * 0.5, 'p'); } }); else this.hurt(u, t, u.S.ad, 'p', { basic: true });
     }
+    basicDmg(u, t) { return u.S.ad * CFG.basicK * 600 / (600 + t.S.arm); } // 一下普攻打小兵大约多少血
     basicHit(u, t, o) {
-      if (!t.alive) return; o = o || {}; const S = u.S; let a = (S.ad + (t.kind === 'tower' || t.kind === 'core' ? S.ap * 0.4 : 0)) * (o.mul || 1); const crit = o.crit || this.rand() < S.crit; if (crit) a *= 2 + S.critd - 0.25;
+      if (!t.alive) return; o = o || {}; const S = u.S; let a = (S.ad + (t.kind === 'tower' || t.kind === 'core' ? S.ap * 0.4 : 0)) * (o.mul || 1) * CFG.basicK; const crit = o.crit || this.rand() < S.crit; if (crit) a *= 2 + S.critd - 0.25;
       if (u.D.basic) { const r = u.D.basic(this, u, t, a, o); if (r) a = r; } if (u.pas.jg1 || u.pas.jg2) if (t.kind === 'monster') a += 25;
       const res = t.kind === 'tower' || t.kind === 'core';
       this.hurt(u, t, a, u.D.basicType || 'p', { basic: true, crit }); if (res || !u.alive) { if (u.st.sb > this.time) { u.st.sb = 0; if (t.alive) this.hurt(u, t, S.ad * 0.6, 'p'); } return; }
@@ -387,7 +394,7 @@
     epicSlam(u) { u.act = 'slam'; u.actT = 0; u.actD = 1.2; const x = u.target.x, z = u.target.z; this.fx('warn', { x, z, r: 2.8, t: 0.9, team: 2 }); this.after(0.9, () => { if (!u.alive) return; this.fx(u.type === 'carp' ? 'splash' : 'eruption', { x, z, r: 2.8 }); for (const t of this.foes(2, x, z, 2.8)) { this.hurt(u, t, u.S.ad * 1.1, 'm'); this.knock(t, u, 0, 0, 0, 0.6); } }); }
     towerStep(u, dt) {
       u.atkCd -= dt; let t = u.target; const inR = (q) => q && q.alive && !this.untar(q) && M.dist(u, q) <= u.range + q.r && q.vis[u.team]; if (!inR(t)) { t = null; u.ramp = 0; let bs = 1e9; for (const q of this.units) { if (q.team === u.team || q.team === 2 || !inR(q)) continue; const s = M.dist(u, q) + (q.kind === 'hero' ? 100 : 0); if (s < bs) { bs = s; t = q; } } if (t !== u.target) u.lockT = this.time; u.target = t; }
-      if (t && u.atkCd <= 0 && this.time - (u.lockT || 0) > 0.35) { u.atkCd = 1 / u.S.as; this.strike(u, t); u.act = 'atk'; u.actT = 0; u.actD = 0.4; } if (u.kind === 'core' && u.cmbT > 8) u.hp = Math.min(u.S.hp, u.hp + 60 * dt);
+      if (t && u.atkCd <= 0 && this.time - (u.lockT || 0) > 0.35) { u.atkCd = 1 / u.S.as; this.strike(u, t); u.act = 'atk'; u.actT = 0; u.actD = 0.4; } if (u.kind === 'core' && u.cmbT > 12) u.hp = Math.min(u.S.hp, u.hp + 24 * dt);
     }
     separate() { // 单位之间软碰撞；塔是硬碰撞
       const L = this.units, n = L.length; for (let i = 0; i < n; i++) { const a = L[i]; if (!a.alive || a.kind === 'tower' || a.kind === 'core') continue; for (const w of this.towers) if (w.alive) { const dx = a.x - w.x, dz = a.z - w.z, d = hyp(dx, dz), R = w.r + a.r; if (d < R && !(a.dash && a.dash.wall)) { a.x = w.x + (dx / (d || 1)) * R; a.z = w.z + (dz / (d || 1)) * R; } }

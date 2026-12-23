@@ -41,19 +41,23 @@
   const V = () => new T.Vector3(), Q = () => new T.Quaternion(), BN = ['hip', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR', 'legL', 'shinL', 'footL', 'toeL', 'legR', 'shinR', 'footR', 'toeR', 'wep', 'off'], LOW = new Set(['hip', 'legL', 'shinL', 'footL', 'toeL', 'legR', 'shinR', 'footR', 'toeR']);
   const OUT = {}; for (const n of BN) OUT[n] = Q(); const e0 = new T.Euler(), m0 = new T.Matrix4(), d0 = V(), n0 = V(), E = V(), u0 = V(), x0 = V(), y0 = V(), z0 = V(), pole = V(), S = V(), W = V(), v0 = V(), v1 = V(), qi = Q(), qm = Q(), qh = Q(), qx = Q(), ID = Q(), X1 = new T.Vector3(1, 0, 0), Z1 = new T.Vector3(0, 0, 1);
   const pH = V(), qH = Q(), pC = V(), qS = Q(), qC = Q(), pK = V(), qK = Q(), qA = Q(), qF = Q(), palm = [V(), V()], dir = [V(), V()], jt = [V(), V()], HAND = 0.084;
-  // 两段骨头够到目标 W：先定肘（膝）的位置，再定两段的朝向。sg 1 手臂 -1 腿
+  // 两段骨头够到目标 W：先定肘（膝）的位置，再定两段的朝向。sg 1 手臂 -1 腿；pole 手臂是手肘朝哪边，腿是膝盖那根转轴
   function reach(a, b, sg) {
-    d0.subVectors(W, S); let l = d0.length() || 1e-3; const m = (a + b) * 0.998; if (l > m) { W.copy(S).addScaledVector(d0, m / l); d0.subVectors(W, S); l = m; } l = max(l, abs(a - b) + 0.02); d0.normalize(); n0.copy(pole).addScaledVector(d0, -pole.dot(d0)); if (n0.lengthSq() < 1e-4) n0.set(0, d0.z, -d0.y); n0.normalize();
-    const x = (a * a - b * b + l * l) / (2 * l), y = sqrt(max(0, a * a - x * x)); E.copy(S).addScaledVector(d0, x).addScaledVector(n0, y); u0.subVectors(E, S).divideScalar(a); v0.subVectors(W, E).normalize(); y0.copy(u0).negate(); z0.copy(n0).addScaledVector(u0, -n0.dot(u0)).normalize().multiplyScalar(-sg); x0.crossVectors(y0, z0); m0.makeBasis(x0, y0, z0); qA.setFromRotationMatrix(m0); qF.copy(qA).multiply(qx.setFromAxisAngle(X1, -sg * acos(lim(u0.dot(v0), -1, 1))));
+    d0.subVectors(W, S); let l = d0.length() || 1e-3; const m = (a + b) * 0.998; if (l > m) { W.copy(S).addScaledVector(d0, m / l); d0.subVectors(W, S); l = m; } l = max(l, abs(a - b) + 0.02); d0.normalize(); if (sg > 0) n0.copy(pole).addScaledVector(d0, -pole.dot(d0)); else n0.crossVectors(d0, pole); if (n0.lengthSq() < 1e-4) n0.set(0, d0.z, -d0.y); n0.normalize();
+    const x = (a * a - b * b + l * l) / (2 * l), y = sqrt(max(0, a * a - x * x)); E.copy(S).addScaledVector(d0, x).addScaledVector(n0, y); u0.subVectors(E, S).divideScalar(a); v0.subVectors(W, E).normalize(); y0.copy(u0).negate(); z0.copy(n0).multiplyScalar(x).addScaledVector(d0, -y).normalize().multiplyScalar(-sg); x0.crossVectors(y0, z0); m0.makeBasis(x0, y0, z0); qA.setFromRotationMatrix(m0); qF.copy(qA).multiply(qx.setFromAxisAngle(X1, -sg * acos(lim(u0.dot(v0), -1, 1))));
   }
   const local = (n, parent, world) => OUT[n].copy(qi.copy(parent).invert()).multiply(world), off = (B, n) => B[n].userData.o;
+  function pelvis(rig, C) { const o = off(rig.B, 'hip'), k = rig.mk; qH.setFromEuler(e0.set(C[I.H], C[I.H + 1], C[I.H + 2], 'XYZ')); pH.set(o.x + C[I.h] * k, o.y + C[I.h + 1] * k, o.z + C[I.h + 2] * k); }
+  function torso(rig, C) { const B = rig.B, s0 = C[I.s], s1 = C[I.s + 1], s2 = C[I.s + 2]; OUT.spine.setFromEuler(e0.set(s0 * 0.45, s1 * 0.42, s2 * 0.5, 'XYZ')); OUT.chest.setFromEuler(e0.set(s0 * 0.55, s1 * 0.58, s2 * 0.5, 'XYZ')); qS.copy(qH).multiply(OUT.spine); qC.copy(qS).multiply(OUT.chest); pC.copy(off(B, 'spine')).applyQuaternion(qH).add(pH).add(v1.copy(off(B, 'chest')).applyQuaternion(qS)); }
+  // 走路时脚掌的角度由脚步决定（gait.js 填写）：f 抬脚跟的角度，b 脚趾往回弯多少，w 占多大比重
+  const FT = { f: [0, 0], b: [0, 0], w: 0 };
   function solve(rig) {
-    const B = rig.B, l1 = rig.l1, l2 = rig.l2, L = (l1 + l2) * 0.985, k = rig.mk; qH.setFromEuler(e0.set(C[I.H], C[I.H + 1], C[I.H + 2], 'XYZ')); const o = off(B, 'hip'); pH.set(o.x + C[I.h] * k, o.y + C[I.h + 1] * k, o.z + C[I.h + 2] * k); const ay = o.y + off(B, 'legL').y - l1 - l2;
+    const B = rig.B, l1 = rig.l1, l2 = rig.l2, L = (l1 + l2) * 0.985, k = rig.mk, fw = FT.w; pelvis(rig, C); const o = off(B, 'hip'), ay = o.y + off(B, 'legL').y - l1 - l2;
     // 腿不够长就把胯放低，不让脚悬空
     for (let i = 0; i < 2; i++) { const f = i ? I.Q : I.P; jt[i].copy(off(B, i ? 'legR' : 'legL')).applyQuaternion(qH).add(pH); const dx = jt[i].x - C[f] * k, dz = jt[i].z - C[f + 2] * k, y = ay + C[f + 1] * k + sqrt(max(0.05, L * L - dx * dx - dz * dz)); if (jt[i].y > y) pH.y -= jt[i].y - y; }
     OUT.hip.copy(qH);
-    for (let i = 0; i < 2; i++) { const s = i ? 'R' : 'L', f = i ? I.Q : I.P, yaw = C[i ? I.q : I.p], lift = C[f + 1]; S.copy(off(B, 'leg' + s)).applyQuaternion(qH).add(pH); W.set(C[f] * k, ay + lift * k, C[f + 2] * k); const back = ss(0.30, 0.75, (S.z - W.z) / (l1 + l2)) * 0.6; W.y += back * 0.10 * k; const y = yaw * 0.6 + C[I.H + 1] * 0.35; pole.set(sin(y) + (i ? -0.10 : 0.10), 0.05, cos(y)); reach(l1, l2, -1); local('leg' + s, qH, qA); local('shin' + s, qA, qF); qm.setFromEuler(e0.set(min(0.9, lift * 2.2) + back, yaw, 0, 'YXZ')); local('foot' + s, qF, qm); OUT['toe' + s].setFromAxisAngle(X1, -back * 0.8); }
-    const s0 = C[I.s], s1 = C[I.s + 1], s2 = C[I.s + 2]; OUT.spine.setFromEuler(e0.set(s0 * 0.45, s1 * 0.42, s2 * 0.5, 'XYZ')); OUT.chest.setFromEuler(e0.set(s0 * 0.55, s1 * 0.58, s2 * 0.5, 'XYZ')); qS.copy(qH).multiply(OUT.spine); qC.copy(qS).multiply(OUT.chest); pC.copy(off(B, 'spine')).applyQuaternion(qH).add(pH).add(v1.copy(off(B, 'chest')).applyQuaternion(qS));
+    for (let i = 0; i < 2; i++) { const s = i ? 'R' : 'L', f = i ? I.Q : I.P, yaw = C[i ? I.q : I.p], lift = C[f + 1]; S.copy(off(B, 'leg' + s)).applyQuaternion(qH).add(pH); W.set(C[f] * k, ay + lift * k, C[f + 2] * k); const back = ss(0.30, 0.75, (S.z - W.z) / (l1 + l2)) * 0.6 * (1 - fw); W.y += back * 0.10 * k; const y = yaw * 0.6 + C[I.H + 1] * 0.35 + (i ? -0.10 : 0.10); pole.set(cos(y), 0, -sin(y)); reach(l1, l2, -1); local('leg' + s, qH, qA); local('shin' + s, qA, qF); qm.setFromEuler(e0.set((min(0.9, lift * 2.2) + back) * (1 - fw) + FT.f[i] * fw, yaw, 0, 'YXZ')); local('foot' + s, qF, qm); OUT['toe' + s].setFromAxisAngle(X1, -back * 0.8 - FT.b[i] * fw); }
+    torso(rig, C); const s0 = C[I.s], s1 = C[I.s + 1], s2 = C[I.s + 2];
     // 头始终盯着前方
     const hx = C[I.d] - (C[I.H] + s0) * 0.72, hy = lim(C[I.d + 1] - (C[I.H + 1] + s1) * 0.92, -1.25, 1.25), hz = C[I.d + 2] - (C[I.H + 2] + s2) * 0.6; OUT.neck.setFromEuler(e0.set(hx * 0.4, hy * 0.42, hz * 0.4, 'XYZ')); OUT.head.setFromEuler(e0.set(hx * 0.6, hy * 0.58, hz * 0.6, 'XYZ'));
     for (let i = 0; i < 2; i++) {
@@ -66,7 +70,8 @@
         qm.setFromUnitVectors(v1, tgt); if (rig.up && hasW) { x0.crossVectors(y0.set(0, 1, 0), tgt); if (x0.lengthSq() < 0.01) x0.set(1, 0, 0); x0.normalize(); y0.crossVectors(tgt, x0); m0.makeBasis(x0, y0, z0.copy(tgt)); qm.setFromRotationMatrix(m0).multiply(qi.copy(qF).invert()); } const a = 2 * acos(min(1, abs(qm.w))), f = min(0.55, 0.85 / (a + 1e-3)); qh.copy(ID).slerp(qm, f).multiply(qF); local('hand' + s, qF, qh); if (hasW) { qm.multiply(qF); local(wn, qh, qm); } }
     }
   }
-  M.moSolve = (rig, c, t) => { sample(c, t); solve(rig); return { C, I, palm, dir, OUT }; };
+  M.MOI = { NC, I, C, REST, OUT, FT, qC, pC, pH, pelvis, torso, put, turnTo, arcTo };
+  M.moSolve = (rig, c, t) => { FT.w = 0; sample(c, t); solve(rig); return { C, I, palm, dir, OUT }; };
 
   // —— 播放 ——
   // 从一出手开始：w 是蓄力的秒数，t 是离打中还有多久（负数）或已经过去多久
@@ -76,14 +81,23 @@
   };
   M.moStop = (rig) => { if (rig.mo) { rig.mo.sw = null; rig.mo = null; } };
   const nt = (m, t) => (t < 0 ? max(-1, t / m.w) : t);
-  // dt 走过的时间；mv 跑动的程度，跑起来就把腿让给跑步动作
-  M.moApply = function (rig, dt, mv) {
-    const m = rig.mo; if (!m) return 0; const c = m.c, B = rig.B; m.lt = m.t; m.t += dt; if (!m.fired) m.t = min(m.t, -1e-4); else if (m.t < 0) m.t = 0; if (m.held && m.t > c.hold) m.t = c.hold; m.a += dt; if (m.t >= c.end) { M.moStop(rig); return 0; }
+  // 边走边出招：腿归脚步管，胸口的朝向和手上的动作还是这一招的；打完那一下，手也慢慢还给跑步
+  const LW = ['h', 'H', 'P', 'Q', 'p', 'q'].flatMap((k) => Array.from({ length: CH[k].n }, (_, j) => I[k] + j)), UP = ['d', 'w', 'W', 'z', 'g'].flatMap((k) => Array.from({ length: CH[k].n }, (_, j) => I[k] + j)), KA = new Float32Array(NC);
+  function merge(g, u) {
+    FT.w = g ? g.w : 0; if (!g) return; const V = g.C, w = g.w, a = C[I.H], b = C[I.H + 1], c = C[I.H + 2], y = C[I.h + 1]; for (const i of LW) C[i] += (V[i] - C[i]) * w; C[I.h + 1] += min(0, y + 0.06) * 0.5 * w; const e = 1 - u;
+    C[I.s] = (C[I.s] + a - C[I.H] + g.tz * 0.5 * w) * e + V[I.s] * u; C[I.s + 1] = (C[I.s + 1] + b - C[I.H + 1]) * e + V[I.s + 1] * u; C[I.s + 2] = (C[I.s + 2] + c - C[I.H + 2] - g.tx * 0.5 * w) * e + V[I.s + 2] * u; C[I.o] *= e; C[I.o + 2] *= (1 - w * 0.6) * e; C[I.t] += (Math.round(C[I.t] / TAU) * TAU - C[I.t]) * u;
+    if (u > 0) { KA.set(C); for (const i of UP) C[i] += (V[i] - C[i]) * u; turnTo(KA, V, I.r, u, C); turnTo(KA, V, I.l, u, C); arcTo(KA, V, I.R, u, C); arcTo(KA, V, I.L, u, C); }
+  }
+  // dt 走过的时间（被打中定住时变慢），st 里有速度，见 gait.js
+  M.moApply = function (rig, dt, st) {
+    let m = rig.mo; const B = rig.B, c = m && m.c; if (m) { m.lt = m.t; m.t += dt; if (!m.fired) m.t = min(m.t, -1e-4); else if (m.t < 0) m.t = 0; if (m.held && m.t > c.hold) m.t = c.hold; m.a += dt; if (m.t >= c.end) { M.moStop(rig); m = null; } }
+    const k = m ? ss(0, c.in, m.a) : 1; if (m) sample(c, nt(m, m.t)); const g = M.gait ? M.gait(rig, st, st.rdt === undefined ? dt : st.rdt, m ? m.rt + (C[I.t] - m.rt) * k : 0) : null; if (!m && !g) return 0; const u = m && g && m.t > 0 && !m.held ? g.w * g.u * ss(m.k === 'atk' ? 0.14 : 0.2, m.k === 'atk' ? 0.36 : 0.5, m.t) : 0;
     // 光痕：两帧之间补几个中间点，低帧率下弧线也是圆的
-    if (m.sw && c.tr) { const [a, b] = c.tr, t1 = nt(m, m.t); let t0 = nt(m, m.lt); if (t1 > a && t0 < b && t1 > t0) { const n = min(10, 1 + Math.floor((m.t - m.lt) / 0.0035)); for (let i = 1; i <= n; i++) { const t = nt(m, m.lt + (m.t - m.lt) * i / n); if (t < a || t > b) continue; sample(c, t); solve(rig); m.sw.push(rig, C, I, palm, dir, 1 - i / n); } } }
-    sample(c, nt(m, m.t)); solve(rig); const k = ss(0, c.in, m.a), lw = 1 - mv, ts = rig.mk;
-    for (let i = 0; i < BN.length; i++) { const n = BN[i], b = B[n]; if (!b || (n === 'wep' && rig.fist)) continue; qm.copy(m.sn[i]).slerp(OUT[n], k); if (LOW.has(n)) b.quaternion.slerp(qm, lw); else b.quaternion.copy(qm); }
-    m.px = m.hp.x + (pH.x - m.hp.x) * k; m.py = m.hp.y + (pH.y - m.hp.y) * k; m.pz = m.hp.z + (pH.z - m.hp.z) * k; m.ox = m.rp.x + (C[I.o] * ts - m.rp.x) * k; m.oy = C[I.o + 1] * ts * k; m.oz = m.rp.z + (C[I.o + 2] * ts * (1 - mv * 0.6) - m.rp.z) * k; m.tn = m.rt + (C[I.t] - m.rt) * k; m.sq = C[I.z] * k; m.gl = C[I.g] * k; return 1;
+    if (m && m.sw && c.tr) { const [a, b] = c.tr, t1 = nt(m, m.t); let t0 = nt(m, m.lt); if (t1 > a && t0 < b && t1 > t0) { const n = min(10, 1 + Math.floor((m.t - m.lt) / 0.0035)); for (let i = 1; i <= n; i++) { const t = nt(m, m.lt + (m.t - m.lt) * i / n); if (t < a || t > b) continue; sample(c, t); merge(g, 0); solve(rig); m.sw.push(rig, C, I, palm, dir, 1 - i / n); } } }
+    if (m) { sample(c, nt(m, m.t)); merge(g, u); } else { C.set(g.C); FT.w = 1; } solve(rig); const ts = rig.mk, wl = g ? g.w : 0;
+    for (let i = 0; i < BN.length; i++) { const n = BN[i], b = B[n]; if (!b || (n === 'wep' && rig.fist)) continue; const lo = LOW.has(n); if (m) b.quaternion.copy(m.sn[i]).slerp(OUT[n], lo ? max(k, wl) : k); else b.quaternion.slerp(OUT[n], lo ? wl : g.u); }
+    const r = rig.mv || (rig.mv = {}); if (!m) { r.m = 0; r.w = wl; r.x = pH.x; r.y = pH.y; r.z = pH.z; return 1; } const kl = max(k, wl); r.m = r.w = 1; r.x = m.hp.x + (pH.x - m.hp.x) * kl; r.y = m.hp.y + (pH.y - m.hp.y) * kl; r.z = m.hp.z + (pH.z - m.hp.z) * kl;
+    r.ox = m.rp.x + (C[I.o] * ts - m.rp.x) * k; r.oy = C[I.o + 1] * ts * k; r.oz = m.rp.z + (C[I.o + 2] * ts - m.rp.z) * k; r.tn = m.rt + (C[I.t] - m.rt) * k; r.sq = C[I.z] * k; r.gl = C[I.g] * k; return 1;
   };
   // 每副骨架的尺寸：肩高决定姿势放大多少
   M.moRig = function (rig) { const B = rig.B, o = (n) => B[n].userData.o; rig.mk = (o('hip').y + o('spine').y + o('chest').y + o('clavL').y + o('armL').y) / 1.38; rig.fist = rig.atk === 'punch' && !B.wep; rig.up = rig.atk === 'bow' || rig.atk === 'gun'; };

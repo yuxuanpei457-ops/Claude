@@ -154,7 +154,7 @@
     for (const n of WEP) { const b = B[n]; if (!b || (n === 'wep' && rig.atk === 'punch')) continue; const q = t[n], soft = n === 'lamp' || n === 'back'; if (!soft) { rot(n, q[0], q[1], q[2]); continue; } const v = b.userData.v, r = b.rotation, K = n === 'lamp' ? 45 : 120, C = n === 'lamp' ? 4 : 14; v[0] += ((q[0] - r.x) * K - v[0] * C) * sd; v[1] += ((q[1] - r.y) * K - v[1] * C) * sd; v[2] += ((q[2] - r.z) * K - v[2] * C) * sd; r.set(r.x + v[0] * sd, r.y + v[1] * sd, r.z + v[2] * sd); }
     if (B.wep && (slide || rig.slide)) { const w = B.wep, o = w.userData.o; rig.slide = (rig.slide || 0) + (slide - (rig.slide || 0)) * kf; if (abs(rig.slide) < 0.002) rig.slide = 0; v1.set(0, 0, -rig.slide).applyEuler(w.rotation); w.position.set(o.x + v1.x, o.y + v1.y, o.z + v1.z); }
     // 出招：手脚和兵器按 moves.js 里的关键姿势走
-    const mv = rig.mo ? M.moApply(rig, dt, ss(0.15, 0.7, run)) : 0; if (mv && rig.slide) { rig.slide = 0; B.wep && B.wep.position.copy(B.wep.userData.o); }
+    const mv = M.moApply(rig, dt, st), mr = mv ? rig.mv : null; if (mv && rig.slide && (mr.m || rig.ga.u > 0.5)) { rig.slide = 0; B.wep && B.wep.position.copy(B.wep.userData.o); }
     // 转身速度带动布料
     let dy = rig.group.rotation.y + B.root.rotation.y - rig.yaw; dy = atan2(sin(dy), cos(dy)); rig.yaw = rig.group.rotation.y + B.root.rotation.y; rig.yr += (lim(dt > 0 ? dy / dt : 0, -9, 9) - rig.yr) * min(1, dt * 14); const yr = rig.yr * 0.05, dash = st.dash ? 1 : 0, trail = run * 0.26 + dash * 0.75, w1 = sin(time * 2.1 + rig.s * 7), w2 = sin(time * 1.3 + 1.7);
     // 裙摆：大腿顶出去的地方外扬，其余随风往后
@@ -181,7 +181,8 @@
     if (rig.extra) rig.extra(rig, st, dt, time);
     jolt(rig, st, 1);
     const h = B.hip, o = h.userData.o, p = h.position; p.y += (o.y + Y - p.y) * min(1, kf * 1.15); p.z += (o.z + hz - p.z) * kf; p.x += (o.x + hx - p.x) * kf; const r = B.root, d = dead; const jh = st.hit ? st.hit * 0.2 : 0; r.rotation.x = -ss(0, 0.45, d) * 1.5 + jh * (st.hz || 0); r.rotation.z = -jh * (st.hx || 0); r.position.y = d > 0 ? 0.12 * min(1, d * 3) - max(0, d - 0.6) * 1.8 : 0;
-    if (mv) { const m = rig.mo, w = 1 - ss(0.15, 0.7, run); p.x += (m.px - p.x) * w; p.y += (m.py - p.y) * w; p.z += (m.pz - p.z) * w; r.position.x = m.ox; r.position.y += m.oy; r.position.z = m.oz; r.rotation.y = m.tn; r.scale.set(1 - m.sq * 0.5, 1 + m.sq, 1 - m.sq * 0.5); if (B.wep) B.wep.scale.setScalar(rig.ws * (1 + 0.25 * m.gl)); rig.U.uGlow.value.w = rig.glow = m.gl; }
+    if (mr) { const w = mr.w; p.x += (mr.x - p.x) * w; p.y += (mr.y - p.y) * w; p.z += (mr.z - p.z) * w; }
+    if (mr && mr.m) { r.position.x = mr.ox; r.position.y += mr.oy; r.position.z = mr.oz; r.rotation.y = mr.tn; r.scale.set(1 - mr.sq * 0.5, 1 + mr.sq, 1 - mr.sq * 0.5); if (B.wep) B.wep.scale.setScalar(rig.ws * (1 + 0.25 * mr.gl)); rig.U.uGlow.value.w = rig.glow = mr.gl; }
     else { const q = exp(-dt * 14), t = r.rotation.y; r.position.x *= q; r.position.z *= q; r.rotation.y = abs(t) < 0.002 ? 0 : atan2(sin(t), cos(t)) * q; if (r.scale.y !== 1) r.scale.set(1, 1, 1); if (rig.glow) { rig.U.uGlow.value.w = rig.glow = rig.glow * q < 0.01 ? 0 : rig.glow * q; if (B.wep) B.wep.scale.setScalar(rig.ws * (1 + 0.25 * rig.glow)); } }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

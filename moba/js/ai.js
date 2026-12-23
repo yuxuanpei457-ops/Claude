@@ -1,4 +1,4 @@
-// 电脑英雄。队伍大脑每 0.67 秒选一次团队目标，每个英雄按难度间隔做一次个人决策。
+// 电脑英雄的手上功夫：对线补刀、走位、放技能、躲技能、打和跑的取舍。去哪里、做什么由 plan.js 决定。
 (function (G) {
   const M = (G.M = G.M || {});
   const hyp = M.hyp;
@@ -20,19 +20,6 @@
   AI.laneT = laneT; AI.laneP = laneP;
   function frontTower(S, team, lane) { return S.towers.filter((t) => t.alive && t.team === team && (t.lane === lane || t.kind === 'core')).sort((a, b) => (a.kind === 'core' ? 9 : a.tier) - (b.kind === 'core' ? 9 : b.tier))[0]; }
   AI.frontTower = frontTower;
-
-  AI.brain = function (S, team) {
-    const B = S.brain[team], t = S.time, mine = S.heroes.filter((h) => h.team === team), foe = S.heroes.filter((h) => h.team !== team); const ma = mine.filter((h) => h.alive), fa = foe.filter((h) => h.alive); const adv = ma.length - fa.length;
-    // 防守
-    B.defend = null; for (const w of S.towers) { if (!w.alive || w.team !== team || w.cmbT > 2.5) continue; const n = foe.filter((h) => h.alive && h.vis[team] && dist(h, w) < 11).length; const deep = w.kind === 'core' ? 3 : w.tier === 3 ? 2 : w.tier === 2 ? 1 : 0; if (n + deep >= 2) { if (!B.defend || deep > B.defend.deep) B.defend = { x: w.x, z: w.z, n, deep, w }; } }
-    // 大野怪
-    B.epic = null; for (const c of S.camps) { if (!c.epic || !c.unit) continue; const near = ma.filter((h) => dist(h, c) < 30).length; const val = c.type === 'kiln' ? 2 : 1; const avg = ma.reduce((s, h) => s + h.lv, 0) / Math.max(1, ma.length); const okLv = c.type === 'kiln' ? avg >= 9 : avg >= 5; const seen = c.unit.hp < c.unit.S.hp * 0.9 && c.unit.vis[team]; if (okLv && ma.length >= 3 && (adv >= 1 || near >= 3 || seen || (B.epicTry || 0) > t)) { if (!B.epic || val > B.epic.val) B.epic = { x: c.x, z: c.z, u: c.unit, val }; } }
-    if (B.epic) { const k = B.epic.u.camp; if (k !== B.epicC) { B.epicC = k; B.epicTry = t + 45; } else if ((B.epicTry || 0) < t && B.epic.u.hp > B.epic.u.S.hp * 0.5) { if (t < B.epicTry + 40) B.epic = null; else B.epicTry = t + 45; } }
-    // 抱团推进
-    const start = 420; if (t > start || adv >= 2) {
-      if (!B.push || t > B.pushT || !frontTower(S, 1 - team, B.push.lane)) { const opts = [0, 1, 2].map((lane) => { const w = frontTower(S, 1 - team, lane), f = laneFront(S, team, lane); const prog = f ? (team ? laneLen[lane][laneLen[lane].length - 1] - laneT(lane, f.x, f.z) : laneT(lane, f.x, f.z)) / laneLen[lane][laneLen[lane].length - 1] : 0; return { lane, s: prog * 3 + (w && w.kind === 'core' ? 3 : w ? w.tier * 0.4 : 0) + (w ? 1 - w.hp / w.S.hp : 0) + S.rand() * 1.2 + (lane === 1 ? 0.3 : 0) }; }).sort((a, b) => b.s - a.s); B.push = opts[0]; B.pushT = t + 38; }
-    } else B.push = null; B.adv = adv;
-  };
 
   // 目标预判落点；难度越低越歪
   function lead(S, u, t, time) { const k = u.diff === 0 ? 0 : u.diff === 1 ? 0.6 : 0.95; const vx = (t.x - t.px) / S.dt, vz = (t.z - t.pz) / S.dt, e = u.diff === 0 ? 1.5 : u.diff === 1 ? 0.7 : 0.25; const still = S.stunned(t) || S.cc(t, 'root'); const q = still ? 0 : 1; return { x: t.x + vx * time * k * q + (S.rand() - 0.5) * e * q, z: t.z + vz * time * k * q + (S.rand() - 0.5) * e * q, u: t }; }
@@ -66,8 +53,16 @@
   }
   function escape(S, u, th) { for (let i = 2; i >= 0; i--) { const sk = u.D.skills[i], a = sk.ai || {}; if (!S.ready(u, i) || !th) continue; if (a.cc && !a.dash && dist(u, th) < (sk.range || a.r || 4) && (!a.ult || hpr(u) < 0.2)) return S.cast(u, i, lead(S, u, th, 0.3)); if (a.use === 'peel') return dist(u, th) < 4 && S.cast(u, i, th); if ((a.dash || a.esc) && !a.ult && sk.aim === 'dir' && !a.line) { const f = map.fountain[u.team]; const p = map.path(u.x, u.z, f.x, f.z)[0]; return S.cast(u, i, p); } } return false; }
 
+  // 练习场的木桩还手：守着自己那块地打，人走远了就回原位、回满血
+  AI.spar = function (S, u) {
+    const A = u.ai, o = u.spot; A.t = (A.t || 0) - S.dt; if (A.t > 0) { micro(S, u); return; } A.t = 0.2; AI.levels(S, u); if (S.stunned(u) || u.casting || u.dash) return; A.state = 'ok';
+    const t = S.heroes.filter((h) => h.alive && h.team !== u.team && dist(h, o) < 10 && !S.untar(h)).sort((a, b) => dist(a, u) - dist(b, u))[0];
+    if (t) { if (!trySkills(S, u, t, { foes: [t, t], commit: true, allIn: true, dive: true })) fightMove(S, u, t); return; }
+    if (dist(u, o) > 0.8) go(S, u, o.x, o.z, 0.6); else u.target = null; if (u.cmbT > 3) u.hp = u.S.hp;
+  };
+
   AI.think = function (S, u, dt) {
-    const A = u.ai; A.t = (A.t || 0) - dt; if (A.t > 0) { micro(S, u); return; } A.t = [0.38, 0.2, 0.11][u.diff] * (0.8 + S.rand() * 0.4);
+    if (S.practice && u.spot) { AI.spar(S, u); return; } const A = u.ai, P = A.p || (A.p = AI.persona(S, u)); A.t = (A.t || 0) - dt; if (A.t > 0) { micro(S, u); return; } A.t = [0.38, 0.2, 0.11][u.diff] * (0.8 + S.rand() * 0.4);
     AI.shop(S, u); AI.levels(S, u); if (S.stunned(u)) { if (u.spell === 'purge' && u.cd[3] <= 0 && hpr(u) < 0.7 && u.diff > 0) S.castSpell(u, 3); return; } if (u.casting || u.dash) return; const team = u.team, B = S.brain[team], hp = hpr(u);
     const foes = S.heroes.filter((h) => h.alive && h.team !== team && h.vis[team] && dist(h, u) < 12 && !S.untar(h)); const near = foes.filter((h) => dist(h, u) < 10); const pals = S.heroes.filter((h) => h.alive && h.team === team && h !== u && dist(h, u) < 11);
     const pf = foes.reduce((s, h) => s + power(h), 0), pm = power(u) + pals.reduce((s, h) => s + power(h) * (dist(h, u) < 7 ? 1 : 0.7), 0); let ratio = pf ? pm / pf : 9;
@@ -82,31 +77,25 @@
     if (u.recall) { if (near.length && hp > 0.15) S.interrupt(u); else return; }
     // 回家补状态
     if (u.home && (hp < 0.92 || u.mp < u.S.mp * 0.7)) { A.state = 'heal'; u.path = null; u.target = null; return; }
-    const low = u.D.role === 'tank' ? 0.2 : u.range > 3 ? 0.27 : 0.22; const killable = near.filter((h) => h.hp < burst(S, u, h)).sort((a, b) => a.hp - b.hp)[0];
-    const bad = hp < low || (ratio < 0.5 && near.length) || (A.state === 'retreat' && hp < low + 0.14 && !u.home) || (w && !tanked(S, u, w) && !(killable && hp > 0.45));
+    const low = (u.D.role === 'tank' ? 0.2 : u.range > 3 ? 0.27 : 0.22) + P.home * 0.5, brave = AI.brave(S, u); const killable = near.filter((h) => h.hp < burst(S, u, h)).sort((a, b) => a.hp - b.hp)[0];
+    const bad = hp < low || (ratio < 0.5 - brave && near.length) || (A.state === 'retreat' && hp < low + 0.14 && !u.home) || (w && !tanked(S, u, w) && !(killable && hp > 0.45));
     if (bad && !(killable && dist(killable, u) < u.range + 1.5 && hp > 0.12 && !w)) { A.state = hp < low + 0.14 ? 'retreat' : 'back'; retreat(S, u, near, hp, low, w); return; }
     A.state = 'ok';
 
     // 打架
-    if (!(A.moodT > S.time)) { A.moodT = S.time + 7; A.mood = 0.72 + S.rand() * 0.5; } const commit = ratio > A.mood || (B.defend && ratio > 0.8); if (near.length && (commit || ratio > 0.75 || killable)) {
+    if (!(A.moodT > S.time)) { A.moodT = S.time + 7; A.mood = (0.72 + S.rand() * 0.5) * (2 - P.aggr); } const commit = ratio > A.mood - brave * 1.3; if (near.length && (commit || ratio > 0.75 || killable)) {
       const t = killable || pickFoe(S, u, near); const d = dist(u, t), tw = towerThreat(S, u, t.x, t.z, 0.2), dive = !tw || tanked(S, u, tw) || (killable && hp > 0.5 && u.diff > 0); const inR = d < S.atkRange(u) + t.r + 0.4; const chaseR = commit ? 9.5 : inR ? 9 : 6.4;
       if (dive && d < chaseR) { const kill = t.hp < burst(S, u, t) * 1.25; const o = { foes: near, commit, kill, allIn: ratio > 1.15 && hpr(t) < 0.75, dive };
-        if (trySkills(S, u, t, o)) return; if (commit || inR || kill) { if (kill && u.diff > 0 && u.cd[4] <= 0 && d > S.atkRange(u) + 1 && d < 7 && t.hp < u.S.ad * 2.2 && !tw) S.castSpell(u, 'blink', { x: t.x, z: t.z }); fightMove(S, u, t); return; } } else if (!dive && d < 8 && trySkills(S, u, t, { foes: near, commit: false, kill: false })) return;
+        if (trySkills(S, u, t, o)) return; if (commit || inR || kill) { if (kill && u.diff > 0 && u.cd[4] <= 0 && d > S.atkRange(u) + 1 && d < 7 && t.hp < u.S.ad * 2 && !tw) S.castSpell(u, 'blink', { x: t.x, z: t.z }); fightMove(S, u, t); return; } } else if (!dive && d < 8 && trySkills(S, u, t, { foes: near, commit: false, kill: false })) return;
       if (hero_poke(S, u, near)) return; }
-    // 玩家发出的信号
-    if (B.sig && B.sig.t > S.time && dist(u, B.sig) < 45 && (B.sig.k !== 'atk' || near.length === 0)) { if (B.sig.k === 'back') { const h = map.fountain[team]; if (near.length || dist(u, B.sig) < 14) { go(S, u, u.x + (h.x - u.x) * 0.3, u.z + (h.z - u.z) * 0.3, 1); return; } } else if (dist(u, B.sig) > 5) { go(S, u, B.sig.x + (u.idx % 3 - 1) * 1.6, B.sig.z + (u.idx % 2) * 1.6, 2); return; } }
-    // 团队目标
-    if (B.defend && dist(u, B.defend) < (B.defend.deep >= 2 ? 90 : 34) && !(u.lane === 'top' && B.defend.deep < 1)) { const en = S.foes(team, B.defend.x, B.defend.z, 10, { vis: true }); if (dist(u, B.defend) > 6) { go(S, u, B.defend.x + (team ? 2 : -2), B.defend.z, 2); return; } if (en.length) { farmAt(S, u, B.defend.x, B.defend.z); return; } }
-    if (B.epic && (u.lane !== 'top' || B.epic.val === 2 || B.adv > 1) && dist(u, B.epic) < 60) { const e = B.epic.u; if (dist(u, B.epic) > 7.5) { go(S, u, B.epic.x + (B.epic.x < 0 ? 4 : -4), B.epic.z + (u.idx % 5 % 3 - 1) * 1.4 * (team ? -1 : 1), 1.5); return; } if (e.alive) { const ready = S.heroes.filter((h) => h.alive && h.team === team && dist(h, e) < 12).length; if (ready >= (B.epic.val === 2 ? 4 : 2) || e.target || !e.vis[team]) { if (u.spell === 'smite' && u.cd[3] <= 0 && e.hp < 700 + u.lv * 90) S.castSpell(u, 3); if (!e.vis[team]) { go(S, u, e.x + (e.x < 0 ? 3 : -3), e.z); return; } if (!trySkills(S, u, e, { foes: near, creep: true })) S.attack(u, e); } return; } }
-    if (B.push && !(u.lane === 'jg' && S.time < 420 && B.adv < 2)) { laneWork(S, u, B.push.lane, true); return; }
-    if (u.lane === 'jg') { jungle(S, u, foes); return; }
-    if (u.lane === 'sup') { support(S, u); return; }
-    // 蓝红 buff：中路、射手偶尔拿；其余走线
-    laneWork(S, u, laneOf(u), false);
+    // 玩家发出的信号：听到要反应一下，离得远、正忙着的人不一定来
+    const sg = B.sig; if (sg && sg.t > S.time && dist(u, sg) < 45 && (sg.k !== 'atk' || near.length === 0)) {
+      if (A.sg !== sg) { A.sg = sg; A.sgT = S.time + P.lag * 0.7; A.sgOk = S.rand() < (sg.k === 'back' ? 0.95 : 0.62 + 0.3 * P.team) && !(A.plan && A.plan.k === 'defend' && A.plan.thr.tier > 2); } if (A.sgOk && S.time > A.sgT) { if (sg.k === 'back') { const h = map.fountain[team]; if (near.length || dist(u, sg) < 14) { go(S, u, u.x + (h.x - u.x) * 0.3, u.z + (h.z - u.z) * 0.3, 1); return; } } else if (dist(u, sg) > 5) { go(S, u, sg.x + (u.idx % 3 - 1) * 1.6, sg.z + (u.idx % 2) * 1.6, 2); return; } } }
+    AI.act(S, u, near);
   };
   const laneOf = (u) => { const L = { top: 0, mid: 1, adc: 2, sup: 2, jg: 1 }[u.lane]; return L; };
   AI.laneOf = laneOf;
-  function burst(S, u, t) { let d = u.S.ad * 1.6; for (let i = 0; i < 3; i++) if (S.ready(u, i)) { const sk = u.D.skills[i]; if (sk.ai.use === 'shield' || sk.ai.use === 'steroid') continue; d += sk.v(u.sk[i]) + (u.D.role === 'mage' || u.D.role === 'support' ? u.S.ap * 0.6 : u.S.bad * 0.8); } const df = u.D.role === 'mage' ? t.S.mr : t.S.arm; return d * 600 / (600 + df * 0.8) - t.shield; }
+  function burst(S, u, t) { let d = u.S.ad * 1.5; for (let i = 0; i < 3; i++) if (S.ready(u, i)) { const sk = u.D.skills[i]; if (sk.ai.use === 'shield' || sk.ai.use === 'steroid') continue; d += sk.v(u.sk[i]) + (u.D.role === 'mage' || u.D.role === 'support' ? u.S.ap * 0.6 : u.S.bad * 0.8); } const df = u.D.role === 'mage' ? t.S.mr : t.S.arm; return d * 600 / (600 + df * 0.8) - t.shield; }
   function pickFoe(S, u, L) { return L.slice().sort((a, b) => score(a) - score(b))[0]; function score(h) { return dist(h, u) * 0.6 + h.hp / 900 + (S.has(h, 'reviving') ? 50 : 0) + (h.D.role === 'tank' ? 2 : 0); } }
   function hero_poke(S, u, near) { const t = near.find((h) => dist(h, u) < S.atkRange(u) + h.r && !towerThreat(S, u, u.x, u.z, 0.5)); if (t && u.range > 3 && hpr(u) > 0.45) { S.attack(u, t); return true; } return false; }
   // 走砍：远程保持距离，近战贴脸
@@ -123,7 +112,7 @@
   }
 
   function lastHit(S, u, r) { // 能补的兵；预估子弹飞行时间内友军的伤害
-    let best = null, bh = 1e9; for (const m of S.units) { if (!m.alive || (m.kind !== 'minion') || m.team === u.team || !m.vis[u.team]) continue; const d = dist(m, u); if (d > r + m.r) continue; const dmg = u.S.ad * 600 / (600 + m.S.arm); const inc = S.units.filter((q) => q.alive && q.kind === 'minion' && q.target === m).length * 30 * (u.range > 3 ? d / 17 : 0.25); if (m.hp <= dmg + inc && m.hp < bh) { bh = m.hp; best = m; } } return best;
+    let best = null, bh = 1e9; for (const m of S.units) { if (!m.alive || (m.kind !== 'minion') || m.team === u.team || !m.vis[u.team]) continue; const d = dist(m, u); if (d > r + m.r) continue; const dmg = S.basicDmg(u, m); const inc = S.units.filter((q) => q.alive && q.kind === 'minion' && q.target === m).length * 30 * (u.range > 3 ? d / 17 : 0.25); if (m.hp <= dmg + inc && m.hp < bh) { bh = m.hp; best = m; } } return best;
   }
   function farmAt(S, u, x, z) { const L = S.foes(u.team, x, z, 10, { vis: true, tower: true, nomon: true }).filter((t) => dist(t, u) < S.atkRange(u) + 5); const t = lastHit(S, u, u.range + 2) || L.sort((a, b) => dist(a, u) - dist(b, u))[0]; if (!t) return false; wave(S, u, t); S.attack(u, t); return true; }
   function wave(S, u, t) { if (u.mp < u.S.mp * 0.45 && S.time < 700) return false; const n = S.foes(u.team, t.x, t.z, 2.5, { creep: true, nomon: true }).length; if (n < 3) return false; return trySkills(S, u, t, { foes: [], creep: true }); }
@@ -132,25 +121,29 @@
     const team = u.team, dir = team ? -1 : 1, f = laneFront(S, team, lane), ew = frontTower(S, 1 - team, lane), mw = frontTower(S, team, lane); const myT = laneT(lane, u.x, u.z);
     if (!f) { // 没有兵线时守在自己塔下
       const near = S.foes(team, u.x, u.z, 8, { vis: true, nomon: true }).filter((t) => t.kind === 'minion' && !towerThreat(S, u, t.x, t.z, 0)); if (near.length) { const t = lastHit(S, u, u.range + 2) || (near.length < 5 || u.lv > 5 ? near.sort((a, b) => dist(a, u) - dist(b, u))[0] : null); if (t) { if (!wave(S, u, t)) S.attack(u, t); return; } }
-      const p = mw.kind === 'core' ? { x: mw.x - dir * -5, z: mw.z } : laneP(lane, laneT(lane, mw.x, mw.z) + dir * (push ? -2 : 1.5)); go(S, u, p.x, p.z, 2.5); return; }
+      const p = mw.kind === 'core' ? { x: mw.x - dir * -5, z: mw.z } : laneP(lane, laneT(lane, mw.x, mw.z) + dir * (S.time < 60 ? 1.5 : Math.min(push ? 11 : 6, Math.max(1.5, (laneLen[lane][laneLen[lane].length - 1] / 2 - Math.abs(laneT(lane, mw.x, mw.z) - (team ? laneLen[lane][laneLen[lane].length - 1] : 0))))))); go(S, u, p.x, p.z, 2.5); return; } // 往前站一点等下一波兵
     const ft = laneT(lane, f.x, f.z), back = u.range > 3 ? 3.4 : 1.6; const p = laneP(lane, ft - dir * back); p.z += (u.idx % 5 % 3 - 1) * 1.3 * dir;
     if (dist(u, p) > 13 && Math.abs(myT - ft) > 9) { go(S, u, p.x, p.z, 2); return; }
     // 推塔
-    if (ew && dist(f, ew) < ew.range + 0.5) { const n = S.units.filter((m) => m.alive && m.kind === 'minion' && m.team === team && dist(m, ew) < ew.range).length; const lh = lastHit(S, u, u.range + 1.5); if (lh && !push) { S.attack(u, lh); return; } if (n >= 2 && ew.target !== u || (push && n >= 1 && hpr(u) > 0.55 && ew.hp < ew.S.hp * 0.25)) { const cr = S.foes(team, ew.x, ew.z, 7, { creep: true, nomon: true, vis: true }); if (cr.length > 2 && wave(S, u, cr[0])) return; S.attack(u, ew); return; } if (dist(u, ew) < ew.range + 1.2) { const q = laneP(lane, laneT(lane, ew.x, ew.z) - dir * (ew.range + 2.5)); go(S, u, q.x, q.z, 1); return; } }
+    if (ew && dist(f, ew) < ew.range + 0.5) { let n = 0; for (const m of S.units) if (m.alive && m.kind === 'minion' && m.team === team && dist(m, ew) < ew.range) n += m.type === 'super' ? 3 : m.type === 'siege' ? 1.5 : 1; const lh = lastHit(S, u, u.range + 1.5), nd = S.brain[team].nd || 0; if (lh && !push) { S.attack(u, lh); return; } if ((n >= 2 || (nd > 1 && n >= 1)) && (ew.target !== u || (push && hpr(u) > (nd > 2 ? 0.4 : 0.62) && (nd > 1 || ew.hp < ew.S.hp * 0.35))) || (push && n >= 1 && hpr(u) > 0.55 && ew.hp < ew.S.hp * 0.25)) { const cr = S.foes(team, ew.x, ew.z, 7, { creep: true, nomon: true, vis: true }); if (cr.length > 2 && wave(S, u, cr[0])) return; S.attack(u, ew); return; } if (dist(u, ew) < ew.range + 1.2) { const q = laneP(lane, laneT(lane, ew.x, ew.z) - dir * (ew.range + 2.5)); go(S, u, q.x, q.z, 1); return; } }
     const lh = lastHit(S, u, u.range + 2.4); if (lh && (u.diff > 0 || S.rand() < 0.5) && !(towerThreat(S, u, lh.x, lh.z, -1) && !tanked(S, u, towerThreat(S, u, lh.x, lh.z, -1)))) { S.attack(u, lh); return; }
     const L = S.foes(team, f.x, f.z, 8, { vis: true, creep: true, nomon: true }); if (L.length) { const t = L.sort((a, b) => dist(a, u) - dist(b, u))[0]; if (wave(S, u, t)) return; const mineN = S.units.filter((m) => m.alive && m.kind === 'minion' && m.team === team && dist(m, f) < 7).length; if (push || u.lv >= 5 || mineN < L.length || t.hp > t.S.hp * 0.55) { S.attack(u, t); return; } }
     if (u.target && u.target.kind === 'minion' && u.target.alive) return; go(S, u, p.x, p.z, 1.2);
   }
 
-  function campsFor(S, u) { return S.camps.filter((c) => !c.epic && c.unit && c.unit.alive && (c.type === 'drift' ? true : (c.side === u.team || (S.time > 200 && u.lv >= 7)))); }
-  function jungle(S, u, foes) {
-    const A = u.ai, team = u.team; if (S.time < M.CFG.campFirst) { const c = S.camps.find((c) => c.side === team && c.type === 'cinnabar'); go(S, u, c.x + 1.5, c.z + (team ? 2 : -2), 1.5); return; }
-    // 抓人：敌人越线且血量不满
-    if (u.lv >= 4 && hpr(u) > 0.6 && (A.gankT || 0) < S.time) { let best = null, bs = 0; for (const h of S.heroes) { if (h.team === team || !h.alive || !h.vis[team] || h.lane === 'jg') continue; const d = dist(h, u); if (d > 34) continue; const tw = towerThreat(S, u, h.x, h.z, 1); if (tw) continue; const over = (team ? -1 : 1) * -h.x; const ally = S.heroes.some((q) => q.team === team && q !== u && q.alive && dist(q, h) < 9); const s = (1 - hpr(h)) * 3 + over / 22 + (ally ? 0.9 : 0) - d / 24 + (h.range > 3 ? 0.4 : 0); if (s > bs) { bs = s; best = h; } } if (best && bs > 0.9) { A.gank = best; A.gankU = S.time + 11; } A.gankT = S.time + 3; }
-    if (A.gank) { const g = A.gank; if (!g.alive || S.time > A.gankU || !g.vis[team] || towerThreat(S, u, g.x, g.z, 0)) { A.gank = null; A.gankT = S.time + 12; } else { if (dist(u, g) < 8) { if (!trySkills(S, u, g, { foes: [g], commit: true, kill: hpr(g) < 0.5, allIn: true })) S.attack(u, g); } else go(S, u, g.x, g.z); return; } }
-    let c = A.camp; if (!c || !c.unit || !c.unit.alive || c.unit.hp <= 0) { c = campsFor(S, u).map((c) => ({ c, s: dist(u, c) - (M.MONSTER[c.type].buff ? 12 : 0) + (c.type === 'drift' ? 8 : 0) + (c.side !== undefined && c.side !== team ? 26 : 0) })).sort((a, b) => a.s - b.s)[0]; c = A.camp = c && c.s < 60 ? c.c : null; }
-    if (!c) { laneWork(S, u, laneOf(u), false); return; } const m = c.unit; if (dist(u, m) > 6.5) { go(S, u, m.x, m.z); return; } if (!m.vis[team]) { go(S, u, m.x, m.z); return; }
+  AI.hunt = function (S, u, c, near) {
+    const team = u.team, m = c.unit; if (S.time < M.CFG.campFirst) { go(S, u, c.x + 1.5, c.z + (team ? 2 : -2), 1.5); return; } if (!m || !m.alive) { u.ai.nx = 0; return; } if (dist(u, m) > 6.5 || !m.vis[team]) { go(S, u, m.x, m.z); return; }
     if (u.spell === 'smite' && u.cd[3] <= 0 && m.hp > 500 && M.MONSTER[m.type].big) S.castSpell(u, 3); if (!trySkills(S, u, m, { foes: [], creep: true })) S.attack(u, m);
-  }
-  function support(S, u) { const team = u.team; const L = S.heroes.filter((h) => h.team === team && h !== u && h.alive && !h.home); let m = L.find((h) => h.lane === 'adc'); if (S.time > 240 && L.length) { const hot = L.filter((h) => h.cmbT < 2 && h.combatT > S.time - 3).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (hot && dist(hot, u) < 40) m = hot; } if (!m) { laneWork(S, u, laneOf(u), false); return; } const dir = team ? -1 : 1; const off = u.D.role === 'tank' ? 1.8 : -1.6; if (dist(u, m) > 5) { go(S, u, m.x + dir * off, m.z + 1, 1.5); return; } const t = S.foes(team, u.x, u.z, S.atkRange(u) + 1, { vis: true, nomon: true }).filter((q) => q.hp > q.S.hp * 0.5 && !towerThreat(S, u, q.x, q.z, 0))[0]; if (t && (t.kind === 'hero' || S.time > 60)) { S.attack(u, t); return; } go(S, u, m.x + dir * off, m.z + 1, 1.5); }
+  };
+  // 大野怪：人没到齐先在坑边等，已经开打了就跟上
+  AI.boss = function (S, u, c, near) {
+    const team = u.team, e = c.unit; if (!e || !e.alive) { u.ai.nx = 0; return; } if (dist(u, c) > 7.5) { go(S, u, c.x + (c.x < 0 ? 4 : -4), c.z + (u.idx % 5 % 3 - 1) * 1.4 * (team ? -1 : 1), 1.5); return; }
+    const n = S.heroes.filter((h) => h.alive && h.team === team && dist(h, e) < 12).length, on = e.target && e.target.team === team && e.hp < e.S.hp * 0.97; if (n < (c.type === 'kiln' ? 3 : 2) && !on) { go(S, u, c.x + (c.x < 0 ? 6 : -6), c.z + (u.idx % 5 % 3 - 1) * 1.6, 1.5); return; }
+    if (u.spell === 'smite' && u.cd[3] <= 0 && e.hp < 700 + u.lv * 90) S.castSpell(u, 3); if (!e.vis[team]) { go(S, u, e.x + (e.x < 0 ? 3 : -3), e.z); return; } if (!trySkills(S, u, e, { foes: near, creep: true })) S.attack(u, e);
+  };
+  // 辅助跟在队友身边：坦克站前面，软的站后面
+  AI.support = function (S, u, m) {
+    const team = u.team; const dir = team ? -1 : 1; const off = u.D.role === 'tank' ? 1.8 : -1.6; if (dist(u, m) > 5) { go(S, u, m.x + dir * off, m.z + 1, 1.5); return; } const t = S.foes(team, u.x, u.z, S.atkRange(u) + 1, { vis: true, nomon: true }).filter((q) => q.hp > q.S.hp * 0.5 && !towerThreat(S, u, q.x, q.z, 0))[0]; if (t && (t.kind === 'hero' || S.time > 60)) { S.attack(u, t); return; } go(S, u, m.x + dir * off, m.z + 1, 1.5);
+  };
+  Object.assign(AI, { laneFront, towerThreat, go, laneWork, farmAt, lastHit, wave, trySkills, power, hpr });
 })(typeof window !== 'undefined' ? window : globalThis);
