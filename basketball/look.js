@@ -81,18 +81,64 @@ function lookBeams(){
   for(const s of [-1,1]) for(let j=0;j<5;j++) cone(s*17.5,12.5,-4.4+j*9.2,-s*4,(14-(-4.4+j*9.2))*.12,8.5,.22,1.9); for(const z of [-10.6,38.6]) for(const x of [-8.8,0,8.8]) cone(x,12.5,z,-x*.15,z<0?4:-4,8.5,.22,1.9);
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('k',new THREE.Float32BufferAttribute(K,1)); g.setIndex(I); g.computeVertexNormals();
   const m=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,blending:THREE.AdditiveBlending,vertexShader:'attribute float k; varying float vK; varying vec3 vN,vP; void main(){ vK=k; vN=normal; vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-    fragmentShader:'varying float vK; varying vec3 vN,vP; void main(){ float e=abs(dot(normalize(vN),normalize(cameraPosition-vP))); float a=vK*vK*pow(e,1.6)*.42*smoothstep(1.,6.,distance(cameraPosition,vP)); gl_FragColor=vec4(vec3(.86,.94,1.)*a,a); }'})); m.frustumCulled=false; m.renderOrder=3; m.layers.set(L_STANDS); scene.add(m);
+    uniforms:{uShaft:{value:.42}},fragmentShader:'uniform float uShaft; varying float vK; varying vec3 vN,vP; void main(){ float e=abs(dot(normalize(vN),normalize(cameraPosition-vP))); float a=vK*vK*pow(e,1.6)*uShaft*smoothstep(1.,6.,distance(cameraPosition,vP)); gl_FragColor=vec4(vec3(.86,.94,1.)*a,a); }'})); m.frustumCulled=false; m.renderOrder=3; m.layers.set(L_STANDS); scene.add(m);
 }
 
 // ---------- the opening ----------
-// A crane shot: from under the roof, past the scoreboard, down to the place of the television camera. The game waits until it has arrived; a touch cuts it short.
-const INTRO={t:9,T:3.4,p:null,q:null,f:0,run:false};
-function introStart(){ if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.run=false; INTRO.soft=GFX.soft; }
+// Lights out, as before a big game: beams of light sweep the hall while the emblems turn on the floor, each side's half glows in its colour and the beams come to rest on its players,
+// then the house lights come back row by row while the camera rises to the place it has during the game. The game waits until it is there; a touch cuts it short.
+const INTRO={t:9,T:6.6,run:false,mid:2.25,rows:4.45,step:.21};   // mid: down among the players; rows: the first row of lamps, step: from one row to the next
+function introStart(){ introEnd(); if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.run=false; INTRO.soft=GFX.soft; const z=game.players.filter(p=>p.onCourt!==false).map(p=>p.z); INTRO.cz=game.full?14:z.reduce((a,v)=>a+v,0)/Math.max(1,z.length); }
 function introHold(){ return INTRO.run&&INTRO.t<INTRO.T-.25; }   // only once pictures are being made (a camera cut, dt 10, does not count): a game run without drawing is never held
 function introEnd(){ if(INTRO.t<INTRO.T){ INTRO.t=INTRO.T; if(INTRO.soft!==undefined) GFX.soft=INTRO.soft; } }
 function introCam(cam,dt){   // called after the game camera has found its place: bends the way towards it
   if(INTRO.t>=INTRO.T) return; if(dt>0&&dt<.5){ INTRO.run=true; INTRO.t+=dt; } if(INTRO.t>=INTRO.T){ GFX.soft=INTRO.soft; return; }
-  const V=INTRO.V||(INTRO.V=[0,0,0].map(()=>new THREE.Vector3())), u=clamp(INTRO.t/INTRO.T,0,1), e=u*u*u*(u*(u*6-15)+10), [a,b,c]=V, fov=cam.fov; cam.getWorldDirection(c); b.copy(cam.position).addScaledVector(c,18);   // what the game camera looks at
-  a.set(lerp(-7,cam.position.x,e)+Math.sin(e*Math.PI)*6,lerp(17,cam.position.y,e),lerp(41,cam.position.z,e)); c.set(0,13.2,13); c.lerp(b,smooth(clamp(e*1.15,0,1))); cam.position.copy(a); cam.lookAt(c); cam.fov=lerp(60,fov,e); GFX.soft=lerp(.3,INTRO.soft,e); GFX.near=lerp(.1,GFX.near,smooth(clamp((e-.7)/.25,0,1)));
+  const V=INTRO.V||(INTRO.V=[0,1,2,3,4].map(()=>new THREE.Vector3())), u=Math.max(0,INTRO.t), ease=x=>{ x=clamp(x,0,1); return x*x*x*(x*(x*6-15)+10); }, [a,b,c,d,e]=V, fov=cam.fov, s=cam.position.x<0?-1:1, cz=INTRO.cz;
+  cam.getWorldDirection(c); b.copy(cam.position).addScaledVector(c,18);   // what the game camera looks at
+  const k=ease((u-INTRO.mid+.75)/1.5), q=ease((u-INTRO.rows+.1)/(INTRO.T-INTRO.rows)), r=u-INTRO.mid;
+  a.set(-7+u*1.6,17-u*.5,41-u*.9); c.set(0,11.6-u*.7,13);                       // under the roof
+  d.set(s*(8.9-r*.25),1.75+r*.10,cz+1.1-r*.75); e.set(0,1.45,cz+.35-r*.25);     // beside the court, at the height of the players' eyes
+  a.lerp(d,k); a.x+=s*Math.sin(k*Math.PI)*5; c.lerp(e,k); a.lerp(cam.position,q); c.lerp(b,q); cam.position.copy(a); cam.lookAt(c); cam.fov=lerp(lerp(60,46,k),fov,q);
+  GFX.soft=lerp(lerp(.3,3.4,k),INTRO.soft,q); GFX.near=lerp(.1,GFX.near,smooth(clamp((q-.7)/.25,0,1)));
 }
 addEventListener('pointerdown',()=>{ if(INTRO.t>.5) introEnd(); },true);
+
+// Lights are only turned up and down, never added or taken away: that would have every surface compiled anew in the middle of the shot.
+const SHOWN={on:false,base:null,own:new Map(),beam:null};
+function showLogos(){   // both emblems side by side, as a lamp throws them
+  const c=document.createElement('canvas'); c.width=1024; c.height=512; const g=c.getContext('2d'); flameSign(g,256,256,400,'#ffffff','#ff9a2a','#b3121f'); wolfSign(g,768,256,400,'#ffffff','#1450d8');
+  for(const x of [256,768]){ g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=9; g.beginPath(); g.arc(x,256,240,0,7); g.stroke(); g.lineWidth=3; g.beginPath(); g.arc(x,256,222,0,7); g.stroke(); } const t=canvasTex(c); t.encoding=THREE.LinearEncoding; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; return t;
+}
+function showInit(){   // once the hall stands and before anything is drawn
+  SHOWUP.tLogo.value=showLogos(); const S=SHOWN; S.lamps=[]; scene.traverse(o=>{ const m=o.material; if(!m||!m.isMeshBasicMaterial||m.map||S.lamps.includes(m)) return; if(m.color.r+m.color.g+m.color.b>2.6) S.lamps.push(m); });
+  for(const m of S.lamps){ m.onBeforeCompile=s=>{ s.uniforms.uHouse=SHOWUP.uHouse; s.vertexShader='varying float vHz;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vHz=(modelMatrix*vec4(transformed,1.)).z;'); s.fragmentShader='varying float vHz; '+HOUSE_GLSL+'\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb*=max(house(vHz)-.02,.0);'); }; m.customProgramCacheKey=()=>'houselamp'; }
+  // the beams: open cones from the trusses, all in one draw
+  const P=[],K=[],I=[],N=14; for(let n=0;n<SHOW_N;n++) for(let i=0;i<=N;i++){ const a=i/N*Math.PI*2, b=P.length/3; for(const e of [0,1]){ P.push(Math.cos(a),e,Math.sin(a)); K.push(n); } if(i<N) I.push(b,b+1,b+2,b+2,b+1,b+3); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('k',new THREE.Float32BufferAttribute(K,1)); g.setIndex(I); const U=S.U={uA:{value:Array.from({length:SHOW_N},()=>new THREE.Vector3(0,14.6,14))},uB:{value:Array.from({length:SHOW_N},()=>new THREE.Vector4(0,0,14,1))},uC:{value:Array.from({length:SHOW_N},()=>new THREE.Vector3())}};
+  const m=S.beam=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,blending:THREE.AdditiveBlending,
+    vertexShader:`attribute float k; uniform vec3 uA[${SHOW_N}],uC[${SHOW_N}]; uniform vec4 uB[${SHOW_N}]; varying vec3 vN,vP,vC; varying float vK; void main(){ int i=int(k+.5); vec3 A=uA[i], B=uB[i].xyz, d=normalize(B-A), x=normalize(cross(d,vec3(.01,.02,1.))), y=cross(x,d), n=x*position.x+y*position.z; vP=mix(A,B,position.y)+n*mix(.14,uB[i].w,position.y); vN=n; vC=uC[i]; vK=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
+    fragmentShader:'varying vec3 vN,vP,vC; varying float vK; void main(){ float e=abs(dot(normalize(vN),normalize(cameraPosition-vP))), a=pow(e,2.2)*(.20+.80*exp(-vK*3.2))*smoothstep(1.,.86,vK)*smoothstep(.6,5.,distance(cameraPosition,vP)); gl_FragColor=vec4(sqrt(max(vC*a,0.))*.62,1.); }'})); m.frustumCulled=false; m.renderOrder=8; m.layers.set(L_MAIN); scene.add(m);
+}
+function showBase(){   // how bright everything is during the game
+  const B=SHOWN.base={L:[],V:[],M:[]}; scene.traverse(o=>{ if(o.isLight) B.L.push([o,o.intensity]); const m=o.material; if(m&&m.isMeshBasicMaterial&&m.map&&o.layers.mask===1<<L_STANDS&&!ledTex.includes(m.map)) B.M.push([m,m.color.clone()]); if(m&&m.uniforms&&m.uniforms.uShaft) B.V.push([m.uniforms.uShaft,m.uniforms.uShaft.value]); });
+  for(const U of [CROWD.U,typeof FANS!=='undefined'&&FANS.U]) if(U) for(const k of ['uSky','uGround','uKey','uGlow','uFolk']) if(U[k]&&!B.V.some(v=>v[0]===U[k])) B.V.push([U[k],U[k].value.clone()]); B.lamp=GFX.U.uLamp.value;
+}
+function showTint(p,r,g,b){ if(p.rig&&p.rig.g) p.rig.g.traverse(o=>{ const m=o.material; if(!m||!m.color||o===p.rig.cast) return; let c=SHOWN.own.get(m); if(!c) SHOWN.own.set(m,c=m.color.clone()); m.color.setRGB(c.r*r,c.g*g,c.b*b); }); }
+function showSet(h,key,rim,sky,folk){   // h: the lamps, folk: the people in the seats; key: from the front, rim: from behind, sky: from everywhere, for whoever stands on the court
+  const B=SHOWN.base; for(const [l,i] of B.L) l.intensity=i*(l.isHemisphereLight?sky:l.position.x<0?rim:key); for(const [u,v] of B.V) if(typeof v==='number') u.value=v*h; else u.value.copy(v).multiplyScalar(folk); for(const [m,c] of B.M) m.color.copy(c).multiplyScalar(.30+.70*h); GFX.U.uLamp.value=B.lamp*h;
+}
+function showOff(){ const S=SHOWN; if(!S.on) return; S.on=false; showSet(1,1,1,1,1); for(const [m,c] of S.own) m.color.copy(c); S.own.clear(); S.base=null; SHOWUP.uHouse.value.set(1,9); SHOWUP.uOn.value=0; for(const c of S.U.uC.value) c.set(0,0,0); }
+function showUpdateLights(){   // from gfxRender, before every picture
+  const S=SHOWN, u=INTRO.t, on=INTRO.run&&u<INTRO.T&&game.mode==='game'; if(S.beam) S.beam.visible=!!GFX.T.post&&(on||game.mode==='menu'); if(!on){ if(game.mode!=='game') introEnd(); showOff(); return; }   // in the menu the beams are drawn without light, so that they are ready
+  if(!S.on){ S.on=true; showBase(); SHOWUP.uOn.value=1; } const st=x=>smooth(clamp(x,0,1)), rows=(u-INTRO.rows)/INTRO.step; let H=0; const dark=lerp(1,.035,st((u-.08)/.30)); for(let k=0;k<6;k++) H+=lerp(dark,1,st((rows-k)/.45))/6; SHOWUP.uHouse.value.set(dark,rows);
+  const pop=1+.16*Math.exp(-Math.pow((rows-5.6)/.7,2)), out=1-st((rows-1)/5), m=u-INTRO.mid, A=[st((m-.10)/.35),st((m-.95)/.35)], near=st((m+.55)/.7);   // A: is this side being shown yet
+  showSet(H*pop,Math.max(H*pop,.05+.80*near*(1-H)),Math.max(H*pop,.30+.75*near),Math.max(H,.16),lerp(.11,1,H)*pop); const on2=game.players.filter(p=>p.onCourt!==false);
+  for(const p of on2){ const t=p.team, a=lerp(lerp(.16,1,A[t]),1,Math.max(1-near,H)), k=near*(1-H)*.30; showTint(p,a*(t?1-k:1+k*.3),a*(1-k*.6),a*(t?1+k*.4:1-k)); }
+  SHOWUP.uHalf.value.set(INTRO.cz,A[0]*.62*out,A[1]*.62*out,u); const big=st((u-.35)/1.6), lo=st((u-.35)/.3)*(1-st((m+.15)/.6)); SHOWUP.uLogo.value.set(u*.9-1.2,(game.full?2.2:1.8)+big*(game.full?3.6:2.0),lo,game.full?7:4.2);
+  const fly=st((u-.30)/.35), Q=SHOWUP.uSpot.value, C=SHOWUP.uSpotC.value, UU=S.U, W=INTRO.w||(INTRO.w=new THREE.Vector3());
+  for(let i=0;i<SHOW_N;i++){ const p=on2[i%on2.length], dup=i>=on2.length, s=i%2?-1:1, w=.9+.13*i, land=st((m+.35-(p.team?-.0:.0))/.7), t=p.team, up=i<4?1:0;   // four of them go over the seats, the others over the floor; then every man has his own
+    const x0=up?s*(15+4*Math.sin(u*w*1.7+i)):6.5*Math.sin(u*w*1.9+i*1.7), z0=up?14+17*Math.sin(u*w*.9+i*2.1):14+12*Math.sin(u*w*1.3+i*2.6), y0=up?4.4:0, x=lerp(x0,p.x,land), z=lerp(z0,p.z,land), y=lerp(y0,0,land), r=lerp(up?1.9:1.35,.95,land);
+    const I=fly*out*lerp(1,A[t]*(dup?0:1),land); W.set(1,.97,.92); if(i%3===1) W.set(1,.16,.14); else if(i%3===2) W.set(.18,.42,1); W.lerp(INTRO.w1||(INTRO.w1=new THREE.Vector3(1,.96,.90)),land);
+    Q[i].set(x,z,r,I*(y>.5?0:1.9)); C[i].copy(W); UU.uA.value[i].set(lerp(s*(6.5+(i%5)*.6),p.x*1.25-1.5,land),14.4,lerp(14+(i-4.5)*3.4,INTRO.cz+(p.z-INTRO.cz)*1.7+(p.team?-1:1)*1.2,land)); UU.uB.value[i].set(x,y+.02,z,r); UU.uC.value[i].copy(W).multiplyScalar(I*lerp(.62,.15,land)); }
+  game.cheer=Math.max(game.cheer||0,u<INTRO.rows?.45:.85);   // the hall is loud, and louder when the lights come back
+}

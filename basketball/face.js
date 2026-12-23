@@ -61,12 +61,12 @@ function humFace(p,R,dt){
   let gx=0, gy=0; if(L){ const r9=R.B.rest66[9], dx=L.x-(p.rx??p.x), dz=L.z-(p.rz??p.z), yw=p.ryaw??p.yaw, cc=Math.cos(yw), ss=Math.sin(yw), eye=R.C.fx.u.uEye.value; _fb.set(0,(eye.y-r9.y)*p.h,(eye.z-r9.z)*p.h).applyQuaternion(q).add(P); _fa.set(dx*cc-dz*ss,ly-R.g.position.y,dx*ss+dz*cc).sub(_fb).applyQuaternion(_fq.copy(q).invert()); const a=Math.atan2(_fa.x,_fa.z), e=Math.atan2(_fa.y,Math.hypot(_fa.x,_fa.z)); if(Math.abs(a)<1.5){ gx=clamp(a,-FACE_Y,FACE_Y); gy=clamp(e,-FACE_DN,FACE_UP); } }
   if(t>F.ts){ F.ts=t+rand(.35,1.4); F.sx=rand(-.035,.035); F.sy=rand(-.02,.02); } gx+=F.sx; gy+=F.sy;
   const far=Math.hypot(gx-F.gx||0,gy-F.gy||0); if(far>.07||!(F.gx!==undefined)){ if(far>.42&&F.bl<0&&Math.random()<.5) F.bl=0; F.gx=gx; F.gy=gy; } else { F.gx+=(gx-F.gx)*ex(12); F.gy+=(gy-F.gy)*ex(12); } W[7]+=(F.gx-W[7])*ex(34); W[8]+=(F.gy-W[8])*ex(34);
-  // lids: a blink every few seconds, never while he aims; they follow the eyes down
+  // lids: a blink every few seconds, never while he aims; they follow the eyes down. At rest they cover the upper edge of the iris: white all round it is a stare
   F.tb-=dt; if(F.tb<0){ F.tb=rand(1.4,5.2)*(1-.35*F.br); if(st!=='shoot'&&F.bl<0) F.bl=0; } let l=0; if(F.bl>=0){ F.bl+=dt; l=F.bl<.07?F.bl/.07:F.bl<.10?1:1-(F.bl-.10)/.11; if(F.bl>.21){ F.bl=-1; l=0; } }
-  W[0]=R.C.M.star?l:Math.max(l,to[0]+.10*F.br+clamp(-W[8]*.62,0,.30)-clamp(W[8]*.4,0,.12));
+  W[0]=R.C.M.star?l:Math.max(l,to[0]+(p.ref?.08:.11+.09*F.cool)+.10*F.br+clamp(-W[8]*.62,0,.30)-clamp(W[8]*.4,0,.12));
   if(game.ball&&!p.ref&&t>F.tk){ F.tk=t+rand(3.5,11); if(Math.random()<.6&&F.br<.7) F.talk=t+rand(.5,1.5); }
   if(F.wh>0) F.wh-=dt; faceShow(R);
-  if(R.C.M.sweat){ p.wet=clamp((p.wet??.18)+dt*(p.ref?0:v>1.5?.0014*v:-.0012),.16,1); R.C.M.sweat.value=p.wet; }   // after two minutes of running he shines
+  if(R.C.M.sweat){ p.wet=clamp((p.wet??(p.ref?.16:.38))+dt*(p.ref?0:v>1.5?.0018*v:-.0010),p.ref?.16:.34,1); R.C.M.sweat.value=p.wet; }   // after two minutes of running he shines
 }
 function faceWhistle(){   // the referee closest to the ball blows: his cheeks fill
   const b=game.ball; let n=null, d=1e9; for(const r of game.refs||[]){ const e=b?Math.hypot(r.x-b.x,r.z-b.z):0; if(r.rig&&r.rig.face&&e<d){ d=e; n=r; } } if(n) n.rig.face.wh=.6;
