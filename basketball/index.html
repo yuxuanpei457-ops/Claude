@@ -195,6 +195,8 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
     <div class="lbl">帧率（每秒画面数）</div>
     <div class="chips gfChips"></div>
     <div class="gnote gfxInfo"></div>
+    <div class="lbl">声音</div>
+    <div class="chips sndChips"></div>
     <div class="lbl">难度</div>
     <div class="chips" id="diffChips">
       <button class="chip" data-d="0">新秀</button>
@@ -277,6 +279,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
     <div class="opts">
       <span>画质</span><div class="chips gqChips"></div>
       <span>帧率</span><div class="chips gfChips"></div>
+      <span>声音</span><div class="chips sndChips"></div>
       <span>镜头</span><div class="chips camChips">
         <button class="chip sel" data-c="broadcast">转播视角</button>
         <button class="chip" data-c="close">近景转播</button>
@@ -366,6 +369,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 <script src="hud.js?v=20"></script>
 <script src="replay.js?v=20"></script>
 <script src="react.js?v=20"></script>
+<script src="sound.js?v=20"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -2577,7 +2581,7 @@ function update(dt){
   game.netSwish=Math.max(0,game.netSwish-dt*1.6);
   for(let i=floats.length-1;i>=0;i--){ floats[i].t+=dt; if(floats[i].t>1.4) floats.splice(i,1); }
   if(game.banner){ game.banner.t+=dt; if(game.banner.t>game.banner.dur) game.banner=null; }
-  updateIconPass(dt); updateNumRow(dt); updateLabels(); audioTick(dt);
+  updateIconPass(dt); updateNumRow(dt); updateLabels();
   clearEdges();
 }
 function floatText(text,x,y,z,color,size){ if(floats.some(f=>f.text===text&&f.t<.6&&Math.hypot(f.x-x,f.z-z)<5)) return;   // two men beaten by one move: said once
@@ -4112,124 +4116,6 @@ function drawRuleStatus(y0){
   hudPlate(msg,W/2,yy,{col});
 }
 
-// ===== audio (synthesised, no sound files) =====
-// Everything goes through an arena: a dry path plus a send into a generated 2-second gym reverb, then a compressor.
-// Ball, rim, board, net, shoes and catches are panned and attenuated by where they happen on screen.
-const AC={ctx:null,master:null,noise:null,verb:null,crowd:null,cheer:null};
-function audioInit(){
-  if(AC.ctx) return;
-  try{
-    const C=window.AudioContext||window.webkitAudioContext; const c=AC.ctx=new C();
-    const comp=c.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=4; comp.attack.value=0.003; comp.release.value=0.25; comp.connect(c.destination);
-    AC.master=c.createGain(); AC.master.gain.value=0.9; AC.master.connect(comp);
-    const len=c.sampleRate*2, buf=c.createBuffer(1,len,c.sampleRate), d=buf.getChannelData(0);
-    for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
-    AC.noise=buf;
-    // arena impulse response: a few early reflections off the floor and the stands, then a long diffuse tail
-    const il=Math.floor(c.sampleRate*2.2), ir=c.createBuffer(2,il,c.sampleRate);
-    for(let ch=0;ch<2;ch++){ const o=ir.getChannelData(ch);
-      for(let i=0;i<il;i++){ const t=i/c.sampleRate; o[i]=(Math.random()*2-1)*Math.exp(-t*2.6)*(t<0.012?t/0.012:1)*0.6; }
-      for(const [t,a] of [[0.019,0.5],[0.031,0.35],[0.047,0.3],[0.066,0.22],[0.09,0.16]]){ const k=Math.floor((t+ch*0.003)*c.sampleRate); o[k]+=a; o[k+1]-=a*0.6; } }
-    AC.verb=c.createConvolver(); AC.verb.buffer=ir; const vg=c.createGain(); vg.gain.value=0.55; AC.verb.connect(vg); vg.connect(AC.master);
-    // crowd bed: a murmur that is always there, and a cheer layer that swells with game.cheer
-    const mk=(fq,q,gv)=>{ const s=c.createBufferSource(); s.buffer=buf; s.loop=true; s.playbackRate.value=0.5+Math.random()*0.2;
-      const f=c.createBiquadFilter(); f.type='bandpass'; f.frequency.value=fq; f.Q.value=q; const g=c.createGain(); g.gain.value=gv;
-      s.connect(f); f.connect(g); g.connect(AC.master); g.connect(AC.verb); s.start(); return {g,f}; };
-    AC.crowd=mk(520,0.6,0.03); AC.cheer=mk(1100,0.5,0.0001); AC.cheer2=mk(2300,0.8,0.0001);
-  }catch(e){AC.ctx=null;}
-}
-function audioResume(){ if(AC.ctx&&AC.ctx.state==='suspended') AC.ctx.resume(); }
-// crowd follows the action every frame
-let _crowdT=0;
-function audioTick(dt){
-  if(!AC.ctx||!AC.crowd) return; _crowdT+=dt; const t=AC.ctx.currentTime;
-  const on=game.crowdOn===false?0.45:1, live=game.mode==='game'?1:0.5;
-  const murmur=(0.026+0.008*Math.sin(_crowdT*0.37)+0.005*Math.sin(_crowdT*1.3))*on*live;
-  const ch=Math.min(1,(game.cheer||0)/2.4);
-  AC.crowd.g.gain.setTargetAtTime(murmur,t,0.3);
-  AC.cheer.g.gain.setTargetAtTime(Math.max(0.0001,0.16*ch*ch*on),t,0.12);
-  AC.cheer2.g.gain.setTargetAtTime(Math.max(0.0001,0.05*ch*ch*on),t,0.12);
-  AC.cheer.f.frequency.setTargetAtTime(900+500*ch,t,0.2);
-}
-// where a sound happens -> stereo pan and loudness (louder near the camera)
-function spat(pos){
-  if(!pos||typeof project3!=='function'||!camera3) return {pan:0,gain:1};
-  const pp=project3(pos.x,pos.y??0.5,pos.z); if(!pp) return {pan:0,gain:0.55};
-  const cx=camera3.position, wp=(simRoot&&simRoot.localToWorld)?simRoot.localToWorld(new THREE.Vector3(pos.x,pos.y??0.5,pos.z)):new THREE.Vector3(pos.x,pos.y??0.5,pos.z);
-  const dist=cx.distanceTo(wp);
-  return {pan:clamp((pp.x/W-0.5)*1.5,-0.85,0.85), gain:clamp(11/(dist+3),0.35,1.25)};
-}
-function out(node,pos,wet){   // node -> panner -> dry master + reverb send
-  const c=AC.ctx, sp=spat(pos); let last=node;
-  if(c.createStereoPanner){ const p=c.createStereoPanner(); p.pan.value=sp.pan; node.connect(p); last=p; }
-  const g=c.createGain(); g.gain.value=sp.gain; last.connect(g); g.connect(AC.master);
-  if(wet>0){ const w=c.createGain(); w.gain.value=wet*sp.gain; last.connect(w); w.connect(AC.verb); }
-}
-// linear attack, then a natural exponential decay (falls to ~2% by the end of 'dec')
-function env(g,t0,a,peak,dec){ g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(peak,t0+a); g.gain.setTargetAtTime(0,t0+a,Math.max(0.004,dec/4)); }
-function tone(type,f0,f1,dur,vol,delay=0,pos=null,wet=0.25,attack=0.003){
-  if(!AC.ctx||vol<=0.001) return; const t=AC.ctx.currentTime+delay;
-  const o=AC.ctx.createOscillator(), g=AC.ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f0,t); if(f1&&f1!==f0) o.frequency.exponentialRampToValueAtTime(f1,t+dur);
-  env(g,t,attack,vol,dur); o.connect(g); out(g,pos,wet); o.start(t); o.stop(t+dur+attack+0.05);
-}
-function noise(type,freq,q,dur,vol,attack=0.005,delay=0,pos=null,wet=0.25){
-  if(!AC.ctx||vol<=0.001) return; const t=AC.ctx.currentTime+delay;
-  const s=AC.ctx.createBufferSource(); s.buffer=AC.noise; const f=AC.ctx.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=q;
-  const g=AC.ctx.createGain(); env(g,t,attack,vol,dur); s.connect(f); f.connect(g); out(g,pos,wet); s.start(t,Math.random()*1.5); s.stop(t+dur+attack+0.05);
-}
-const ballPos=()=>game.ball?{x:game.ball.x,y:game.ball.y,z:game.ball.z}:null;
-let lastBounce=0;
-// leather ball on hardwood: a low thump from the floor, the ball's hollow "pung", a wood click, and the gym answering back
-function sBounce(v,pos){ const n=performance.now(); if(n-lastBounce<40) return; lastBounce=n; pos=pos||ballPos(); v=Math.min(1,v);
-  tone('sine',150,62,0.11,0.55*v+0.06,0,pos,0.45); tone('triangle',760+Math.random()*60,700,0.06,0.09*v+0.02,0,pos,0.45);
-  noise('highpass',2600,0.7,0.012,0.18*v+0.03,0.001,0,pos,0.3); }
-// steel ring: inharmonic partials that die at different rates, plus the net rattling a moment later
-function sRim(v,pos){ pos=pos||ballPos(); v=Math.min(1,v);
-  for(const [f,d,a] of [[512,0.6,0.26],[1338,0.42,0.15],[2387,0.26,0.1],[3541,0.16,0.06]]) tone('sine',f,f*0.995,d,(a*v+a*0.15),0,pos,0.4,0.001);
-  noise('bandpass',3000,1.5,0.03,0.22*v,0.001,0,pos,0.3); noise('bandpass',5200,1.2,0.18,0.05*v,0.01,0.03,pos,0.2); }
-// glass and frame: a heavy thud, a mid "bonk" and the stanchion rattling
-function sBoard(v,pos){ pos=pos||ballPos(); v=Math.min(1,v);
-  tone('sine',120,80,0.16,0.4*v+0.05,0,pos,0.45); tone('triangle',380,340,0.09,0.12*v,0,pos,0.4); noise('bandpass',1300,1.8,0.12,0.1*v,0.002,0.01,pos,0.35); }
-// nylon net: a quick bright zip with a flutter
-function sSwish(pos){ pos=pos||ballPos();
-  noise('highpass',4200,0.8,0.09,0.32,0.004,0,pos,0.25); noise('bandpass',6800,1.2,0.22,0.08,0.02,0.04,pos,0.25); noise('bandpass',3400,2,0.06,0.07,0.003,0.11,pos,0.2); }
-function sSlam(pos){ pos=pos||ballPos(); tone('sine',70,40,0.45,0.6,0,pos,0.5); sRim(1,pos); noise('lowpass',900,0.6,0.35,0.3,0.003,0.02,pos,0.5); noise('bandpass',220,1,0.6,0.15,0.01,0.05,pos,0.5); }
-function sWhoosh(){ noise('bandpass',420,.8,.34,.20,.12,0,null,.2); noise('bandpass',1500,.9,.26,.10,.16,.05,null,.2); }   // the wipe before and after a replay
-function sSwipe(v=1,pos){ noise('bandpass',1700,1.4,0.1,0.12*v,0.01,0,pos,0.15); }
-function sPoke(pos){ pos=pos||ballPos(); noise('lowpass',1500,0.7,0.05,0.38,0.001,0,pos,0.3); tone('sine',300,140,0.07,0.2,0,pos,0.3); }
-function sBlock(pos){ pos=pos||ballPos(); tone('sine',240,90,0.12,0.45,0,pos,0.4); noise('lowpass',1800,0.6,0.08,0.4,0.001,0,pos,0.4); }
-function sSlap(pos){ noise('bandpass',1500,.8,.045,.55,.001,0,pos,.3); noise('highpass',3200,.7,.02,.22,.001,0,pos,.25); }   // two hands meet
-function sPass(pos){ noise('bandpass',900,1.0,0.16,0.22,0.03,0,pos||ballPos(),0.15); }
-// hands meeting leather: a short slap with a little body
-function sCatch(pos){ pos=pos||ballPos(); noise('bandpass',1900,0.9,0.03,0.6,0.001,0,pos,0.3); tone('sine',260,180,0.05,0.22,0,pos,0.3); }
-// pea whistle: a ~3 kHz tone trilled by the pea, with breath noise
-function sWhistle(long=false){ faceWhistle(); if(!AC.ctx) return; const c=AC.ctx, t=c.currentTime, dur=long?0.9:0.55;
-  const o=c.createOscillator(), o2=c.createOscillator(), l=c.createOscillator(), lg=c.createGain(), g=c.createGain();
-  o.frequency.value=3050; o2.frequency.value=3050*1.5; o2.type='sine'; l.frequency.value=42; lg.gain.value=180; l.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
-  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.14,t+0.02); g.gain.setValueAtTime(0.14,t+dur-0.12); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-  const g2=c.createGain(); g2.gain.value=0.15; o2.connect(g2); g2.connect(g); o.connect(g); out(g,null,0.35);
-  o.start(t); o2.start(t); l.start(t); o.stop(t+dur+0.05); o2.stop(t+dur+0.05); l.stop(t+dur+0.05);
-  noise('bandpass',3000,1.5,dur*0.9,0.025,0.02,0,null,0.3); }
-// arena horn: two detuned buzzy tones beating against each other, filtered like a big loudspeaker
-function sBuzzer(){ if(!AC.ctx) return; const c=AC.ctx, t=c.currentTime, dur=1.1, f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=2400; const g=c.createGain();
-  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.12,t+0.02); g.gain.setValueAtTime(0.12,t+dur-0.08); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-  for(const [ty,fr] of [['sawtooth',233],['sawtooth',246],['square',117]]){ const o=c.createOscillator(); o.type=ty; o.frequency.value=fr; o.connect(f); o.start(t); o.stop(t+dur+0.05); }
-  f.connect(g); out(g,null,0.4); }
-// shot-clock warning: a short electronic beep each second from 5 down; the last one is higher
-function sClockBeep(last){ const f=last?1568:1175; tone('square',f,null,0.1,0.16,0,null,0.2,0.002); tone('sine',f,null,0.14,0.16,0,null,0.25,0.002); if(last) tone('sine',f*1.5,null,0.16,0.08,0.02,null,0.25,0.002); }
-// rubber on hardwood: a chirp that glides up and wobbles
-function sSqueak(v=0.6,pos){ if(!AC.ctx) return; const c=AC.ctx, t=c.currentTime, f0=1700+Math.random()*700, dur=0.06+Math.random()*0.08;
-  const o=c.createOscillator(), l=c.createOscillator(), lg=c.createGain(), g=c.createGain(); o.type='sawtooth';
-  o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f0*1.55,t+dur*0.6); o.frequency.exponentialRampToValueAtTime(f0*1.3,t+dur);
-  l.frequency.value=60+Math.random()*40; lg.gain.value=90; l.connect(lg); lg.connect(o.frequency);
-  const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=f0*1.3; bp.Q.value=3;
-  env(g,t,0.004,0.4*v,dur); o.connect(bp); bp.connect(g); out(g,pos,0.3); o.start(t); l.start(t); o.stop(t+dur+0.05); l.stop(t+dur+0.05); }
-function sTick(n){ const f=n===1?1318:988; tone('triangle',f,null,.07,n===1?.22:.15,0,null,.15,.002); }   // the last seconds a player may stay in the lane
-let lastBump=0;
-function sBump(v,pos){ const n=performance.now(); if(n-lastBump<120) return; lastBump=n; tone('sine',118,58,0.09,0.10+0.20*v,0,pos,0.25); noise('lowpass',520,0.7,0.07,0.10+0.22*v,0.002,0,pos,0.25); noise('bandpass',1500,0.8,0.05,0.03+0.05*v,0.004,0.01,pos,0.3); }   // a chest or a shoulder into another: dull, with a little cloth
-function sStep(v,pos){ tone('sine',95,60,0.05,0.03*v,0,pos,0.2); noise('lowpass',700,0.7,0.02,0.02*v,0.001,0,pos,0.15); }
-function sCrowd(v,dur){ game.cheer=Math.max(game.cheer||0,v*4.5); }   // the crowd bed swells (see audioTick)
-
 // ===== loop & UI =====
 const $=id=>document.getElementById(id);
 function resize(){
@@ -4264,7 +4150,7 @@ function menuScene(dt){
 function loadTick(){   // how far the download is, and the start that was waiting for it
   if(LOAD.done) return; const k=peopleReady()?1:Math.min(.99,HUM.loaded/HUM.total), pc=Math.floor(k*100); if(pc!==LOAD.pc){ LOAD.pc=pc; $('loadBar').style.width=pc+'%'; $('loadTx').textContent=k<1?'正在加载球员 '+pc+'%':''; $('ver').textContent=k<1?'':'第 '+HUM.rel+' 版'+(HUM.failed?'（这台设备打不开真人模型，先用简化人物）':''); }
   if(LOAD.bad!==(HUM.trouble>2)){ LOAD.bad=HUM.trouble>2; $('loadMsg').textContent=LOAD.bad?'网络不稳，正在接着下载，已经下好的不会重来':LOAD.msg; }
-  if(k>=1){ LOAD.done=true; if(startWant) setTimeout(()=>{ if(startWant) start(startWant); },0); }
+  if(k>=1){ LOAD.done=true; sndLoad(); if(startWant) setTimeout(()=>{ if(startWant) start(startWant); },0); }
 }
 const LOAD={pc:-1,done:false,bad:false,msg:$('loadMsg').textContent};
 let last=performance.now(), lastDraw=last, acc=0;
@@ -4287,7 +4173,7 @@ function frameRun(now){
     else menuScene(dt);
     { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f&&!MENU.on; gfxTimed(renderer,playing,()=>gfxRender(renderer,scene,camera3,rp?RP.foc.x:f?f.fx*.6:0,rp?RP.foc.z:f?f.fz:MENU.on?13.5:5)); }
   }
-  drawHUD(); if(has3D){ if(playing) gfxTick(renderer,(now-lastDraw)/1000,performance.now()-t0); lastDraw=now; loadTick(); guardOpen(playing&&!document.hidden); }
+  audioTick(); drawHUD(); if(has3D){ if(playing) gfxTick(renderer,(now-lastDraw)/1000,performance.now()-t0); lastDraw=now; loadTick(); guardOpen(playing&&!document.hidden); }
 }
 requestAnimationFrame(frame);
 
@@ -4331,6 +4217,9 @@ chipGroup('.rpChips .chip','v',v=>{RP.use=v==='1';if(!RP.use)rpClear();try{local
 document.querySelectorAll('.gqChips').forEach(b=>{ b.innerHTML='<button class="chip" data-q="-1">自动</button>'+GFX_TIERS.map((t,i)=>`<button class="chip" data-q="${i}">${t.name}</button>`).join(''); });
 document.querySelectorAll('.gfChips').forEach(b=>{ b.innerHTML='<button class="chip" data-f="0">最高</button><button class="chip" data-f="60">60</button><button class="chip" data-f="30">30</button><button class="chip" data-s="1">比赛中显示帧率</button>'; });
 function gfxNote(){ const t=has3D?gfxInfo():''; document.querySelectorAll('.gfxInfo').forEach(e=>{ if(e.textContent!==t) e.textContent=t; }); }
+document.querySelectorAll('.sndChips').forEach(b=>{ b.innerHTML='<button class="chip" data-v="2">全开</button><button class="chip" data-v="1">不要音乐</button><button class="chip" data-v="0">关</button>'+(navigator.audioSession?'<button class="chip" data-l="1">手机静音时也响</button>':''); b.onclick=e=>{ const d=e.target.dataset; if(d.v) sndChoose(+d.v,SND.loud,true); else if(d.l) sndChoose(SND.on?SND.tune?2:1:2,!SND.loud,true); }; });
+function sndChoose(v,l,byHand){ sndSet(v>0,v>1,l); document.querySelectorAll('.sndChips .chip').forEach(c=>c.classList.toggle('sel',c.dataset.l?SND.loud:+c.dataset.v===v)); if(byHand) try{ localStorage.setItem('cs3_snd',JSON.stringify({v,l})); }catch(_){} }
+{ let o={}; try{ o=JSON.parse(localStorage.getItem('cs3_snd')||'{}')||{}; }catch(_){} sndChoose([0,1,2].includes(o.v)?o.v:2,!!o.l,false); }
 function gfxChips(){ document.querySelectorAll('.gqChips .chip').forEach(c=>c.classList.toggle('sel',+c.dataset.q===GFX.want)); document.querySelectorAll('.gfChips .chip').forEach(c=>c.classList.toggle('sel',c.dataset.s?GFX.show:+c.dataset.f===GFX.fps)); $('openGfx').textContent='画质 '+(GFX.want<0?'自动':GFX_TIERS[GFX.want].name)+' · 帧率 '+(GFX.fps||'最高'); gfxNote(); }
 function gfxSet(q,f,s,byHand){ GFX.show=s; if(has3D&&(q!==GFX.want||f!==GFX.fps||!byHand)) gfxChoose(renderer,q,f,byHand); gfxChips(); if(byHand) try{ localStorage.setItem('cs3_gfx',JSON.stringify({q,f,s})); }catch(_){} }
 document.querySelectorAll('.gqChips .chip').forEach(c=>c.onclick=()=>gfxSet(+c.dataset.q,GFX.fps,GFX.show,true));
