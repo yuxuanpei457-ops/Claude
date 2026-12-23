@@ -1720,10 +1720,15 @@ function think(p,dt){
   giveWay(p);
 }
 function giveWay(p){   // nobody runs straight into somebody he can see coming: both turn a shoulder and go past each other (his own man is another matter)
-  const D=p.desire, b=game.ball, pl=game.play, live=b.state!=='dead', loose=b.state==='shot'||b.state==='loose'; if(!(D.mag>0.25)||p.state!=='idle'||Math.hypot(p.vx,p.vz)<1.2) return; let ax=0, az=0;
+  const D=p.desire, b=game.ball, pl=game.play, live=b.state!=='dead', loose=b.state==='shot'||b.state==='loose'; if(p.state!=='idle') return; let ax=0, az=0;
+  if(!live){ const F=RX.five; for(const o of game.players){ if(o===p||F&&(F.a===p&&F.b===o||F.a===o&&F.b===p)) continue; const rx=o.x-p.x, rz=o.z-p.z, d=Math.hypot(rx,rz); if(d>1.05||d<0.05) continue;   // the play is over: nobody keeps on pushing, they step round each other
+      const w=D.mag>0.12, k=Math.min(1,(1.05-d)/0.25); if(w&&(D.x*rx+D.z*rz)/d<-0.2) continue; const s=!w||D.x*rz-D.z*rx>=0?1:-1; ax-=(rx/d+rz/d*s*0.8)*k; az-=(rz/d-rx/d*s*0.8)*k; if(!w) D.mag=Math.max(D.mag,0.32*k); } }
+  if(!(D.mag>0.25)||live&&Math.hypot(p.vx,p.vz)<1.2){ return; }
   for(const o of game.players){
     if(o===p||o.team!==p.team&&live&&(loose||o.screenSet||o===b.holder||p.box===o||o.box===p||manOf(p)===o||manOf(o)===p)||pl&&pl.screener===p&&pl.stage==='go'&&o===pl.on) continue;
-    const rx=o.x-p.x, rz=o.z-p.z, d=Math.hypot(rx,rz); if(d>3.4||d<0.35) continue; const wx=p.vx-o.vx, wz=p.vz-o.vz, ww=wx*wx+wz*wz; if(ww<1) continue;
+    const rx=o.x-p.x, rz=o.z-p.z, d=Math.hypot(rx,rz); if(d>3.4||d<0.35) continue;
+    if(o.team===p.team&&d<1.3&&!(pl&&pl.stage!=='roll'&&(pl.screener===p||pl.screener===o))){ const k=(1.3-d)*1.5; ax-=rx/d*k; az-=rz/d*k; }   // two of one team do not run shoulder to shoulder
+    const wx=p.vx-o.vx, wz=p.vz-o.vz, ww=wx*wx+wz*wz; if(ww<1) continue;
     const t=(rx*wx+rz*wz)/ww; if(t<0||t>0.85) continue; const mx=rx-wx*t, mz=rz-wz*t, m=Math.hypot(mx,mz); if(m>0.85) continue;   // when and how closely they will pass
     const l=Math.sqrt(ww), sx=wz/l, sz=-wx/l, side=mx*sx+mz*sz, s=side>0.05?-1:1, k=(1-t/0.85)*(1-m/0.85)*1.6; ax+=sx*s*k; az+=sz*s*k;
   }

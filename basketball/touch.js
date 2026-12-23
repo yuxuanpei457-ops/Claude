@@ -13,7 +13,7 @@ function tcRad(k,h,fx,fz,nx,nz){ const S=TC_S[k], f=(nx*fx+nz*fz)/S[4], l=(nx*fz
 function tcKeep(p,pos,Q){ tcSlices(pos,Q,p.h,p.tb||(p.tb=new Float32Array(35))); const T=p.ta||(p.ta=new Float32Array(18)); for(let i=0;i<2;i++){ const cl=i?10:6, E=pos[cl+2], W=pos[cl+3], t=_tc1.set((i?-1:1)*.075*p.h,0,0).applyQuaternion(Q[cl+3]); [E,W].forEach((v,k)=>{ const e=i*9+k*3; T[e]=v.x; T[e+1]=v.y; T[e+2]=v.z; }); const e=i*9+6; T[e]=W.x+t.x; T[e+1]=W.y+t.y; T[e+2]=W.z+t.z; }
   const L=p.tg||(p.tg=new Float32Array(18)); for(let i=0;i<2;i++){ const th=i?18:14, H=pos[th], N=pos[th+1], F=pos[th+2], e=i*9; L[e]=H.x*.7+N.x*.3; L[e+1]=H.y*.7+N.y*.3; L[e+2]=H.z*.7+N.z*.3; L[e+3]=N.x; L[e+4]=N.y; L[e+5]=N.z; L[e+6]=F.x; L[e+7]=F.y; L[e+8]=F.z; } }   // as he is drawn now, for those who are drawn after him
 function tcAround(p,c,s,px,py,pz){   // fills _tcN: everybody within reach, in the frame of p
-  _tcn=0; const L=p.tl; if(!L) return; for(const o of L){ if(!o.tb||_tcn>=12||o.fall>0) continue; const N=_tcN[_tcn++], yo=o.ryaw??o.yaw, co=Math.cos(yo), so=Math.sin(yo), dx=(o.rx??o.x)-px, dz=(o.rz??o.z)-pz, dy=(o.rig.g.position.y)-py, T=o.tb, A=N.s; N.o=o; N.h=o.h; N.d=Math.hypot(dx,dz); { const vx=(p.vx||0)-(o.vx||0), vz=(p.vz||0)-(o.vz||0); N.vx=vx*c-vz*s; N.vz=vx*s+vz*c; }
+  _tcn=0; const L=p.tl; if(!L) return; for(const o of L){ if(!o.tb||_tcn>=12||o.fall>0) continue; const N=_tcN[_tcn++], yo=o.ryaw??o.yaw, co=Math.cos(yo), so=Math.sin(yo), dx=(o.rx??o.x)-px, dz=(o.rz??o.z)-pz, dy=(o.rig.g.position.y)-py, T=o.tb, A=N.s; N.o=o; N.h=o.h; N.d=Math.hypot(dx,dz); N.hs=p.hs&&p.hs.get(o)||0; { const vx=(p.vx||0)-(o.vx||0), vz=(p.vz||0)-(o.vz||0); N.vx=vx*c-vz*s; N.vz=vx*s+vz*c; }
     for(let a=0;a<35;a+=5){ const wx=dx+T[a]*co+T[a+2]*so, wz=dz-T[a]*so+T[a+2]*co, gx=T[a+3]*co+T[a+4]*so, gz=-T[a+3]*so+T[a+4]*co; A[a]=wx*c-wz*s; A[a+1]=T[a+1]+dy; A[a+2]=wx*s+wz*c; A[a+3]=gx*c-gz*s; A[a+4]=gx*s+gz*c; }
     for(const [F,G1] of [[o.ta,N.a],[o.tg,N.l]]) if(F) for(let a=0;a<18;a+=3){ const wx=dx+F[a]*co+F[a+2]*so, wz=dz-F[a]*so+F[a+2]*co; G1[a]=wx*c-wz*s; G1[a+1]=F[a+1]+dy; G1[a+2]=wx*s+wz*c; } }
 }
@@ -24,9 +24,13 @@ function bodyGirth(p,nx,nz){ const c=Math.cos(p.yaw), s=Math.sin(p.yaw), f=nx*s+
 const TC={near:1.6,see:.10,lead:.055};
 function touchStep(dt){   // once per picture, before anybody is drawn
   const P=game.players, F=game.refs||[], all=P.concat(F); for(const p of all){ (p.tl||(p.tl=[])).length=0; }
-  for(let i=0;i<all.length;i++){ const a=all[i]; if(!a.rig||!a.rig.human) continue; const ax=a.rx??a.x, az=a.rz??a.z; for(let j=i+1;j<all.length;j++){ const o=all[j]; if(!o.rig||!o.rig.human) continue; const dx=(o.rx??o.x)-ax, dz=(o.rz??o.z)-az; if(dx*dx+dz*dz<TC.near*TC.near&&Math.abs((o.ry??o.y??0)-(a.ry??a.y??0))<1.4){ a.tl.push(o); o.tl.push(a); } } }
+  for(let i=0;i<all.length;i++){ const a=all[i]; if(!a.rig||!a.rig.human) continue; const ax=a.rx??a.x, az=a.rz??a.z; for(let j=i+1;j<all.length;j++){ const o=all[j]; if(!o.rig||!o.rig.human) continue; const dx=(o.rx??o.x)-ax, dz=(o.rz??o.z)-az; if(dx*dx+dz*dz<TC.near*TC.near&&Math.abs((o.ry??o.y??0)-(a.ry??a.y??0))<1.4){ a.tl.push(o); o.tl.push(a); tcHeads(a,o); } } }
   for(const p of P) tcRole(p);
 }
+function tcHeads(a,o){   // two heads that come together go past each other, and both men keep to the side they have begun with (seen by either of them it is the same side)
+  if(!a.tb||!o.tb) return; const M=a.hs||(a.hs=new Map()), W=o.hs||(o.hs=new Map()), ya=a.ryaw??a.yaw, yo=o.ryaw??o.yaw, ca=Math.cos(ya), sa=Math.sin(ya), co=Math.cos(yo), so=Math.sin(yo), A=a.tb, O=o.tb;
+  const dx=(a.rx??a.x)-(o.rx??o.x)+A[25]*ca+A[27]*sa-O[25]*co-O[27]*so, dz=(a.rz??a.z)-(o.rz??o.z)-A[25]*sa+A[27]*ca+O[25]*so-O[27]*co; if(dx*dx+dz*dz>.42){ if(M.size){ M.delete(o); W.delete(a); } return; }
+  const l=dx*ca-dz*sa, h=game.ball.holder; let s=M.get(o); if(s===undefined) s=Math.abs(l)>.05?Math.sign(l):h===a||h===o?(h.ballSide>0?-1:1):-1; else if(s*l<-.14) s=-s; M.set(o,s); W.set(a,s); }
 function tcGap(a,o){ const dx=(o.rx??o.x)-(a.rx??a.x), dz=(o.rz??o.z)-(a.rz??a.z), d=Math.hypot(dx,dz)||1e-3; return d-bodyGirth(a,dx/d,dz/d)-bodyGirth(o,-dx/d,-dz/d); }   // how much room there is between two bodies
 function tcRole(p){   // what he does with the man next to him: p.tk {k what, o who, w how much}
   const R=p.tk||(p.tk={k:'',o:null,w:0}), b=game.ball, now0=game.time; let k='', o=null, w=0; const live=game.mode==='game'&&b&&b.state!=='dead'&&!(game.ft&&!game.ft.live)&&!game.inb&&!(game.jb&&!game.jb.tipped);
@@ -53,9 +57,13 @@ function tcShare(p,o){ const set=q=>q.screenSet||q.box||q.ref&&Math.hypot(q.vx,q
 function tcOwn(Q,hip,off,h,low){ const X=_tcP; X[0].addVectors(off[14],off[18]).multiplyScalar(-.5*h).applyQuaternion(Q[0]).add(hip); X[0].y-=low; for(let i=1;i<6;i++) X[i].copy(off[i]).multiplyScalar(h).applyQuaternion(Q[i-1]).add(X[i-1]); X[6].copy(off[6]).multiplyScalar(h).applyQuaternion(Q[3]).add(X[3]); X[7].copy(off[7]).multiplyScalar(h).applyQuaternion(Q[6]).add(X[6]); X[10].copy(off[10]).multiplyScalar(h).applyQuaternion(Q[3]).add(X[3]); X[11].copy(off[11]).multiplyScalar(h).applyQuaternion(Q[10]).add(X[10]); return tcSlices(X,Q,h,_tcOwn); }
 function tcOver(O,h,N,see){   // how deep the levels of his body are inside one other person (negative: how much room is left), and which way out
   const A=N.s, ho=N.h; for(const q of _tcB){ q.v=-9; q.x=q.z=q.w=0; }
-  for(let k=0;k<7;k++){ const a=k*5, B=_tcB[TC_L[k]]; for(let l=0;l<7;l++){ const e=l*5, dy=Math.abs(O[a+1]-A[e+1]), v=TC_S[k][5]*h+TC_S[l][5]*ho; if(dy>=v) continue; let x=O[a]-A[e], z=O[a+2]-A[e+2], D=Math.hypot(x,z); if(D<.02){ x=-A[0]; z=-A[2]; const q=Math.hypot(x,z)||1; x/=q; z/=q; } else { x/=D; z/=D; }
+  for(let k=0;k<7;k++){ const a=k*5, B=_tcB[TC_L[k]]; for(let l=0;l<7;l++){ const e=l*5, hd=k===5&&l===5&&N.hs?1:0, dy=Math.abs(O[a+1]-A[e+1]), v=TC_S[k][5]*h+TC_S[l][5]*ho+hd*.16; if(dy>=v) continue; let x=O[a]-A[e], z=O[a+2]-A[e+2], D=Math.hypot(x,z); if(D<.02){ x=-A[0]; z=-A[2]; const q=Math.hypot(x,z)||1; x/=q; z/=q; } else { x/=D; z/=D; }
       if(see>0){ const c=N.vx*x+N.vz*z; if(c<0) D=Math.min(D,Math.hypot(Math.max(D*.35,D+c*see),(N.vx*z-N.vz*x)*see)); }   // where they will be in a moment: he braces before they meet
-      const ov=(tcRad(k,h,O[a+3],O[a+4],x,z)+tcRad(l,ho,A[e+3],A[e+4],x,z))*Math.sqrt(1-(dy/v)**2)-D; if(ov>0){ const w=ov*ov; if(!(B.w>0)) B.x=B.z=0; B.x+=x*w; B.z+=z*w; B.w+=w; if(ov>B.v) B.v=ov; } else if(ov>B.v){ B.v=ov; B.x=x; B.z=z; } } }
+      let ov=(tcRad(k,h,O[a+3],O[a+4],x,z)+tcRad(l,ho,A[e+3],A[e+4],x,z))*Math.sqrt(Math.max(0,1-(dy/(v-hd*.16))**2))-D;
+      if(hd){ const X=O[a]-A[e], Z=O[a+2]-A[e+2], R=Math.hypot(X,Z)||1, fr=smooth((-A[e+4]-.2)/.5)*smooth((O[a+4]-.2)/.5)*smooth((-Z/R-.1)/.4);   // face to face: not nose against nose, each head goes to its own side
+        if(fr>0){ const t=see*2.4, cx=X+N.vx*t, cz=Math.min(-.03,Z+Math.max(0,N.vz)*t), a1=.052*(h+ho)+.012, b1=.062*(h+ho)+.10, nx=N.hs*.95, nz=-.31, P=(nx/a1)**2+(nz/b1)**2, H=cx*nx/(a1*a1)+cz*nz/(b1*b1), C=(cx/a1)**2+(cz/b1)**2-(1-(dy/v)**2), D2=H*H-P*C, q=D2>0?(-H+Math.sqrt(D2))/P:-.2;
+          ov=lerp(ov,q,fr); x=lerp(x,nx,fr); z=lerp(z,nz,fr); const r=Math.hypot(x,z)||1; x/=r; z/=r; } }
+      if(ov>0){ const w=ov*ov; if(!(B.w>0)) B.x=B.z=0; B.x+=x*w; B.z+=z*w; B.w+=w; if(ov>B.v) B.v=ov; } else if(ov>B.v){ B.v=ov; B.x=x; B.z=z; } } }
   for(const q of _tcB){ const l=Math.hypot(q.x,q.z); if(l>1e-12){ q.x/=l; q.z/=l; } }
 }
 function tcSolve(S,mp,me,mn){   // the same as a shift of the hips, a lean of the spine and a bend of the neck
@@ -81,6 +89,11 @@ function touchTrunk(p,m,Q,hip,B,h,dt){   // bends the trunk (and shifts the hips
   { let any=false; const T=K.R, g=1-Math.exp(-dt*17), e=Math.exp(-dt*5); for(const q of T){ q.X*=e; q.Z*=e; motFollow(q,'x',q.X,34,dt); motFollow(q,'z',q.Z,34,dt); if(Math.abs(q.x)+Math.abs(q.z)>3e-4) any=true; }   // whatever is still inside somebody comes out quickly
     if(any){ const o=tcSolve(T,.08,.07,.10); tcBend(Q,hip,h,o.px,o.pz,o.ex,o.ez,o.nx,o.nz); }
     if(on){ const O=tcOwn(Q,hip,off,h,m.drop); for(let n=0;n<_tcn;n++){ tcOver(O,h,_tcN[n],TC.lead*.8); for(let l=0;l<4;l++) if(_tcB[l].v>0){ const v=Math.min(.12,_tcB[l].v)*g, q=T[l]; q.X+=_tcB[l].x*v; q.Z+=_tcB[l].z*v; const r=Math.hypot(q.X,q.Z); if(r>.24){ q.X*=.24/r; q.Z*=.24/r; } } } } }
+}
+const TC_UP={drive:.44,hit:.40,box:.42,screen:.30};
+function touchUp(p,m,Q,dt){   // chest up against another man: nobody takes a drive, or runs along with a cutter, with his back flat and his head in the other one's belt
+  const R=p.tk, K=m.tu||(m.tu={a:0,x:0,z:1}), u=_tc2.set(0,1,0).applyQuaternion(Q[3]), s=Math.hypot(u.x,u.z), a=Math.atan2(s,u.y); let to=0; if(R&&R.w>.02&&R.k!=='call'&&!(p.y>.02)&&!(p.fall>0)&&(p.state==='idle'||p.state==='move'||p.state==='steal')){ to=Math.max(0,a-(TC_UP[R.k]||.32))*.68*R.w; }
+  motFollow(K,'a',to,10,dt); if(!(K.a>.003)||s<.05) return; const w=Math.min(K.a,a), ax=_tc1.set(-u.z/s,0,u.x/s); for(const [f,L] of _lean) for(const i of L) Q[i].premultiply(_tcq.setFromAxisAngle(ax,w*f));
 }
 const _tcK=['px','pz','ex','ez','nx','nz'];
 const _tcJ=[['jx','vx','fx'],['jz','vz','fz'],['jw','vw','fw']];
