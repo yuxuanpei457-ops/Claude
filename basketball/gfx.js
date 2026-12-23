@@ -20,6 +20,15 @@ THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_f
   c*=toneMappingExposure; c=c*c/(c+.020)*1.02; vec3 s=.56+.44*(1.-exp(-(max(c,vec3(.56))-.56)/.44)); c=mix(c,s,step(.56,c)); float l=dot(c,vec3(.2126,.7152,.0722));
   c=mix(vec3(l),c,1.12); c=mix(c,c*c*(3.-2.*c),.16); c*=mix(vec3(.88,.97,1.12),vec3(1.01,1.,.985),smoothstep(.0,.36,l)); return clamp(c,0.,1.); }`);
 
+// Where something keeps the main light off a side that faces it (a raised arm over the chest, the chin over the neck, the jersey over the shorts), that thing also hides part of the hall: the other light gets weaker there too.
+THREE.ShaderChunk.lights_pars_begin='float gfxKey=1.;\n'+THREE.ShaderChunk.lights_pars_begin;
+THREE.ShaderChunk.lights_fragment_begin=THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= (all\( bvec2\( directLight\.visible, receiveShadow \) \) \? getShadow\( directionalShadowMap[^;]*?\) : 1\.0);/,'gfxKey= $1; directLight.color *= gfxKey;');
+THREE.ShaderChunk.lights_fragment_end+=`
+#if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 0 )
+  { float gk=mix(1.,mix(.36,1.,gfxKey),smoothstep(.0,.35,dot(geometry.normal,directionalLights[0].direction))); reflectedLight.directDiffuse*=gk; reflectedLight.indirectDiffuse*=gk; reflectedLight.indirectSpecular*=gk; reflectedLight.directSpecular*=gk; }
+#endif
+`;
+
 // ---------- the show before the game ----------
 // What the floor and the lamps need to know of it; look.js runs it. uHouse: the level with the house lights out, and how many of the six rows of lamps are back on. They come on one after another along the hall.
 const SHOW_N=10, SHOWUP={uOn:{value:0},uHouse:{value:new THREE.Vector2(1,9)},uHalf:{value:new THREE.Vector4()},uLogo:{value:new THREE.Vector4()},tLogo:{value:null},uSpot:{value:Array.from({length:SHOW_N},()=>new THREE.Vector4())},uSpotC:{value:Array.from({length:SHOW_N},()=>new THREE.Vector3())}};
@@ -35,20 +44,21 @@ const SHOWUP_GLSL=`${HOUSE_GLSL} uniform float uOn; uniform vec4 uHalf,uLogo,uSp
 // ---------- lights ----------
 function gfxLights(scene){
   const col=(r,g,b)=>new THREE.Color(r,g,b), dir=(c,i,p,t)=>{ const l=new THREE.DirectionalLight(c,i); l.position.set(...p); l.target.position.set(...t); scene.add(l.target); scene.add(l); l.layers.enableAll(); return l; };
-  const hemi=new THREE.HemisphereLight(col(.80,.88,1),col(.54,.42,.32),.10); hemi.layers.enableAll(); scene.add(hemi);
-  const key=dir(col(1,.972,.935),2.55,[5,16,19],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=2.4;
-  GFX.fill=dir(col(.90,.94,1),.04,[10,9,22],[0,1,7]); dir(col(.90,.95,1),1.6,[-13,12,-3],[0,1,9]);   // from the camera side; from behind, for the edges
+  const hemi=new THREE.HemisphereLight(col(.80,.88,1),col(.54,.42,.32),.14); hemi.layers.enableAll(); scene.add(hemi);
+  const key=dir(col(1,.972,.935),2.2,[5,16,19],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=2.4;
+  GFX.fill=dir(col(.90,.94,1),1.15,[13,7,-6],[0,1,7]); dir(col(.90,.95,1),1.6,[-13,12,-3],[0,1,9]);   // from the camera side; from behind, for the edges
   GFX.key=key; GFX.hemi=hemi; return key;
 }
 // One side of a body bright, the other in shade: that is what gives a shoulder or a calf its volume from the stands. So people get less of the light that comes from everywhere than the hall does.
-const FORM={k:.36,n:0,seen:new WeakSet()};
+const FORM={k:.50,n:0,seen:new WeakSet()};
 function gfxForm(scene){   // people are added and exchanged during loading; now and then is enough
   if(FORM.n-->0&&FORM.rigs===SOFT.rigs.size) return; FORM.n=60; FORM.rigs=SOFT.rigs.size; scene.traverse(o=>{ if(o.isSkinnedMesh) for(const m of [].concat(o.material)) if(m.isMeshStandardMaterial&&!FORM.seen.has(m)){ FORM.seen.add(m); m.envMapIntensity*=FORM.k; } });
 }
-// The nearer the camera, the more a face on the shaded side needs: a lamp beside the lens, as every crew has one. Off again after the picture, so that nobody else finds it lit.
-function gfxFill(cam,x,z){
-  const l=GFX.fill, w=2*Math.hypot(cam.position.x-x,cam.position.y-1,cam.position.z-z)*Math.tan(cam.fov*Math.PI/360)*cam.aspect; l.position.set(10,9,22); l.target.position.set(0,1,7); if(SHOWUP.uOn.value>.5||w>13) return 0;
-  l.target.position.set(x,1.3,z); l.position.set(cam.position.x,cam.position.y+1.2,cam.position.z); l.target.updateMatrixWorld(); l.updateMatrixWorld(); return .5*(1-smooth(clamp((w-6)/7,0,1)));
+// The second light stands on the camera's side, across from the main one, so that a jersey turned away from that keeps its colour and its number. For close shots it moves beside the lens and gets weaker, as every crew does it.
+const FILL={at:new THREE.Vector3(13,7,-6),to:new THREE.Vector3(0,1,7),v:new THREE.Vector3()};
+function gfxFill(cam,x,z){   // returns by how much its strength changes
+  const l=GFX.fill, w=2*Math.hypot(cam.position.x-x,cam.position.y-1,cam.position.z-z)*Math.tan(cam.fov*Math.PI/360)*cam.aspect, k=SHOWUP.uOn.value>.5?0:1-smooth(clamp((w-6)/7,0,1));
+  l.position.copy(FILL.at).lerp(FILL.v.set(cam.position.x,cam.position.y+1.2,cam.position.z),k); l.target.position.copy(FILL.to).lerp(FILL.v.set(x,1.3,z),k); l.target.updateMatrixWorld(); l.updateMatrixWorld(); return -.55*k;
 }
 const _gl={r:null,u:null,f:null,m:null};
 function gfxShadowFollow(x,z,size=22){   // the sharp part of the shadow map stays where the game is; whole texels only, so edges do not crawl. size: how much of the floor it covers, in metres
@@ -96,13 +106,13 @@ function floorBuild(scene){
       float boxd(vec2 p,vec2 c,vec2 h){ vec2 d=abs(p-c)-h; return length(max(d,0.))+min(max(d.x,d.y),0.); }
       `+s.fragmentShader.replace('#include <map_fragment>',COURT_GLSL()).replace('#include <emissivemap_fragment>',COURT_GLOW)
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=max(metalness,outer);')   // carpet beside the hardwood: no shine
-      .replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin.replace(/(directLight\.color \*= all\( bvec2\( directLight\.visible, receiveShadow \) \) \? )(getShadow\( directionalShadowMap[^;]*?\)) : 1\.0;/,'$1mix( .42, 1., $2 ) : 1.0;'))   // one lamp of many
+      .replace('#include <lights_fragment_begin>',THREE.ShaderChunk.lights_fragment_begin.replace('directLight.color *= gfxKey;','directLight.color *= mix(.42,1.,gfxKey); gfxKey=1.;'))   // one lamp of many
       .replace('#include <tonemapping_fragment>',`
       if(uOn>.5) gl_FragColor.rgb=showFloor(gl_FragColor.rgb,diffuseColor.rgb,totalEmissiveRadiance,p,outer);
       if(uSoft>.5){ vec4 so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw); gl_FragColor.rgb*=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(1.-.94*min(1.,so.a)); }
       { vec4 r=uReflM*vec4(vWP,1.); vec2 ru=r.xy/r.w; float nv=clamp(normalize(cameraPosition-vWP).y,0.,1.); float smudge=texture2D(tWood,p/vec2(5.3,9.7)+.13,3.5).g-.5; ru+=vec2(tilt*.0016,tilt*.0030);
         vec4 a=texture2D(tRefl,clamp(ru,.002,.998)); a.rgb*=a.rgb/max(a.a,.02); vec3 R=reflect(normalize(vWP-cameraPosition),normalize(vec3(tilt*.007,1.,tilt*.011))); a.rgb+=(stands(vWP,R)*uStand+vec3(1.,.95,.86)*lamps(vWP,R)*uLamp*(.7+.9*(smudge+.5)))*(1.-a.a); float F=.105+.88*pow(1.-nv,3.); float pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80)))); float gl=(1.-.92*outer)*(1.-.35*w)*(.92+.5*smudge);
-        gl_FragColor.rgb=mix(vec3(dot(gl_FragColor.rgb,vec3(.3,.6,.1))),gl_FragColor.rgb,.68)*.95*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl)+a.rgb*F*(1.+.9*a.a)*gl*uRefl; }
+        gl_FragColor.rgb=mix(vec3(dot(gl_FragColor.rgb,vec3(.3,.6,.1))),gl_FragColor.rgb,.68)*.925*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl)+a.rgb*F*(1.+.9*a.a)*gl*uRefl; }
       #include <tonemapping_fragment>`); };
   const f=new THREE.Mesh(new THREE.PlaneGeometry(BOWL.X*2+.02,BOWL.Z*2-.80),m); f.rotation.x=-Math.PI/2; f.position.set(-.43,0,14);   /* as far as the front of the stands: it is drawn over their picture and would hide the first rows */ f.receiveShadow=true; f.layers.set(L_MAIN); scene.add(f); GFX.ground=f;
 }
