@@ -177,22 +177,31 @@ function gaitPath(p,J,T){   // how far the rules will have moved him in T second
     const ax=tx-vx, az=tz-vz, l=Math.hypot(ax,az), m=16*d, k=l>m?m/l:1; vx+=ax*k; vz+=az*k; x+=vx*d; z+=vz*d; }
   return [p.x+x,p.z+z];
 }
+function gaitOff1(p,m,o,i,J){   // how far this foot will be from where he wants to jump off, if it stays where it is for J seconds
+  const C=Math.cos(p.yaw), Z=Math.sin(p.yaw), r=gaitPath(p,J,Math.max(0,J)); return Math.hypot(m.feet[i].ox-r[0]-o.x*C-o.z*Z,m.feet[i].oz-r[1]+o.x*Z-o.z*C);
+}
+function gaitNeed(p,J){   // a dunk: seconds he needs on the floor for his last steps, from the way his feet are now; J: what he would take without that
+  const m=p.mo; if(!m||!MOT.ready||!p.rig||m.feet[0].ox===undefined) return 0; const A=motAction(p,m); if(!A||A.T.o.take===undefined) return 0;
+  const h=p.h, O=gaitPlace(p,A.T,A.T.o.take,A.mir), rt=p.rig.B.rest[17].y*h, up=[0,1].map(i=>(m.feet[i].oy||0)-rt>.05*h), v=Math.hypot(p.vx,p.vz); if(A.T.tag==='power') return .30;
+  const P=O[0].y<O[1].y?0:1, F=m.feet[P]; if(!up[P]) return gaitOff1(p,m,O[P],P,J)<.32*h?0:.30; const z=(F.ox-p.x)*Math.sin(p.yaw)+(F.oz-p.z)*Math.cos(p.yaw); return .09+Math.max(0,O[P].z+v*.09-z)/7;   // the foot in the air has to come through first
+}
 function gaitRise(p,m,A,dt,S){
   const lay=p.state==='layup', J=(lay?p.lay?p.lay.jt:.1:p.dkT||.08)-p.t, h=p.h, yw=p.yaw, C=Math.cos(yw), Z=Math.sin(yw);
   if(p.jumped||(p.y||0)>.02||A.T.o.take===undefined||m.feet[0].ox===undefined||J<=0){ S.on=false; return; }
   if(!S.on){
     if(p.t>.06||J<.12) return; S.on=true; S.k=p.state; S.t=0; S.J=J;
     const O=gaitPlace(p,A.T,A.T.o.take,A.mir), two=A.T.tag==='power', d=[0,1].map(i=>{ const F=m.feet[i]; return Math.hypot(F.ox-p.x,F.oz-p.z); }), rt=p.rig.B.rest[17].y*h, up=[0,1].map(i=>(m.feet[i].oy||0)-rt>.05*h);
-    const P=two?(up[0]!==up[1]?(up[0]?1:0):d[0]>d[1]?1:0):O[0].y<O[1].y?0:1, N=1-P, c=clamp(.36*J,.07,.17), e=J-c; S.P=P; S.O=O; S.two=two;
-    const Q=!two&&up[N]&&!up[P]&&J<.29?[[P,0,e,J]]:two?[[N,0,.52*J,J],[P,Math.min(.24*J,e*.4),e,J]]:up[P]&&J<.46||J<.27&&!p.euro&&!up[N]?[[P,0,e,J]]:up[P]?[[P,0,.22*J,.42*J],[N,.16*J,.52*J,e],[P,.42*J,e,J]]:[[N,0,.42*J,e],[P,.22*J,e,J]];
-    if(!two) Q.push([N,Q.length>1?e-.04:up[N]?0:Math.min(.10,e*.6),J+.07,J,true]); S.q=Q;   // foot, up, down, until when it carries him; the last entry: the free knee goes up with the capture
+    const P=two?(up[0]!==up[1]?(up[0]?1:0):d[0]>d[1]?1:0):O[0].y<O[1].y?0:1, N=1-P, c=clamp(.30*J,.07,.14), e=J-c; S.P=P; S.O=O; S.two=two;
+    const stay=!two&&!up[P]&&gaitOff1(p,m,O[P],P,J)<.32*h, r=(A.T.o.take-A.T.o.start)/(J*30), v1=gaitPlace(p,A.T,A.T.o.take-1,A.mir)[N]; S.V=[(O[N].x-v1.x)*30*clamp(r,1,1.5),(O[N].z-v1.z)*30*clamp(r,1,1.5)];   // stay: the foot he stands on is the one he jumps from, in the right place. V: how fast the free foot moves past him as he jumps
+    const Q=stay?[]:!two&&up[N]&&!up[P]&&J<.29?[[P,0,e,J]]:two?[[N,0,.52*J,J],[P,Math.min(.24*J,e*.4),e,J]]:up[P]&&J<.46||J<.27&&!p.euro&&!up[N]?[[P,0,e,J]]:up[P]?[[P,0,.22*J,.42*J],[N,.16*J,.52*J,e],[P,.42*J,e,J]]:[[N,0,.42*J,e],[P,.22*J,e,J]];
+    if(!two) Q.push([N,Q.length>1?e-.04:up[N]||stay?0:Math.min(.10,e*.6),J,J,true]); S.q=Q;   // foot, up, down, until when it carries him; the last entry: the free knee goes up with the capture
     for(let i=0;i<2;i++){ const f=S.f[i], F=m.feet[i]; f.x=F.ox; f.z=F.oz; f.yaw=F.fy??yw; f.st=true; f.w=0; f.s=null; f.h0=0; f.up=false; f.hi=0; }
   }
-  if(!(dt>0)) return; S.t+=dt; const now=S.t, cap=!S.two&&gaitPlace(p,A.T,Math.max(0,A.f),A.mir), rx=p.rx??p.x, rz=p.rz??p.z;
+  if(!(dt>0)) return; S.t+=dt; const now=S.t, rx=p.rx??p.x, rz=p.rz??p.z;
   for(let i=0;i<2;i++){ const f=S.f[i], F=m.feet[i]; let s=null; for(const q of S.q) if(q[0]===i&&now>q[1]) s=q; if(!s) continue;
-    if(f.s!==s){ const air=!f.st||!f.s&&(F.oy||0)-p.rig.B.rest[17].y*h>.05*h; f.s=s; f.lx=F.ox; f.lz=F.oz; f.lyaw=F.fy??yw; f.vx=air?F.vx||0:0; f.vz=air?F.vz||0:0; f.h0=Math.max(0,(F.oy||0)-p.rig.B.rest[17].y*h); f.t0=now-dt; f.st=false; f.w=0; f.up=!!s[4]; f.hi=s[4]?0:.055; }
+    if(f.s!==s){ const air=!f.st||!f.s&&(F.oy||0)-p.rig.B.rest[17].y*h>.05*h; f.s=s; f.lx=F.ox; f.lz=F.oz; f.lyaw=F.fy??yw; f.vx=air?F.vx||0:0; f.vz=air?F.vz||0:0; f.h0=Math.max(0,(F.oy||0)-p.rig.B.rest[17].y*h); f.t0=now-dt; f.st=false; f.w=0; f.up=!!s[4]; f.hi=s[4]?.09:.055; const dx=F.ox-rx, dz=F.oz-rz, ux=f.vx-p.vx, uz=f.vz-p.vz; f.rx=dx*C-dz*Z; f.rz=dx*Z+dz*C; f.ux=ux*C-uz*Z; f.uz=ux*Z+uz*C; }
     if(f.st) continue; const D=Math.max(.03,s[2]-f.t0), w=clamp((now-f.t0)/D,0,1), left=Math.max(0,s[2]-now); let X, Y, a;
-    if(s[4]){ const o=cap[i]; X=rx+o.x*C+o.z*Z; Y=rz-o.x*Z+o.z*C; a=yw+o.yaw; }
+    if(s[4]){ const o=S.O[i], b=w*w*(3-2*w), g=D*w*(1-w)*(1-w), e=D*w*w*(w-1), x=f.rx+(o.x-f.rx)*b+f.ux*g+S.V[0]*e, z=f.rz+(o.z-f.rz)*b+f.uz*g+S.V[1]*e; f.w=w; f.x=rx+x*C+z*Z; f.z=rz-x*Z+z*C; f.yaw=f.lyaw+angDiff(f.lyaw,yw+o.yaw)*b; continue; }   // the free leg swings through beside him in one go and is where the jump has it when he leaves the floor. Aimed at from the floor it hung behind him and then whipped round
     else if(s[3]>=S.J){ const o=S.O[i], r=gaitPath(p,J,Math.max(0,J)), sd=i?-1:1, ox=S.two?sd*Math.max(sd*o.x,.06*h):o.x; X=r[0]+ox*C+o.z*Z; Y=r[1]-ox*Z+o.z*C; a=yw+o.yaw; }
     else { const r=gaitPath(p,J,left+(s[3]-s[2])*.5), sd=i?-1:1, ox=sd*.045*h, oz=.03*h; X=r[0]+ox*C+oz*Z; Y=r[1]-ox*Z+oz*C; a=yw+sd*.08; }
     if(!s[4]){ const r=gaitPath(p,J,left), ex=X-r[0], ez=Y-r[1], l=Math.hypot(ex,ez), M=.40*h; if(l>M){ X=r[0]+ex*M/l; Y=r[1]+ez*M/l; } }

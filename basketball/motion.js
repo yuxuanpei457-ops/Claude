@@ -155,7 +155,7 @@ function motGesture(p,m,Q,dt){   // two layers: when one gesture follows another
   const old=L[1-(m.gi||0)], put=K=>{ const w=K.w, g=K.G, kb=(g.kb??.5)*w; motSample(g.T,Math.min(g.T.n-2,motGestAt(g)),g.mir,_ov,_ovh);
     if(kb>.002){ Q[1].slerp(_ov[1],kb*.3); Q[2].slerp(_ov[2],kb*.65); Q[3].slerp(_ov[3],kb); Q[5].slerp(_ov[5],kb); }
     _qa1.copy(Q[3]).multiply(_qa2.copy(_ov[3]).invert()); for(let i=0;i<2;i++){ const a=w*((i?g.ar:g.al)??1); if(a>.002) for(let j=6+i*4;j<10+i*4;j++) Q[j].slerp(_qa2.copy(_qa1).multiply(_ov[j]),a); } };
-  if(use&&G.full&&m.act===G.k){ o.w=o.T=1; o.v=0; o.t=o.D=1; old.G=null; old.w=0; return; }   // the whole body is in it: when he walks off, the arms carry on from here
+  if(use&&G.full&&m.act===G.k){ let a=0; for(let j=18;j<42;j+=3) a=Math.max(a,Math.hypot(m.off[j],m.off[j+1],m.off[j+2])); o.w=a>.08?.08/a:1; o.T=a>.08?0:1; o.v=0; o.t=o.D=1; old.G=null; old.w=0; return; }   // the whole body is in it: when he walks off, the arms carry on from here. Arms that were still on their way into it go on from where they are, not from where they would have been
   if(o.G) motRamp(o,use&&!G.full&&motGestOn(G)?1:0,.20,o.G.out||.32,dt); const part=!!(o.G&&((o.G.al??1)<1||(o.G.ar??1)<1)); if(old.G&&(o.w>(part?.45:.985)||!(o.T>0))){ motRamp(old,0,.2,.3,dt); if(o.w>.985&&!part||!(old.w>.002)){ old.G=null; old.w=0; } }   // a gesture of one arm does not hide the old one of the other: that has to fade by itself
   if(old.G&&old.w>.002) put(old); if(o.G&&o.w>.002) put(o); else if(o.G&&!use) o.G=null;
 }

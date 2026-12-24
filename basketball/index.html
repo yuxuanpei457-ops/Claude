@@ -1078,8 +1078,8 @@ function startDunk(p,kind){
   const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, v=clamp(Math.hypot(p.vx,p.vz),2.4,5.6), c=Math.cos(p.yaw), s=Math.sin(p.yaw), rx=(RIM.x-p.x)*c-(RIM.z-p.z)*s;
   const D=DUNKS[p.dk=DUNKS[kind]?kind:pickDunk(p,v)]; p.dkF=D.tf; p.dkTwo=!!D.two; p.dkHand=D.two||!(rx>.3&&p.x<RIM.x-.9)?1:0; p.dkTurn=D.turn?(p.x>RIM.x?1:-1)*D.turn:0;
   // he gathers and takes one or two steps to the take-off spot: the longer the flight, the further out it is
-  const d0=clamp(0.5+v*0.7*D.tf,1.35,2.2); p.dkT=clamp(Math.max((dh-d0)/v,window.motBallLeft?motBallLeft(p)+0.1:0),0.1,0.42);
-  const v1=clamp((dh-d0+0.1)/p.dkT,0.8,5.6); p.lv={x:ux*v1,z:uz*v1};
+  const d0=clamp(0.5+v*0.7*D.tf,1.35,2.2); p.lv={x:ux*v,z:uz*v}; p.dkT=clamp((dh-d0)/v,0.1,0.42); p.dkT=clamp(Math.max(p.dkT,window.motBallLeft?motBallLeft(p)+0.1:0,window.gaitNeed?gaitNeed(p,p.dkT):0),0.1,0.42);
+  const v1=clamp((dh-clamp(dh-v*p.dkT,1.35,d0)+0.1)/p.dkT,0.8,5.6); p.lv={x:ux*v1,z:uz*v1};   // the ball or his feet need a moment longer: he runs on and jumps a little closer to the ring
 }
 function slam(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return; if(b.state==='dead'){ deadThrow(p); return; }
