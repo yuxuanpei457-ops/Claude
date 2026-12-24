@@ -27,15 +27,15 @@ function hallLight(rn,T){   // T: the cube, as THREE.PMREMGenerator made it
 // Steel, foam, paint and glass clocks in one draw each: colour, roughness and metal lie at the corners of the shapes. The same light as on the players, written out for lamps that are the same everywhere.
 const SOLID={m:null,U:{uLd:{value:[0,1,2].map(()=>new THREE.Vector3(0,1,0))},uLc:{value:[0,1,2].map(()=>new THREE.Vector3())},uSky:{value:new THREE.Vector3()},uGnd:{value:new THREE.Vector3()},tHall:{value:null},tPad:{value:null},tClock:{value:null},uLed:{value:new THREE.Color(0x1c1f27)}}};
 const SOLID_PAD=1, SOLID_CLOCK=2, SOLID_LED=3;   // what else a face can show: the picture on the tall pad, the shot clock, the strip round the glass
-function solidGeo(L){   // [shape, colour, roughness, metal, what it shows]
-  const C=[], S=[], c=new THREE.Color(); for(const [g,hex,r=.7,m=0,k=0] of L){ c.set(hex).convertSRGBToLinear(); const q=[c.r,c.g,c.b].map(v=>Math.round(Math.sqrt(v)*255)); for(let i=0;i<g.attributes.position.count;i++){ C.push(q[0],q[1],q[2],255); S.push(Math.round(r*255),Math.round(m*255),k*60,0); } }
+function solidGeo(L,free=0){   // [shape, colour, roughness, metal, what it shows]; free: nothing throws a shadow on it
+  const C=[], S=[], c=new THREE.Color(); for(const [g,hex,r=.7,m=0,k=0] of L){ c.set(hex).convertSRGBToLinear(); const q=[c.r,c.g,c.b].map(v=>Math.round(Math.sqrt(v)*255)); for(let i=0;i<g.attributes.position.count;i++){ C.push(q[0],q[1],q[2],255); S.push(Math.round(r*255),Math.round(m*255),k*60,free*255); } }
   const g=hoopMerge(L.map(l=>l[0])); g.setAttribute('aC',new THREE.Uint8BufferAttribute(C,4,true)); g.setAttribute('aS',new THREE.Uint8BufferAttribute(S,4,true)); return g;
 }
 function solidMat(){
   if(SOLID.m) return SOLID.m; const U=GFX.U;
   return SOLID.m=new THREE.ShaderMaterial({uniforms:Object.assign({uShM:U.uShM,uShN:U.uShN,tShadow:U.tShadow,uFog:U.uFog,uFogD:U.uFogD},SOLID.U),
-    vertexShader:`attribute vec4 aC,aS; uniform mat4 uShM; varying vec3 vN,vC,vW,vS; varying vec4 vK; varying vec2 vU; varying float vF;
-      void main(){ vec4 w=modelMatrix*vec4(position,1.); vN=mat3(modelMatrix)*normal; vW=w.xyz; vC=aC.rgb; vK=aS*vec4(1.,1.,4.25,1.); vU=uv; vS=(uShM*vec4(w.xyz+vN*.012,1.)).xyz-vec3(0.,0.,.0004); w=viewMatrix*w; vF=-w.z; gl_Position=projectionMatrix*w; }`,
+    vertexShader:`attribute vec4 aC,aS; uniform mat4 uShM; uniform float uShN; varying vec3 vN,vC,vW,vS; varying vec4 vK; varying vec2 vU; varying float vF;
+      void main(){ vec4 w=modelMatrix*vec4(position,1.); vN=mat3(modelMatrix)*normal; vW=w.xyz; vC=aC.rgb; vK=aS*vec4(1.,1.,4.25,1.); vK.w=5.*pow(max((vK.x-.05)/.95,0.),.7); vU=uv; vS=(uShM*vec4(w.xyz+vN*(38./uShN),1.)).xyz-vec3(0.,0.,1.3/uShN-2.*aS.w); w=viewMatrix*w; vF=-w.z; gl_Position=projectionMatrix*w; }`,
     fragmentShader:`varying vec3 vN,vC,vW,vS; varying vec4 vK; varying vec2 vU; varying float vF; uniform vec3 uLd[3],uLc[3],uSky,uGnd,uLed,uFog; uniform vec2 uFogD; uniform sampler2D tHall,tPad,tClock;
       uniform sampler2D tShadow; uniform float uShN; float tap(vec2 u){ return step(vS.z,dot(texture2D(tShadow,u),vec4(5.93718141e-8,1.51991844e-5,3.89099121e-3,.99609375))); }
       float key(){ if(vS.z>1.||max(abs(vS.x-.5),abs(vS.y-.5))>.5) return 1.; float d=1.5/uShN; vec2 u=vS.xy*uShN/1.5-.5,f=fract(u); u=(u-f+.5)*d; return mix(mix(tap(u),tap(u+vec2(d,0.)),f.x),mix(tap(u+vec2(0.,d)),tap(u+d),f.x),f.y); }   // four looks at the shadow map are enough here
@@ -43,11 +43,12 @@ function solidMat(){
       vec3 hall(vec3 d,float r){ d/=abs(d.x)+abs(d.y)+abs(d.z); vec2 o=d.y>=0.?d.xz:(1.-abs(d.zx))*vec2(d.x>=0.?1.:-1.,d.z>=0.?1.:-1.); return textureLod(tHall,o*.5+.5,r).rgb; }
       void main(){ vec3 C; float k=vK.z;
         if(k>1.5) C=k<2.5?lin(texture2D(tClock,vU).rgb):uLed;
-        else { vec3 n=normalize(vN),v=normalize(cameraPosition-vW),c=vC*vC; if(k>.5) c=lin(texture2D(tPad,vU).rgb); float r=max(vK.x,.0525),a=r*r,a2=a*a,nv=clamp(dot(n,v),0.,1.),gv=sqrt(a2+(1.-a2)*nv*nv);
+        else { vec3 n=normalize(vN),v=normalize(cameraPosition-vW),c=vC*vC; if(k>.5) c=lin(texture2D(tPad,vU).rgb); vec3 dn=max(abs(dFdx(n)),abs(dFdy(n))); float r=clamp(vK.x+max(max(dn.x,dn.y),dn.z),.0525,1.),a=r*r,a2=a*a,nv=clamp(dot(n,v),0.,1.);   // where an edge turns within one dot of the screen its shine is spread, or it would break into a row of dots
+         
           vec3 f=mix(vec3(.04),c,vK.y),D=vec3(0.),S=vec3(0.); c*=1.-vK.y; float g0=dot(n,uLd[0]),ks=g0>0.?key():0.;
-          for(int i=0;i<3;i++){ float nl=dot(n,uLd[i]); if(nl<=0.) continue; vec3 I=uLc[i]*(i==0?nl*ks:nl),h=normalize(uLd[i]+v); float nh=clamp(dot(n,h),0.,1.),vh=clamp(dot(v,h),0.,1.),d=nh*nh*(a2-1.)+1.; D+=I; S+=I*(f+(1.-f)*exp2((-5.55473*vh-6.98316)*vh))*(a2/(d*d)*.5/max(nl*gv+nv*sqrt(a2+(1.-a2)*nl*nl),1e-4)); }
+          for(int i=0;i<3;i++){ float nl=max(dot(n,uLd[i]),0.); if(i==0) nl*=ks; vec3 I=uLc[i]*nl,h=uLd[i]+v; float hh=dot(h,h),nh=dot(n,h),d=nh*nh/hh*(a2-1.)+1.; D+=I; S+=I*(a2/(d*d*max(.4,hh))); } S*=f*(2./(2.*a+1.));   // the shine of a lamp in the short form that games on phones use: how it grows towards the edge and hides itself, in one term
           // the hall around: what falls on it and what is mirrored in it
-          vec3 A=hall(n,5.),q=reflect(-v,n); q=hall(normalize(mix(q,n,a)),5.*pow(max((r-.05)/.95,0.),.7)); vec4 t=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float e=min(t.x*t.x,exp2(-9.28*nv))*t.x+t.y; vec2 b=vec2(-1.04,1.04)*e+t.zw;
+          vec3 A=hall(n,5.),q=reflect(-v,n); q=hall(mix(q,n,a),vK.w); vec4 t=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float e=min(t.x*t.x,exp2(-9.28*nv))*t.x+t.y; vec2 b=vec2(-1.04,1.04)*e+t.zw;
           vec3 s=f*b.x+b.y; C=c*(D+mix(uGnd,uSky,.5*n.y+.5)+A*(1.-s))+S+q*s; C*=mix(1.,mix(.5,1.,ks),smoothstep(-.10,.75,g0)); }
         C=CustomToneMapping(C); C=max(1.055*pow(C,vec3(.41666))-.055,0.); gl_FragColor=vec4(mix(C,uFog,smoothstep(uFogD.x,uFogD.y,vF)),1.); }`});
 }

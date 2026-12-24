@@ -37,7 +37,7 @@ function floorLines(){   // one quarter of the court, the others are its mirror 
     l=min(bar(x,y,-1,7.5,0,2*LW),bar(x,y,7.5-2*LW,7.5,0,15),bar(x,y,-1,7.5,14-LW,15),ring(mid,1.83),ring(mid,.61),bar(x,y,2.44-LW,2.44+LW,0,5.79+LW),bar(x,y,-1,2.44+LW,5.79-LW,5.79+LW),bar(x,y,1.22-LW,1.22+LW,1.22,rz),bar(x,y,6.6,7.5,8.53-LW,8.53+LW));
     for(const z of [2.1,3,3.9,4.8]) l=min(l,bar(x,y,2.44,2.68,z-LW,z+LW));
     if(fy>=0) l=min(l,ring(f,1.83)); else { const a=Math.atan2(x,-fy), k=Math.round(a/P); if(k<4) l=min(l,max(ring(f,1.83),(abs(a-k*P)-P/4)*1.83)); else l=min(l,max(ring(f,1.83),(2.75-a/P+.5)*P*1.83)); }   // broken in the half towards the basket
-    if(y>=rz) l=min(l,ring(rim,1.22)); const three=y<CORNER_Z?x-CORNER_X:rim-THREE_R; l=min(l,abs(three)-LW);
+    if(y>=rz) l=min(l,ring(rim,1.22)); const three=y<CORNER_Z?x-CORNER_X:rim-THREE_R; l=min(l,max(abs(three)-LW,-y));   // it ends at the end line
     const box=(w,a,b)=>{ const u=x-w, v=abs(y-(a+b)/2)-(b-a)/2; return h(max(u,0),max(v,0))+min(max(u,v),0); }, o=(j*W+i)*4;
     d[o]=put(l); d[o+1]=put(min(box(2.44,0,5.79),mid-1.83)); d[o+2]=put(three); d[o+3]=put(abs(box(2.30,.14,5.65))-.011); }
   const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat); t.magFilter=t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.needsUpdate=true; return t;
@@ -65,8 +65,8 @@ const KEY_GLSL=`uniform sampler2D tShadow; uniform float uShN; float tap(vec2 u)
     vec2 u=vS.xy; if(vS.z>1.||max(abs(u.x-.5),abs(u.y-.5))>.5) return 1.; float d=1./uShN; vec2 f=fract(u*uShN+.5); u-=f*d;
     float A=tap(u+vec2(-d,-d)),B=tap(u+vec2(2.*d,-d)),C=tap(u+vec2(-d,2.*d)),D=tap(u+vec2(2.*d,2.*d)),E=tap(u),F=tap(u+vec2(d,d)),n=A+B+C+D+E+F; if(n<.5) return 0.; if(n>5.5) return 1.;
     return (E+F+tap(u+vec2(d,0.))+tap(u+vec2(0.,d))+mix(tap(u+vec2(-d,0.)),tap(u+vec2(2.*d,0.)),f.x)+mix(tap(u+vec2(-d,d)),tap(u+vec2(2.*d,d)),f.x)+mix(tap(u+vec2(0.,-d)),tap(u+vec2(0.,2.*d)),f.y)+mix(tap(u+vec2(d,-d)),tap(u+vec2(d,2.*d)),f.y)+mix(mix(A,B,f.x),mix(C,D,f.x),f.y))/9.; }`;   // vS: the place in the shadow map
-const FLR_VS='varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform mat4 uReflM,uShM; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xz; vR=(uReflM*w).xyw; vS=(uShM*vec4(w.x,.012,w.z,1.)).xyz-vec3(0.,0.,.0004); w=viewMatrix*w; vF=-w.z; gl_Position=projectionMatrix*w; }';
-const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform sampler2D tWood,tWoodS,tMark,tLine,tRefl,tGlo,tSoft; uniform vec3 cLane,cApron,uFloor,uEye,uKey,uRest,uFog,uGx,uGz; uniform vec4 uSoftBox; uniform vec2 uPool,uFogD; uniform float uFloorT,uRefl;
+const FLR_VS='varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform mat4 uReflM,uShM; uniform vec2 uFogD; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xz; vR=(uReflM*w).xyw; vS=(uShM*vec4(w.x,.012,w.z,1.)).xyz-vec3(0.,0.,.0004); w=viewMatrix*w; vF=(-w.z-uFogD.x)/(uFogD.y-uFogD.x); gl_Position=projectionMatrix*w; }';
+const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform sampler2D tWood,tWoodS,tMark,tLine,tRefl,tGlo,tSoft; uniform vec3 cLane,cApron,uFloor,uEye,uKey,uRest,uFog,uGx,uGz; uniform vec4 uSoftBox; uniform vec2 uPool; uniform float uFloorT,uRefl;
   #ifdef SHOW
   ${SHOWUP_GLSL}
   #endif
@@ -79,7 +79,7 @@ const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; unifor
     if(mm<3.24){ L=vec4(0.,-.12568306,-.25136612,0.); o=vec2(.25,.5); }
     else if(max(e.x,e.y)<0.){ if(c.z<1.&&max(b.x,b.y)<6.1){ L=vec4(0.,-.04032258,-.08064516,0.); o=vec2(.25,.49); big=1.-c.z; } }   // a very large emblem, stained into the wood round mid-court
     else if(e.y>0.){ if(b.x<4.2&&abs(qy+1.1)<1.) { L=vec4(-s.y*.05952381,0.,0.,s.y*.19); o=vec2(.75,-2.059); } }
-    else if(b.y<3.6&&abs(b.x-8.25)<.7){ L=vec4(0.,s.x*.06944444,s.x*.2,0.); o=vec2(.75,-1.19); }
+    else if(b.y<2.85&&abs(b.x-8.06)<.5){ L=vec4(0.,s.x*.08680556,s.x*.25,0.); o=vec2(.75,-1.555); }
     vec2 lg=vec2(0.); if(o.x>0.) lg=textureGrad(tMark,vec2(dot(L.xy,m),dot(L.zw,m))+o,vec2(dot(L.xy,gx),dot(L.zw,gx)),vec2(dot(L.xy,gy),dot(L.zw,gy))).rg;
     if(big>0.){ al*=1.-vec3(.30,.40,.47)*(max(lg.r*.55,lg.g)*big); lg=vec2(0.); }
     // paint: the lane grows darker towards the free-throw line and carries slanted bands
@@ -96,12 +96,14 @@ const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; unifor
     vec4 so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw),a=texture2D(tRefl,clamp(ru+tilt*vec2(.0016,.0030),.002,.998));
     C*=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(1.-.94*min(1.,so.a)); vec3 R=a.rgb*a.rgb/max(a.a,.02)+G.rgb*G.rgb*((4.6+3.6*sm)*(1.-a.a));
     float t=1.-v.y*inversesqrt(dot(v,v)),F=.105+.88*t*t*t,gl=(1.-.40*outer)*(1.-.35*w)*(.92+.5*sm),pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80))));
-    C=mix(vec3(dot(C,vec3(.3,.6,.1))),C,.75)*(.97*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl))+R*(F*(1.+.9*a.a)*gl*uRefl);
-    C=CustomToneMapping(C); C=max(1.055*pow(C,vec3(.41666))-.055,0.); gl_FragColor=vec4(mix(C,uFog,smoothstep(uFogD.x,uFogD.y,vF)),1.); }`;
+    C=(C*.75+dot(C,vec3(.075,.15,.025)))*(.97*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl))+R*(F*(1.+.9*a.a)*gl*uRefl);
+    C=CustomToneMapping(C); C=max(1.055*pow(C,vec3(.41666))-.055,0.); gl_FragColor=vec4(mix(C,uFog,max(vF,0.)*vF),1.); }`;
+// The shader takes a quarter of the colour out of the whole floor, which is right for bare wood. Paint gets that quarter beforehand, so that it comes out as rich as it was meant
+function floorInk(hex){ const c=new THREE.Color(hex).convertSRGBToLinear(), l=c.r*.3+c.g*.6+c.b*.1; for(const k of 'rgb') c[k]=c[k]*1.36-l*.36; return c; }
 function floorBuild(scene){
   WORDS.push(()=>{ const t=GFX.U.tMark.value; GFX.U.tMark.value=markTex(); t.dispose(); });
   const W=woodTex(), v3=(...a)=>({value:new THREE.Vector3(...a)}), nil=()=>({value:null}), U=GFX.U={tWood:{value:W[0]},tWoodS:{value:W[1]},tMark:{value:markTex()},tLine:{value:floorLines()},tGlo:nil(),tShadow:nil(),uFloorT:{value:0},tRefl:nil(),uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:v3(.440,.440,.452),tStand:nil(),tSoft:nil(),uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:7.6},
-    uHouse:SHOWUP.uHouse,uHalf:SHOWUP.uHalf,uSpot:SHOWUP.uSpot,uSpotC:SHOWUP.uSpotC,uLogo:SHOWUP.uLogo,tLogo:SHOWUP.tLogo,uOn:SHOWUP.uOn,cLane:{value:new THREE.Color('#8d1a2a').convertSRGBToLinear()},cApron:{value:new THREE.Color('#470f19').convertSRGBToLinear()},
+    uHouse:SHOWUP.uHouse,uHalf:SHOWUP.uHalf,uSpot:SHOWUP.uSpot,uSpotC:SHOWUP.uSpotC,uLogo:SHOWUP.uLogo,tLogo:SHOWUP.tLogo,uOn:SHOWUP.uOn,cLane:{value:floorInk('#8d1024')},cApron:{value:floorInk('#470f19')},
     uEye:v3(),uKey:v3(),uRest:v3(),uGx:v3(),uGz:v3(),uShM:{value:new THREE.Matrix4()},uShN:{value:2048},uFog:{value:scene.fog.color},uFogD:{value:new THREE.Vector2(scene.fog.near,scene.fog.far)}};
   const mk=show=>new THREE.ShaderMaterial({uniforms:U,vertexShader:FLR_VS,fragmentShader:floorFS(),defines:show?{SHOW:1}:{},extensions:{derivatives:true}}); FLR.play=mk(false); FLR.show=mk(true);
   const f=new THREE.Mesh(new THREE.PlaneGeometry(BOWL.X*2+.02,BOWL.Z*2-.80),FLR.show); f.rotation.x=-Math.PI/2; f.position.set(-.43,0,14);   /* as far as the front of the stands: it is drawn over their picture and would hide the first rows */ f.layers.set(L_MAIN); scene.add(f); GFX.ground=f;

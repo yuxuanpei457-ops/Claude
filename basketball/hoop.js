@@ -9,6 +9,11 @@ function hoopMerge(list){   // several geometries with one material become one d
   for(const [g,i] of L){ P.set(g.attributes.position.array,a*3); N.set(g.attributes.normal.array,a*3); if(g.attributes.uv) U.set(g.attributes.uv.array,a*2); for(const k of i) I[b++]=k+a; a+=g.attributes.position.count; g.dispose(); }
   const o=new THREE.BufferGeometry(); o.setAttribute('position',new THREE.BufferAttribute(P,3)); o.setAttribute('normal',new THREE.BufferAttribute(N,3)); o.setAttribute('uv',new THREE.BufferAttribute(U,2)); o.setIndex(new THREE.BufferAttribute(I,1)); return o;
 }
+function hoopWeld(g){   // points that agree in everything become one: shapes that are drawn out or cut out come as loose triangles, and every point is worked out by the graphics chip once for each
+  const A=Object.values(g.attributes), n=A[0].count, I=g.index.array, to=new Uint32Array(n), keep=[], M=new Int32Array(2**Math.ceil(Math.log2(n*2+2))).fill(-1), k=M.length-1, q=A.map(a=>Int32Array.from(a.array,v=>Math.round(v*4096)));
+  for(let i=0;i<n;i++){ let h=-2128831035; for(let a=0;a<A.length;a++) for(let s=A[a].itemSize,c=i*s,e=c+s;c<e;c++) h=Math.imul(h^q[a][c],16777619); h^=h>>>15; for(let p=h&k;;p=p+1&k){ const j=M[p]; if(j<0){ M[p]=i; to[i]=keep.length; keep.push(i); break; } let same=true; for(let a=0;same&&a<A.length;a++) for(let s=A[a].itemSize,c=0;c<s;c++) if(q[a][i*s+c]!==q[a][j*s+c]){ same=false; break; } if(same){ to[i]=to[j]; break; } } }
+  for(const a of A){ const s=a.itemSize, b=new Float32Array(keep.length*s); keep.forEach((i,o)=>{ for(let c=0;c<s;c++) b[o*s+c]=a.array[i*s+c]; }); a.array=b; a.count=keep.length; } g.setIndex(new THREE.BufferAttribute((keep.length>65535?Uint32Array:Uint16Array).from(I,i=>to[i]),1)); return g;
+}
 function hoopSoft(g,deg=48){   // rounded edges shade smoothly, flat faces stay flat
   const P=g.attributes.position.array, N=g.attributes.normal.array, M=new Map(), c=Math.cos(deg*Math.PI/180), O=new Float32Array(N.length);
   for(let i=0;i<P.length;i+=3){ const k=Math.round(P[i]*2e3)+','+Math.round(P[i+1]*2e3)+','+Math.round(P[i+2]*2e3); (M.get(k)||M.set(k,[]).get(k)).push(i); }
@@ -24,13 +29,26 @@ function hoopTube(a,b,r,seg=14,r2=r){ _hpa.set(...a); _hpb.set(...b).sub(_hpa); 
 function hoopBeam(a,b,w,h){   // rectangular tube; h is measured in the plane of the basket
   const dx=b[0]-a[0], dy=b[1]-a[1], dz=b[2]-a[2], l=Math.hypot(dx,dy,dz), g=new THREE.BoxGeometry(w,h,l), m=new THREE.Matrix4(); m.lookAt(new THREE.Vector3(...b),new THREE.Vector3(...a),_hpu); m.setPosition((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2); g.applyMatrix4(m); return g;
 }
+function hoopBar(a,b,w,h,r=.014){   // the same with rounded edges: the lamps draw a thin line along them
+  const s=new THREE.Shape(), X=w/2, Y=h/2, l=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]), m=new THREE.Matrix4(); s.moveTo(-X+r,-Y); s.lineTo(X-r,-Y); s.quadraticCurveTo(X,-Y,X,-Y+r); s.lineTo(X,Y-r); s.quadraticCurveTo(X,Y,X-r,Y); s.lineTo(-X+r,Y); s.quadraticCurveTo(-X,Y,-X,Y-r); s.lineTo(-X,-Y+r); s.quadraticCurveTo(-X,-Y,-X+r,-Y);
+  const g=new THREE.ExtrudeGeometry(s,{depth:l,bevelEnabled:false,curveSegments:3}); g.translate(0,0,-l/2); m.lookAt(new THREE.Vector3(...b),new THREE.Vector3(...a),_hpu); m.setPosition((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2); g.applyMatrix4(m); return hoopSoft(g);
+}
+function hoopFace(o,u,v,[x0,y0,x1,y1]){   // a flat picture: o its lower left corner, u to the right, v upwards; which part of the picture (in points of 1024, from the top left)
+  const g=new THREE.BufferGeometry(), P=[], N=new THREE.Vector3(...u).cross(new THREE.Vector3(...v)).normalize(), n=[], K=1024; for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]]){ for(let c=0;c<3;c++) P.push(o[c]+u[c]*i+v[c]*j); n.push(N.x,N.y,N.z); }
+  g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute([x0/K,1-y1/K,x1/K,1-y1/K,x1/K,1-y0/K,x0/K,1-y0/K],2)); g.setIndex([0,1,2,0,2,3]); return g;
+}
 const hoopBox=(w,h,d,x,y,z)=>{ const g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); return g; };
 
 // ---------- the stand, the board, the ring ----------
-function hoopPadTex(){   // the picture on the tall pad: slanted bands, the emblem, the name reading upwards
-  const c=document.createElement('canvas'); c.width=512; c.height=1024; const g=c.getContext('2d'), q=g.createLinearGradient(0,0,0,1024); q.addColorStop(0,'#a31a2c'); q.addColorStop(.6,'#7c1220'); q.addColorStop(1,'#4c0a14'); g.fillStyle=q; g.fillRect(0,0,512,1024);
+const HOOP_ART={arm:[512,0,1024,52],box:[512,56,1024,374],low:[512,378,1024,583]};
+function hoopPadTex(){   // left: the picture on the tall pad, with slanted bands, the emblem, the name reading upwards. Right: the name on the arms, the covers of the weights and of the low pads (HOOP_ART)
+  const c=document.createElement('canvas'); c.width=c.height=1024; const g=c.getContext('2d');
+  g.fillStyle='#20242d'; g.fillRect(508,0,516,54); flameSign(g,540,27,44); fitText(g,'COURTSIDE 3V3',572,10,430,32,{wide:1.5});
+  { const [x,y,X,Y]=HOOP_ART.box, k=g.createLinearGradient(0,y,0,Y); k.addColorStop(0,'#8a1626'); k.addColorStop(1,'#560c17'); g.save(); g.beginPath(); g.rect(x,y,X-x,Y-y); g.clip(); g.fillStyle=k; g.fillRect(x,y,X-x,Y-y); g.fillStyle='rgba(255,120,80,.10)'; for(let i=-1;i<5;i++){ g.beginPath(); g.moveTo(x+i*150,Y); g.lineTo(x+i*150+190,y); g.lineTo(x+i*150+250,y); g.lineTo(x+i*150+60,Y); g.fill(); } g.strokeStyle='#e8b54a'; g.lineWidth=7; g.strokeRect(x+14,y+14,X-x-28,Y-y-28); flameSign(g,x+118,y+160,205); fitText(g,'BLAZE',x+212,y+84,262,96,{wide:1.35}); fitText(g,'赤焰主场',x+222,y+202,240,50,{han:true,col:'#ffcf5a'}); g.restore(); }
+  { const [x,y,X,Y]=HOOP_ART.low; g.fillStyle='#8e1728'; g.fillRect(x,y,X-x,Y-y); g.fillStyle='rgba(40,4,10,.35)'; g.fillRect(x,Y-46,X-x,46); g.fillStyle='rgba(255,140,90,.10)'; g.fillRect(x,y,X-x,30); fitText(g,'BLAZE',x+196,y+56,122,84,{wide:1.1}); flameSign(g,x+88,y+98,120); flameSign(g,x+424,y+98,120); }
+  g.save(); g.beginPath(); g.rect(0,0,508,1024); g.clip(); const q=g.createLinearGradient(0,0,0,1024); q.addColorStop(0,'#a31a2c'); q.addColorStop(.6,'#7c1220'); q.addColorStop(1,'#4c0a14'); g.fillStyle=q; g.fillRect(0,0,512,1024);
   g.fillStyle='rgba(255,120,80,.10)'; for(let i=0;i<7;i++){ g.beginPath(); g.moveTo(-200,1024-i*210); g.lineTo(712,560-i*210); g.lineTo(712,470-i*210); g.lineTo(-200,934-i*210); g.fill(); }
-  flameSign(g,256,138,210); g.save(); g.translate(256,628); g.rotate(-Math.PI/2); fitText(g,'COURTSIDE',-350,-88,700,176,{wide:1.35}); g.restore(); g.fillStyle='#e8b54a'; g.fillRect(0,1000,512,10); return canvasTex(c);
+  flameSign(g,256,138,210); g.save(); g.translate(256,628); g.rotate(-Math.PI/2); fitText(g,'COURTSIDE',-350,-88,700,176,{wide:1.35}); g.restore(); g.fillStyle='#e8b54a'; g.fillRect(0,1000,512,10); g.restore(); return canvasTex(c);
 }
 let hoopKit=null;
 function hoopParts(){   // both baskets are drawn from the same three shapes: what stands still, the board with everything on it, the ring
@@ -38,20 +56,31 @@ function hoopParts(){   // both baskets are drawn from the same three shapes: wh
   SOLID.U.tPad.value=hoopPadTex(); WORDS.push(()=>{ const t=SOLID.U.tPad.value; t.image=hoopPadTex().image; t.needsUpdate=true; });
   // base: tall pad towards the court, low padded chassis behind it
   const pads=[hoopPad(1.06,1.98,.34,.07,0,1.03,-1.86,.045),hoopPad(1.24,.66,.30,.07,-0,.37,-1.95,.045),hoopPad(.24,.62,1.55,.06,-.55,.35,-2.82,.045),hoopPad(.24,.62,1.55,.06,.55,.35,-2.82,.045)], show=[];
-  { const p=new THREE.PlaneGeometry(.95,1.87); p.translate(0,1.05,-1.86+.17+.003); show.push(p); for(const s of [-1,1]){ const q=new THREE.PlaneGeometry(.24,1.18), u=q.attributes.uv; for(let i=0;i<u.count;i++) u.setXY(i,.31+u.getX(i)*.38,.035+u.getY(i)*.71); q.rotateY(s*Math.PI/2); q.translate(s*.533,1.34,-1.86); show.push(q); } }   // the name on both sides as well
+  { show.push(hoopFace([-.475,.115,-1.687],[.95,0,0],[0,1.87,0],[2,0,506,1024])); for(const s of [-1,1]){ const q=new THREE.PlaneGeometry(.24,1.18), u=q.attributes.uv; for(let i=0;i<u.count;i++) u.setXY(i,.155+u.getX(i)*.19,.035+u.getY(i)*.71); q.rotateY(s*Math.PI/2); q.translate(s*.533,1.34,-1.86); show.push(q); } }   // the name on both sides as well
   const low=[hoopPad(1.0,.52,1.75,.05,0,.33,-2.95,.03),hoopPad(.62,.62,1.0,.05,0,.82,-2.95,.04)];
+  // covers over the weights and the low pads
+  for(const s of [-1,1]){ show.push(hoopFace([s*.313,.56,-2.95+s*.46],[0,0,-s*.92],[0,.545,0],HOOP_ART.box),hoopFace([s*.6735,.05,-2.82+s*.76],[0,0,-s*1.52],[0,.61,0],HOOP_ART.low)); }
+  show.push(hoopFace([.27,.56,-3.453],[-.54,0,0],[0,.545,0],[532,122,722,312]));
   // mast, lifting arms (a parallelogram), hydraulic cylinder, frame behind the board
-  const zE=.93, G=[hoopBeam([0,.5,-2.42],[0,2.42,-2.42],.40,.30)];
-  for(const s of [-1,1]){ const x=s*.19;
-    G.push(hoopBeam([x,1.98,-2.36],[x*.92,3.02,zE],.065,.115),hoopBeam([x,2.36,-2.62],[x*.92,3.55,zE],.055,.095),hoopBeam([x*.92,2.93,zE],[x*.92,3.66,zE+.001],.06,.07));
+  const zE=.93, G=[hoopBar([0,.5,-2.42],[0,2.42,-2.42],.40,.30,.03)], foam=[], metal=[];
+  for(const s of [-1,1]){ const x=s*.19, A=[x,1.98,-2.36], B=[x*.92,3.02,zE], at=(t,dx=0,dy=0)=>[A[0]+(B[0]-A[0])*t+dx,A[1]+(B[1]-A[1])*t+dy,A[2]+(B[2]-A[2])*t], hu=[0,.9535,-.3014];   // hu: upwards across the arm
+    G.push(hoopBar(A,B,.065,.125),hoopBar([x,2.36,-2.62],[x*.92,3.55,zE],.055,.10),hoopBar([x*.92,2.93,zE],[x*.92,3.66,zE+.001],.06,.07));
+    // the name on the outer side of the arm; foam round its lower edge where somebody may jump into it, with straps
+    { const p=at(s>0?.60:.16,s*.0345), q=at(s>0?.16:.60,s*.0345), u=[0,1,2].map(i=>q[i]-p[i]), v=hu.map(c=>c*.098); show.push(hoopFace(p.map((c,i)=>c-v[i]/2),u,v,HOOP_ART.arm)); }
+    foam.push(hoopBar(at(.66,0,-.012),at(.985,0,-.012),.115,.165,.035)); for(const t of [.70,.79,.88,.97]) G.push(hoopBar(at(t-.004,0,-.012),at(t+.004,0,-.012),.121,.171,.035));
+    // plates with bolts where the arms turn
+    G.push(hoopBox(.014,.66,.36,s*.208,2.16,-2.49)); for(const [y,z] of [[1.90,-2.36],[1.90,-2.62],[2.42,-2.36],[2.42,-2.62]]) metal.push(hoopTube([s*.210,y,z],[s*.226,y,z],.016,8)); for(const t of [.02,.98]){ const o=at(t); metal.push(hoopTube([o[0]+s*.03,o[1],o[2]],[o[0]+s*.052,o[1],o[2]],.026,12)); }
     G.push(hoopTube([x*.92,3.02,zE],[s*.80,2.965,BOARD.z-.055],.019,10),hoopTube([x*.92,3.60,zE],[s*.80,3.87,BOARD.z-.055],.019,10),hoopTube([x*.92,3.60,zE],[s*.80,3.02,BOARD.z-.055],.013,8)); }
   for(const [y,z] of [[2.17,-1.76],[2.45,-.86],[2.83,.35]]) G.push(hoopTube([-.19,y,z],[.19,y,z],.022,10));
   for(const [y,z] of [[2.72,-1.6],[3.08,-.42],[3.38,.5]]) G.push(hoopTube([-.19,y,z],[.19,y,z],.018,10));
+  // the television camera over the ring, a microphone on each side of the glass, the cable of the clock
+  metal.push(hoopBox(.13,.12,.20,0,3.76,zE+.02),hoopBox(.05,.05,.05,0,3.675,zE)); G.push(hoopTube([0,3.755,zE+.12],[0,3.735,zE+.19],.040,14,.046),hoopTube([.045,3.83,zE-.06],[.045,3.95,zE-.10],.007,6)); for(const s of [-1,1]) G.push(hoopTube([s*.52,2.80,1.10],[s*.52,2.78,1.27],.017,8),hoopTube([s*.52,2.80,1.12],[s*.52,2.93,1.12],.006,6));
+  { const C=[[.10,4.10,.86],[.13,3.90,.72],[.12,3.62,.62],[.175,3.44,.42],[.18,3.02,-.80],[.19,2.62,-1.98],[.10,2.30,-2.30]]; for(let i=1;i<C.length;i++) G.push(hoopTube(C[i-1],C[i],.010,6)); }
   G.push(hoopBeam([-.18,3.0,zE],[.18,3.0,zE],.06,.06),hoopBeam([-.18,3.62,zE],[.18,3.62,zE],.05,.05),hoopBox(.26,.22,BOARD.z-zE-.03,0,3.06,(BOARD.z+zE)/2-.01));
   // what holds the padding: straps with buckles across the low pads, seams, a kick plate along the floor, wheels under the chassis
   for(const s of [-1,1]){ for(const z of [-2.30,-2.82,-3.34]) G.push(hoopBox(.252,.632,.032,s*.55,.35,z),hoopBox(.012,.075,.060,s*.678,.42,z)); G.push(hoopBox(.006,1.86,.010,s*.5305,1.03,-2.012),hoopBox(.246,.05,1.51,s*.55,.045,-2.82)); for(const z of [-2.2,-3.45]) G.push(hoopTube([s*.60,.035,z],[s*.68,.035,z],.034,14)); }
   G.push(hoopBox(1.075,.055,.352,0,.062,-1.86),hoopBox(1.252,.05,.312,0,.045,-1.95),hoopBox(1.246,.008,.306,0,.52,-1.95));
-  const base=solidGeo([...red(pads),...show.map(g=>[g,'#ffffff',.6,0,SOLID_PAD]),...cover(low),...dark(G),...alu([hoopTube([0,1.96,-2.28],[0,2.24,-1.56],.045,16),hoopTube([0,2.24,-1.56],[0,2.50,-.90],.026,16),hoopTube([-.23,1.98,-2.36],[.23,1.98,-2.36],.035,14),hoopTube([-.23,2.36,-2.62],[.23,2.36,-2.62],.03,14)])]);
+  const base=solidGeo([...red(pads),...red(foam),...as('#c9ced6',.34,.7)(metal),...show.map(g=>[g,'#ffffff',.6,0,SOLID_PAD]),...cover(low),...dark(G),...alu([hoopTube([0,1.96,-2.28],[0,2.24,-1.56],.045,16),hoopTube([0,2.24,-1.56],[0,2.50,-.90],.026,16),hoopTube([-.23,1.98,-2.36],[.23,1.98,-2.36],.035,14),hoopTube([-.23,2.36,-2.62],[.23,2.36,-2.62],.03,14)])]);
   // the board
   const by=(BOARD.y0+BOARD.y1)/2, bh=BOARD.y1-BOARD.y0, bw=BOARD.x1-BOARD.x0, zb=BOARD.z, ln=(w,h,x,y)=>hoopBox(w,h,.004,x,y,zb-.0015), e=.03+.025, yc=BOARD.y1+.33, zc=zb-.34;
   const F=(w,x,zz,ry)=>{ const g=new THREE.PlaneGeometry(w,.45); g.rotateY(ry); g.translate(x,yc,zz); return g; }, board=solidGeo([
@@ -60,7 +89,7 @@ function hoopParts(){   // both baskets are drawn from the same three shapes: wh
     ...red([hoopPad(bw+.07,.075,.10,.03,0,BOARD.y0-.012,zb-.028,.02),hoopPad(.07,.40,.10,.03,BOARD.x0-.012,BOARD.y0+.17,zb-.028,.02),hoopPad(.07,.40,.10,.03,BOARD.x1+.012,BOARD.y0+.17,zb-.028,.02)]),
     ...cover([hoopBox(.68,.50,.50,0,yc,zc),hoopBox(.05,.16,.05,-.2,BOARD.y1+.02,zc+.18),hoopBox(.05,.16,.05,.2,BOARD.y1+.02,zc+.18)]),   // clock on top: shot clock and game clock on four sides
     ...[F(.62,0,zc+.2515,0),F(.62,0,zc-.2515,Math.PI),F(.46,.3415,zc,Math.PI/2),F(.46,-.3415,zc,-Math.PI/2)].map(g=>[g,'#000000',1,0,SOLID_CLOCK]),
-    ...[hoopBox(bw+.02,.022,.04,0,BOARD.y1+.005,zb-.015),hoopBox(.022,bh,.04,BOARD.x0-.005,by,zb-.015),hoopBox(.022,bh,.04,BOARD.x1+.005,by,zb-.015)].map(g=>[g,'#000000',1,0,SOLID_LED])]);   // the strip round the glass: red when the shot clock is out
+    ...[hoopBox(bw+.02,.022,.04,0,BOARD.y1+.005,zb-.015),hoopBox(.022,bh,.04,BOARD.x0-.005,by,zb-.015),hoopBox(.022,bh,.04,BOARD.x1+.005,by,zb-.015)].map(g=>[g,'#000000',1,0,SOLID_LED])],1);   // the strip round the glass: red when the shot clock is out. The frame is narrower than the shadows are fine: without them, its sides stay clean
   // ring, mount, hooks for the net
   const R=[], rg=new THREE.TorusGeometry(RIM.r+RIM.tube*.5,RIM.tube,12,56); rg.rotateX(Math.PI/2); R.push(rg);
   { const zp=zb+.012, z0=RIM.z, r=RIM.r+RIM.tube; const P=(dx,dy,dz,x,yy,zz)=>hoopBox(dx,dy,dz,x,yy,zz-z0); R.push(P(.20,.155,.018,0,-.045,zp),P(.15,.012,z0-r-zp+.03,0,-.006,(zp+z0-r)/2+.01),P(.13,.07,.06,0,-.045,zp+.035));
@@ -100,15 +129,18 @@ function netBuild(scene){
   const N={n,P,O:Float32Array.from(P),R:Float32Array.from(P),E,H,A,B,g,mat,sleep:0,acc:0,fly:0}; netDraw(N); return N;
 }
 function netDraw(N){ const {P,E,A,B}=N; for(let e=0;e<E.length;e++){ const a=E[e][0]*3, b=E[e][1]*3; for(let v=0;v<4;v++){ const o=e*12+v*3; A[o]=P[a]; A[o+1]=P[a+1]; A[o+2]=P[a+2]; B[o]=P[b]; B[o+1]=P[b+1]; B[o+2]=P[b+2]; } } N.g.attributes.position.needsUpdate=true; N.g.attributes.aB.needsUpdate=true; }
-function netStep(N,ball,bv,dt,rimDy,cam,px){   // ball {x,y,z} in the frame of this basket, bv its speed
+function hoopBend(H,a,y){   // the ring turns down on its hinge at the board by a (radians), and shakes by y
+  const m=H.rimMesh, l=RIM.z-BOARD.z; m.position.y=RIM.y+y-Math.sin(a)*l; m.position.z=BOARD.z+Math.cos(a)*l; m.rotation.x=a;
+}
+function netStep(N,ball,bv,dt,rimDy,cam,px,bend=0){   // ball {x,y,z} in the frame of this basket, bv its speed; bend: how far the ring is bent down
   N.mat.uniforms.uPx.value=2*Math.tan(cam.fov*Math.PI/360)/px*1.15;
-  const near=Math.hypot(ball.x-RIM.x,ball.y-(RIM.y-.2),ball.z-RIM.z)<.75||Math.abs(rimDy)>5e-4; if(near) N.sleep=0; else if(N.sleep>40) return; if(!(dt>0)) return;
+  const near=Math.hypot(ball.x-RIM.x,ball.y-(RIM.y-.2),ball.z-RIM.z)<.75||Math.abs(rimDy)+Math.abs(bend)>5e-4; if(near) N.sleep=0; else if(N.sleep>40) return; if(!(dt>0)) return;
   const {P,O,R,E,H,n}=N, h=1/120, r=BALL_R+.007; N.acc=Math.min(.05,N.acc+dt); let mv=0;
   while(N.acc>=h){ N.acc-=h; const drag=.992, inn=Math.hypot(ball.x-RIM.x,ball.z-RIM.z)<.2;
     // the ball has just left through the bottom: the cords spring back up
     if(N.by!==undefined&&N.by>RIM.y-.50&&ball.y<=RIM.y-.50&&inn&&bv.y<-1.2) for(let k=2;k<NET_K;k++) for(let i=0;i<NET_N;i++){ const o=(k*NET_N+i)*3, f=Math.pow((k-1)/(NET_K-2),1.4)*Math.min(4.6,-bv.y*.75)*h*(.8+.4*Math.abs(Math.sin(i*2.3+k))); O[o+1]=P[o+1]-f; O[o]=P[o]-(P[o]-RIM.x)*.10*(k/NET_K); O[o+2]=P[o+2]-(P[o+2]-RIM.z)*.10*(k/NET_K); }
     N.by=ball.y;
-    for(let q=0;q<NET_N;q++) P[q*3+1]=R[q*3+1]+rimDy;
+    for(let q=0;q<NET_N;q++) P[q*3+1]=R[q*3+1]+rimDy-Math.sin(bend)*(R[q*3+2]-BOARD.z);
     for(let q=NET_N;q<n;q++){ const o=q*3; for(let c=0;c<3;c++){ const v=(P[o+c]-O[o+c])*drag; O[o+c]=P[o+c]; P[o+c]+=v+(R[o+c]-P[o+c])*.0045; } P[o+1]-=4.2*h*h; }
     for(let it=0;it<5;it++){
       for(const L of [E,H]) for(const e of L){ const a=e[0]*3, b=e[1]*3, dx=P[b]-P[a], dy=P[b+1]-P[a+1], dz=P[b+2]-P[a+2], l=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6; let s=(l-e[2])/l*(e[3]||1); if(L===E&&l<e[2]) s*=.12; const fa=e[0]<NET_N?0:e[1]<NET_N?1:.5, fb=e[0]<NET_N?1:e[1]<NET_N?0:.5; P[a]+=dx*s*fa; P[a+1]+=dy*s*fa; P[a+2]+=dz*s*fa; P[b]-=dx*s*fb; P[b+1]-=dy*s*fb; P[b+2]-=dz*s*fb; }
