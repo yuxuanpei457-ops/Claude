@@ -545,6 +545,7 @@ function poseHuman(p,dt,tp,P){
     const sh=n===2?_silkS:null; if(!sh&&m.silk) for(const K of m.silk) if(K.b){ K.b=0; if(K.fv) K.fv.b=0; } for(let i=0;i<2;i++){ const A=_arm[i], x=A.palm.x, y=A.palm.y, z=A.palm.z; if(sh) sh[i].set(0,0,0); if(motSilk(p,m,i,A,own[i],h,B,pos,Q,kd)){ if(o.dr&&m.rc) m.rc[i].ha.copy(A.palm); if(own[i]>0){ const u=wt[i]/ws*on, dx=A.palm.x-x, dy=A.palm.y-y, dz=A.palm.z-z; if(sh) sh[i].set(dx,dy,dz); G.x+=dx*u; G.y+=dy*u; G.z+=dz*u; } } }
     if(sh&&V) for(let i=0;i<2;i++){ const A=_arm[i], cl=i?10:6, K=m.silk[i]; if(K.b===undefined) K.b=0; motFollow(K,'b',own[i]===2?wt[i]:0,18,kd); const d=_s3.copy(G).sub(sh[i]).multiplyScalar(K.b); if(d.lengthSq()<4e-6) continue; A.W.add(d); motArm(cl,i?-1:1,A,true,h,B,pos,Q); motPalm(A,cl,i?-1:1,h,B,pos,Q); K.w.copy(pos[cl+3]); K.e.copy(pos[cl+2]); }   // held in both hands, ball and hands are one piece
     if(n&&p.vb&&(G.x||G.y||G.z)){ p.vb.x+=G.x; p.vb.y=Math.max(BALL_R-py,p.vb.y+G.y); p.vb.z+=G.z; if(own[0]===1||own[1]===1){ o.x=p.vb.x; o.y=p.vb.y; o.z=p.vb.z; } } }
+  if(kd>0) for(let i=0;i<2;i++) touchLast(p,m,i,_arm[i],i?10:6,i?-1:1,B,h,pos,Q,kd);
   for(const K of m.sw){ K.a.copy(K.a1); K.e.copy(K.e1); K.w.copy(K.w1); for(let j=0;j<4;j++) K.s[j]=K.n[j]; K.ok=true; }
   // ---- legs: hips and feet are placed, bend the knees
   if(m.kv===undefined) m.kv=0; motFollow(m,'kv',(m.act==='shoot'||m.act==='load'||m.act==='jump'||p.landT>0)&&!(p.fall>0)?1:0,14,kd);
