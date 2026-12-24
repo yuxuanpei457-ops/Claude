@@ -84,7 +84,7 @@ function deadAI(p,dt){   // where he goes and what he does; called for everybody
   if(e.k==='hero'){
     if(!e.did){ if(t<(E.kind==='dunk'||E.kind==='oop'?.05:.10)) return; e.did=true; e.t=game.time; const g=e.g; if(g==='point'){ if(e.a) e.pt=game.time+1.0; } else if(g) rxShow(p,g); if(rxBusy(p)&&p.gs.full) return; }
     if(e.pt){ const a=e.a, y=a&&Math.atan2(a.x-p.x,a.z-p.z), d=a?angDiff(p.yaw,y):0; if(game.time<e.pt&&a){ const c=Math.cos(p.yaw), s=Math.sin(p.yaw), sx=p.x-.09*p.h*c, sz=p.z+.09*p.h*s; if(d<.7&&d>-1.9) rxPoint(p,1,sx,sz,y,.06); p.face=a; p.eye=rxEye(a); } else e.pt=0; }   // only as far across himself as an arm goes
-    if(E.win) return; rxGo(p,spot.x,spot.z,e.g==='three'?2.2:2.7); if(e.g==='three'&&game.time-e.t<1.3) p.face=RIM; return; }
+    if(e.look>game.time){ p.face=rxCam(p); p.eye={x:p.face.x,z:p.face.z,y:2.4}; rxGo(p,spot.x,spot.z,1.1); return; } if(E.win) return; rxGo(p,spot.x,spot.z,e.g==='three'?2.2:2.7); if(e.g==='three'&&game.time-e.t<1.3) p.face=RIM; return; }
   if(e.k==='mate'||e.k==='glad'){ if(t<0) return; if(!e.did){ e.did=true; if(e.k==='glad'||!F||F.st>2) rxShow(p,E.big>=2&&e.r<.45?'up':e.r<.76?'clap':'pump'); } const s=E.s; p.eye=rxEye(s); rxGo(p,spot.x,spot.z,e.k==='mate'?2.6:1.9); return; }
   if(e.k==='mob'){ const s=E.s, d=Math.hypot(s.x-p.x,s.z-p.z); p.face=s; p.eye=rxEye(s); if(!e.did&&t>0){ e.did=true; rxShow(p,e.r<.6?'up':'clap'); } else if(e.did&&!rxBusy(p)&&d<2.2){ rxShow(p,e.r<.5?'leap':'clap'); e.r=Math.random(); } if(d>1.25) rxGo(p,s.x,s.z,4.0); return; }
   if(e.k==='beaten'){ if(t<0) return; if(!e.did){ e.did=true; rxShow(p,e.r<.30?'damn':e.r<.62?'hands':'shrug'); return; } rxGo(p,spot.x,spot.z,1.7); return; }
