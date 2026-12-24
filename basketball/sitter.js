@@ -99,7 +99,10 @@ function sitForget(){ SIT.men.clear(); SIT.n=0; for(const p of CROWD.all) p.like
 // ---------- a row of them ----------
 const sitKey=w=>Array.isArray(w)?w[1]?'P'+w[1].name:w[0]:'P'+w.name;   // w: subWho. A man of the roster looks the same whether he plays today or not
 function sitLike(p){   // what p looks like, if there are photographs of him yet: a man of the bench or the table, or one whose face p has borrowed (p.face), then in the pose of his own loop
-  if(!p.face){ const w=subWho(p); return w&&!w.onCourt&&SIT.men.get(sitKey(w))||null; } const b=SIT.men.get(p.face), m=SUBS.men.get(p.face); if(!b||!m) return null; const row=p.v[4], M=b.as||(b.as=new Map()); let o=M.get(row); if(!o) M.set(row,o=Object.assign({},b,sitBind(m.rig,b,row))); return o;
+  if(!p.face){ const w=subWho(p); return w&&!w.onCourt&&SIT.men.get(sitKey(w))||null; } const b=SIT.men.get(p.face), m=SUBS.men.get(p.face); if(!b||!m) return null; return b.as&&b.as.get(p.v[4])||null;
+}
+function sitPoses(){   // from subStep: one of those who have borrowed a face gets his body in his own pose. true: that was enough for this picture
+  for(const p of SIT.faces||(SIT.faces=CROWD.all.filter(p=>p.face))){ const b=SIT.men.get(p.face), m=SUBS.men.get(p.face), row=p.v[4]; if(!b||!m) continue; const M=b.as||(b.as=new Map()); if(!M.has(row)){ M.set(row,Object.assign({},b,sitBind(m.rig,b,row))); return true; } } return false;
 }
 function sitCrew(P){   // people who sit side by side: one mesh
   const C={P,key:'',seen:0,at:[],u:new Float32Array(11*28)}, m=C.mesh=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.ShaderMaterial({defines:{CREW:11},uniforms:Object.assign({},CROWD.U,{map:{value:SIT.at.texture},uMan:{value:C.u}}),vertexShader:CROWD_VERT,fragmentShader:CROWD_FRAG,side:THREE.DoubleSide}));
