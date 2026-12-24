@@ -2483,7 +2483,7 @@ function updateBall(dt){
   if(b.state==='pass') passGuide(b,dt);
   let t=dt;
   while(t>1e-7){ const h=Math.min(PHYS_DT,t); ballStep(b,h,ev); t-=h; }
-  if(b.state==='loose'||b.state==='dead'||b.state==='shot'&&(b.touched||b.scored)) ballBodies(b);
+  if(b.state==='loose'||b.state==='dead'||b.state==='shot'&&(b.touched||b.scored)) ballBodies(b); blkFly(b,ev);
   if(ev.rim){ sRim(Math.min(1,(ev.rimV||1)/5)); game.rimShake=Math.max(game.rimShake,Math.min(1,(ev.rimV||1)/6)); }
   if(ev.board) sBoard(Math.min(1,(ev.boardV||1)/6));
   if(ev.floor) sBounce(Math.min(1,(ev.floorV||1)/6));
@@ -2496,9 +2496,9 @@ function updateBall(dt){
   if(ev.through&&b.state==='shot'&&!b.scored) onMake(); else if(ev.through&&b.state==='dead'&&!b.scored){ b.scored=true; game.netSwish=1; sSwish(); }
   if(ev.floor&&(b.state==='shot'||(b.state==='pass'&&!(b.bouncePass&&ev.floorV>1.0&&b.y<0.5&&!b._bounced)))) b.state='loose';
   if(ev.floor&&b.state==='pass'&&b.bouncePass) b._bounced=true;
-  if(game.mode==='game'&&b.state!=='dead'&&b.y<0.6&&(b.x<COURT.x0-0.05||b.x>COURT.x1+0.05||b.z<-0.05||b.z>courtLen()+0.05)){ const to=1-b.lastTeam, kept=to===game.off&&!game.jbLive, spot={x:clamp(b.x,-7.6,7.6),z:clamp(b.z,-0.1,courtLen()+0.1)};
+  if(game.mode==='game'&&b.state!=='dead'&&(b.y<0.6||b.swOut)&&(b.x<COURT.x0-0.05||b.x>COURT.x1+0.05||b.z<-0.05||b.z>courtLen()+0.05)){ const to=1-b.lastTeam, kept=to===game.off&&!game.jbLive, spot={x:clamp(b.x,-7.6,7.6),z:clamp(b.z,-0.1,courtLen()+0.1)};
     if(kept&&b.fromShot&&!b.rimHit&&!b.ftShot&&game.shotClock<=0&&scActive()){ sBuzzer(); turnover(1-game.off,'24秒违例 · 球未碰到篮筐',1.4,spot); return; }
-    turnover(to,'出界',1.4,spot,kept?{sc:b.fromShot&&b.rimHit?14:'keep'}:null); return; }   // knocked out by the defence: the shot clock is not reset
+    turnover(to,'出界',1.4,spot,kept?{sc:b.fromShot&&b.rimHit?14:'keep'}:null); blkHero(); return; }   // knocked out by the defence: the shot clock is not reset
   if(b.state==='dead') return;
   if(b.state==='pass'){
     const pt=b.passType||'chest', hs=Math.hypot(b.vx,b.vz);
@@ -2544,7 +2544,7 @@ function updateBall(dt){
         let ch=b.y<1.4?0.55:0.22+p.a.reb/300;
         if(p.stumbleT>0) ch*=0.3;
         if(p.sealT>game.time&&p.sealT<game.time+1.2&&p.sealBy&&!(p.sealBy.fall>0)&&Math.hypot(p.sealBy.x-b.x,p.sealBy.z-b.z)<hd+0.1) ch*=0.25;   // he was boxed out: the other one is between him and the ball
-        if(Math.random()<1-Math.pow(1-ch,dt*60)){ gain(p,'reb'); return; }
+        if(Math.random()<1-Math.pow(1-ch*blkHot(b),dt*60)){ gain(p,'reb'); return; }
       }
     }
   }
