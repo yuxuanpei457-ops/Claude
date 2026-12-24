@@ -1166,25 +1166,11 @@ function startMove(p,type,side){
 function updateMove(p,dt){
   const m=p.mv, M=MOVES[m.type];
   m.t+=dt;
-  const k=0.85+p.a.speed/600;
-  let vx=0,vz=0;
-  if(m.t<M.fakeT){
-    switch(m.type){
-      case 'cross': case 'btb': case 'btl': vx=-m.lx*1.5+m.fx*0.6; vz=-m.lz*1.5+m.fz*0.6; break;
-      case 'hesi': vx=m.fx*0.4; vz=m.fz*0.4; break;
-      case 'stepback': { const b=m.t>.04?M.fwd*k:.5; vx=m.fx*b; vz=m.fz*b; break; }   // the push comes from the floor, before he flies
-      case 'spin': vx=m.fx*1.2; vz=m.fz*1.2; break;
-      case 'jab': vx=m.fx*1.7; vz=m.fz*1.7; break;
-      case 'inout': vx=-m.lx*1.4+m.fx*0.6; vz=-m.lz*1.4+m.fz*0.6; break;
-    }
-  } else {
+  if(m.t>=M.fakeT){
     if(!m.fired){ m.fired=true; fireMove(p); if(p.state!=='move') return; }
     if(m.type==='stepback'&&!m.hop&&m.t>=.20){ m.hop=true; if(p.y===0) p.vy=1.25; }
-    const fade=1-smooth((m.t-M.fakeT)/(m.dur-M.fakeT))*0.3;
-    vx=(m.lx*M.lat+m.fx*M.fwd)*k*fade; vz=(m.lz*M.lat+m.fz*M.fwd)*k*fade;
-    if(m.type==='jab'){ const u=(m.t-M.fakeT)/(m.dur-M.fakeT); vx=-m.fx*1.5*(1-u); vz=-m.fz*1.5*(1-u); }
   }
-  m.vx=vx; m.vz=vz;
+  { const v=moveVel(p,m,m.t,_mvv); m.vx=v.x; m.vz=v.z; }   // gait.js
   if(m.type==='cross'||m.type==='btl'||m.type==='btb') p.ballSideCur=lerp(m.s0,m.s1,smooth((m.t-M.fakeT*0.5)/(m.dur*0.6)));
   if(m.type==='spin'){ p.yaw=m.yaw0+Math.PI*2*(m.cap?m.cap.dir*motTurn(m.cap,m.t/m.dur):m.s*smooth((m.t-M.fakeT*0.6)/(m.dur-M.fakeT*0.6))); if(m.t>m.dur*0.55) p.ballSideCur=m.s1; }
   if(m.t>=m.dur) endMove(p);
