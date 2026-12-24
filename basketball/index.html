@@ -366,6 +366,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 <script src="touch.js?v=46"></script>
 <script src="clash.js?v=46"></script>
 <script src="post.js?v=46"></script>
+<script src="rebound.js?v=46"></script>
 <script src="block.js?v=46"></script>
 <script src="defense.js?v=46"></script>
 <script src="calm.js?v=46"></script>
@@ -661,6 +662,7 @@ function courtLen(){ return game.full?28:14; }
 function setFlip(f){ game.flip=f; if(simRoot){ simRoot.rotation.y=f?Math.PI:0; simRoot.position.z=f?28:0; } }
 function flipObj(o){ if(!o) return; o.x=-o.x; o.z=28-o.z; if(o.vx!==undefined){ o.vx=-o.vx; o.vz=-o.vz; } }
 function flipWorld(){
+  RBP.at=-9;   // the way of the ball worked out before the change of ends is no good any more
   const L=28, fx=o=>{ for(const k of ['x','sx','rx','tx']) if(o[k]!==undefined) o[k]=-o[k]; for(const k of ['z','sz','rz','tz']) if(o[k]!==undefined) o[k]=L-o[k]; };
   for(const p of game.players.concat(game.refs||[])){
     fx(p); p.vx=-p.vx; p.vz=-p.vz; p.pvx=-(p.pvx||0); p.pvz=-(p.pvz||0); p.accX=-(p.accX||0); p.accZ=-(p.accZ||0);
@@ -1464,12 +1466,12 @@ function gain(p,how){
     game.off=p.team; game.needClear=!game.full; game.shotClock=SC(); game.transT=game.time; game.backT=0; game.crossed=game.full&&p.z<14; endPlay(); resetAssign();
     if(p.team===0) game.defScheme[1]=pickCpuScheme(); else if(game.size>1) game.pending[1]=pickCpuPlay();
     if(how==='intercept'){ p.catchT=0.4; sPoke(); p.stats.stl++; floatText('抢断!',p.x,p.h+0.5,p.z,'#36d27a',18); }
-    else if(fromShot) floatText('篮板',p.x,p.h+0.5,p.z,'#ffffff',15);
+    else if(fromShot) floatText(rbWord(p,'篮板'),p.x,p.h+0.5,p.z,'#ffffff',15);
     banner(TEAMS[p.team].name+(game.full?' 球权':' 球权 · 需清球'),1.2);
   } else if(fromShot){
     if(b.rimHit) game.shotClock=14;   // offensive rebound after the ball hit the rim: 14 seconds
     else if(game.shotClock<=0&&scActive()){ sBuzzer(); turnover(1-game.off,'24秒违例 · 球未碰到篮筐',1.4,{x:p.x>=0?7.9:-7.9,z:p.z}); return; }   // the clock ran out while a shot that never hit the rim was in the air
-    floatText('前场篮板',p.x,p.h+0.5,p.z,'#ffffff',15);
+    floatText(rbWord(p,'前场篮板'),p.x,p.h+0.5,p.z,'#ffffff',15);
   }
   if(p.team===0) game.user=p;
 }
@@ -1854,8 +1856,9 @@ function think(p,dt){
   if(p.state!=='idle'||p.stumbleT>0||p.fall>0||p.biteT>0) return;
   if(game.mode==='practice') return;
   if(b.state==='dead') return;
-  if(b.state==='shot'||b.state==='loose'){ if(tipBack(p)) giveWay(p); else if(!dfKeep(p)){ reboundAI(p,dt); giveWay(p); } return; }
+  if(b.state==='shot'||b.state==='loose'){ if(tipBack(p)) giveWay(p); else if(!dfKeep(p)){ if(!rbGo(p)) reboundAI(p,dt); giveWay(p); } return; }
   if(b.holder===p){ if(!atHorn(p)) handlerAI(p,dt); return; }
+  if(rbEarly(p)){ giveWay(p); return; }
   if(p.team===game.off) offBallAI(p,dt); else { defenseAI(p,dt); tipBack(p); blkWatch(p); }
   giveWay(p);
 }
@@ -1942,7 +1945,7 @@ function userControl(p,dt){
     else if(input.aDown) game.inb.call='chest';
     else if(input.dDown) game.inb.call='precise';
   } else {
-    if(!hbPress(p,w)&&(input.aDown||input.keepJ>game.time)){ input.keepJ=0; doJump(p,'block',w.x*input.mag*0.8,w.z*input.mag*0.8); }
+    if(!rbUser(p,input.aDown||input.keepJ>game.time)&&!hbPress(p,w)&&(input.aDown||input.keepJ>game.time)){ input.keepJ=0; doJump(p,'block',w.x*input.mag*0.8,w.z*input.mag*0.8); }
     if(input.cDown) tryStealUser(p);
     if(input.bDown&&game.mode==='game'&&game.size>1){ if(game.numOpen>0){ game.numOpen=0; switchUser(); } else game.numOpen=4; }
   }
@@ -2159,7 +2162,7 @@ function reboundAI(p,dt){
   const rank=mates.indexOf(p);
   const rising=b.state==='shot'&&!b.touched&&b.vy>0;
   const bx=b.state==='shot'&&game.players.find(q=>q.box===p);   // somebody keeps him behind his back: he leans on him and tries to get round
-  if(bx&&(!b.touched||tcDown(b)>0.42)){ let ux=lx-p.x, uz=lz-p.z; const l=Math.hypot(ux,uz)||1; ux/=l; uz/=l; if(!(p.goT>game.time&&p.goT<game.time+1.2)){ const lat=(p.x-bx.x)*uz-(p.z-bx.z)*ux; p.goS=Math.abs(lat)>.08?Math.sign(lat):p.goS||1; if(Math.random()<.25) p.goS=-p.goS; p.goT=game.time+rand(.45,.95); }
+  if(bx&&(!b.touched||rbLeft(p)>0.10)){ let ux=lx-p.x, uz=lz-p.z; const l=Math.hypot(ux,uz)||1; ux/=l; uz/=l; if(!(p.goT>game.time&&p.goT<game.time+1.2)){ const lat=(p.x-bx.x)*uz-(p.z-bx.z)*ux; p.goS=Math.abs(lat)>.08?Math.sign(lat):p.goS||1; if(Math.random()<.25) p.goS=-p.goS; p.goT=game.time+rand(.45,.95); }
     setDesire(p,bx.x+uz*p.goS*.72+ux*.25,bx.z-ux*p.goS*.72+uz*.25,l>2); return; }
   const wait=tmBoards(p); if(!wait&&(rank<2||Math.hypot(p.x-lx,p.z-lz)<3)){
     const off=(p.team===game.off)?0.35:-0.35;
@@ -2553,7 +2556,7 @@ function updateBall(dt){
   }
   if(b.state==='shot') blkTick(b);   // a defender's hand may be on its way to it (block.js)
   // basket interference: nobody may touch the ball above the rim cylinder
-  const nearRim=Math.hypot(b.x-RIM.x,b.z-RIM.z)<0.62&&b.y>2.55;
+  const nearRim=Math.hypot(b.x-RIM.x,b.z-RIM.z)<(b.touched&&b.vy<0?RBD.zone:0.62)&&b.y>2.55;   // a miss that has come off the ring may be taken as soon as it is beside it
   if(game.mode==='game'&&b.state==='shot'&&!b.slam&&!b.touched&&!b.scored&&!b.ftShot&&b.vy<0&&b.y>RIM.y+0.05&&Math.hypot(b.x-RIM.x,b.z-RIM.z)<0.9){
     if(b.gtT!==b.releaseT){ b.gtT=b.releaseT; b.gtSeen=[]; }
     for(const d of game.players){ if(d.team===b.shooter.team||d.y<0.1) continue; const top=d.h*1.33+d.y+0.12;
@@ -2569,7 +2572,7 @@ function updateBall(dt){
         let ch=b.y<1.4?0.55:0.22+p.a.reb/300;
         if(p.stumbleT>0) ch*=0.3; ch*=dfGrab(p,hd);
         if(p.sealT>game.time&&p.sealT<game.time+1.2&&p.sealBy&&!(p.sealBy.fall>0)&&Math.hypot(p.sealBy.x-b.x,p.sealBy.z-b.z)<hd+0.1) ch*=0.25;   // he was boxed out: the other one is between him and the ball
-        if(Math.random()<1-Math.pow(1-ch*blkHot(b),dt*60)){ gain(p,'reb'); return; }
+        if(Math.random()<1-Math.pow(1-ch*blkHot(b),dt*60)){ if(!rbTip(p)) gain(p,'reb'); return; }
       }
     }
   }
@@ -2578,12 +2581,7 @@ function updateBall(dt){
   game.landT-=dt;
   if(game.landT<=0){ game.landT=0.15; estimateLanding(); }
 }
-function estimateLanding(){
-  const b=game.ball, s={x:b.x,y:b.y,z:b.z,vx:b.vx,vy:b.vy,vz:b.vz,wx:b.wx,wy:b.wy,wz:b.wz};
-  let t=0; const ev={};
-  while(t<2.2){ ballStep(s,1/120,ev); t+=1/120; if(s.vy<0&&s.y<2.3) break; }
-  b.landX=clamp(s.x,-7.2,7.2); b.landZ=clamp(s.z,0.4,courtLen()-0.5);
-}
+function estimateLanding(){ rbTrace(); }   // where the ball is going to be (rebound.js)
 function rules(dt){
   const b=game.ball;
   if(game.mode==='practice'){

@@ -197,7 +197,7 @@ function dfBoards(){   // who keeps out whom: once in a tenth of a second for th
   return M;
 }
 function dfBox(p){   // true: he is on his way to the one he has to keep out
-  const b=game.ball; if(!DF.on||!BRD.on||b.state!=='shot'||b.ftShot||b.scored||game.mode!=='game'||p.team===(b.shooter?b.shooter.team:game.off)||!dfUp(p)||game.time-b.releaseT<.12+.04*(p.idx||0)||b.touched&&tcDown(b)<.42) return false; const o=dfBoards().get(p); if(!o){ if(p.boxT!==b.releaseT){ p.boxO=null; } return false; }
+  const b=game.ball; if(!DF.on||!BRD.on||b.state!=='shot'||b.ftShot||b.scored||game.mode!=='game'||p.team===(b.shooter?b.shooter.team:game.off)||!dfUp(p)||game.time-b.releaseT<.12+.04*(p.idx||0)||b.touched&&rbLeft(p)<.10) return false; const o=dfBoards().get(p); if(!o){ if(p.boxT!==b.releaseT){ p.boxO=null; } return false; }
   const D=Math.hypot(o.x-p.x,o.z-p.z); p.boxO=o; p.boxT=b.releaseT; if(D<BRD.near) return false; const tx=b.touched?b.landX:RIM.x, tz=b.touched?b.landZ:RIM.z, late=dfCut(p,o,tx,tz,_dfc), ex=_dfc.x-p.x, ez=_dfc.z-p.z, e=Math.hypot(ex,ez);
   p.box=null; const run=5.3+p.a.speed*.016, jog=3.2+p.a.speed*.012, v=late>0?run:Math.min(run,Math.sqrt(2*DF.brake*e)+1); if(e<.12) dfWant(p,0,0,run,jog); else dfWant(p,ex/e*v,ez/e*v,run,jog); return true;
 }
