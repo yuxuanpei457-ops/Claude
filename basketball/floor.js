@@ -34,7 +34,7 @@ function floorLines(){   // one quarter of the court, the others are its mirror 
   const W=FLR_W, H=FLR_H, d=new Uint8Array(W*H*4), LW=.0254, h=(a,b)=>Math.sqrt(a*a+b*b), abs=Math.abs, min=Math.min, max=Math.max, put=v=>v<=-FLR_R/2?0:v>=FLR_R/2?255:(v/FLR_R+.5)*255+.5|0;
   const bar=(x,y,x0,x1,y0,y1)=>max(max(x0-x,x-x1),max(y0-y,y-y1)), P=.41888, rz=RIM.z;   // a rectangle with square ends
   for(let j=0;j<H;j++) for(let i=0;i<W;i++){ const x=i/FLR_M, y=j/FLR_M-.16, rim=h(x,y-rz), mid=h(x,14-y), fy=y-5.79, f=h(x,fy), ring=(r,k)=>abs(r-k)-LW; let l;
-    l=min(bar(x,y,-1,7.5,0,2*LW),bar(x,y,7.5-2*LW,7.5,0,15),bar(x,y,-1,7.5,14-LW,15),ring(mid,1.83),ring(mid,.61),bar(x,y,2.44-LW,2.44+LW,0,5.79+LW),bar(x,y,-1,2.44+LW,5.79-LW,5.79+LW),bar(x,y,1.22-LW,1.22+LW,1.22,rz),bar(x,y,6.6,7.5,8.53-LW,8.53+LW));
+    l=min(bar(x,y,-1,7.5,0,2*LW),bar(x,y,7.5-2*LW,7.5,0,15),max(bar(x,y,-1,7.5,14-LW,15),1.83-mid),ring(mid,1.83),bar(x,y,2.44-LW,2.44+LW,0,5.79+LW),bar(x,y,-1,2.44+LW,5.79-LW,5.79+LW),bar(x,y,1.22-LW,1.22+LW,1.22,rz),bar(x,y,6.6,7.5,8.53-LW,8.53+LW));
     for(const z of [2.1,3,3.9,4.8]) l=min(l,bar(x,y,2.44,2.68,z-LW,z+LW));
     if(fy>=0) l=min(l,ring(f,1.83)); else { const a=Math.atan2(x,-fy), k=Math.round(a/P); if(k<4) l=min(l,max(ring(f,1.83),(abs(a-k*P)-P/4)*1.83)); else l=min(l,max(ring(f,1.83),(2.75-a/P+.5)*P*1.83)); }   // broken in the half towards the basket
     if(y>=rz) l=min(l,ring(rim,1.22)); const three=y<CORNER_Z?x-CORNER_X:rim-THREE_R; l=min(l,max(abs(three)-LW,-y));   // it ends at the end line
@@ -49,7 +49,8 @@ const FLR_GLOSS={
   fs:`varying vec3 vD; uniform vec3 uEye,uLd[3],uLc[3]; uniform sampler2D tStand; uniform mat4 uVP; uniform float uStand,uLamp;
     vec3 stands(vec3 P,vec3 R){   // rows rise by .588 per metre from 1 m, 10.6 m from the middle line and 17.6 m from mid-court
       vec3 o=vec3(P.x,P.y-1.15,P.z-14.); vec2 s=sign(R.xz); float tx=(.588*(o.x*s.x-10.6)-o.y)/(R.y-.588*abs(R.x)), tz=(.588*(o.z*s.y-17.6)-o.y)/(R.y-.588*abs(R.z)); if(tx<0.) tx=1e3; if(tz<0.) tz=1e3; float t=min(tx,tz);
-      vec3 H=P+R*t; if(t>90.||H.y>7.2) return vec3(.006,.007,.010); vec4 c=uVP*vec4(H,1.); vec2 u=c.xy/max(c.w,.01)*.5+.5; vec2 e=smoothstep(vec2(-.02),vec2(.06),u)*smoothstep(vec2(1.02),vec2(.94),u); vec3 g=texture2D(tStand,clamp(u,.005,.995)).rgb; g=min(g*g,vec3(.22)); return mix(vec3(.030,.028,.034),g,e.x*e.y*step(0.,c.w)); }
+      vec3 H=P+R*t; if(t>90.||H.y>9.) return vec3(.006,.007,.010); vec4 c=uVP*vec4(H,1.); vec2 u=c.xy/max(c.w,.01)*.5+.5; vec2 e=smoothstep(vec2(-.02),vec2(.06),u)*smoothstep(vec2(1.02),vec2(.94),u); vec3 g=vec3(0.); for(int i=-2;i<3;i++) g+=texture2D(tStand,clamp(u+vec2(0.,float(i)*.034),.005,.995)).rgb*(i==0?.28:abs(i)==1?.22:.14);   // lacquer draws a picture out towards the eye
+      g=min(g*g,vec3(.22)); return mix(vec3(.006,.007,.010),mix(vec3(.030,.028,.034),g,e.x*e.y*step(0.,c.w)),smoothstep(9.,4.2,H.y)); }
     // the lamps: drawn out along the line of sight, brighter than any picture could hold
     float rowg(float x,float s,float w){ float d=(fract(x/s+.5)-.5)*s; return exp(-d*d/(w*w)); }
     float lamps(vec3 P,vec3 R){ vec2 a=abs(R.xz)/max(length(R.xz),1e-3); float u=1./max(R.y,.03),bx=mix(.80,8.,a.x),bz=mix(.80,8.,a.y),k=1./(bx*bz); vec2 H=P.xz+R.xz*(12.6-P.y)*u,d;
@@ -77,17 +78,17 @@ const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; unifor
     // words and emblems: all from one picture, each place with its own turn and size
     vec4 L=vec4(0.); vec2 o=vec2(0.),s=vec2(m.x<0.?-1.:1.,m.y<0.?-1.:1.); float mm=dot(m,m),big=0.; vec2 e=b-vec2(7.5,14.);
     if(mm<3.24){ L=vec4(0.,-.12568306,-.25136612,0.); o=vec2(.25,.5); }
-    else if(max(e.x,e.y)<0.){ if(c.z<1.&&max(b.x,b.y)<6.1){ L=vec4(0.,-.04032258,-.08064516,0.); o=vec2(.25,.49); big=1.-c.z; } }   // a very large emblem, stained into the wood round mid-court
+    else if(max(e.x,e.y)<0.){ if(c.z<1.&&max(b.x,b.y)<4.65){ L=vec4(0.,-.02217742,-.04435484,0.); o=vec2(.60546875,.1572); big=1.-c.z; } }   // a very large emblem, stained into the wood round mid-court
     else if(e.y>0.){ if(b.x<4.2&&abs(qy+1.1)<1.) { L=vec4(-s.y*.05952381,0.,0.,s.y*.19); o=vec2(.75,-2.059); } }
     else if(b.y<2.85&&abs(b.x-8.06)<.5){ L=vec4(0.,s.x*.08680556,s.x*.25,0.); o=vec2(.75,-1.555); }
-    vec2 lg=vec2(0.); if(o.x>0.) lg=textureGrad(tMark,vec2(dot(L.xy,m),dot(L.zw,m))+o,vec2(dot(L.xy,gx),dot(L.zw,gx)),vec2(dot(L.xy,gy),dot(L.zw,gy))).rg;
+    vec2 lg=vec2(0.); if(o.x>0.) lg=smoothstep(.3,.7,textureGrad(tMark,vec2(dot(L.xy,m),dot(L.zw,m))+o,vec2(dot(L.xy,gx),dot(L.zw,gx)),vec2(dot(L.xy,gy),dot(L.zw,gy))).rg);
     if(big>0.){ al*=1.-vec3(.30,.40,.47)*(max(lg.r*.55,lg.g)*big); lg=vec2(0.); }
     // paint: the lane grows darker towards the free-throw line and carries slanted bands
     if(c.y>0.){ float in1=step(qy,6.5),band=smoothstep(.0,.06,abs(fract((p.x+qy)*.55)-.5)-.25); al=mix(al,cLane*(g1*mix(1.12,.74,smoothstep(0.,5.8,qy))*(1.-.14*band*in1*c.y)),c.y*.95); al=mix(al,vec3(.60,.40,.13),.8*c.y*in1*c.w*min(1.,.0859375/f.w+.15)); }
     float outer=0.,fall=1.,apron=clamp(.5+(e.x>e.y?e.x/fp.x:e.y/fp.y),0.,1.); vec2 r=b-vec2(9.,16.2); float rail=max(r.x,r.y); vec3 em=vec3(0.);
     if(apron>0.){ al=mix(al,cApron*g1,apron*.96); outer=clamp(.5+(r.x>r.y?r.x/fp.x:r.y/fp.y),0.,1.); al=mix(al,vec3(.052,.050,.064)*(.7+.6*grain),outer); fall=1.-.45*smoothstep(7.4,11.,max(b.x,b.y-6.6));
       if(abs(rail)<1.2){ float q=abs(rail),run=p.x*s.y-p.y*s.x,pu=pow(.5+.5*sin(run*.28+uFloorT*1.6),6.),fr=r.x>r.y?fp.x:fp.y; em=vec3(.36,.62,1.)*(clamp((.035-q)/fr+.5,0.,1.)*min(1.,.07/fr+.15)*(.75+.8*pu)+.075*exp(-q*4.5)*(.7+.9*pu)); } }   // a line of light let into the floor all round the court, with a brighter pulse that runs along it
-    al=mix(al,vec3(.66,.43,.13),smoothstep(.3,.7,lg.g)); al=mix(al,vec3(.80),smoothstep(.3,.7,lg.r)); float w=c.x*min(1.,.1984375/f.x+.15)*step(b.x,7.51); al=mix(al,vec3(.86,.86,.84),w*.96); al*=uFloor*fall;
+    al=mix(al,vec3(.72,.42,.03),lg.g); al=mix(al,vec3(.80),lg.r); float w=c.x*min(1.,.1984375/f.x+.15)*step(b.x,7.51); al=mix(al,vec3(.86,.86,.84),w*.96); al*=uFloor*fall;
     vec3 v=uEye-vec3(p.x,0.,p.y); vec2 ru=vR.xy/vR.z,g=v.xz/v.y; g=(vec2(.182,.286)+g*dot(g,vec2(.182,.286)))*.5; vec3 q=vR+tilt*(uGx*g.x+uGz*g.y);   // every board lies a little differently and shows another part of the lamps
     vec4 G=texture2D(tGlo,q.xy/q.z); vec3 C=al*(uKey*mix(.42,1.,key())+uRest)*(1.-.30*outer)+em+G.a*G.a*(.5-.38*outer);
     #ifdef SHOW
@@ -103,7 +104,7 @@ function floorInk(hex){ const c=new THREE.Color(hex).convertSRGBToLinear(), l=c.
 function floorBuild(scene){
   WORDS.push(()=>{ const t=GFX.U.tMark.value; GFX.U.tMark.value=markTex(); t.dispose(); });
   const W=woodTex(), v3=(...a)=>({value:new THREE.Vector3(...a)}), nil=()=>({value:null}), U=GFX.U={tWood:{value:W[0]},tWoodS:{value:W[1]},tMark:{value:markTex()},tLine:{value:floorLines()},tGlo:nil(),tShadow:nil(),uFloorT:{value:0},tRefl:nil(),uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:v3(.440,.440,.452),tStand:nil(),tSoft:nil(),uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:7.6},
-    uHouse:SHOWUP.uHouse,uHalf:SHOWUP.uHalf,uSpot:SHOWUP.uSpot,uSpotC:SHOWUP.uSpotC,uLogo:SHOWUP.uLogo,tLogo:SHOWUP.tLogo,uOn:SHOWUP.uOn,cLane:{value:floorInk('#8d1024')},cApron:{value:floorInk('#470f19')},
+    uHouse:SHOWUP.uHouse,uHalf:SHOWUP.uHalf,uSpot:SHOWUP.uSpot,uSpotC:SHOWUP.uSpotC,uLogo:SHOWUP.uLogo,tLogo:SHOWUP.tLogo,uOn:SHOWUP.uOn,cLane:{value:floorInk('#8d1024')},cApron:{value:floorInk('#760f22')},
     uEye:v3(),uKey:v3(),uRest:v3(),uGx:v3(),uGz:v3(),uShM:{value:new THREE.Matrix4()},uShN:{value:2048},uFog:{value:scene.fog.color},uFogD:{value:new THREE.Vector2(scene.fog.near,scene.fog.far)}};
   const mk=show=>new THREE.ShaderMaterial({uniforms:U,vertexShader:FLR_VS,fragmentShader:floorFS(),defines:show?{SHOW:1}:{},extensions:{derivatives:true}}); FLR.play=mk(false); FLR.show=mk(true);
   const f=new THREE.Mesh(new THREE.PlaneGeometry(BOWL.X*2+.02,BOWL.Z*2-.80),FLR.show); f.rotation.x=-Math.PI/2; f.position.set(-.43,0,14);   /* as far as the front of the stands: it is drawn over their picture and would hide the first rows */ f.layers.set(L_MAIN); scene.add(f); GFX.ground=f;
