@@ -101,7 +101,7 @@ function flowTurn(K,R,A,dt,free,far){   // R: where it wants to be, in the world
 }
 function flowTrunk(p,m,Q,hip,px,pz,yaw,dt,put){
   if(!FLT.on) return; const S=m.fs||(m.fs={k:Array.from({length:6},()=>({})),x:0,z:0,vx:0,vz:0,tx:0,tz:0,t:-9,flip:!!game.flip}), late=!(game.time-S.t<.12)||game.time<S.t; S.t=game.time;
-  if(S.flip!==!!game.flip){ S.flip=!!game.flip; S.off=true; } const free=put||late||S.off?2:p.fall>0||p.hang>0?1:0; if(dt>0) S.off=false; S.free=free; _flY.setFromAxisAngle(_flUp,yaw); const c=Math.cos(yaw), s=Math.sin(yaw);
+  if(S.flip!==!!game.flip){ S.flip=!!game.flip; S.off=true; } const free=put||late||S.off?2:p.fall>0||p.hang>0||blkSwing(p)?1:0; if(dt>0) S.off=false; S.free=free; _flY.setFromAxisAngle(_flUp,yaw); const c=Math.cos(yaw), s=Math.sin(yaw);
   for(let j=0;j<4;j++){ const R=_flA.copy(_flY).multiply(Q[j]); if(j===3) _fl4.copy(Q[3]).invert(); flowTurn(S.k[j],R,FLT.turn,dt,free,FLT.far[j]); Q[j].copy(_flI.copy(_flY).invert()).multiply(R); }
   _fl4.premultiply(Q[3]); for(let j=6;j<14;j++) Q[j].premultiply(_fl4);   // the arms hang on the chest
   // where the hips are over the floor
