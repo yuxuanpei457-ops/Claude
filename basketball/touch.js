@@ -210,7 +210,7 @@ function tcReady(p){ const b=game.ball; if(!(b.state==='shot'||b.state==='loose'
 // A shot goes up: a defender whose man is near steps into his way, turns his back on him and holds him there until the ball comes down.
 function boxOut(p){   // true: he is busy with it (p.desire is set)
   const b=game.ball; if(b.state!=='shot'||b.ftShot||b.scored||p.team===(b.shooter?b.shooter.team:game.off)||p.y>.02||p.state!=='idle'||p.stumbleT>0||p.fall>0||p.biteT>0){ p.box=null; return false; }
-  const now=game.time, left=b.touched?tcDown(b):9; if(now-b.releaseT<.10+.03*(p.idx||0)||left<.42){ if(p.box){ p.box.sealT=now+1.1; p.box.sealBy=p; } p.box=null; return false; }   // he lets go to jump; the man behind him has lost the inside position
+  const now=game.time, left=b.touched?rbLeft(p):9; if(now-b.releaseT<.10+.03*(p.idx||0)||left<.10){ if(p.box){ p.box.sealT=now+1.1; p.box.sealBy=p; } p.box=null; return false; }   // he lets go to jump; the man behind him has lost the inside position
   let o=p.boxT===b.releaseT?p.boxO:null; if(!o||Math.hypot(o.x-p.x,o.z-p.z)>2.6||o.y>.25&&o!==b.shooter){ o=null; let bs=3.1; for(const q of opponents(p)){ if(q.fall>0||distHoop(q)>8.4||q.ref) continue; const d=Math.hypot(q.x-p.x,q.z-p.z), ahead=distHoop(q)-distHoop(p); if(d>2.5||ahead<-.5) continue; if(game.players.some(r=>r!==p&&r.team===p.team&&r.boxO===q&&r.boxT===b.releaseT)) continue; const s=d-(manOf(p)===q?.8:0)-ahead*.2; if(s<bs){ bs=s; o=q; } } p.boxO=o; p.boxT=b.releaseT; }
   if(!o){ p.box=null; return false; }
   const tx=b.touched?b.landX:RIM.x, tz=b.touched?b.landZ:RIM.z; if(b.touched&&Math.hypot(tx-p.x,tz-p.z)>4.5){ p.box=null; return false; }

@@ -64,19 +64,19 @@ function tmOff(p,dt){   // a man without the ball while his team attacks (nobody
 // Rebounds: in the attack the big man and one more go in, the others get back in time; in defence whoever has nobody to hold off goes for the ball, one waits outside for the first pass.
 function tmBoards(p){   // where he goes while a shot is up, or null: he goes for the ball
   const b=game.ball, LD=dfLand(p), lx=LD.x, lz=LD.z, att=p.team===(b.shooter?b.shooter.team:game.off), d=Math.hypot(p.x-lx,p.z-lz); if(d<2.2||!b.fromShot||b.state==='loose'&&b.y<1.6&&d<4) return null;
-  const val=q=>Math.hypot(q.x-lx,q.z-lz)-(q.a.reb-60)*.05+(q===b.shooter&&distHoop(q)>4?2.5:0), L=game.teams[p.team].filter(tmFree).sort((q,r)=>val(q)-val(r)), i=L.indexOf(p); if(i<(DF.on&&BRD.on?att?tmCrash(p,i,d):2:game.size>=5?2:1)) return null;
+  const val=q=>Math.hypot(q.x-lx,q.z-lz)-(q.a.reb-60)*.05+(q===b.shooter&&distHoop(q)>4?2.5:0), L=game.teams[p.team].filter(tmFree).sort((q,r)=>val(q)-val(r)), i=L.indexOf(p); if(i<(DF.on&&BRD.on?att?tmCrash(p,i,d):game.size>=5?3:2:game.size>=5?2:1)) return null;
   const s=Math.sign(p.x)||(p.idx%2?1:-1), last=i===L.length-1; if(att) return game.full?{x:s*(last?1.2:3.4),z:last?13:10.6}:{x:s*2.6,z:8.8};
   return last&&!(DF.on&&BRD.on&&d<4.5)?{x:s*5.4,z:game.full?9.2:7.6}:DF.on&&BRD.on?{x:clamp(p.x,-2.5,2.5),z:clamp(p.z,2.7,4.3)}:{x:clamp(p.x,-3.4,3.4),z:clamp(p.z,3.4,5.6)};
 }
-function tmCrash(p,i,d){   // the attack sends in the man who stands best for it, and one more only if he is near anyway. Whoever would have to run in from far outside does it only now and then (he makes up his mind once for every shot), the others get back
-  if(p.crR!==game.ball.releaseT){ p.crR=game.ball.releaseT; p.crG=Math.random()<1-smooth((d-2.6)/3.6)*(.95-(p.a.reb-60)*.012); } return p.crG&&(i===0||i===1&&game.size>=5&&d<3.4+(p.a.reb-60)*.04)?9:0; }
+function tmCrash(p,i,d){   // the attack sends in the man who stands best for it, one more only if he is near anyway, and those who have started when the shooter went up (rbSent in rebound.js). Whoever would have to run in from far outside does it only now and then (he makes up his mind once for every shot), the others get back
+  if(p.crR!==game.ball.releaseT){ p.crR=game.ball.releaseT; p.crG=Math.random()<1-smooth((d-2.6)/3.6)*(.95-(p.a.reb-60)*.012); } return p.crG&&(i===0||i===1&&game.size>=5&&d<3.4+(p.a.reb-60)*.04)||rbSent(p)?9:0; }
 // What a shot from here is worth once the guards have closed out: they will be nearer when the ball leaves his hand than they are when he makes up his mind. His own guard comes round to the front and goes up with him, unless he has been fooled just now.
 function tmEP(p,lead=.55){
   const d=distHoop(p); if(d<2.6) return shotEP(p,p.x,p.z); const ux=(RIM.x-p.x)/d, uz=(RIM.z-p.z)/d; let best=0, sum=0;
   for(const q of game.players){ if(q.team===p.team||q.team>1||q.fall>0) continue; const dx=q.x-p.x, dz=q.z-p.z, D=Math.hypot(dx,dz)||.01; if(D>6.5) continue; const vr=-(dx*q.vx+dz*q.vz)/D, own=manOf(q)===p, go=q.biteT>0||q.stumbleT>0||q.screenedT>0?0:own?clamp(vr+2,0,5.8):clamp(vr,0,5), r=Math.max(.8,D-go*lead); if(r>ZONE_R) continue;
     const ang=Math.max(0,Math.acos(clamp((dx*ux+dz*uz)/D,-1,1))-(own&&go>0?1.6*lead:0)); let k=ang<=ZONE_HALF?1-r/ZONE_R*.78:r<ZONE_BACK?(1-r/ZONE_BACK)*.62:0; k*=(1-ang/Math.PI*.35)*(.7+q.a.def/300)*(1+(q.h-p.h)*1.1)*(own?1.2+.2*smooth((1.6-D)/.4):1); const out=Math.max(q.biteT,q.stumbleT); if(out>0) k*=lerp(.95,.3,clamp((out-lead+.35)/.5,0,1)); k=Math.max(0,k); sum+=k; best=Math.max(best,k); }
   const sc=best+(sum-best)*.4; let l=0; while(l<4&&sc>=CONTEST_EDGES[l+1]) l++; const L=CONTEST[l], N=CONTEST[Math.min(4,l+1)], cf0=L.mul+(N.mul-L.mul)*(l<4?clamp((sc-CONTEST_EDGES[l])/(CONTEST_EDGES[l+1]-CONTEST_EDGES[l]),0,1):0);
-  const three=isThree(p.x,p.z), ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set, rating=three?p.a.three:d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2, cf=1+(dfJump(cf0)-1)*ss.cmul, win=dfTouch(L.win), tk=1+.55*tiredK(p,.6), s1=jumperSigma(rating,d,0,cf,win)*tk, s2=jumperSigma(rating,d,.06,cf,win)*tk;
+  const three=isThree(p.x,p.z), ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set, rating=three?p.a.three:d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2, cf=1+(dfJump(cf0,p)-1)*ss.cmul, win=dfTouch(L.win), tk=1+.55*tiredK(p,.6), s1=jumperSigma(rating,d,0,cf,win)*tk, s2=jumperSigma(rating,d,.06,cf,win)*tk;
   return (makeP(s1,s1*.55)+makeP(s2,s2*.55))/2*ptsFor(p.x,p.z);
 }
 // Is it good enough to take it now? Early on only a good shot is, towards the end of the 24 seconds nearly every one. After a step back too he looks first whether his guard is really gone.
@@ -90,7 +90,7 @@ function tmRim(p){   // what his lay-up will be worth when he is there: who can 
   for(const q of opponents(p)){ if(q.fall>0||q.biteT>0||q.stumbleT>0) continue; const r=.5+Math.max(0,dfGoT(q,x,z)-T)*4.6; if(r>ZONE_R) continue; const k=(1-r/ZONE_R*.78)*(distHoop(q)>d+.25?.55:1)*(.7+q.a.def/300)*(1+(q.h-p.h)*1.1)*1.3; sum+=k; best=Math.max(best,k); }
   const s=best+(sum-best)*.4; let l=0; while(l<4&&s>=CONTEST_EDGES[l+1]) l++; return lerp(KOUT.rim[l],KOUT.rim[Math.min(4,l+1)],l<4?clamp((s-CONTEST_EDGES[l])/(CONTEST_EDGES[l+1]-CONTEST_EDGES[l]),0,1):0);
 }
-function tmFloat(p){ const D=Math.max(1.6,distHoop(p)-.5), s=(.30-.0024*(p.a.inside+p.a.mid)/2)*(.9+D*.18)*dfFloat(contestAt(p,p.x,p.z)*1.15)*(1+.4*tiredK(p,.55)); return 1.94*Math.pow(erf(.2/s/Math.SQRT2),2); }   // and a floater from here
+function tmFloat(p){ const D=Math.max(1.6,distHoop(p)-.5), s=(.30-.0024*(p.a.inside+p.a.mid)/2)*(.9+D*.18)*dfFloat(contestAt(p,p.x,p.z)*1.15,p)*(1+.4*tiredK(p,.55)); return 1.94*Math.pow(erf(.2/s/Math.SQRT2),2); }   // and a floater from here
 function tmOut(p,c){   // the best man to give it to
   let best=null; for(const t of teammates(p)){ if(t.state!=='idle'||t.fall>0||t.inbounder||!laneClear(p,t)) continue; const d=Math.hypot(t.x-p.x,t.z-p.z), dt=distHoop(t); if(d>10||c<d/15+.6||dt>9.4) continue; let near=9; for(const o of opponents(p)) near=Math.min(near,distToSeg(o,p,t)); const risk=near<1?.11:near<1.35?.05:.02;
     let v=dt<2.9?KOUT.rim[contestInfo(t,t.x,t.z).level]+(t.a.dunk>=70?.15:0):tmEP(t,d/17+.5); if(brTeam(p.team)) v=brWant(t,t.x,t.z,v); v=v*(1-risk)-risk*.5; if(!best||v>best.v) best={t,v}; } return best; }
