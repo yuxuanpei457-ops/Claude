@@ -5,7 +5,7 @@
 
 // ---------- the dribble ----------
 // The captured men now and then keep the ball on the hand for half a second, which in a game looks as if it floated along with him. It stays there this long at most.
-const HD_DR={stand:.105,walk:.10,run:.09,lo:.30,hi:.42};   // lo, hi: how long it is away from the hand
+const HD_DR={stand:.15,walk:.14,run:.12,lo:.21,hi:.26};   // lo, hi: how long it is away from the hand
 function hdHold(p,sp){ const k=1+.10*Math.sin((p.num||0)*2.3); return k*(sp<1.6?lerp(HD_DR.stand,HD_DR.walk,sp/1.6):lerp(HD_DR.walk,HD_DR.run,clamp((sp-1.6)/2.6,0,1))); }
 
 // ---------- everybody's own jump shot ----------
@@ -78,12 +78,12 @@ function hdShot(p,m,h,B,Q,pos,has,dt){
     H.on=false; H.tr=9; H.e=null; const c1=m.ball.c1, i=1-c1, d=D[i], sd=i?-1:1; H.w[c1]=Math.max(0,H.w[c1]-dt/.12); H.w[i]=Math.min(1,H.w[i]+dt/.16); d.n.x=-sd*.80; d.n.y=.35; d.n.z=.35; d.pole.x=sd*.6; d.pole.y=-.5; d.pole.z=-.45; d.palm.x=C.x+(s*S.pk[0]+sd*.105)*h; d.palm.y=C.y+(S.pk[1]-.01)*h; d.palm.z=C.z+(S.pk[2]-.01)*h; D.w[i]=smooth(H.w[i]); D.w[c1]=0; return D; }
   if(H.on){ H.on=false; if(!p.released||has) H.tr=9; }
   if(!(H.w[0]>0||H.w[1]>0)) return null;
-  // the ball is gone: the shooting arm goes on through it and stays up (the wrist is motSnap's), the other hand comes away; then both come down past the chest
+  // the ball is gone: the shooting arm goes on through it and stays up (the wrist is motSnap's), the other hand comes away. Neither is held still up there: the elbow gives, the wrist hangs over, the other arm sinks on its own; then both come down past the chest
   const low=T=>{ for(let i=0;i<2;i++) H.w[i]=Math.max(0,H.w[i]-dt/T); };
   if(!(H.tr<9)||has||!H.e||!(st==='shoot'||st==='idle')||p.fall>0) low(.16); else { H.tr+=dt; const stay=p.y>.03||st==='shoot'||H.tr<H.fol; if(!stay) low(.36); }
   if(!H.e){ for(let i=0;i<2;i++) D.w[i]=smooth(H.w[i]); return D; }
-  const a=1-Math.exp(-H.tr*16), b=smooth(H.tr/.42), g=H.gh; for(let i=0;i<2;i++){ const d=D[i], sd=i?-1:1, e=H.e[i], me=i===H.s; let x=e[0], y=e[1], z=e[2]; if(me){ x+=(sd*.085-x)*a*.6; y+=(.375-y)*a-.05*b; z+=(.205-z)*a; d.n.x=sd*-.05; d.n.y=lerp(.45,-.35,a); d.n.z=.85; d.pole.x=sd*.35; d.pole.y=-.45; d.pole.z=.45; }
-    else { const O=g==='both'?[.10,.285,.215]:g==='up'?[.115,.215,.200]:[.150,.090,.215]; x+=(sd*O[0]-x)*b; y+=(O[1]-y)*b; z+=(O[2]-z)*b; d.n.x=-sd*.90; d.n.y=.10; d.n.z=.35; d.pole.x=sd*.65; d.pole.y=-.60; d.pole.z=.15; }
+  const a=1-Math.exp(-H.tr*16), b=smooth(H.tr/.42), g=H.gh, f=smooth((H.tr-.12)/.50), c=smooth((H.tr-.08)/.45); for(let i=0;i<2;i++){ const d=D[i], sd=i?-1:1, e=H.e[i], me=i===H.s; let x=e[0], y=e[1], z=e[2]; if(me){ x+=(sd*.085-x)*a*.6; y+=(.375-y)*a-.03*b-.075*f; z+=(.205-z)*a+.045*f; d.n.x=sd*-.05; d.n.y=lerp(.45,-.35,a)-.45*f; d.n.z=.85-.20*f; d.pole.x=sd*.35; d.pole.y=-.45; d.pole.z=.45; }
+    else { const O=g==='both'?[.10,.285,.215]:g==='up'?[.115,.215,.200]:[.150,.090,.215]; x+=(sd*O[0]-x)*b; y+=(O[1]-y)*b; z+=(O[2]-z)*b; { const q=g==='both'?.35:1; x+=sd*.045*c*q; y-=.19*c*q; z+=.015*c*q; } d.n.x=-sd*.90; d.n.y=.10-.35*c; d.n.z=.35; d.pole.x=sd*.65; d.pole.y=-.60; d.pole.z=.15; }
     d.palm.x=C.x+x*h; d.palm.y=C.y+y*h; d.palm.z=C.z+z*h; D.w[i]=smooth(H.w[i]); }
   return D;
 }

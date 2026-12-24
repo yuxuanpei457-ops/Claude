@@ -355,32 +355,33 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=41"></script>
-<script src="folds.js?v=41"></script>
-<script src="human.js?v=41"></script>
-<script src="face.js?v=41"></script>
-<script src="gait.js?v=41"></script>
-<script src="motion.js?v=41"></script>
-<script src="handling.js?v=41"></script>
-<script src="touch.js?v=41"></script>
-<script src="block.js?v=41"></script>
-<script src="calm.js?v=41"></script>
-<script src="team.js?v=41"></script>
-<script src="coach.js?v=41"></script>
-<script src="crowd.js?v=41"></script>
-<script src="gfx.js?v=41"></script>
-<script src="look.js?v=41"></script>
-<script src="cut.js?v=41"></script>
-<script src="hoop.js?v=41"></script>
-<script src="courtside.js?v=41"></script>
-<script src="arena.js?v=41"></script>
-<script src="stage.js?v=41"></script>
-<script src="hud.js?v=41"></script>
-<script src="replay.js?v=41"></script>
-<script src="react.js?v=41"></script>
-<script src="life.js?v=41"></script>
-<script src="sound.js?v=41"></script>
-<script src="news.js?v=41"></script>
+<script src="type.js?v=42"></script>
+<script src="folds.js?v=42"></script>
+<script src="human.js?v=42"></script>
+<script src="face.js?v=42"></script>
+<script src="gait.js?v=42"></script>
+<script src="motion.js?v=42"></script>
+<script src="handling.js?v=42"></script>
+<script src="touch.js?v=42"></script>
+<script src="block.js?v=42"></script>
+<script src="calm.js?v=42"></script>
+<script src="team.js?v=42"></script>
+<script src="coach.js?v=42"></script>
+<script src="crowd.js?v=42"></script>
+<script src="gfx.js?v=42"></script>
+<script src="flow.js?v=42"></script>
+<script src="look.js?v=42"></script>
+<script src="cut.js?v=42"></script>
+<script src="hoop.js?v=42"></script>
+<script src="courtside.js?v=42"></script>
+<script src="arena.js?v=42"></script>
+<script src="stage.js?v=42"></script>
+<script src="hud.js?v=42"></script>
+<script src="replay.js?v=42"></script>
+<script src="react.js?v=42"></script>
+<script src="life.js?v=42"></script>
+<script src="sound.js?v=42"></script>
+<script src="news.js?v=42"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -896,7 +897,7 @@ function estMake(p,x,z){   // expected make chance for a typical release at this
 }
 function shotEP(p,x,z){ return estMake(p,x,z)*(Math.hypot(x-RIM.x,z-RIM.z)<2.6?inPts():ptsFor(x,z)); }
 // How hard people push (m/s2): your own man, the defender on him, defenders near the play and away from it, attackers near it and away from it; brake: how early he slows down for the spot he runs to
-const MOVE={user:6.1,start:1.6,easy:.60,onb:5.6,near:5.2,far:3.8,off:4.6,idle:3.2,brake:3,k:2.4,w:[12.5,9.5,6],J:[74,46,25]};   // easy: how much of his push he uses for a small change of speed: into a walk he steps, he does not leap
+const MOVE={user:7,start:2.4,easy:.60,onb:6,near:5.4,far:3.8,off:4.6,idle:3.2,brake:3,k:2.4,w:[16,10.5,6],J:[150,60,25]};   // easy: how much of his push he uses for a small change of speed: into a walk he steps, he does not leap
 function laneLate(p){ return Math.max(p.lane3||0,p.lane3D||0)>1.6; }   // his three seconds in the lane are running out: now he hurries
 function setDesire(p,tx,tz,sprint){
   { const q=calmPlace(p,tx,tz); tx=q.x; tz=q.z; }
@@ -1328,6 +1329,12 @@ function passCatchPoint(b){
     if(disc>=0){ const t=(-bb-Math.sqrt(disc))/(2*a); if(t>0) return {x:clamp(b.x+b.vx*t,-7.2,7.2),z:clamp(b.z+b.vz*t,0.4,courtLen()-0.4)}; } }
   return b.passTX!==undefined?{x:b.passTX,z:b.passTZ}:null;
 }
+const passLeft=b=>b.passTT===undefined?0:b.passT+b.passTT-game.time;   // seconds until it is where he was meant to catch it
+function passMissed(p,b){ const T=passLeft(b), cp=passCatchPoint(b); if(!cp||b.passType==='oop') return false; const t=Math.max(0,T), k=input.mag*3*Math.min(t,.5)*t; return Math.hypot(p.x+p.vx*t+p.desire.x*k-cp.x,p.z+p.vz*t+p.desire.z*k-cp.z)>.55; }   // the way he goes now he would not reach it
+function passGuide(b,dt){   // a man who changes his way while the ball is in the air: the passer has read it, the ball comes a little further his way, but never towards a place outside the lines
+  const r=b.passTo, T=passLeft(b); if(!r||b.passType==='oop'||!(T>.10)||r.fall>0) return; const v=Math.hypot(r.vx,r.vz), k=v>3?3/v:1, tx=clamp(r.x+r.vx*k*T*.9,-6.9,6.9), tz=clamp(r.z+r.vz*k*T*.9,.7,courtLen()-.7), gx=tx-(b.x+b.vx*T), gz=tz-(b.z+b.vz*T), l=Math.hypot(gx,gz); if(l<.05) return;
+  const f=Math.min(1,dt/(T*.35),7*dt*T/l); b.vx+=gx/T*f; b.vz+=gz/T*f; b.passTX=b.x+b.vx*T; b.passTZ=b.z+b.vz*T;
+}
 function smartType(p,t){
   let bd=9,blk=null; for(const o of opponents(p)){ const dl=distToSeg(o,p,t); if(dl<bd){ bd=dl; blk=o; } }
   const d=Math.hypot(t.x-p.x,t.z-p.z);
@@ -1364,7 +1371,7 @@ function doPassNow(p,t,type){
     const dh=distHoop(t)||1, ax=RIM.x+(t.x-RIM.x)/dh*0.55, az=RIM.z+Math.abs((t.z-RIM.z)/dh)*0.55, cy=3.25;
     const T=clamp(Math.hypot(ax-sx,az-sz)/7.5+0.5,0.7,1.25);
     b.vx=(ax-sx)/T+gauss()*err*0.7; b.vz=(az-sz)/T+gauss()*err*0.7; b.vy=(cy-sy+0.5*G*T*T)/T;
-    b.passTX=undefined; t.state='oop'; t.oop={t0:game.time,T,ax,az,jumped:false}; t.vx*=0.7; t.vz*=0.7;
+    b.passTX=b.passTT=undefined; t.state='oop'; t.oop={t0:game.time,T,ax,az,jumped:false}; t.vx*=0.7; t.vz*=0.7;
     if(isUser(p)||t.team===0) floatText('空中接力!',t.x,t.h+0.8,t.z,'#ffd34d',18);
   } else {
     const sp={chest:15.5+p.a.pass*0.07,precise:17+p.a.pass*0.07,bounce:12+p.a.pass*0.05,lob:8.8+p.a.pass*0.03}[type];   // a hard chest pass travels about 21 m/s
@@ -1377,7 +1384,7 @@ function doPassNow(p,t,type){
     { const mx=type==='lob'?1.4:2.2, dx=tx-t.x, dz=tz-t.z, dl=Math.hypot(dx,dz); if(dl>mx){ tx=t.x+dx/dl*mx; tz=t.z+dz/dl*mx; } }   // don't lead him into nowhere
     tx=clamp(tx,-7.0,7.0); tz=clamp(tz,0.6,courtLen()-0.6);                                                                        // never throw it out of bounds
     tt=Math.hypot(tx-sx,tz-sz)/sp+extra;
-    b.passTX=tx; b.passTZ=tz;
+    b.passTX=tx; b.passTZ=tz; b.passTT=tt;
     if(type==='bounce'){
       const D=Math.hypot(tx-sx,tz-sz)||1, ux=(tx-sx)/D, uz=(tz-sz)/D, vh=D/tt, t1=D*0.6/vh;
       b.vx=ux*vh; b.vz=uz*vh; b.vy=(BALL_R-sy+0.5*G*t1*t1)/t1;
@@ -1897,7 +1904,7 @@ function userControl(p,dt){
   if(p.state==='layup') layTiming(p);
   const w=screenToWorld(input.jx,input.jz);
   p.desire.x=w.x; p.desire.z=w.z; { const run=input.mag>(p.desire.sprint?.74:.9); p.desire.mag=run?Math.max(.96,input.mag):input.mag; p.desire.sprint=run; }   // once he runs, the thumb has to come back a good way before he stops running
-  if(b.state==='pass'&&b.passTo===p&&input.mag<0.3){ const cp=passCatchPoint(b); if(cp) setDesire(p,cp.x,cp.z,Math.hypot(cp.x-p.x,cp.z-p.z)>1.2); }   // a pass is coming to you: step to it unless you are steering
+  if(b.state==='pass'&&b.passTo===p&&(input.mag<0.3||passMissed(p,b))){ const cp=passCatchPoint(b); if(cp) setDesire(p,cp.x,cp.z,Math.hypot(cp.x-p.x,cp.z-p.z)>1.2); }   // a pass is coming to you: step to it unless you are steering; a thumb that is still on the stick from before the pass does not take him away from the ball
   const mv=input.move; input.move=null;
   const to=b.state==='pass'&&b.passTo&&b.passTo.team===p.team?b.passTo:null, q=b.state==='dead'?null:to||(b.holder===p?p:null);   // while a pass is in the air the buttons already speak to the man who gets it
   if(q&&!(game.ft&&!game.ft.live)&&q.state!=='shoot'&&q.state!=='layup'&&q.state!=='dunk'&&q.state!=='oop'){
@@ -2269,7 +2276,7 @@ function updateYaw(p,dt){
   // spring-driven turning (smooth start and stop, no snapping)
   p.yawT=t;
   const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=air?9:p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=air?4:p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):sp<1.5?9:13;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
-  p.yawV=clamp((p.yawV||0)+(w*w*d-2*w*(p.yawV||0))*dt,-Math.max(V,Math.abs(p.yawV||0)-60*dt),Math.max(V,Math.abs(p.yawV||0)-60*dt));
+  const v0=p.yawV||0, A=FLT.on?p.state!=='idle'||p.passW?FLT.yaw[2]:isUser(p)?FLT.yaw[0]:FLT.yaw[1]:1e4, vd=Math.sign(d)*Math.min(w*.5*Math.abs(d),Math.sqrt(1.5*A*Math.abs(d)),V); p.yawV=v0+clamp((vd-v0)*Math.min(2*w,1/dt),-A,A)*dt;   // and nobody is flung round from one moment to the next: he winds up and slows down again
   p.yaw+=p.yawV*dt;
 }
 // a player's body vs the ring, backboard and stanchion: the head and shoulders stay out of the cylinder, the chest in front of the glass
@@ -2462,6 +2469,7 @@ function updateBall(dt){
   if(b.holder){ placeHeldBall(b.holder,dt); blkTrack(b,dt); return; }
   if(b.state==='jb'){ if(game.jb&&game.jb.tossed){ const ev={}; let t=dt; while(t>1e-7){ const h=Math.min(PHYS_DT,t); ballStep(b,h,ev); t-=h; } } return; }
   const ev={};
+  if(b.state==='pass') passGuide(b,dt);
   let t=dt;
   while(t>1e-7){ const h=Math.min(PHYS_DT,t); ballStep(b,h,ev); t-=h; }
   if(b.state==='loose'||b.state==='dead'||b.state==='shot'&&(b.touched||b.scored)) ballBodies(b);
@@ -4230,7 +4238,7 @@ function menuCast(){   // a fresh game that nobody plays yet
   game.teams.forEach((T,t)=>T.forEach((p,i)=>{ const q=MENU.spots[t][i]; resetP(p,q[0],q[1]); p.yaw=p.syaw=p.ryaw=q[2]; p.rx=p.x; p.ry=0; p.rz=p.z; })); MENU.on=true;
 }
 function menuScene(dt){
-  GFX.near=.1; GFX.clear=null; const t=MENU.t+=dt; if(HUM.ready&&!MENU.on&&!startWant) menuCast();
+  GFX.near=.1; GFX.clear=null; const t=MENU.t+=dt; if(HUM.ready&&(RH.done||!RH.live)&&!MENU.on&&!startWant) menuCast();
   if(MENU.on){ const a=t*.16; camera3.fov=22; camera3.position.set(7.4+.5*Math.sin(a),1.62+.10*Math.sin(a*.7),12.9+.75*Math.sin(a*.53)); camera3.lookAt(0,1.22,13.85+.25*Math.sin(a*.53));
     const b=game.ball; b.x=b.rx=camera3.position.x; b.y=b.ry=1.8; b.z=b.rz=camera3.position.z-.5; ballMesh.position.set(b.x,b.y,b.z); ballMesh.visible=false; for(const p of game.players) poseRig(p,dt); marksHide(); }
   else { camera3.fov=40; camera3.position.set(2+14*Math.cos(t*.12),6.5,7+9*Math.sin(t*.12)); camera3.lookAt(0,1.6,4); }
@@ -4239,17 +4247,19 @@ function menuScene(dt){
 function loadTick(){   // how far the download is, and the start that was waiting for it
   if(LOAD.done) return; const k=peopleReady()?1:Math.min(.99,HUM.loaded/HUM.total), pc=Math.floor(k*100); if(pc!==LOAD.pc){ LOAD.pc=pc; $('loadBar').style.width=pc+'%'; $('loadTx').textContent=k<1?'正在加载球员 '+pc+'%':''; $('openNews').hidden=k<1; $('ver').textContent=k<1?'':'第 '+HUM.rel+' 版'+(HUM.failed?'（这台设备打不开真人模型，先用简化人物）':''); }
   if(LOAD.bad!==(HUM.trouble>2)){ LOAD.bad=HUM.trouble>2; $('loadMsg').textContent=LOAD.bad?'网络不稳，正在接着下载，已经下好的不会重来':LOAD.msg; }
-  if(k>=1){ LOAD.done=true; sndLoad(); if(startWant) setTimeout(()=>{ if(startWant) start(startWant); },0); }
+  if(k>=1&&!RH.done){ const q=Math.floor(RH.k*100); if(q!==LOAD.q){ if(LOAD.q===undefined) $('loadMsg').textContent='球员正在幕后热身，这样开场就不会卡'; LOAD.q=q; $('loadTx').textContent='球员热身 '+q+'%'; $('loadBar').style.width=q+'%'; } return; }
+  if(k>=1){ LOAD.done=true; $('loadTx').textContent=''; sndLoad(); if(startWant) setTimeout(()=>{ if(startWant) start(startWant); },0); }
 }
 const LOAD={pc:-1,done:false,bad:false,msg:$('loadMsg').textContent};
 let last=performance.now(), lastDraw=last, acc=0;
 function frame(now){
-  requestAnimationFrame(frame);   // asked for first: one bad frame must never stop the game
+  requestAnimationFrame(frame); RH.live=true;   // asked for first: one bad frame must never stop the game
   if(has3D&&!paceTurn(now)) return;
   try{ frameRun(now); }catch(e){ if(!frame.bad||now-frame.bad>5000){ frame.bad=now; console.error(e); } }
 }
 function frameRun(now){
-  const t0=performance.now(), dt=clamp((now-last)/1000,0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
+  const t0=performance.now(), dt=clamp(flowDt(now-last),0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
+  if(has3D&&!RH.done&&game.mode==='menu') rhStep();   // behind the menu, before it is drawn
   const live=(game.mode==='game'||game.mode==='practice')&&!game.paused&&H<=W, playing=live&&RP.on<2;   // while a replay is shown the game stands still
   if(playing){
     acc+=dt; const step=1/120; let n=0;
@@ -4262,7 +4272,7 @@ function frameRun(now){
     else menuScene(dt);
     { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f&&!MENU.on; gfxTimed(renderer,playing,()=>gfxRender(renderer,scene,camera3,rp?RP.foc.x:CUT.on?CUT.fx:f?f.fx*.6:0,rp?RP.foc.z:CUT.on?CUT.fz:f?f.fz:MENU.on?13.5:5)); }
   }
-  audioTick(); drawHUD(); if(has3D){ if(playing) gfxTick(renderer,(now-lastDraw)/1000,performance.now()-t0); lastDraw=now; loadTick(); guardOpen(playing&&!document.hidden); }
+  audioTick(); drawHUD(); if(has3D){ if(playing){ const js=performance.now()-t0; gfxTick(renderer,(now-lastDraw)/1000,js); flowNote(now-lastDraw,js); } lastDraw=now; loadTick(); guardOpen(playing&&!document.hidden); }
 }
 requestAnimationFrame(frame);
 
@@ -4283,11 +4293,11 @@ let startWant=null;   // tapped while the models were still on their way: the ga
 function start(mode){
   if(!has3D) return;
   audioInit(); audioResume(); goFull();
-  if(!peopleReady()){ startWant=mode; show('loading',true); return; }
+  if(!peopleReady()||!RH.done&&RH.live){ startWant=mode; show('loading',true); return; }
   startWant=null; show('loading',false); MENU.on=false; ballMesh.visible=true;
   game.lastMode=mode; newGame(mode);
   document.body.classList.add('playing'); ['menu','endMenu','pauseMenu','tacMenu'].forEach(id=>show(id,false));
-  lastLabelsKey=''; last=performance.now(); acc=0;
+  lastLabelsKey=''; last=performance.now(); acc=0; flowNew();
 }
 for(const [b,sh] of [['openSet','setSheet'],['openHelp','helpSheet'],['openNews','newsSheet']]) $(b).onclick=()=>{ const on=!$(sh).classList.contains('show'); for(const [x,y] of [['openSet','setSheet'],['openHelp','helpSheet'],['openNews','newsSheet']]){ const v=on&&y===sh; show(y,v); $(x).classList.toggle('sel',v); $(x).setAttribute('aria-expanded',v); } };
 newsInit();
