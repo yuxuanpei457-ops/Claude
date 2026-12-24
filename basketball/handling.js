@@ -16,6 +16,21 @@ HD_DM.btl=HD_DM.btb=HD_DM.cross; HD_DM.go={hold:.18,min:.12,lo:.25,hi:.31,c:.370
 const HD_DT={30:{t:.90,c:.92,u:.95,w:1.04,pm:.9,r:[1,.74,.74,1.05,1,.72,.72,.72]},2:{t:1.10,c:1.02,u:1.12,w:1.06,pm:1.25,r:[1.10,1.10,.84]},1:{t:1.08,c:1.00,u:1.18,w:1.10,pm:.8,r:[1.05,1]},8:{t:1,c:1,u:1,w:1,pm:1,r:[1]},21:{t:1.08,c:.98,u:.95,w:.97,pm:1.1,r:[1.05,1.05,.95]},
   5:{t:.88,c:.92,u:1,w:1,pm:.9,r:[1,.72,.72]},44:{t:1.12,c:1.07,u:.86,w:.94,pm:1.3,r:[1.08]},7:{t:.96,c:.97,u:1.22,w:1.12,pm:1.1,r:[.82,.82,1.25]},23:{t:1.08,c:1.05,u:1.16,w:1.05,pm:1.2,r:[1.15,.86]},50:{t:1.14,c:1.06,u:.82,w:.92,pm:1.2,r:[1.05]},
   12:{t:.98,c:.98,u:1.02,w:1,pm:1,r:[1,1,.80]},33:{t:1.10,c:1,u:1.05,w:1.02,pm:1.25,r:[1.10,.92]},9:{t:.92,c:.94,u:1.08,w:1.06,pm:1,r:[.92,.92,.74,1.18]},42:{t:1.12,c:1.02,u:.95,w:.98,pm:1.3,r:[1.12,.86,1.02]}};
+// Behind the back the hand really takes the ball there: it sweeps round the hip, the palm outside of the ball, and slings it across low behind him; it comes up beside his other hip, where the other hand waits for it.
+// eu, ew: where the ball leaves (to the side and in front of the middle of his hips), bu, bw: where it hits the floor, mu, mw: where the other hand meets it; T: how long the sweep takes (all body heights and seconds)
+const HD_BK={eu:.170,ew:[-.140,-.100,-.055,0],bu:.075,bw:-.155,mu:.245,mw:-.005,T:[.12,.19],n:.62}, _hb={x:0,z:0,sx:1,sz:0};
+HD_DM.btb={hold:.24,min:.12,lo:.21,hi:.27,c:.330,up:.075,dn:.080,top:.95};
+function hdHips(pos){ const a=pos[14], b=pos[18], x=a.x-b.x, z=a.z-b.z, l=Math.hypot(x,z)||1; _hb.x=(a.x+b.x)*.5; _hb.z=(a.z+b.z)*.5; _hb.sx=x/l; _hb.sz=z/l; return _hb; }   // the line through his hips; in front of him is (-sz,sx)
+function hdBy(pos,u,w,v){ const o=hdHips(pos); v.x=o.x+o.sx*u-o.sz*w; v.z=o.z+o.sz*u+o.sx*w; return v; }   // the place u to his left and w in front of the middle of his hips
+function hdTo1(x,v,x1,v1,T,dt,o,k){ const u=Math.min(1,dt/T), q=u*u, c=q*u, a=v*T, b=v1*T; o[k]=x*(2*c-3*q+1)+a*(c-2*q+u)+x1*(3*q-2*c)+b*(c-q); o[k+1]=(x*(6*q-6*u)+a*(3*q-4*u+1)+x1*(6*u-6*q)+b*(3*q-2*u))/T; }   // one step on the smoothest way from x (speed v) to x1 (speed v1) in T seconds
+function hdWrap(o,i,P,V,S,reach,pos,h,dt){   // P: the palm with the ball, V: its speed, S: his shoulder. Takes P one step further round the hip; returns how long it still takes until he slings it
+  const sd=i?-1:1, C=hdHips(pos), W=o.wk||(o.wk={on:false,t:0,T:0,k:0,s:[0,0,0,0]}), x=P.x-C.x, z=P.z-C.z, u=(x*C.sx+z*C.sz)*sd, w=z*C.sx-x*C.sz, r=Math.max(.02*h,Math.hypot(u,w)), vu=(V.x*C.sx+V.z*C.sz)*sd, vw=V.z*C.sx-V.x*C.sz, s=W.s;
+  if(!W.on){ W.on=true; W.t=0; s[0]=Math.atan2(u,w); if(s[0]<-1.2) s[0]+=2*Math.PI; s[1]=clamp((vu*w-vw*u)/(r*r),-3,12); s[2]=r; s[3]=clamp((vu*u+vw*w)/r,-2,2); W.T=0; }
+  let e=HD_BK.ew[0]; for(const y of HD_BK.ew){ e=y; const X=C.x+C.sx*sd*(HD_BK.eu+.03)*h-C.sz*y*h-S.x, Z=C.z+C.sz*sd*(HD_BK.eu+.03)*h+C.sx*y*h-S.z, Y=S.y-.44*h; if(X*X+Y*Y+Z*Z<reach*reach) break; }   // as far back as his arm reaches
+  const eu=(HD_BK.eu+.03)*h, ew=e*h, a1=Math.atan2(eu,ew), r1=Math.hypot(eu,ew), Vu=-(HD_BK.eu+HD_BK.bu)*h/.17, Vw=(HD_BK.bw-e)*h/.17, w1=(Vu*ew-Vw*eu)/(r1*r1), q1=(Vu*eu+Vw*ew)/r1; if(!W.T) W.T=clamp((a1-s[0])/11,HD_BK.T[0],HD_BK.T[1]);
+  const T=W.T-W.t; if(dt>0&&T>1e-3){ hdTo1(s[0],s[1],a1,w1,Math.max(T,dt),dt,s,0); hdTo1(s[2],s[3],r1,q1,Math.max(T,dt),dt,s,2); W.t+=dt; }
+  const k=smooth((s[0]-.7)/.8), lo=lerp(0,Math.hypot(Math.sin(s[0])*.215,Math.cos(s[0])*.180)*h,k), R=Math.max(s[2],lo), U=Math.sin(s[0])*R*sd, Q=Math.cos(s[0])*R; hdBy(pos,U,Q,P); W.k=smooth(W.t/(.6*W.T)); return W.T-W.t;
+}
 const _hbK=['hold','min','lo','hi','c','up','dn','top'], hdMix=(B,M,w)=>{ if(w>.001) for(const x of _hbK) B[x]=lerp(B[x],M[x],w); };
 function hdBeat(p,m,sp,dt,sy){   // which of them he is now, one passing into the other. sy: how high his shoulders are (body heights): who is down low has the ball low as well
   const B=m.beat||(m.beat={pr:0,sp:0,mv:0,go:0,sy:.636,n:0,...HD_DR.walk}), n=p.ref?null:nearestOpp(p), pr=n&&n.p&&!(n.p.fall>0)?smooth((2.3-n.d)/1.0):0; motFollow(B,'pr',pr,7,dt); motFollow(B,'sp',sp,9,dt); if(sy) motFollow(B,'sy',clamp(sy,.45,.70),9,dt);
