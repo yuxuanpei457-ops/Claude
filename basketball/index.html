@@ -354,30 +354,30 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=36"></script>
-<script src="folds.js?v=36"></script>
-<script src="human.js?v=36"></script>
-<script src="face.js?v=36"></script>
-<script src="gait.js?v=36"></script>
-<script src="motion.js?v=36"></script>
-<script src="handling.js?v=36"></script>
-<script src="touch.js?v=36"></script>
-<script src="team.js?v=36"></script>
-<script src="coach.js?v=36"></script>
-<script src="crowd.js?v=36"></script>
-<script src="gfx.js?v=36"></script>
-<script src="look.js?v=36"></script>
-<script src="cut.js?v=36"></script>
-<script src="hoop.js?v=36"></script>
-<script src="courtside.js?v=36"></script>
-<script src="arena.js?v=36"></script>
-<script src="stage.js?v=36"></script>
-<script src="hud.js?v=36"></script>
-<script src="replay.js?v=36"></script>
-<script src="react.js?v=36"></script>
-<script src="life.js?v=36"></script>
-<script src="sound.js?v=36"></script>
-<script src="news.js?v=36"></script>
+<script src="type.js?v=37"></script>
+<script src="folds.js?v=37"></script>
+<script src="human.js?v=37"></script>
+<script src="face.js?v=37"></script>
+<script src="gait.js?v=37"></script>
+<script src="motion.js?v=37"></script>
+<script src="handling.js?v=37"></script>
+<script src="touch.js?v=37"></script>
+<script src="team.js?v=37"></script>
+<script src="coach.js?v=37"></script>
+<script src="crowd.js?v=37"></script>
+<script src="gfx.js?v=37"></script>
+<script src="look.js?v=37"></script>
+<script src="cut.js?v=37"></script>
+<script src="hoop.js?v=37"></script>
+<script src="courtside.js?v=37"></script>
+<script src="arena.js?v=37"></script>
+<script src="stage.js?v=37"></script>
+<script src="hud.js?v=37"></script>
+<script src="replay.js?v=37"></script>
+<script src="react.js?v=37"></script>
+<script src="life.js?v=37"></script>
+<script src="sound.js?v=37"></script>
+<script src="news.js?v=37"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -889,11 +889,17 @@ function estMake(p,x,z){   // expected make chance for a typical release at this
   return (makeP(s1,s1*0.55)+makeP(s2,s2*0.55))/2;
 }
 function shotEP(p,x,z){ return estMake(p,x,z)*(Math.hypot(x-RIM.x,z-RIM.z)<2.6?inPts():ptsFor(x,z)); }
+// How hard people push (m/s2): your own man, the defender on him, defenders near the play and away from it, attackers near it and away from it; brake: how early he slows down for the spot he runs to
+const MOVE={user:7.4,start:2,onb:6.4,near:5.2,far:3.8,off:4.6,idle:3.2,brake:3,k:2.4,w:[14,9.5,6],J:[90,50,25]};
+function laneLate(p){ return Math.max(p.lane3||0,p.lane3D||0)>1.6; }   // his three seconds in the lane are running out: now he hurries
 function setDesire(p,tx,tz,sprint){
   if(sprint&&!isUser(p)&&p.sta<42&&game.ball&&game.ball.holder!==p&&Math.hypot(tx-p.x,tz-p.z)<6) sprint=false;   // AI saves its legs when it can
-  const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);
-  const rest=!isUser(p)&&game.ball&&game.ball.state!=='dead'&&game.ball.holder!==p&&Math.hypot(p.vx,p.vz)<.25;
-  if(d<(rest?0.36:0.14)){p.desire.mag=0;p.desire.sprint=false;return;}   // who stands well enough stays there: no step for a hand's breadth
+  const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz), b=game.ball, live=!isUser(p)&&b&&b.state==='held'&&b.holder!==p&&p.a&&MOVE.brake>0&&!laneLate(p);
+  const T=p.goTo||(p.goTo={x:tx,z:tz,vx:0,vz:0,t:-9}), gap=game.time-T.t; if(gap>0){ if(gap>.08||Math.hypot(tx-T.x,tz-T.z)>.25+6*gap) T.vx=T.vz=0; else { const k=1-Math.exp(-gap/.15); T.vx+=((tx-T.x)/gap-T.vx)*k; T.vz+=((tz-T.z)/gap-T.vz)*k; } T.x=tx; T.z=tz; T.t=game.time; }   // the spot may be on its way itself
+  const tv=live?Math.hypot(T.vx,T.vz):0, rest=!isUser(p)&&b&&b.state!=='dead'&&b.holder!==p&&Math.hypot(p.vx,p.vz)<.25&&tv<.4;
+  if(d<(rest?0.36:0.14)&&tv<.4){p.desire.mag=0;p.desire.sprint=false;return;}   // who stands well enough stays there: no step for a hand's breadth
+  if(live){   // nobody runs at full speed until he is there and then stops dead: he slows down in time, and goes along with a spot that moves
+    const jog=3.2+p.a.speed*.012, run=5.3+p.a.speed*.016, s=Math.min(sprint&&d>1.2?run:jog,Math.sqrt(2*MOVE.brake*d),MOVE.k*d)/(d||1), f=Math.min(1,4.5/(tv||1)), x=dx*s+T.vx*f, z=dz*s+T.vz*f, l=Math.hypot(x,z); p.desire.sprint=l>jog*1.02; p.desire.x=l?x/l:0; p.desire.z=l?z/l:0; p.desire.mag=Math.min(1,l/(p.desire.sprint?run:jog)); return; }
   p.desire.x=dx/d;p.desire.z=dz/d;p.desire.mag=Math.min(1,d/(isUser(p)?0.9:1.25));p.desire.sprint=!!sprint&&d>1.2;
 }
 
@@ -2258,13 +2264,13 @@ function hoopCollide(p){
 function moveAcc(p,dx,dz){   // how hard he can push off: most from a stand, less the faster he already runs; braking and cutting take a little more
   const v=Math.hypot(p.vx,p.vz), l=Math.hypot(dx,dz)||1, k=v>0.3?(dx*p.vx+dz*p.vz)/(l*v):1, us=isUser(p), on=!us&&p.team!==game.off&&manOf(p)===game.user&&game.ball.holder===game.user;
   if(game.ball.state==='dead'&&!(us&&input.mag>.12)) return k>0?3.6:5.5;   // nothing is at stake: he sets off and pulls up easily
-  const hot=p.desire.sprint||game.ball.holder===p||p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.state!=='held', A=(us?9.6+2.4*Math.max(0,1-v/3):p.ref?6:p.team!==game.off?(on?8.6:hot?7.4:5.2):hot?6.2:4.2)+(p.a?p.a.speed*0.012:0);   // a defender is on his toes; the one you control obeys the thumb
+  const hot=p.desire.sprint||game.ball.holder===p||p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.state!=='held', A=(us?MOVE.user+MOVE.start*Math.max(0,1-v/3):p.ref?6:laneLate(p)?MOVE.onb:p.team!==game.off?(on?MOVE.onb:hot?MOVE.near:MOVE.far):hot?MOVE.off:MOVE.idle)+(p.a?p.a.speed*0.012:0);   // a defender is on his toes; the one you control obeys the thumb
   return k>0?A*(1-0.5*k*Math.min(1,v/7.5)):A*(1-(us?0.12:on?0.3:0.18)*k);
 }
 // A man weighs a hundred kilos: the push of his legs builds up and dies away, it is not there at once and gone at once. He is at speed after two or three steps and needs as many to stop
 function moveHeavy(p,ex,ez,A,dt){
-  const w=isUser(p)?17:p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.holder===p?12:9; let ax=p.pax||0, az=p.paz||0;
-  let jx=w*w*ex-2*w*ax, jz=w*w*ez-2*w*az; const j=Math.hypot(jx,jz), J=isUser(p)?110:w>10?70:45; if(j>J){ jx*=J/j; jz*=J/j; } ax+=jx*dt; az+=jz*dt; const l=Math.hypot(ax,az); if(l>A){ ax*=A/l; az*=A/l; }
+  const n=isUser(p)?0:p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.holder===p?1:2, w=MOVE.w[n]; let ax=p.pax||0, az=p.paz||0;
+  let jx=w*w*ex-2*w*ax, jz=w*w*ez-2*w*az; const j=Math.hypot(jx,jz), J=MOVE.J[n]; if(j>J){ jx*=J/j; jz*=J/j; } ax+=jx*dt; az+=jz*dt; const l=Math.hypot(ax,az); if(l>A){ ax*=A/l; az*=A/l; }
   p.pax=ax; p.paz=az; p.vx+=ax*dt; p.vz+=az*dt; if(ex*ex+ez*ez<4e-4&&l<.3){ p.vx+=ex; p.vz+=ez; p.pax=p.paz=0; }
 }
 function movePlayer(p,dt){
@@ -4021,7 +4027,7 @@ function poseRig(p,dt){
 const CAMCFG={broadcast:{dist:20,h:6.6,hfov:42,zoom:.56,w:0.55,zmin:3.0,zmax:9.2,zoff:0.3},close:{dist:13,h:4.3,hfov:40,zoom:.95,zmaxout:1.42,w:0.6,zmin:3.0,zmax:10,zoff:0.3},behind:{h:4.4,back:11.2,zmin:3.4,zmax:12.5,vmin:.40,vmax:.66,foot:.085}};
 // The side cameras work like the operator of a television camera: they pan, tilt and zoom so that everybody who matters fills the picture. That is the ball (with the top of its
 // flight), the player you control and the basket under attack; then the others, nearest to the ball first, as long as they fit.
-const CAMFIT={l:.90,r:.86,t:.84,b:.80,fly:1.1,see:.55,run:.07};   // fly: how wide the lens may get for the top of a shot; see: from which part of the wind-up on he knows that it comes; run: how much faster he is then
+const CAMFIT={l:.90,r:.86,t:.84,b:.80,all:.80,mate:.88,fly:1.1,see:.55,run:.07};   // all: how wide the lens gets for the men who are not in the play (the closer, the better one sees how everybody moves); mate: for those you could pass to (both wider on the way up the floor); fly: for the top of a shot; see: from which part of the wind-up on he knows that it comes; run: how much faster he is then
 function camFrame(C,aspect){   // how far the picture has to move (side, up; in tangents of the lens) and the zoom that is needed
   const b=game.ball, u=game.user, T=Math.tan(C.hfov*Math.PI/360), Tv=T/aspect, cam=camera3.position, F=camera3.getWorldDirection(_v), rl=Math.hypot(F.x,F.z), rx=-F.z/rl, rz=F.x/rl, ux=-rz*F.y, uy=rz*F.x-rx*F.z, uz=rx*F.y, e=[1e9,-1e9,1e9,-1e9];
   const see=(o,x,y,z)=>{ if(game.flip){ x=-x; z=28-z; } const dx=x-cam.x, dy=y-cam.y, dz=z-cam.z, d=dx*F.x+dy*F.y+dz*F.z; if(d<1.5) return; const a=(dx*rx+dz*rz)/d, c=(dx*ux+dy*uy+dz*uz)/d; o[0]=Math.min(o[0],a); o[1]=Math.max(o[1],a); o[2]=Math.min(o[2],c); o[3]=Math.max(o[3],c); };
@@ -4037,7 +4043,8 @@ function camFrame(C,aspect){   // how far the picture has to move (side, up; in 
   if(sh){ man(e,sh); ring(e); for(const [q,m] of [[null,1.06],[A,CAMFIT.fly]]){ if(m!==1.06&&!q) continue; const o=[...e]; high(o,b.x,b.y+.3,bz); see(o,b.x,b.y-.3,b.z); if(q) high(o,q.x,q.y+.3,q.z); if(wide(o)<=m) for(let i=0;i<4;i++) e[i]=o[i]; else if(q) e[3]=Math.max(e[3],Math.min(o[3],e[2]+m*Tv*(CAMFIT.t+CAMFIT.b))); } }   // a shot: the shooter and the ring come first, then the ball and the top of its flight as far as there is room
   else { high(e,b.x,b.y+.3,bz); if(A) high(e,A.x,A.y+.3,A.z); see(e,b.x,b.y-.3,b.z); if(h) man(e,h); must=[...e]; if(!game.full||b.z<11.5) ring(e); }
   if(u&&!game.auto){ const o=[...e]; man(o,u); if(wide(o)<1.25) for(let i=0;i<4;i++) e[i]=o[i]; }
-  for(const p of game.players.slice().sort((p,q)=>Math.hypot(p.x-b.x,p.z-b.z)-Math.hypot(q.x-b.x,q.z-b.z))){ if(p===u||p.onCourt===false) continue; const o=[...e]; man(o,p); if(wide(o)<=1) for(let i=0;i<4;i++) e[i]=o[i]; }
+  const own=h&&h===u&&!game.auto&&game.size>1, to=own?pickPassTarget(u):null, far=game.full?smooth((b.z-10)/3):0; if(to){ const o=[...e]; man(o,to); if(wide(o)<=1) for(let i=0;i<4;i++) e[i]=o[i]; }   // the man who would get your pass
+  for(const p of game.players.slice().sort((p,q)=>Math.hypot(p.x-b.x,p.z-b.z)-Math.hypot(q.x-b.x,q.z-b.z))){ if(p===u||p===to||p.onCourt===false) continue; const o=[...e]; man(o,p); if(wide(o)<=(own&&p.team===u.team?game.ipOpen>0?1:lerp(CAMFIT.mate,.98,far):lerp(CAMFIT.all,.90,far))) for(let i=0;i<4;i++) e[i]=o[i]; }
   const z=clamp(wide(e),C.zoom,C.zmaxout||1.22); return {x:(e[0]+e[1])/2+(CAMFIT.l-CAMFIT.r)/2*T*z, y:(e[2]+e[3])/2+(CAMFIT.b-CAMFIT.t)/2*Tv*z, z, out:must?Math.max(0,-must[0]/(T*camS.zm)-.88,must[1]/(T*camS.zm)-.84,-must[2]/(Tv*camS.zm)-.84,must[3]/(Tv*camS.zm)-.88):A?clamp(e[3]/(Tv*camS.zm)-CAMFIT.t,0,t&&isUser(b.shooter)?.12:CAMFIT.run):0};
 }
 function camSpring(k,to,w,dt){ const V=camS.v||(camS.v={}); if(!(dt<.5)){ camS[k]=to; V[k]=0; return; } const v=V[k]||0, q=camS[k]-to, j=v+q*w, e=Math.exp(-w*dt); V[k]=e*(v-j*w*dt); camS[k]=to+e*(q+j*dt); }
