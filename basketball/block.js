@@ -163,6 +163,7 @@ function blkHit(b,d,s,rim){   // the hand is on it
   if(kind!=='tip'||rim){ if(typeof camBump==='function') camBump(pow*1.15,b.x,b.z,D.x,D.z,(rim?.10:.08)*pow); blkBuzz(d,s,pow); }   // the camera goes in on it for a moment
   if(SWT.push[kind]||rim) blkShove(d,s,D,(SWT.push[kind]+(rim?.7:0))*clamp(Math.sqrt(massOf(d)/massOf(s)),.8,1.25));
   if(kind!=='tip'||rim) blkFell(d,s,kind,rim);
+  for(const o of opponents(s)) if(o!==d){ o.handUpT=Math.min(o.handUpT||0,.10); if(o.contestOn===s&&o.contestT>.08) o.contestT=-1; }   // the others see it too: nobody goes up any more for a shot that is not there
   rpNote('block',d,rim?4.4:kind==='tip'?2.6:far?3.8:3.3,rim?{with:s,text:'封盖扣篮'}:{with:s}); const c=rim?1.5:kind==='tip'?.8:1.25; game.cheer=Math.max(game.cheer,d.team===0?1.6*c:.6*c); game.cheerT=d.team; if(kind!=='tip') d.bkP2={t:game.time,kind}; b.swB=kind==='tip'?-9:game.time; b.swD=d;
   if(kind==='grab'){ b.fromShot=false; b.vx=d.vx; b.vy=0; b.vz=d.vz; const on=game.jbLive; gain(d,'block'); if(fromShot&&!on&&game.mode==='game') d.stats.reb++; }   // he has it
 }
@@ -217,6 +218,14 @@ function blkHero(){   // the ball is in the seats and the whistle has gone: he l
   if(!g) rxHand(d,1,{loc:true,ch:1,firm:true,path:'wag',nx:0,ny:.05,nz:1,pole:[.6,-.8,-.1],w:1,up:.26,dn:.42,hand:'point',t1:game.time+1.75});   // no, no, no: not in here
   for(const m of M) m.re={k:m===M[0]?'mate':'glad',r:Math.random(),w:rand(.1,.45)};
 }
+// The ball stays in and one of his own has it: he may show it while they walk away with it. p: how often, k: what (up to which share)
+const BRG={p:.72, k:[['wag',.42],['pump',.72],['chest',.88],['crowd',1]]};
+function blkBrag(){   // once a picture
+  const b=game.ball, d=b.swD, u=game.time-(b.swB??-9); if(!d||d.brag===b.swB||!(u>.7)) return; const h=b.holder; if(u>4.5||game.mode!=='game'||b.state==='dead'){ d.brag=b.swB; return; }
+  if(!h||h.team!==d.team||h===d||b.state!=='held') return; if(d.state!=='idle'||d.y>.02||d.fall>0||d.stumbleT>0||d.rc||d.gs||Math.hypot(h.x-d.x,h.z-d.z)<1.6) return;
+  d.brag=b.swB; if(!(Math.random()<BRG.p)) return; const r=Math.random(); let g=BRG.k.find(q=>r<q[1])[0]; if(g==='crowd'&&d.team!==0) g='pump';
+  if(g==='wag') rxHand(d,1,{loc:true,ch:1,firm:true,path:'wag',nx:0,ny:.05,nz:1,pole:[.6,-.8,-.1],w:1,up:.26,dn:.42,hand:'point',t1:game.time+1.55}); else rxShow(d,g); d.bkP2={t:game.time-.1,kind:'brag'}; if(g==='crowd'){ game.cheer=Math.max(game.cheer,1.7); game.cheerT=d.team; }
+}
 function blkKnock(p,A,i,S,h,c,s){   // the blow goes through the ball into the hand that was just letting go of it: it is thrown back, and the arm with it. Then both arms come down: there is no shot left to look after
   const H=p.bkH; if(!H) return; const now=blkNow(), u=now-H.t, sd=i?-1:1; if(u>1.6||u<-.1||p.fall>0){ p.bkH=null; return; }
   const k=smooth(u/.07)*(1-smooth((u-.11)/.42))*Math.min(1.1,H.v)*smooth((A.W.y-S.y+.06*h)/(.16*h))*h; if(k>.002){ A.W.x+=(H.x*c-H.z*s)*.27*k; A.W.z+=(H.x*s+H.z*c)*.27*k; A.W.y-=(.07+.14*Math.max(0,-H.y))*k; }
@@ -260,8 +269,10 @@ function blkArc(W,S,C,D,sd,h,LA,u,G,N,Y){   // the hand on its way round the sho
   const ca=Math.cos(a), sa=Math.sin(a), e=_swv[5].copy(c).multiplyScalar(ca).addScaledVector(t,sa), v=_swv[6].copy(t).multiplyScalar(ca).addScaledVector(c,-sa); G.copy(S).addScaledVector(e,L); N.copy(v).multiplyScalar(Math.cos(w)).addScaledVector(e,-Math.sin(w)).normalize();
   Y.set(sd*.85,-.12,0).addScaledVector(v,u<0?.60*(1-q):-.15*smooth(u/.1)); if(u>0) Y.y+=.30*smooth(u/.12); Y.normalize();
 }
+const blkDone=s=>!!s&&!!s.bkH&&game.time-s.bkH.t>.14&&game.time-s.bkH.t<1.7;   // his shot has been knocked away: no hand in his face any more
+const blkLost=p=>{ const b=game.ball, t=blkNow()-(b.swT??-9); return t>.13&&t<1.3&&b.swD&&b.swD!==p&&b.swD.team===p.team&&b.state!=='shot'?smooth((t-.13)/.22):0; };   // another one of his side has hit it, he is still in the air: his arms come down
 function blkArms(p,m,i,sd,hi,h,c,s,px,pz,x,y,n,dt){   // both arms of a man who goes up at a shot: called for each, hi: the one that is up
-  if(hi) blkHand(p,m,sd,h,c,s,px,pz,x,n,dt); const u=blkU(p), W=p.bsw, V=_swv, G=V[7], N=V[8], Y=V[9], T=V[10]; if(u===null||W.kind==='tip'){ if(p.bkD&&!hi){ x.set(sd*.30*h,.84*h,.02*h); y.set(sd*.6,.1,-.8).normalize(); } return; }
+  if(hi) blkHand(p,m,sd,h,c,s,px,pz,x,n,dt); const u=blkU(p), W=p.bsw, V=_swv, G=V[7], N=V[8], Y=V[9], T=V[10]; if(u===null||W.kind==='tip'){ if(p.bkD&&!hi){ x.set(sd*.30*h,.84*h,.02*h); y.set(sd*.6,.1,-.8).normalize(); } const g=blkLost(p); if(g>0){ x.lerp(T.set(sd*(hi?.20:.25)*h,(hi?.82:.68)*h,.24*h),g); y.lerp(T.set(sd*.75,-.6,-.3),g).normalize(); n.lerp(T.set(-sd*.6,-.1,.6),g).normalize(); } return; }
   const r=smooth((u-.20)/.24), k=smooth((u+W.at-W.t0)/Math.max(.012,Math.min(.085,(W.at-W.t0)*.7)));
   if(hi){ const X=W.x-px, Z=W.z-pz; blkArc(W,V[0].copy(SK.pos[i?11:7]),V[1].set(X*c-Z*s,W.y-motHigh(p),X*s+Z*c),V[2].set(W.D.x*c-W.D.z*s,W.D.y,W.D.x*s+W.D.z*c),sd,h,blkArm(p,.5),u,G,N,Y); }
   else { const f=smooth((u+.13)/.16), far=p.bkD?1:0; G.set(sd*.15*h,1.03*h,.27*h).lerp(T.set(sd*lerp(.215,.32,far)*h,lerp(.66,.80,far)*h,lerp(-.03,-.05,far)*h),f); N.set(-sd*.2,.2,.95).lerp(T.set(-sd*.9,-.1,.3),f).normalize(); Y.set(sd*.80,-.40,.10).lerp(T.set(sd*.55,-.25,-.80),f).normalize(); }   // the other one reaches up in front of him and is pulled down and back when the stroke comes
@@ -300,10 +311,27 @@ function blkStreakMake(){
   const o=STK.m=new THREE.Mesh(g,m); o.name='streak'; o.matrixAutoUpdate=false; o.frustumCulled=false; o.visible=false; o.layers.set(L_MAIN); o.renderOrder=2; simRoot.add(o);
 }
 function blkStreak(dt){   // once a picture, when the ball has its place in it. dt: seconds of the game
-  const S=STK, o=S.m; if(!o) return; const b=game.ball, q=ballMesh.position, H=S.h, u=game.time-(b.swT??-9), on=!b.holder&&b.state!=='dead'&&u>=0&&u<S.off[1]&&!OPR.calm; if(!on){ o.visible=false; H.length=0; return; }
+  blkKeep(); blkBrag(); const S=STK, o=S.m; if(!o) return; const b=game.ball, q=ballMesh.position, H=S.h, u=game.time-(b.swT??-9), on=!b.holder&&b.state!=='dead'&&u>=0&&u<S.off[1]&&!OPR.calm; if(!on){ o.visible=false; H.length=0; return; }
   if(dt>0){ S.t+=dt/Math.max(.1,HIT.s); H.unshift([q.x,q.y,q.z,S.t]); if(H.length>14) H.pop(); } if(H.length<2){ o.visible=false; return; }   // where it was drawn, by your watch
   { const a=H[0], c=H[1], x=a[0]-c[0], y=a[1]-c[1], z=a[2]-c[2], l=Math.hypot(x,y,z); if(l>.02) for(let i=2;i<H.length;i++){ const p=H[i-1], q=H[i], X=p[0]-q[0], Y=p[1]-q[1], Z=p[2]-q[2], m=Math.hypot(X,Y,Z); if(m>.02&&x*X+y*Y+z*Z<.88*l*m){ H.length=i; break; } } }   // it hit something on its way: the streak begins there
   let i=1; while(i<H.length-1&&H[0][3]-H[i][3]<S.sh) i++; const A=H[i-1], B=H[i], k=clamp((S.sh-(H[0][3]-A[3]))/Math.max(1e-4,A[3]-B[3]),0,1.6), d=S.a.set(lerp(A[0],B[0],k)-q.x,lerp(A[1],B[1],k)-q.y,lerp(A[2],B[2],k)-q.z), L=d.length(); if(L<.03){ o.visible=false; return; }
   d.multiplyScalar(1/L); const f=game.flip, C=camera3.position, c=S.b.set((f?-C.x:C.x)-q.x,C.y-q.y,(f?28-C.z:C.z)-q.z).normalize(), x=S.c.crossVectors(d,c), sn=x.length(), l=Math.min(L,S.max); if(sn<.05){ o.visible=false; return; }
   x.multiplyScalar(1/sn); c.crossVectors(x,d); S.U.uL.value=l; S.U.uK.value=S.fade*smooth(sn/.35)*(1-smooth((u-S.off[0])/(S.off[1]-S.off[0]))); o.matrix.makeBasis(x,d.multiplyScalar(l+BALL_R),c).setPosition(q); o.matrixWorldNeedsUpdate=true; o.visible=true;
+}
+
+// ---------- seen again ----------
+// A block does not stop the game: the ball stays in, they run after it and play on, and by the next whistle the pictures of it are gone (replay.js keeps the last twelve seconds). Television waits, and shows it when the ball is dead the next time.
+// So the seconds around such a moment are put aside. Just before the next ball in play they are laid back as if it had only now happened, and replay.js decides as always.
+// w: what it must be worth, a, b: how much is kept before and after it (s), old: for how long (s), gap: how soon after the last replay (s), less: what it loses with every second it waits; in: 1 laid back and waiting for the call, 2 it is being shown
+const KPT={w:3, a:1.8, b:2.6, old:60, gap:14, less:.015, E:null, src:null, who:null, n:0, cap:0, S:0, in:0, K:[['t',()=>1],['root',S=>S*4],['bone',S=>S*RP_B],['ball',()=>7],['rim',()=>1],['bend',()=>1]], D:{}};
+function blkKeep(){   // once a picture
+  const C=KPT, T=game.time, S=RP.S; if(RP.on){ if(C.in) C.in=2; if(RP.E===C.src) C.E=C.src=null; return; }
+  if(C.in===2||C.in===1&&!(game.dead>.30)){ C.in=0; RP.n=0; RP.i=-1; RP.ev.length=0; }   // it has been shown. What is kept from now on has nothing to do with it
+  if(C.E&&(T<C.E.t||T-C.E.t>C.old||C.who!==RP.who)) C.E=C.src=null; if(!RP.ok||!RP.n||game.mode!=='game') return;
+  if(C.in){ const E=RP.ev[0], d=T-RP.t[RP.i]; if(E&&d>0){ for(let j=0;j<RP.n;j++) RP.t[j]+=d; E.t+=d; E.rel+=d; } return; }   // it stays "just now" until the call comes
+  for(const E of RP.ev){ if(E.kpt||E.w<C.w||!/^(block|ankle|hit)$/.test(E.kind)||T-E.t<C.b) continue; E.kpt=1; if(C.E&&C.E.w-C.less*(T-C.E.t)>E.w) continue;
+    let j=0; while(j<RP.n-1&&RP.t[rpK(j)]<E.t-C.a) j++; const n=RP.n-j; if(n>C.cap||S>C.S){ C.cap=Math.ceil(n*1.2); C.S=S; for(const [k,f] of C.K) C.D[k]=new RP[k].constructor(C.cap*f(S)); }
+    for(const [k,f] of C.K){ const w=f(S), a=RP[k], o=C.D[k]; for(let i=0;i<n;i++){ const q=rpK(j+i)*w; o.set(a.subarray(q,q+w),i*w); } } C.n=n; C.who=RP.who; C.src=E; C.E=Object.assign({},E); }
+  const E=C.E; if(!E||!RP.use||game.auto&&!RP.test||!(game.dead>.34&&game.dead<.46)||game.over||T-E.t<8.5||T-RP.last<C.gap) return; const B=rpPick(); if(B&&B.w>=E.w-C.less*(T-E.t)) return;
+  for(const [k,f] of C.K) RP[k].set(C.D[k].subarray(0,C.n*f(S))); RP.n=C.n; RP.i=C.n-1; const d=T-RP.t[RP.i]; for(let j=0;j<RP.n;j++) RP.t[j]+=d; E.t+=d; E.rel+=d; RP.ev.length=0; RP.ev.push(E); C.E=C.src=null; C.in=1;
 }
