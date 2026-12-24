@@ -223,7 +223,7 @@ function gearMaterial(M){
     if(knit<.5){ vec3 sc; shoePaint(sp,floor(vCol.g*6.375+.5),clamp(length(dp)*.7,1e-4,.02),step(dp.y,.35*length(dp.xz)),kn,smoothstep(5.,1.5,vd),sc,gh,gr); diffuseColor.rgb=sc*(1.-.34*smoothstep(.45,.95,dot(sc,vec3(.3,.6,.1)))); }
     else if(terry>.5){ float fp=length(fwidth(vP0))*600., lod=log2(max(fp/.146,1.)), k=textureLod(tCurl,vP0*71.,lod).r, soft=textureLod(tCurl,vP0*19.,2.).r; const vec2 e=vec2(.0095,0.); tg=(vec3(textureLod(tCurl,vP0*71.+e.xyy,lod).r,textureLod(tCurl,vP0*71.+e.yxy,lod).r,textureLod(tCurl,vP0*71.+e.yyx,lod).r)-k)*(71./.0095*.00042)*smoothstep(1.3,.3,fp); diffuseColor.rgb=(gc+.0035)*(.48+.74*k)*(.90+.20*soft); gr=.96; }   // towelling: loops of thread, a millimetre each
     else { float fr=smoothK>.5?1.:1.-smoothstep(.5,1.6,fwidth(hUv.x*2100.)); rib=smoothK>.5?texture2D(tWeave,hUv*34.).r*.5:mix(.5,.5+.5*sin(hUv.x*2100.),fr); float ter=texture2D(tWeave,hUv*vec2(37.,41.)).g; gh=(rib*.0005+ter*.0004*(1.-smoothK))*knf; diffuseColor.rgb=gc*mix(.88,.76+.24*rib,knf)*mix(1.,mix(.84+.24*ter,1.,smoothK),knf); diffuseColor.rgb*=1.-.42*smoothstep(.40,.85,dot(gc,vec3(.3,.6,.1))); }`,
-    {grey:true,light:HUM_SKIN_LIGHT,normal:'normal=terry>.5?humSlope(normal,-vViewPosition,vec2(dot(tg,dFdx(vP0)),dot(tg,dFdy(vP0)))):humBump(normal,-vViewPosition,gh);',rough:'roughnessFactor=gr; diffuseColor.rgb*=mix(1.,.74,smoothstep(.35,.75,dot(diffuseColor.rgb,vec3(.3,.6,.1))));',after:' reflectedLight.directSpecular*=1.-.75*terry; reflectedLight.indirectSpecular*=1.-.75*terry;'+HUM_FORM('vec3(.50)','vec3(.34)'),end:'if(terry>.5){ float fz=1.-saturate(dot(normalize(vViewPosition),normal)); gl_FragColor.rgb+=diffuseColor.rgb*(fz*fz*fz*.40*hAO); }'});
+    {grey:true,light:HUM_SKIN_LIGHT,normal:'normal=terry>.5?humSlope(normal,-vViewPosition,vec2(dot(tg,dFdx(vP0)),dot(tg,dFdy(vP0)))):humBump(normal,-vViewPosition,gh);',rough:'roughnessFactor=gr; diffuseColor.rgb*=mix(1.,.74,smoothstep(.35,.75,dot(diffuseColor.rgb,vec3(.3,.6,.1))));',after:' reflectedLight.directSpecular*=1.-.75*terry; reflectedLight.indirectSpecular*=1.-.75*terry;'+HUM_FORM('vec3(.50)','vec3(.34)'),end:'if(terry>.5){ float fz=1.-saturate(dot(normalize(vViewPosition),normal)); gl_FragColor.rgb+=diffuseColor.rgb*(fz*fz*fz*.40*hAO); } gl_FragColor.rgb/=1.+.85*max(0.,dot(gl_FragColor.rgb,vec3(.3,.6,.1))-.45);'});   // the last term: under the lights at the ring white shoes, socks and sleeves were one white patch without any shape
 }
 // The sole stood out from under the shoe all round, like a plank, and round the toes it was as thick as under the heel. Here it is drawn in until its edge lies against the upper, and it gets thin towards the toes.
 // What is known of every corner is its place in the shoe's own frame (tools/human/shoe.py): metres outwards, up from the floor, forwards from the heel. Part 0 is the upper, 4 and 5 are the sole
@@ -479,9 +479,9 @@ function makeHumanRig(p){
 }
 
 // ---------- 22 joints -> 66 bones ----------
-const _hq=Array.from({length:12},()=>null), _hv=[0,1,2].map(()=>new THREE.Vector3());
+const _hq=Array.from({length:12},()=>null), _hv=[0,1,2].map(()=>new THREE.Vector3()), _hF=[];
 function humSolve(p,R,pos,Q){   // pos (metres, player frame) and Q (rotation away from the T-pose) of the 22 game joints
-  if(!_hq[0]) for(let i=0;i<12;i++) _hq[i]=new THREE.Quaternion();
+  if(!_hq[0]) { for(let i=0;i<12;i++) _hq[i]=new THREE.Quaternion(); for(const s of [0,1]) _hF[s]=new THREE.Quaternion().setFromUnitVectors(_hv[0].set(s?-1:1,0,0),_hv[2].set(s?-.30:.30,-.60,.742)); }
   const B=R.B, h=p.h, q=R.q66, P=R.p66, off=B.off66, par=HUM.S.meta.parents, ID=_hq[11].set(0,0,0,1);
   const chain=i=>P[i].copy(off[i]).multiplyScalar(h).applyQuaternion(q[par[i]]).add(P[par[i]]);
   // trunk
@@ -493,7 +493,7 @@ function humSolve(p,R,pos,Q){   // pos (metres, player frame) and Q (rotation aw
     const c=s?10:6, b=s?32:10, cl=q[b], rel=_hq[0], tw=_hq[1], sw=_hq[2], t=_hq[3], G=bnGirdle(p,R,pos,Q,s);
     cl.copy(G.cl); P[b].copy(pos[c]); rel.copy(cl).invert().multiply(G.up); const X=_hv[0].set(s?-1:1,0,0), u=_hv[1].copy(X).applyQuaternion(rel), D=_hv[2].set(s?-.30:.30,-.60,.742); sw.setFromUnitVectors(X,u);   // shoulder: rel = swing * twist
     q[b+1].copy(ID).slerp(sw,.28).premultiply(cl); chain(b+1);
-    const F0=_hq[5].setFromUnitVectors(D,u).multiply(_hq[6].setFromUnitVectors(X,D)), f0=t.copy(F0).invert(), h0=turned(_hq[7].copy(f0).multiply(sw)), a0=turned(f0.multiply(rel)), J=R.bn&&R.bn.on?R.bn.arms.roll[s]:null;   // the top of the arm turns by two fifths of what its lower end turns. Counted from an arm that hangs loosely in front: counted from the T-pose, an arm that reaches across the chest has no first and last, and the muscles ran round it
+    const F0=_hq[5].setFromUnitVectors(D,u).multiply(_hF[s]), f0=t.copy(F0).invert(), h0=turned(_hq[7].copy(f0).multiply(sw)), a0=turned(f0.multiply(rel)), J=R.bn&&R.bn.on?R.bn.arms.roll[s]:null;   // the top of the arm turns by two fifths of what its lower end turns. Counted from an arm that hangs loosely in front: counted from the T-pose, an arm that reaches across the chest has no first and last, and the muscles ran round it
     q[b+2].copy(F0).multiply(turn(tw,bnEven(J&&J.top,.40*a0+.60*h0*bnStep(-.80,-.30,u.x*X.x)))).premultiply(cl); P[b+2].copy(G.S); q[b+3].copy(G.up); P[b+3].copy(off[b+3]).multiplyScalar(h).applyQuaternion(G.up).add(P[b+2]);
     rel.copy(G.fo).invert().multiply(Q[c+3]); const a=bnEven(J&&J.wri,turned(rel));
     q[b+4].copy(G.fo).multiply(turn(t,a*.18)); P[b+4].copy(G.E); q[b+5].copy(G.fo).multiply(turn(t,a*.72)); P[b+5].copy(off[b+5]).multiplyScalar(h).applyQuaternion(G.fo).add(P[b+4]);
