@@ -79,6 +79,8 @@ function noise(type,freq,q,dur,vol,attack=.005,delay=0,pos=null,wet=.25){
 const ballPos=()=>game.ball?{x:game.ball.x,y:game.ball.y,z:game.ball.z}:null, sndHere=()=>SND.state===2; let lastBounce=0, lastBump=0, lastSq=0;
 function sBounce(v,pos){ const n=performance.now(); if(n-lastBounce<40) return; lastBounce=n; pos=pos||ballPos(); v=Math.min(1,v); if(sndHere()) return void sndOne('bounce',6,.26+.62*v,{pos,wet:.10,rate:.97+.05*v});
   tone('sine',150,62,.11,.55*v+.06,0,pos,.45); tone('triangle',790,700,.06,.09*v+.02,0,pos,.45); noise('highpass',2600,.7,.012,.18*v+.03,.001,0,pos,.3); }
+// A dribble sounds the way it is played: f is how fast the ball came down (m/s; a loose one 4 to 5, on the run 6, in traffic and across the body 8 to 12). The hard ones shake the floor
+function sDribble(f,pos){ const v=.07+.63*clamp((f-3.5)/8,0,1); sBounce(v,pos); if(v>.36&&SND.on) tone('sine',92,46,.10,.34*(v-.30),0,pos||ballPos(),.12,.002); }
 function sRim(v,pos){ pos=pos||ballPos(); v=Math.min(1,v); if(sndHere()) return void sndOne('rim',4,.22+.60*v,{pos,wet:.16,vary:.05}); for(const [f,d,a] of [[512,.6,.26],[1338,.42,.15],[2387,.26,.1]]) tone('sine',f,f*.995,d,a*v+a*.15,0,pos,.4,.001); }
 function sBoard(v,pos){ pos=pos||ballPos(); v=Math.min(1,v); if(sndHere()) return void sndOne('board',2,.24+.55*v,{pos,wet:.16}); tone('sine',120,80,.16,.4*v+.05,0,pos,.45); noise('bandpass',1300,1.8,.12,.1*v,.002,.01,pos,.35); }
 function sSwish(pos){ pos=pos||ballPos(); if(sndHere()) return void sndOne('net',3,game.ball&&game.ball.rimHit?.42:.80,{pos,wet:.10}); noise('highpass',4200,.8,.09,.32,.004,0,pos,.25); noise('bandpass',6800,1.2,.22,.08,.02,.04,pos,.25); }
@@ -120,12 +122,19 @@ function sndWatch(){   // what has happened since the last picture
   if(n.br&&!w.br) sndHot(.25); if(n.to<w.to) SND.clap=3.5;
   if(n.over&&!w.over){ if(S[0]>S[1]){ sndCheer('cheer1',1); sndCheer('cheer2',.9,1.6); SND.hot=1.3; SND.won=true; } else { sndCheer('aww',.6,.2); SND.clap=4; } }
 }
+// Feet: the shoe bites in the moment it comes down for a stop or a cut, and who comes down from a jump is heard, the heavier the higher he was. Only the men around the ball: in the hall one hears those, too
+const FEET={by:5.5,near:4.5,from:6.0,land:2.2};   // by, near: how far from the ball, or from the man with the ball, they may be (m); from: how hard he pushes himself along the floor (m/s2); land: how fast he comes down (m/s)
+function sndFeet(){
+  const b=game.ball; if(!b) return; for(const p of game.players){ const m=p.mo, o=p.sf||(p.sf={l:[1,1],up:0,v:0}); if(!m||p.onCourt===false) continue; const y=p.y||0, x={x:p.x,y:0,z:p.z}, near=Math.hypot(p.x-b.x,p.z-b.z)<(p===game.user?FEET.by*1.6:FEET.near);
+    if(y>.12) o.up=1; if(o.up&&y<=.02){ o.up=0; if(o.v>FEET.land&&near&&!(p.fall>0)){ const w=clamp((o.v-FEET.land)/2.4,0,1); sndOne('step',3,.20+.38*w,{pos:x,wet:.08,rate:.80}); if(w>.3) tone('sine',78,42,.12,.10*w,0,x,.1,.002); } } if(y>.02) o.v=Math.max(0,-(p.vy||0));
+    const G=m.ga; for(let i=0;i<2;i++){ const st=G&&G.on?G.f[i].st?1:0:1; if(st&&!o.l[i]&&near&&y<=.02){ const a=Math.hypot(p.pax||0,p.paz||0), v=Math.hypot(p.vx,p.vz); if(a>FEET.from&&v>.8){ const w=clamp((a-FEET.from)/6,0,1); if(Math.random()<.45+.4*w) sSqueak(.25+.75*w,x); sStep(.5+.9*w,x); } } o.l[i]=st; } }
+}
 function sndLate(){ const g=game, d=Math.abs(g.score[0]-g.score[1]); return g.full?g.quarter>=4&&g.gameClock<=60&&d<=6:Math.max(g.score[0],g.score[1])>=17&&d<=4; }
 function sndCueEnd(sec){ if(SND.cue){ sndEnd(SND.cue,sec); SND.cue=null; } }
 function audioTick(){   // once a picture
   const c=AC.ctx, now=performance.now()/1000, dt=SND.dt=clamp(now-(SND.t||now),0,.1); if(!c||!SND.on||SND.state!==2||c.state!=='running'){ SND.t=now; SND.ch=game.chant=null; return; } SND.t=now;
   const g=game, on=g.mode==='game', end=g.mode==='ended', pit=g.mode==='practice', t=c.currentTime, still=g.paused, fans=g.crowdOn!==false?1:0, show=on&&INTRO.run&&INTRO.t<INTRO.T, L=(n,v,s,bus,at)=>sndLevel(n,v,s,bus,at); if(!on){ SND.w=null; if(!end){ SND.won=false; SND.hot=0; } }
-  if(on&&!still&&g.ball) sndWatch(); SND.hot=Math.max(0,SND.hot-dt*(SND.hot>.6?.10:.17)); SND.clap=Math.max(0,(SND.clap||0)-dt);
+  if(on&&!still&&g.ball) sndWatch(); if((on||pit)&&!still&&g.ball&&!(RP.on>=1)) sndFeet(); SND.hot=Math.max(0,SND.hot-dt*(SND.hot>.6?.10:.17)); SND.clap=Math.max(0,(SND.clap||0)-dt);
   // the opening goes with the light show, second by second, and rings out over the tip-off; a tap that ends the show ends the music too
   let C=SND.cue; if(C&&t>C.end) C=SND.cue=null; if(C&&(C.k==='open'?!on||!show&&t<C.end-2.5:!on&&!end)){ sndCueEnd(.5); C=null; }
   if(show&&!C&&SND.tune&&INTRO.t<5.6&&(C=SND.cue=sndPlay('opening',.54,{bus:'music',off:Math.max(0,INTRO.t),fade:.02}))){ C.k='open'; C.end=t+8.6-INTRO.t; }
