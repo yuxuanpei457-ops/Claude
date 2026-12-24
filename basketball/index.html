@@ -794,6 +794,13 @@ document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('gesturestart',e=>e.preventDefault());
 
 const STICK_R=54;   // px from the middle of the stick to full speed
+// A thumb is no ruler: it trembles, wanders a few pixels and rolls back from the edge. The wish follows it on a short rope: small wandering neither turns the man nor changes his speed, a real change goes through at once
+const stk={on:false,a:0,m:0}, STK_Q=1-Math.exp(-1/120/.35);
+function stickRope(a,m,l){
+  if(!stk.on){ stk.on=true; stk.a=a; stk.m=m; return; }
+  const d=Math.atan2(Math.sin(a-stk.a),Math.cos(a-stk.a)), B=clamp(5.5/l,.08,.24), s=Math.abs(d)>B?d-Math.sign(d)*B:0; stk.a+=s+(d-s)*STK_Q;
+  const e=m-stk.m, b=.08, q=Math.abs(e)>b?e-Math.sign(e)*b:0; stk.m+=q+(e-q)*STK_Q;
+}
 function readInput(){
   const R=STICK_R;
   let dx=0,dy=0;
@@ -804,8 +811,8 @@ function readInput(){
   const kx=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0), kz=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
   if(kx||kz){const l=Math.hypot(kx,kz);input.jx=kx/l;input.jz=kz/l;input.mag=keys.ShiftLeft?1:0.75;return;}
   const l=Math.hypot(dx,dy);
-  if(l<5){input.jx=0;input.jz=0;input.mag=0;return;}
-  input.jx=dx/l; input.jz=dy/l; input.mag=Math.min(1,Math.pow((l-5)/(R-8),0.8));
+  if(l<5){input.jx=0;input.jz=0;input.mag=0;stk.on=false;return;}
+  stickRope(Math.atan2(dy,dx),Math.min(1,Math.pow((l-5)/(R-8),0.8)),l); input.jx=Math.cos(stk.a); input.jz=Math.sin(stk.a); input.mag=stk.m;
 }
 function clearEdges(){input.aDown=input.aUp=input.bDown=input.cDown=input.dDown=input.bUp=input.cUp=input.dUp=false; input.passRel=null; input.ipTarget=null; input.swTarget=null;}
 const camS={fx:0,fz:6,R:{x:1,z:0},F:{x:0,z:-1}};
@@ -1862,7 +1869,7 @@ function userControl(p,dt){
   }
   if(p.state==='layup') layTiming(p);
   const w=screenToWorld(input.jx,input.jz);
-  p.desire.x=w.x; p.desire.z=w.z; p.desire.mag=input.mag; p.desire.sprint=input.mag>0.9;
+  p.desire.x=w.x; p.desire.z=w.z; { const run=input.mag>(p.desire.sprint?.74:.9); p.desire.mag=run?Math.max(.96,input.mag):input.mag; p.desire.sprint=run; }   // once he runs, the thumb has to come back a good way before he stops running
   if(b.state==='pass'&&b.passTo===p&&input.mag<0.3){ const cp=passCatchPoint(b); if(cp) setDesire(p,cp.x,cp.z,Math.hypot(cp.x-p.x,cp.z-p.z)>1.2); }   // a pass is coming to you: step to it unless you are steering
   const mv=input.move; input.move=null;
   const to=b.state==='pass'&&b.passTo&&b.passTo.team===p.team?b.passTo:null, q=b.state==='dead'?null:to||(b.holder===p?p:null);   // while a pass is in the air the buttons already speak to the man who gets it
