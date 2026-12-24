@@ -3,7 +3,7 @@
 'use strict';
 // lag: how late (time constant, s) he notices that the man goes another way; push: how hard he pushes himself off sideways (m/s2), w, J: how quickly that push is there; each by difficulty. h: he counts with where his own speed carries him anyway (s); near: he wants to be in his place
 // after so many seconds; far: further ahead he does not look; step: in steps of; brake: he slows down in time for his place; gap: how far in front of the man he stands, by the scheme; hold: so far in front of the ring he stops giving ground, chest: as near as he lets the man come there
-const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:15, J:130, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, chest:.62, bite:[.30,.36], rim:[2.35,.72], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
+const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:15, J:130, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, chest:.62, bite:[.30,.36], rim:[1.95,.72], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
 const dfLv=p=>p.team===1?game.diff??1:1;   // the difficulty is for the other team
 function dfSee(p,m){   // how he sees the man: his place almost at once, his speed a moment late
   const S=p.ds||(p.ds={m:null,x:0,z:0,vx:0,vz:0,sp:0,t:-9}), now=game.time, dt=now-S.t; S.t=now;
@@ -58,6 +58,11 @@ function dfFool(p,d,m,M,dist){   // the chance that a dribble move sends him the
   return M.base*.42+(p.a.handle-d.a.def)*.0065+(p.a.speed-d.a.speed)*.003+Math.min(3,p.combo-1)*.07-Math.max(0,dist-1.3)*.4+clamp(go/3.5,-.4,1)*.20;
 }
 const dfRim=cf=>1+DF.rim[0]*Math.pow(Math.max(0,cf-1)/2.6,DF.rim[1]);   // how much wider a lay-up scatters with somebody on him: the first hand already costs a lot
+function dfDunk(p){   // is there room for a dunk? Over somebody who stands between him and the ring only a strong leaper goes, and he needs a run-up; everybody else has to lay it in around him
+  if(!DF.on) return true; const dx=RIM.x-p.x, dz=RIM.z-p.z, l=Math.hypot(dx,dz)||1, ux=dx/l, uz=dz/l; let b=0;
+  for(const o of opponents(p)){ if(o.fall>0||o.biteT>0||o.stumbleT>0) continue; const ox=o.x-p.x, oz=o.z-p.z, a=ox*ux+oz*uz, s=Math.abs(ox*uz-oz*ux); if(a>.15&&a<l+.35) b=Math.max(b,(1-smooth((s-.30)/.45))*(.55+o.a.block*.004+(o.h-p.h)*.9)); }
+  return Math.random()>=clamp(b-(p.a.dunk-78)*.018-(Math.hypot(p.vx,p.vz)-3.2)*.16,0,.92);
+}
 const dfOpenBall=(d,h,pd,bd)=>smooth((pd-bd+.08)/.50);   // 1: the ball is on his side of the man, 0: the man has his body in between
 function dfPoke(d,h,pd,ex){   // the chance to knock the ball away. It has to be on his side, and the best moment is when it crosses in front of the man; through his body there is hardly anything to be had but a foul, and after a dribble that is safe behind it nothing at all
   const m=h.state==='move'&&h.mv?h.mv.type:'', k=m==='btb'||m==='btl'||m==='spin'?.2:m?1.55:h.state==='idle'?1:.5;
