@@ -354,30 +354,30 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=32"></script>
-<script src="folds.js?v=32"></script>
-<script src="human.js?v=32"></script>
-<script src="face.js?v=32"></script>
-<script src="gait.js?v=32"></script>
-<script src="motion.js?v=32"></script>
-<script src="handling.js?v=32"></script>
-<script src="touch.js?v=32"></script>
-<script src="team.js?v=32"></script>
-<script src="coach.js?v=32"></script>
-<script src="crowd.js?v=32"></script>
-<script src="gfx.js?v=32"></script>
-<script src="look.js?v=32"></script>
-<script src="cut.js?v=32"></script>
-<script src="hoop.js?v=32"></script>
-<script src="courtside.js?v=32"></script>
-<script src="arena.js?v=32"></script>
-<script src="stage.js?v=32"></script>
-<script src="hud.js?v=32"></script>
-<script src="replay.js?v=32"></script>
-<script src="react.js?v=32"></script>
-<script src="life.js?v=32"></script>
-<script src="sound.js?v=32"></script>
-<script src="news.js?v=32"></script>
+<script src="type.js?v=33"></script>
+<script src="folds.js?v=33"></script>
+<script src="human.js?v=33"></script>
+<script src="face.js?v=33"></script>
+<script src="gait.js?v=33"></script>
+<script src="motion.js?v=33"></script>
+<script src="handling.js?v=33"></script>
+<script src="touch.js?v=33"></script>
+<script src="team.js?v=33"></script>
+<script src="coach.js?v=33"></script>
+<script src="crowd.js?v=33"></script>
+<script src="gfx.js?v=33"></script>
+<script src="look.js?v=33"></script>
+<script src="cut.js?v=33"></script>
+<script src="hoop.js?v=33"></script>
+<script src="courtside.js?v=33"></script>
+<script src="arena.js?v=33"></script>
+<script src="stage.js?v=33"></script>
+<script src="hud.js?v=33"></script>
+<script src="replay.js?v=33"></script>
+<script src="react.js?v=33"></script>
+<script src="life.js?v=33"></script>
+<script src="sound.js?v=33"></script>
+<script src="news.js?v=33"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -897,7 +897,7 @@ function setDesire(p,tx,tz,sprint){
 }
 
 function tryShoot(p,user){
-  if(p.state!=='idle'||game.ball.holder!==p) return;
+  if(p.state!=='idle'||p.passW||game.ball.holder!==p) return;   // nor does a pass that is on its way out of his hands turn into a shot
   const dh=distHoop(p), sp=Math.hypot(p.vx,p.vz);
   const toward=sp>0.5?((RIM.x-p.x)*p.vx+(RIM.z-p.z)*p.vz)/(dh*sp):0;
   // an open lane at speed: gather early and take the two long steps all the way to the rim
