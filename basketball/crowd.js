@@ -100,6 +100,8 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
 }`;
 // White shirts in the stands must not outshine the game: what is very bright there comes down, and behind a close picture of the players the rows lie a little darker.
+// The armchairs at the court are in its light: there is hardly any air (gfxAir in gfx.js) before them, and their people keep their colours. 0 there, 1 from the third row on. o: how far behind the edge of the court (m)
+const CROWD_AIR='float crowdAir(float o){ return smoothstep(1.3,2.,o); }';
 const CROWD_SOFT='vec3 crowdSoft(vec3 f,float d){ f*=mix(.72,1.,smoothstep(9.,30.,d)); return f/(1.+1.2*max(0.,dot(f,vec3(.3,.6,.1))-.20)); }';
 // The light on people: warm from the lamps over the court, cooler where they turn away from them, and a thin cold edge from the lamps behind. l: towards the lamps, f: how much one looks at the front of the body, c: 1 at the court, where the light is as hard as on the players (LIGHT in gfx.js), 0 in the seats
 const CROWD_LIGHT='vec3 folk(vec3 n,vec3 l,float f,float c){ float k=clamp(dot(n,l)*.80+.20,0.,1.); return mix(vec3(.50,.54,.66)*(1.-.19*c),vec3(1.32,1.25,1.12)*(1.+.10*c),k*k)+vec3(.42,.55,.78)*(1.+.45*c)*pow(1.-max(f,0.),3.)*smoothstep(-.1,.7,n.y); }';
@@ -107,6 +109,7 @@ const CROWD_FRAG=`
 #include <common>
 #include <dithering_pars_fragment>
 ${CROWD_SOFT}
+${CROWD_AIR}
 ${CROWD_LIGHT}
 uniform sampler2D map; uniform vec3 uFolk,fogColor; uniform float fogNear,fogFar;
 varying vec3 vN,vP,vTint; varying vec2 vUv; varying vec4 vC; varying float vAo,vFlag;
@@ -117,8 +120,8 @@ void main(){
   vec4 t=texture2D(map,vUv,-.5); vec3 a=t.rgb; a=a*(a*(a*.305306011+.682171111)+.012522878); a*=mix(vec3(1.),vTint,clamp(2.-t.a*2.,0.,1.));   // the soft shadows are in the picture, only the turn of the body towards the lamps is left to do
 #endif
   if(vFlag>2.5) a=a*vec3(1.20,1.02,.90)+step(vFlag,3.5)*vec3(.016,.012,.010);   // the lamps are warm on a face, and black hair still shows its shape
-  vec3 l=vec3(0.,13.,clamp(vP.z,3.,25.))-vP; float d=dot(l,l), far=distance(cameraPosition,vP); float seat=step(0.,max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3)); a*=uFolk*folk(normalize(vN),l*inversesqrt(d),dot(normalize(vN),(cameraPosition-vP)/far),1.-seat)*((230./(100.+d))*vAo*(1.25+2.2*smoothstep(6.,15.,vP.y)));   // the upper tiers have lamps of their own
-  if(seat>.5) a=crowdSoft(mix(vec3(dot(a,vec3(.25,.62,.13))),a,.78),far); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),1.);
+  vec3 l=vec3(0.,13.,clamp(vP.z,3.,25.))-vP; float d=dot(l,l), far=distance(cameraPosition,vP); float off=max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3),seat=step(0.,off); a*=uFolk*folk(normalize(vN),l*inversesqrt(d),dot(normalize(vN),(cameraPosition-vP)/far),1.-seat)*((230./(100.+d))*vAo*(1.25+2.2*smoothstep(6.,15.,vP.y)));   // the upper tiers have lamps of their own
+  if(seat>.5) a=crowdSoft(mix(vec3(dot(a,vec3(.25,.62,.13))),a,mix(.90,.78,crowdAir(off))),far); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*crowdAir(off));
   #include <tonemapping_fragment>
   #include <encodings_fragment>
   #include <dithering_fragment>
@@ -127,7 +130,8 @@ void main(){
 const STAND_VERT=`
 #include <common>
 ${CROWD_SOFT}
-uniform vec3 uSky,uGround,uKey,uGlow,fogColor; uniform float fogNear,fogFar; varying vec3 vC;
+${CROWD_AIR}
+uniform vec3 uSky,uGround,uKey,uGlow,fogColor; uniform float fogNear,fogFar; varying vec4 vC;
 #ifdef VCOL
 attribute vec4 aC;
 #else
@@ -149,12 +153,12 @@ void main(){ vec4 p=vec4(position,1.); vec3 n=normal;
   // lamps hang over the court, the floor glows back, the ceiling is dark blue
   vec3 c=vec3(0.,0.,clamp(P.z,3.,25.)), l=c+vec3(0.,13.,0.)-P, b=c-P; float d=dot(l,l), g=dot(b,b), k=clamp(dot(n,l)*inversesqrt(d)*.62+.38,0.,1.); b.y+=.4; k*=k;
   vec3 L=mix(uGround,uSky,n.y*.5+.5)*ao+uKey*k*(190./(60.+d))*mix(ao,1.,.3)+uGlow*max(dot(n,normalize(b))*.6+.4,0.)*ao*(170./(60.+g))+uSky*pow(1.-dot(n,e),3.)*.5*ao;
-  a*=L*(1.25+2.2*smoothstep(6.,15.,P.y)); if(max(abs(P.x)-10.3,abs(P.z-14.)-17.3)>0.) a=crowdSoft(a,far); vC=mix(a,fogColor,smoothstep(fogNear,fogFar,far)); gl_Position=projectionMatrix*viewMatrix*p; }`;
+  a*=L*(1.25+2.2*smoothstep(6.,15.,P.y)); float off=max(abs(P.x)-10.3,abs(P.z-14.)-17.3); if(off>0.) a=crowdSoft(a,far); vC=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*crowdAir(off)); gl_Position=projectionMatrix*viewMatrix*p; }`;
 const STAND_FRAG=`
 #include <common>
 #include <dithering_pars_fragment>
-varying vec3 vC;
-void main(){ gl_FragColor=vec4(vC,1.);
+varying vec4 vC;
+void main(){ gl_FragColor=vC;
   #include <tonemapping_fragment>
   #include <encodings_fragment>
   #include <dithering_fragment>

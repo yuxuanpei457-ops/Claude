@@ -65,8 +65,8 @@ const KEY_GLSL=`uniform sampler2D tShadow; uniform float uShN; float tap(vec2 u)
     vec2 u=vS.xy; if(vS.z>1.||max(abs(u.x-.5),abs(u.y-.5))>.5) return 1.; float d=1./uShN; vec2 f=fract(u*uShN+.5); u-=f*d;
     float A=tap(u+vec2(-d,-d)),B=tap(u+vec2(2.*d,-d)),C=tap(u+vec2(-d,2.*d)),D=tap(u+vec2(2.*d,2.*d)),E=tap(u),F=tap(u+vec2(d,d)),n=A+B+C+D+E+F; if(n<.5) return 0.; if(n>5.5) return 1.;
     return (E+F+tap(u+vec2(d,0.))+tap(u+vec2(0.,d))+mix(tap(u+vec2(-d,0.)),tap(u+vec2(2.*d,0.)),f.x)+mix(tap(u+vec2(-d,d)),tap(u+vec2(2.*d,d)),f.x)+mix(tap(u+vec2(0.,-d)),tap(u+vec2(0.,2.*d)),f.y)+mix(tap(u+vec2(d,-d)),tap(u+vec2(d,2.*d)),f.y)+mix(mix(A,B,f.x),mix(C,D,f.x),f.y))/9.; }`;   // vS: the place in the shadow map
-const FLR_VS='varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform mat4 uReflM,uShM; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xz; vR=(uReflM*w).xyw; vS=(uShM*vec4(w.x,.012,w.z,1.)).xyz-vec3(0.,0.,.0004); w=viewMatrix*w; vF=-w.z; gl_Position=projectionMatrix*w; }';
-const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform sampler2D tWood,tWoodS,tMark,tLine,tRefl,tGlo,tSoft; uniform vec3 cLane,cApron,uFloor,uEye,uKey,uRest,uFog,uGx,uGz; uniform vec4 uSoftBox; uniform vec2 uPool,uFogD; uniform float uFloorT,uRefl;
+const FLR_VS='varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform mat4 uReflM,uShM; uniform vec2 uFogD; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xz; vR=(uReflM*w).xyw; vS=(uShM*vec4(w.x,.012,w.z,1.)).xyz-vec3(0.,0.,.0004); w=viewMatrix*w; vF=(-w.z-uFogD.x)/(uFogD.y-uFogD.x); gl_Position=projectionMatrix*w; }';
+const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform sampler2D tWood,tWoodS,tMark,tLine,tRefl,tGlo,tSoft; uniform vec3 cLane,cApron,uFloor,uEye,uKey,uRest,uFog,uGx,uGz; uniform vec4 uSoftBox; uniform vec2 uPool; uniform float uFloorT,uRefl;
   #ifdef SHOW
   ${SHOWUP_GLSL}
   #endif
@@ -79,7 +79,7 @@ const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; unifor
     if(mm<3.24){ L=vec4(0.,-.12568306,-.25136612,0.); o=vec2(.25,.5); }
     else if(max(e.x,e.y)<0.){ if(c.z<1.&&max(b.x,b.y)<6.1){ L=vec4(0.,-.04032258,-.08064516,0.); o=vec2(.25,.49); big=1.-c.z; } }   // a very large emblem, stained into the wood round mid-court
     else if(e.y>0.){ if(b.x<4.2&&abs(qy+1.1)<1.) { L=vec4(-s.y*.05952381,0.,0.,s.y*.19); o=vec2(.75,-2.059); } }
-    else if(b.y<3.6&&abs(b.x-8.25)<.7){ L=vec4(0.,s.x*.06944444,s.x*.2,0.); o=vec2(.75,-1.19); }
+    else if(b.y<2.85&&abs(b.x-8.06)<.5){ L=vec4(0.,s.x*.08680556,s.x*.25,0.); o=vec2(.75,-1.555); }
     vec2 lg=vec2(0.); if(o.x>0.) lg=textureGrad(tMark,vec2(dot(L.xy,m),dot(L.zw,m))+o,vec2(dot(L.xy,gx),dot(L.zw,gx)),vec2(dot(L.xy,gy),dot(L.zw,gy))).rg;
     if(big>0.){ al*=1.-vec3(.30,.40,.47)*(max(lg.r*.55,lg.g)*big); lg=vec2(0.); }
     // paint: the lane grows darker towards the free-throw line and carries slanted bands
@@ -96,8 +96,8 @@ const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; unifor
     vec4 so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw),a=texture2D(tRefl,clamp(ru+tilt*vec2(.0016,.0030),.002,.998));
     C*=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(1.-.94*min(1.,so.a)); vec3 R=a.rgb*a.rgb/max(a.a,.02)+G.rgb*G.rgb*((4.6+3.6*sm)*(1.-a.a));
     float t=1.-v.y*inversesqrt(dot(v,v)),F=.105+.88*t*t*t,gl=(1.-.40*outer)*(1.-.35*w)*(.92+.5*sm),pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80))));
-    C=mix(vec3(dot(C,vec3(.3,.6,.1))),C,.75)*(.97*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl))+R*(F*(1.+.9*a.a)*gl*uRefl);
-    C=CustomToneMapping(C); C=max(1.055*pow(C,vec3(.41666))-.055,0.); gl_FragColor=vec4(mix(C,uFog,smoothstep(uFogD.x,uFogD.y,vF)),1.); }`;
+    C=(C*.75+dot(C,vec3(.075,.15,.025)))*(.97*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl))+R*(F*(1.+.9*a.a)*gl*uRefl);
+    C=CustomToneMapping(C); C=max(1.055*pow(C,vec3(.41666))-.055,0.); gl_FragColor=vec4(mix(C,uFog,max(vF,0.)*vF),1.); }`;
 function floorBuild(scene){
   WORDS.push(()=>{ const t=GFX.U.tMark.value; GFX.U.tMark.value=markTex(); t.dispose(); });
   const W=woodTex(), v3=(...a)=>({value:new THREE.Vector3(...a)}), nil=()=>({value:null}), U=GFX.U={tWood:{value:W[0]},tWoodS:{value:W[1]},tMark:{value:markTex()},tLine:{value:floorLines()},tGlo:nil(),tShadow:nil(),uFloorT:{value:0},tRefl:nil(),uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:v3(.440,.440,.452),tStand:nil(),tSoft:nil(),uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:7.6},
