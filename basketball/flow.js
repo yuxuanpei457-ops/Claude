@@ -113,7 +113,7 @@ function flowTrunk(p,m,Q,hip,px,pz,yaw,dt,put){
 }
 // The trunk of a man who guards somebody, dribbles on the spot or walks is quiet, the legs work under it: captured guards carry the chest within three degrees while they push themselves about with twice the pull of the earth. The pictures the
 // pose is made of, and the lean that goes with every push, change several times a second. Of these quick changes only a part gets through [how much, how fast the slow part follows (per second)]; whoever really starts to run, or throws himself into a move, gets all of it
-const STEADY={on:true, G:[.30,3.2], D:[.42,3.4], N:[.50,3.6], v:{D:[1.6,1.6],N:[2.2,1.6]}, push:[5,5], run:.62, turn:[4.5,4.5], k:[14,5], hip:.06, bow:[.50,.17]};   // run: how much of it a man keeps who runs evenly; all of it while his speed or his way changes by more than turn (m/s2). bow: a guard's chest is up, his seat is down: from here on (rad) he bends forward less and less, and never by more than so much further
+const STEADY={on:true, G:[.30,3.2], D:[.42,3.4], N:[.50,3.6], v:{D:[1.6,1.6],N:[2.2,1.6]}, push:[5,5], run:.72, turn:[4.5,4.5], k:[14,5], hip:.06, bow:[.50,.17]};   // run: how much of it a man keeps who runs evenly; all of it while his speed or his way changes by more than turn (m/s2). bow: a guard's chest is up, his seat is down: from here on (rad) he bends forward less and less, and never by more than so much further
 function flowSteady(p,m,Q,hip,h,dt,air){
   if(!STEADY.on||!FLT.on) return; const u=_flU.set(0,1,0).applyQuaternion(Q[3]), l=Math.hypot(u.x,u.z), a=Math.atan2(l,u.y), X=l>1e-4?u.x/l*a:0, Z0=l>1e-4?u.z/l*a:0, now=game.time; let S=m.sty, Z=Z0;
   if(!S||!(now-S.t<.12)||now<S.t||p.put) S=m.sty={x:X,z:Z,k:1,t:now}; S.t=now;
