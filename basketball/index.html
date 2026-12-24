@@ -3826,13 +3826,15 @@ function targetPose(p){
   else if(hm==='reach'){ nL=V(-0.45,-1,0.1); nR=V(0.45,-1,0.1); cL=cR=0.3; }   // palm down on the ball
   if(hm==='shoot'){ cock=p.jumped?1:clamp(clamp(p.t/(p.gather||GATHER),0,1)*1.6-0.4,0,1); }
   const head=V(chest.x+(chest.x-pel.x)*0.15,chest.y+0.115*h,chest.z+(chest.z-pel.z)*0.2+0.01*h);
-  // head tracks the ball (or the rim when shooting / handling)
+  // head tracks the ball (or the rim when shooting / handling); a pass goes where he looks, and a man guarding a dribbler watches his chest more than the bouncing ball
   let look=b, ly=b.y; if(p.eye&&b.state==='dead'){ look=p.eye; ly=look.y; }
-  if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; }
-  else if(p.fall>0){ look=null; }
-  let headYaw=0,pitch=0;
-  if(look){ const dx=look.x-p.x,dz=look.z-p.z; headYaw=clamp(angDiff(p.yaw,Math.atan2(dx,dz))-twist*0.5,-1.1,1.1); pitch=clamp(-Math.atan2(ly-(p.y+0.9*h),Math.hypot(dx,dz)||1),-0.5+0.38*run,0.35); }   // on the run the eyes stay on the floor ahead, not up at the rim
-  return {grip:(!!ball&&p.catchT>0&&(st==='idle'||st==='move'||st==='jump'))||(st==='layup'&&has&&!p.released),homeL,homeR,pel,chest,head,shL,shR,hL,hR,fL,fR,tw:V(twist,hipTw,headYaw),hp:V(pitch,0,0),ex:V(heel,toePt,cock),poleL,poleR,goose,ballHand:!!ball&&(st==='idle'||st==='move'),lockFeet:!!LY&&!p.jumped,fast:hm==='run'&&run>0.4&&!air,nL,nR,cL,cR,hm,ball,def,
+  else if(p.passW){ look=p.passW.t; ly=look.y+look.h*0.75; }
+  else if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; }
+  else if(b.holder&&b.holder!==p) ly=lerp(ly,b.holder.y+b.holder.h*0.62,0.75);
+  if(p.fall>0) look=null;
+  let headYaw=0,pitch=0,gaze=null;
+  if(look){ const dx=look.x-p.x,dz=look.z-p.z; gaze=Math.atan2(dx,dz); headYaw=clamp(angDiff(p.yaw,gaze),-1.1,1.1); pitch=clamp(-Math.atan2(ly-(p.y+0.9*h),Math.hypot(dx,dz)||1),st==='idle'||st==='move'||st==='steal'?-0.55+0.4*run:st==='shoot'?-0.6:-0.8,st==='steal'?0.6:0.35); }   // on the run the eyes stay on the floor ahead, not up at the rim
+  return {grip:(!!ball&&p.catchT>0&&(st==='idle'||st==='move'||st==='jump'))||(st==='layup'&&has&&!p.released),homeL,homeR,pel,chest,head,shL,shR,hL,hR,fL,fR,tw:V(twist,hipTw,headYaw),hp:V(pitch,0,0),gaze,ex:V(heel,toePt,cock),poleL,poleR,goose,ballHand:!!ball&&(st==='idle'||st==='move'),lockFeet:!!LY&&!p.jumped,fast:hm==='run'&&run>0.4&&!air,nL,nR,cL,cR,hm,ball,def,
     freeL:hm==='run'||hm==='free'||(hm==='ball'&&!!ball&&ball.x<0&&!(p.catchT>0)&&!(p.passAnim>0)),freeR:hm==='run'||hm==='free'||(hm==='ball'&&!!ball&&ball.x>=0&&!(p.catchT>0)&&!(p.passAnim>0))};
 }
 const POSE_KEYS=['pel','chest','head','shL','shR','hL','hR','fL','fR','tw','hp','ex'];
