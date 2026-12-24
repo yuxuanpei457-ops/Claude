@@ -384,7 +384,7 @@ function gaitLand(p,m,y,air,dt,Q,hip){
   if(L.c===undefined) L.c=1; motFollow(L,'c',m.act==='shoot'?.6:1.2,10,dt); const a=m.ld*L.c+cl*RBL.tuck[2]; if(a>.004){ hip.z-=m.ld*.35+cl*.02*p.h; for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_gq.setFromAxisAngle(SK.X,a*f)); }
 }
 // Up for a rebound: both legs push, the shins fold back while he is on his way up, and when he has the ball and tears it down to his chest he closes up like a clasp knife: knees and hips come together over it. He comes down on
-// two feet wider than his shoulders and sinks deep over them, so that nobody pushes him off his place. p.rb={t0: when he took off, at: when he expects to have the ball, got: when he really had it, or 0}
+// two feet wider than his shoulders and sinks deep over them, so that nobody pushes him off his place.
 // w: how far each foot is from the middle at least (body heights); up: how much more the shins fold than in any other jump, and how much less one of them; t: when in the jump they begin to come forward again, and over how much of it; tuck: how much the knees come up (y, z, body heights) and the chest goes down (rad) once he has the ball; in, out: how fast that comes and goes; sink: how much of his speed the knees take out of him
 const RBL={on:true,w:.150,up:[1.25,.72],t:[.30,.56,.36],tuck:[.070,.055,.20],in:13,out:7,sink:1.0};
 const rblOn=p=>RBL.on&&p.state==='jump'&&p.jumpKind==='reb';
@@ -392,7 +392,7 @@ function gaitWide(p,m,i,L,hip,h,dt){   // his feet come apart while he is in the
   const F=m.feet[i], on=rblOn(p)&&((p.y||0)>.01||p.vy>0)?1:0; if(F.wd===undefined) F.wd=0; if(!on&&F.wd<.003) return; motFollow(F,'wd',on,on?8:5,dt); const sd=i?-1:1, e=RBL.w*h-(L.an.x-hip.x)*sd; if(e>0) L.an.x+=sd*e*smooth(F.wd);
 }
 function gaitClasp(p,m,air,dt){   // 0..1: he has the ball and closes up over it
-  const o=m.rb||(m.rb={k:0}), rb=p.rb, on=air&&rblOn(p)&&(rb?rb.got>0:game.ball.holder===p)&&motAir(p)[1]>.10?1:0; if(!on&&o.k<.003){ o.k=0; if(o.fv) o.fv.k=0; return 0; } motFollow(o,'k',on,on?RBL.in:RBL.out,dt); return o.k;
+  const o=m.rb||(m.rb={k:0}), on=air&&rblOn(p)&&game.ball.holder===p&&motAir(p)[1]>.10?1:0; if(!on&&o.k<.003){ o.k=0; if(o.fv) o.fv.k=0; return 0; } motFollow(o,'k',on,on?RBL.in:RBL.out,dt); return o.k;
 }
 function gaitAir(p,m,i,L,h,F,dt){   // nobody hangs in the air like a board: the shins fold back on the way up and reach for the floor on the way down
   const fold=(k,v)=>{ L.an.y+=(.075+.05*v)*h*k; L.an.z-=(.060+.06*v)*h*k; L.q.premultiply(_gq.setFromAxisAngle(SK.X,.45*k)); L.qt.premultiply(_gq); };   // caught in the air for a dunk: the legs go over into that, they do not start again
