@@ -111,6 +111,19 @@ function flowTrunk(p,m,Q,hip,px,pz,yaw,dt,put){
       const dx=S.x-X, dz=S.z-Z, d=Math.hypot(dx,dz); if(d>.07){ const f=(d-.07)/d*(1-Math.exp(-30*dt)); S.x-=dx*f; S.z-=dz*f; S.vx=(S.x-x0)/dt; S.vz=(S.z-z0)/dt; } } S.tx=X; S.tz=Z; }
   const x=S.x-px, z=S.z-pz; hip.x=x*c-z*s; hip.z=x*s+z*c;
 }
+// The trunk of a man who guards somebody, dribbles on the spot or walks is quiet, the legs work under it: captured guards carry the chest within three degrees while they push themselves about with twice the pull of the earth. The pictures the
+// pose is made of, and the lean that goes with every push, change several times a second. Of these quick changes only a part gets through [how much, how fast the slow part follows (per second)]; whoever really starts to run, or throws himself into a move, gets all of it
+const STEADY={on:true, G:[.30,3.2], D:[.42,3.4], N:[.50,3.6], v:{D:[1.6,1.6],N:[2.2,1.6]}, push:[5,5], k:[14,5], hip:.06, bow:[.50,.17]};   // bow: a guard's chest is up, his seat is down: from here on (rad) he bends forward less and less, and never by more than so much further
+function flowSteady(p,m,Q,hip,h,dt,air){
+  if(!STEADY.on||!FLT.on) return; const u=_flU.set(0,1,0).applyQuaternion(Q[3]), l=Math.hypot(u.x,u.z), a=Math.atan2(l,u.y), X=l>1e-4?u.x/l*a:0, Z0=l>1e-4?u.z/l*a:0, now=game.time; let S=m.sty, Z=Z0;
+  if(!S||!(now-S.t<.12)||now<S.t||p.put) S=m.sty={x:X,z:Z,k:1,t:now}; S.t=now;
+  const g=m.g==='G'||m.g==='D'?m.g:'N', on=!air&&p.state==='idle'&&!m.act&&!(p.fall>0)&&!(p.hang>0)&&!p.ref, V=Math.hypot(p.vx,p.vz), c=STEADY[g]; let k=1;
+  if(on){ k=c[0]; if(g!=='G'){ const n=STEADY.v[g], A=Math.hypot(p.pax||0,p.paz||0), f=p.desire.mag>.3?((p.pax||0)*p.desire.x+(p.paz||0)*p.desire.z):0; k=lerp(k,1,Math.max(smooth((V-n[0])/n[1]),A>1?smooth((f-STEADY.push[0])/STEADY.push[1]):0)); } }
+  if(S.g===undefined) S.g=0; motFollow(S,'g',on&&g==='G'?1:0,6,dt); { const [b,q]=STEADY.bow, e=Z-b; if(e>0&&S.g>.003) Z-=(e-q*(1-Math.exp(-e/q)))*S.g; }
+  motFollow(S,'k',k,k>S.k?STEADY.k[0]:STEADY.k[1],dt); motFollow(S,'x',X,c[1],dt); motFollow(S,'z',Z,c[1],dt);
+  const f=1-S.k, x=(S.x-X)*f, z=(S.z-Z)*f+Z-Z0, d=Math.hypot(x,z); if(d<.002) return; _flU.set(z/d,0,-x/d); for(const [w,L] of _lean) for(const i of L) Q[i].premultiply(_flQ.setFromAxisAngle(_flU,d*w)); hip.y+=(a-Math.hypot(X+x,Z0+z))*STEADY.hip*h;
+}
+const _flU=new THREE.Vector3(), _flQ=new THREE.Quaternion();
 const _fl4=new THREE.Quaternion();
 // The clock of the steps may hurry (a quick short step, a foot that has to come down now) or skip, and the legs change with every change of his speed and direction at once. Hips, trunk, head and arms are heavier: they have a clock, a speed and a direction of their own, which run after those of the legs, evenly
 function flowStride(G,dt,put){ if(!G||!G.on){ if(G) G.ub=undefined; return; } const u=G.ph-(G.dl||0);
