@@ -460,7 +460,7 @@ function poseHuman(p,dt,tp,P){
   motGesture(p,m,Q,kd); motAirBend(p,m,Q,kd); hdTrunk(p,m,Q,kd);
   // ---- other people are solid: he leans on them, gives way, never goes through them
   const look=()=>{ Q[5].slerp(qH,Math.max(G.w,wp)); const a=Q[3].angleTo(Q[5]); if(a>NECK_MAX) Q[5].copy(_qa1.copy(Q[3]).slerp(Q[5],NECK_MAX/a)); Q[4].copy(Q[3]).slerp(Q[5],.5); };
-  _qh5.copy(Q[3]).invert().multiply(Q[5]); look(); tcAround(p,c,s,px,py,pz); touchUp(p,m,Q,kd,hip,off,h); touchTrunk(p,m,Q,hip,B,h,kd);
+  _qh5.copy(Q[3]).invert().multiply(Q[5]); look(); tcAround(p,c,s,px,py,pz); touchUp(p,m,Q,kd,hip,off,h); touchTrunk(p,m,Q,hip,B,h,kd); flowTrunk(p,m,Q,hip,px,pz,yaw,kd,put);
   // ---- hips low enough for both feet to reach the floor
   pos[0].copy(_c3.addVectors(off[14],off[18]).multiplyScalar(-.5*h).applyQuaternion(Q[0])).add(hip);
   for(let i=0;i<2;i++){ const L=_f[i], th=i?18:14, mx=(B.len[th+1]+B.len[th+2])*h*.972; _c1.copy(off[th]).multiplyScalar(h).applyQuaternion(Q[0]).add(pos[0]); const gf=gaitFeet(m), g=gf&&!air&&wp<.5?gf[i]:null; if(g) gaitHeel(g,L,off[th+3],_c1.x,_c1.y,_c1.z,mx,h,m.feet[i],kd); const on=m.feet[i].lock||wp>.5, lt=on||!g||!m.ga||!m.ga.on?0:g.left||0, dh2=(_c1.x+lvx*lt-L.an.x)**2+(_c1.z+lvz*lt-L.an.z)**2, lim=L.an.y+Math.sqrt(Math.max(.01,mx*mx-dh2)), o=Math.max(0,_c1.y-lim); (m.nd||(m.nd=[0,0]))[i]=on?o:0; if(g&&!g.st&&g.rx!==undefined&&g.w>PRE){ const dx=g.rx, dz=g.rz, tx=dx*c-dz*s+L.an.x-L.to.x-_c1.x, tz=dx*s+dz*c+L.an.z-L.to.z-_c1.z; n2=Math.max(n2,Math.max(0,_c1.y-rest[th+2].y*h-Math.sqrt(Math.max(.01,mx*mx-tx*tx-tz*tz)))*smooth((g.w-PRE)/(.95-PRE))); }
@@ -471,7 +471,7 @@ function poseHuman(p,dt,tp,P){
   const fk=i=>pos[i].copy(off[i]).multiplyScalar(h).applyQuaternion(Q[par[i]]).add(pos[par[i]]);
   fk(1); fk(2); fk(3); fk(4);
   // ---- head: the captured movement, with the eyes on the play
-  { Q[5].copy(Q[3]).multiply(_qh5); look(); touchNeck(m,Q,h,kd); fk(5); if(window.__audit) p.audN=Q[3].angleTo(Q[5]); }
+  { Q[5].copy(Q[3]).multiply(_qh5); look(); touchNeck(m,Q,h,kd); flowHead(p,m,Q,yaw,kd,put); fk(5); if(window.__audit) p.audN=Q[3].angleTo(Q[5]); }
   // ---- arms
   motOwn(pos,Q,h); lgLegs(m,pos,Q,off,par,B,h,kd); m.P5=pos[5]; m.Q5=Q[5]; m.P3=pos[3]; m.Q3=Q[3];
   const lay=st==='layup'?motLay(p,m,h):null, hsD=p.ref||st==='dunk'||st==='layup'?null:hdShot(p,m,h,B,Q,pos,has,kd), gaD=p.ref?null:hdGather(p,m,h,B,Q,pos,has,kd), psD=p.ref||st==='dunk'||st==='layup'?null:hdPass(p,m,h,B,Q,pos,has,py,kd), dk=st==='dunk'?motDunk(p,m,h,c,s,px,py,pz,has)||gaD||motReach(p,m,h,c,s,px,py,pz,kd):lay?lay:st==='layup'&&gaD?gaD:psD&&!hdLive(m)?psD:hsD?hsD:p.ref?motToss(p,m,h,c,s,px,py,pz,kd)||motReach(p,m,h,c,s,px,py,pz,kd):(game.jb||m.uh&&m.uh.w>0?motTip(p,m,h,c,s,px,py,pz,kd):null)||motReach(p,m,h,c,s,px,py,pz,kd); m.dk=dk; const TH=touchHands(p,m,h,pos,Q,kd,has); if(st!=='jump'&&st!=='oop') m.upS=0; else if(!m.upS){ const l=(b.x-px)*c-(b.z-pz)*s; m.upS=p.jumpKind==='block'&&p.bkS||(l>=0?1:-1); m.upX=clamp(l,-.3,.3); } const T=motArmsWanted(p,m,tp,P,has,h);

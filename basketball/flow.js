@@ -28,7 +28,7 @@ function flowQuiet(){ return game.mode!=='game'&&game.mode!=='practice'||game.de
 // The first seconds of a game used to stutter: every piece of code ran for the first time, programs for the graphics chip were translated at the moment they were needed, pictures were sent to it one by one when
 // somebody first wore them. So, as soon as the people are here and while the menu is still showing the empty hall, a short game is played behind the curtain: everything there is gets drawn once, a few attacks are
 // run through, and the chip is timed, so that the first game begins at the right level. It takes a slice of every picture of the menu; if the player already wants to start, it hurries.
-const RH={it:null,k:0,done:false,quick:false,at:0,wait:0};
+const RH={it:null,k:0,live:false,done:false,quick:false,at:0,wait:0};
 RH.done=new URLSearchParams(location.search).has('auto')&&!new URLSearchParams(location.search).has('warm');   // the test scripts start games by themselves
 function rhTextures(root){   // every picture the materials below root use
   const S=new Set(), put=t=>{ const i=t&&t.isTexture&&t.version>0&&t.image; if(i&&(i.data||i.width>0)) S.add(t); };
@@ -68,3 +68,31 @@ function rhStep(){   // once a picture in the menu, before the menu itself is dr
   try{ if(RH.on){ rhIn(); game.mode='game'; rhMen(true); } const room=startWant?90:11; do{ if(RH.it.next().done){ full(); break; } } while(performance.now()-now<room); }catch(e){ console.error(e); full(); }
   [BR.use,SND.on,RP.use,CUT.use]=keep; if(RH.on){ game.mode='menu'; rhMen(false); marksHide(); if(RH.done){ rpClear(); floats.length=0; game.banner=null; game.auto=RH.auto; } } return RH.done;
 }
+
+// ---------- nothing on a body is ever flung about ----------
+// Many hands move a trunk here: the captured piece, the stride, the lean into a turn, the ball, the man he bumps into. Each is smooth by itself, but one that starts or stops all at once goes through the
+// whole body as a jerk. The captured people hardly ever turn their hips, spine or head harder than some 70 to 120 rad/s2, or shift their hips harder than 35 m/s2. So this is the last word on every picture:
+// what asks for less passes untouched, what asks for more is caught up with as fast as a real body could.
+const FLT={on:true,turn:90,head:100,hip:32,more:2,far:[.7,.6,.5,.45,.45,.45],yaw:[120,75,230]};   // yaw: how hard he may turn round (rad/s2): the man you control, the others, in a shot or a pass
+const _flA=new THREE.Quaternion(), _flB=new THREE.Quaternion(), _flY=new THREE.Quaternion(), _flI=new THREE.Quaternion(), _fl1=new THREE.Vector3(), _fl2=new THREE.Vector3(), _fl3=new THREE.Vector3(), _flUp=new THREE.Vector3(0,1,0);
+function flowTurn(K,R,A,dt,free,far){   // R: where it wants to be, in the world. K.d: where it is drawn, K.w: how fast it turns there, K.r: where it wanted to be last time. Leaves in R what is drawn
+  if(!K.d){ K.d=R.clone(); K.r=R.clone(); K.w=new THREE.Vector3(); return; } if(!(dt>0)){ if(!free) R.copy(K.d); return; }
+  if(free===2){ K.d.copy(R); K.r.copy(R); K.w.set(0,0,0); return; }
+  const w=K.w, e=rotLog(_flB.copy(R).multiply(_flI.copy(K.d).invert()),_fl1), q=_fl2.copy(e).multiplyScalar(1/dt); if(free||q.distanceTo(w)<=A*dt){ w.copy(q); K.d.copy(R); K.r.copy(R); if(free&&w.length()>25) w.setLength(25); return; }
+  const vt=rotLog(_flB.copy(R).multiply(_flI.copy(K.r).invert()),_fl3).multiplyScalar(1/dt); K.r.copy(R); { const l=vt.length(); if(l>18) vt.multiplyScalar(18/l); } e.addScaledVector(vt,-dt); const l=e.length(); A*=1+FLT.more*smooth(l/far-.2); if(l>1e-6) vt.addScaledVector(e,Math.min(1/dt,Math.sqrt(1.4*A/l)));   // the further behind, the harder: hips and chest never come apart
+  vt.sub(w); const n=vt.length(), m=A*dt; if(n>m) vt.multiplyScalar(m/n); w.add(vt); _flI.copy(K.d); K.d.premultiply(rotExp(w.x*dt,w.y*dt,w.z*dt,_flB)).normalize();
+  const g=K.d.angleTo(R); if(g>far){ K.d.slerp(R,1-far/g); rotLog(_flB.copy(K.d).multiply(_flI.invert()),w).multiplyScalar(1/dt); } R.copy(K.d);
+}
+function flowTrunk(p,m,Q,hip,px,pz,yaw,dt,put){
+  if(!FLT.on) return; const S=m.fs||(m.fs={k:Array.from({length:6},()=>({})),x:0,z:0,vx:0,vz:0,tx:0,tz:0,t:-9,flip:!!game.flip}), late=!(game.time-S.t<.12)||game.time<S.t; S.t=game.time;
+  if(S.flip!==!!game.flip){ S.flip=!!game.flip; S.off=true; } const free=put||late||S.off?2:p.fall>0||p.hang>0?1:0; if(dt>0) S.off=false; S.free=free; _flY.setFromAxisAngle(_flUp,yaw); const c=Math.cos(yaw), s=Math.sin(yaw);
+  for(let j=0;j<4;j++){ const R=_flA.copy(_flY).multiply(Q[j]); if(j===3) _fl4.copy(Q[3]).invert(); flowTurn(S.k[j],R,FLT.turn,dt,free,FLT.far[j]); Q[j].copy(_flI.copy(_flY).invert()).multiply(R); }
+  _fl4.premultiply(Q[3]); for(let j=6;j<14;j++) Q[j].premultiply(_fl4);   // the arms hang on the chest
+  // where the hips are over the floor
+  const X=px+hip.x*c+hip.z*s, Z=pz-hip.x*s+hip.z*c; if(free===2||!(dt>0)&&S.tx===0&&S.tz===0){ S.x=S.tx=X; S.z=S.tz=Z; S.vx=p.gr?p.gr.vx:p.vx; S.vz=p.gr?p.gr.vz:p.vz; return; }
+  if(dt>0){ const A=FLT.hip, qx=(X-S.x)/dt, qz=(Z-S.z)/dt; if(free||Math.hypot(qx-S.vx,qz-S.vz)<=A*dt){ S.vx=qx; S.vz=qz; S.x=X; S.z=Z; }
+    else { let vx=(X-S.tx)/dt, vz=(Z-S.tz)/dt; const ex=S.tx-S.x, ez=S.tz-S.z, l=Math.hypot(ex,ez); if(l>1e-5){ const k=Math.min(1/dt,Math.sqrt(1.4*A/l)); vx+=ex*k; vz+=ez*k; } vx-=S.vx; vz-=S.vz; const n=Math.hypot(vx,vz), g=n>A*dt?A*dt/n:1; S.vx+=vx*g; S.vz+=vz*g; S.x+=S.vx*dt; S.z+=S.vz*dt; { const dx=S.x-X, dz=S.z-Z, d=Math.hypot(dx,dz); if(d>.07){ S.x=X+dx*.07/d; S.z=Z+dz*.07/d; } } } S.tx=X; S.tz=Z; }
+  const x=S.x-px, z=S.z-pz; hip.x=x*c-z*s; hip.z=x*s+z*c;
+}
+const _fl4=new THREE.Quaternion();
+function flowHead(p,m,Q,yaw,dt,put){ const S=m.fs; if(!FLT.on||!S) return; _flY.setFromAxisAngle(_flUp,yaw); for(let j=4;j<6;j++){ const R=_flA.copy(_flY).multiply(Q[j]); flowTurn(S.k[j],R,FLT.head,dt,S.free,FLT.far[j]); Q[j].copy(_flI.copy(_flY).invert()).multiply(R); } }

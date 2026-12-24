@@ -897,7 +897,7 @@ function estMake(p,x,z){   // expected make chance for a typical release at this
 }
 function shotEP(p,x,z){ return estMake(p,x,z)*(Math.hypot(x-RIM.x,z-RIM.z)<2.6?inPts():ptsFor(x,z)); }
 // How hard people push (m/s2): your own man, the defender on him, defenders near the play and away from it, attackers near it and away from it; brake: how early he slows down for the spot he runs to
-const MOVE={user:6.1,start:1.6,easy:.60,onb:5.6,near:5.2,far:3.8,off:4.6,idle:3.2,brake:3,k:2.4,w:[12.5,9.5,6],J:[74,46,25]};   // easy: how much of his push he uses for a small change of speed: into a walk he steps, he does not leap
+const MOVE={user:7,start:2.4,easy:.60,onb:6,near:5.4,far:3.8,off:4.6,idle:3.2,brake:3,k:2.4,w:[16,10.5,6],J:[150,60,25]};   // easy: how much of his push he uses for a small change of speed: into a walk he steps, he does not leap
 function laneLate(p){ return Math.max(p.lane3||0,p.lane3D||0)>1.6; }   // his three seconds in the lane are running out: now he hurries
 function setDesire(p,tx,tz,sprint){
   { const q=calmPlace(p,tx,tz); tx=q.x; tz=q.z; }
@@ -2276,7 +2276,7 @@ function updateYaw(p,dt){
   // spring-driven turning (smooth start and stop, no snapping)
   p.yawT=t;
   const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=air?9:p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=air?4:p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):sp<1.5?9:13;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
-  p.yawV=clamp((p.yawV||0)+(w*w*d-2*w*(p.yawV||0))*dt,-Math.max(V,Math.abs(p.yawV||0)-60*dt),Math.max(V,Math.abs(p.yawV||0)-60*dt));
+  const v0=p.yawV||0, A=FLT.on?p.state!=='idle'||p.passW?FLT.yaw[2]:isUser(p)?FLT.yaw[0]:FLT.yaw[1]:1e4, vd=Math.sign(d)*Math.min(w*.5*Math.abs(d),Math.sqrt(1.5*A*Math.abs(d)),V); p.yawV=v0+clamp((vd-v0)*Math.min(2*w,1/dt),-A,A)*dt;   // and nobody is flung round from one moment to the next: he winds up and slows down again
   p.yaw+=p.yawV*dt;
 }
 // a player's body vs the ring, backboard and stanchion: the head and shoulders stay out of the cylinder, the chest in front of the glass
@@ -4238,7 +4238,7 @@ function menuCast(){   // a fresh game that nobody plays yet
   game.teams.forEach((T,t)=>T.forEach((p,i)=>{ const q=MENU.spots[t][i]; resetP(p,q[0],q[1]); p.yaw=p.syaw=p.ryaw=q[2]; p.rx=p.x; p.ry=0; p.rz=p.z; })); MENU.on=true;
 }
 function menuScene(dt){
-  GFX.near=.1; GFX.clear=null; const t=MENU.t+=dt; if(HUM.ready&&RH.done&&!MENU.on&&!startWant) menuCast();
+  GFX.near=.1; GFX.clear=null; const t=MENU.t+=dt; if(HUM.ready&&(RH.done||!RH.live)&&!MENU.on&&!startWant) menuCast();
   if(MENU.on){ const a=t*.16; camera3.fov=22; camera3.position.set(7.4+.5*Math.sin(a),1.62+.10*Math.sin(a*.7),12.9+.75*Math.sin(a*.53)); camera3.lookAt(0,1.22,13.85+.25*Math.sin(a*.53));
     const b=game.ball; b.x=b.rx=camera3.position.x; b.y=b.ry=1.8; b.z=b.rz=camera3.position.z-.5; ballMesh.position.set(b.x,b.y,b.z); ballMesh.visible=false; for(const p of game.players) poseRig(p,dt); marksHide(); }
   else { camera3.fov=40; camera3.position.set(2+14*Math.cos(t*.12),6.5,7+9*Math.sin(t*.12)); camera3.lookAt(0,1.6,4); }
@@ -4253,7 +4253,7 @@ function loadTick(){   // how far the download is, and the start that was waitin
 const LOAD={pc:-1,done:false,bad:false,msg:$('loadMsg').textContent};
 let last=performance.now(), lastDraw=last, acc=0;
 function frame(now){
-  requestAnimationFrame(frame);   // asked for first: one bad frame must never stop the game
+  requestAnimationFrame(frame); RH.live=true;   // asked for first: one bad frame must never stop the game
   if(has3D&&!paceTurn(now)) return;
   try{ frameRun(now); }catch(e){ if(!frame.bad||now-frame.bad>5000){ frame.bad=now; console.error(e); } }
 }
@@ -4293,7 +4293,7 @@ let startWant=null;   // tapped while the models were still on their way: the ga
 function start(mode){
   if(!has3D) return;
   audioInit(); audioResume(); goFull();
-  if(!peopleReady()||!RH.done){ startWant=mode; show('loading',true); return; }
+  if(!peopleReady()||!RH.done&&RH.live){ startWant=mode; show('loading',true); return; }
   startWant=null; show('loading',false); MENU.on=false; ballMesh.visible=true;
   game.lastMode=mode; newGame(mode);
   document.body.classList.add('playing'); ['menu','endMenu','pauseMenu','tacMenu'].forEach(id=>show(id,false));
