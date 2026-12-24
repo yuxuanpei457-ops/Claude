@@ -498,7 +498,7 @@ function poseHuman(p,dt,tp,P){
   motGesture(p,m,Q,kd); motAirBend(p,m,Q,kd); hdTrunk(p,m,Q,kd); blkTrunk(p,m,Q,kd);
   // ---- other people are solid: he leans on them, gives way, never goes through them
   const look=()=>{ Q[5].slerp(qH,Math.max(G.w,wp)); const a=Q[3].angleTo(Q[5]); if(a>NECK_MAX) Q[5].copy(_qa1.copy(Q[3]).slerp(Q[5],NECK_MAX/a)); Q[4].copy(Q[3]).slerp(Q[5],.5); };
-  _qh5.copy(Q[3]).invert().multiply(Q[5]); look(); tcAround(p,c,s,px,py,pz); claLean(p,m,Q,h,kd,hip); touchUp(p,m,Q,kd,hip,off,h); touchTrunk(p,m,Q,hip,B,h,kd); claTakeUp(p,m,yaw,kd); hip.y-=m.cl.d; flowTrunk(p,m,Q,hip,px,pz,yaw,kd,put); claBend(p,m,Q,hip,h,kd); claRoll(p,m,Q,hip,h,air,kd);
+  _qh5.copy(Q[3]).invert().multiply(Q[5]); look(); tcAround(p,c,s,px,py,pz); claLean(p,m,Q,h,kd,hip); touchUp(p,m,Q,kd,hip,off,h); touchTrunk(p,m,Q,hip,B,h,kd); claTakeUp(p,m,yaw,kd); hip.y-=m.cl.d; flowTrunk(p,m,Q,hip,px,pz,yaw,kd,put); bnTwist(p,m,Q,kd,put); claBend(p,m,Q,hip,h,kd); claRoll(p,m,Q,hip,h,air,kd);
   // ---- hips low enough for both feet to reach the floor
   pos[0].copy(_c3.addVectors(off[14],off[18]).multiplyScalar(-.5*h).applyQuaternion(Q[0])).add(hip);
   const rn=air||wp>.5?0:gaitRuns(m), yd=rn>0?rn*Math.max(0,m.ga.yd||0)*HL:0;   // yd: so much lower the hips will be when the next foot comes down, without any sinking

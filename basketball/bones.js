@@ -72,6 +72,7 @@ function bnWork(R,h,dt){
     const load=on[s]*F, heel=C((P[l+4].y-P[l+5].y-(R.B.rest66[l+4].y-R.B.rest66[l+5].y)*h)/(.09*h/2)), raise=C(((P[a+4].y-P[a+2].y)/(R.B.len[(s?11:7)+1]*h||.3)+.7)/1.2);
     const w={sho:raise*.8+C(Math.abs(we)/14)*.3, bi:.30*C(e/2)+.80*C(we/9), tri:.15*C(1-e/1.6)+.95*C(-we/9), fore:.25*C(e/2)+.75*C(Math.abs(we)/10), quad:1-Math.exp(-load*(.10+.90*Math.sin(Math.min(k,1.57))))+.5*C(-wk/11), ham:.75*C(wk/11)+.22*load, calf:1-Math.exp(-load*(.12+.88*heel))+.3*C(wk/12)};
     for(let i=0;i<14;i++){ const n=BN.list[o+i].n, t=C(w[n]||0), x=o+i; act[x]+=(t-act[x])*(first?1:t>act[x]?up:dn); } }
+  { const b=R.C&&R.C.M&&R.C.M.bend; if(b) b.value.set(S.ang[0],S.ang[1],S.ang[2],S.ang[3]); }   // how far elbows and knees are bent, left and right: the cloth of a sleeve creases there
   { const u=R.C&&R.C.M&&R.C.M.pull; if(u) u.value.set(Math.max(act[21],act[22],act[23]),Math.max(act[7],act[8],act[9]),Math.max(act[24],act[26]),Math.max(act[10],act[12])); }   // and so clearly the muscles stand out under the skin
   // the chest fills with the breath the face already takes (face.js)
   { const F=R.face, b=F?F.br||0:0; act[BN.list.length-1]=F?(.22+.78*b)*(.5+.5*Math.sin(F.ph||0)):.1; }
@@ -104,6 +105,14 @@ function bnGirdle(p,R,pos,Q,s){   // the collarbone, shoulder, upper arm, elbow,
   u.multiplyScalar(1/l1); d.subVectors(o.E,o.S).normalize(); o.up.premultiply(dq.setFromUnitVectors(u,d)); f.multiplyScalar(1/l2); d.subVectors(o.W,o.E).normalize(); o.fo.premultiply(dq.setFromUnitVectors(f,d)); if(T) bnRoll(T.roll[s],o,Q[3]); return o;
 }
 const _bnY=new THREE.Vector3(0,1,0), _bnZ=new THREE.Vector3(0,0,1);
+// The steps turn the hips to where he goes, the rules turn the chest to whom he watches: seen from the chest the hips swung round by 40 to 60 degrees every few steps, twice as far as with the captured people, who hardly ever pass 20.
+// A real man goes a slanting way out of his hip joints: the legs point there, the pelvis stays nearer to the chest. So of all that is too much for a waist the pelvis gives back most, the chest a little; the legs stay as they are.
+const _bnSq=[0,1].map(()=>new THREE.Quaternion()), TWIST={k:.62,L:.46,hips:.68,on:true};   // k: how much of a small twist is drawn; L: what the largest comes to (rad); hips: how much of the rest the pelvis takes
+function bnTwist(p,m,Q,dt,put){
+  const free=(p.state==='idle'||p.state==='move'&&!(p.mv&&p.mv.cap))&&!m.act&&!(p.fall>0)&&!p.ref?1-smooth(m.pass&&m.pass.wt||0):0; if(put||m.tw===undefined){ m.tw=free; if(m.fv) m.fv.tw=0; } else motFollow(m,'tw',free,free>m.tw?8:15,dt); const w=clamp(m.tw,0,1); if(!TWIST.on||w<.01) return;
+  const r=_bnSq[0].copy(Q[0]).invert().multiply(Q[3]), t=2*Math.atan2(r._w<0?-r._y:r._y,Math.abs(r._w)), l=Math.abs(t), e=Math.sign(t)*(l-TWIST.L*(1-Math.exp(-l*TWIST.k/TWIST.L)))*w; if(l<1e-3) return;
+  const a=e*TWIST.hips, b=a-e, q=_bnSq[1], turn=(j,x)=>Q[j].multiply(q.set(0,Math.sin(x/2),0,Math.cos(x/2))); r.copy(Q[3]).invert(); turn(0,a); turn(1,lerp(a,b,.33)); turn(2,lerp(a,b,.67)); turn(3,b); r.premultiply(Q[3]); for(let j=6;j<14;j++) Q[j].premultiply(r);   // each about its own length; the arms hang on the chest
+}
 // The turn of an arm about its own length comes from the plane in which the elbow is bent. A straight arm has no such plane, nor has one that is folded up: the least movement of the hand turned the whole arm, with its muscles, sleeve and wristband,
 // by up to a hundred degrees from one picture to the next. So the straighter the arm (or the more folded), the less of such a turn is drawn; what is left over (e, radians) is made up for bit by bit, quickly once the elbow is bent.
 const _bnR=[0,1,2].map(()=>new THREE.Quaternion()), _bnU=[0,1,2].map(()=>new THREE.Vector3());
