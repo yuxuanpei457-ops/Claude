@@ -4,7 +4,7 @@
 
 // ---------- pictures of the spectators ----------
 // Everybody is photographed sitting, clapping and cheering, from the front and from two sides (the other sides are mirror images). One picture holds colour and light, a small
-// one says where cloth above the belt (R), below it (G) and skin or hair (B) take the colours of the person. Heads are photographed by themselves, turned eleven ways, and set on the shoulders while the game
+// one says where cloth above the belt (R), below it (G), skin (B) and hair (alpha) take the colours of the person. Heads are photographed by themselves, turned eleven ways, and set on the shoulders while the game
 // runs, so that they follow the ball. A table (FANS.K) says where head and hands are in every picture. With it one picture goes over into another without a jump: the trunk is bent to where the head will be, and
 // half way the pictures change places.
 const FANS={size:2048,tall:3424,px:62,tilt:.14,views:[0,.61,1.22],who:[8,9,10,11,12,13,14,15,16,17,18,19],sit:{w:64,h:100,cols:32,y:0,base:.10},up:{w:89,h:136,cols:23,y:1700,base:.09},head:{w:32,h:42,cols:64,y:3196,base:.135,px:90,n:11,step:.25},held:{y:3324,h:96},clap:4,cheer:6,ready:false,mesh:[],U:null,level:0};
@@ -79,8 +79,8 @@ function fanBake(rn){
   for(const who in by){ const S=crowdSet(CROWD.F,+who,0,true), g=S.g, L=by[who], a=new Float32Array(L.length*28);
     L.forEach(([,clip,f,v,up,cell,,cut],i)=>{ const [x,y,w,h,b0]=fanCell(up,cell), H=up===2, S=H?FANS.head.px/FANS.px:1, base=b0*S, e=H?0:fanSide(v), X=(x+w/2)*k+e, Y=-(y+h)*k+base; a.set([X,Y*c,-Y*s,H?v:-FANS.views[v],clip[2],clip[3],clip[2],clip[3],clip[2],clip[3],0,0,S,1,f,0,1,1,1,1,w*k/2,e,h*k-base,0,base,1,1,H?3:cut?2:1],i*28); });   // the last number: everything, all but the head, the head alone
     const b=new THREE.InstancedInterleavedBuffer(a,28,1); CROWD_IN.forEach((n,i)=>g.setAttribute(n,new THREE.InterleavedBufferAttribute(b,4,i*4))); g.instanceCount=L.length; S.mesh.parent.remove(S.mesh); const o=new THREE.Mesh(g,M[0]); o.frustumCulled=false; sc.add(o); O.push(o); junk.push(g); }
-  const props=[0,1].map(b=>new THREE.ShaderMaterial({vertexShader:'attribute vec3 aC; varying vec3 vA,vM; void main(){ vA=aC; vM=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',fragmentShader:b?'void main(){ gl_FragColor=vec4(0.,0.,0.,1.); }':'varying vec3 vA,vM; void main(){ gl_FragColor=vec4(vA*(.78+.22*clamp(vM.y+vM.z*.5,0.,1.)),1.); }',side:THREE.DoubleSide,toneMapped:false})), held=new THREE.Mesh(fanProps(all,k,c,s),props[0]); held.frustumCulled=false; sc.add(held); junk.push(held.geometry);
-  const art=new THREE.CanvasTexture(heldArt()), strip=[0,1].map(b=>new THREE.ShaderMaterial({uniforms:{t:{value:art}},vertexShader:'varying vec2 q; void main(){ q=uv; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',fragmentShader:b?'uniform sampler2D t; varying vec2 q; void main(){ gl_FragColor=vec4(0.,0.,0.,texture2D(t,q).a); }':'uniform sampler2D t; varying vec2 q; void main(){ vec4 c=texture2D(t,q); vec3 a=c.rgb*(c.rgb*(c.rgb*.305306011+.682171111)+.012522878); gl_FragColor=vec4(sqrt(a*.92)*c.a,c.a); }',side:THREE.DoubleSide,toneMapped:false})), sg=new THREE.PlaneGeometry(1,1); { const p=sg.attributes.position, y0=-FANS.held.y*k, y1=y0-FANS.held.h*k; for(let i=0;i<4;i++){ const y=p.getY(i)>0?y0:y1; p.setXYZ(i,(p.getX(i)+.5)*N*k,y*c,-y*s); } } const paint=new THREE.Mesh(sg,strip[0]); paint.frustumCulled=false; sc.add(paint); junk.push(sg,art,...strip);
+  const props=[0,1].map(b=>new THREE.ShaderMaterial({vertexShader:'attribute vec3 aC; varying vec3 vA,vM; void main(){ vA=aC; vM=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',fragmentShader:b?'void main(){ gl_FragColor=vec4(0.); }':'varying vec3 vA,vM; void main(){ gl_FragColor=vec4(vA*(.78+.22*clamp(vM.y+vM.z*.5,0.,1.)),1.); }',side:THREE.DoubleSide,toneMapped:false})), held=new THREE.Mesh(fanProps(all,k,c,s),props[0]); held.frustumCulled=false; sc.add(held); junk.push(held.geometry);
+  const art=new THREE.CanvasTexture(heldArt()), strip=[0,1].map(b=>new THREE.ShaderMaterial({uniforms:{t:{value:art}},vertexShader:'varying vec2 q; void main(){ q=uv; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',fragmentShader:b?'void main(){ gl_FragColor=vec4(0.); }':'uniform sampler2D t; varying vec2 q; void main(){ vec4 c=texture2D(t,q); vec3 a=c.rgb*(c.rgb*(c.rgb*.305306011+.682171111)+.012522878); gl_FragColor=vec4(sqrt(a*.92)*c.a,c.a); }',side:THREE.DoubleSide,toneMapped:false})), sg=new THREE.PlaneGeometry(1,1); { const p=sg.attributes.position, y0=-FANS.held.y*k, y1=y0-FANS.held.h*k; for(let i=0;i<4;i++){ const y=p.getY(i)>0?y0:y1; p.setXYZ(i,(p.getX(i)+.5)*N*k,y*c,-y*s); } } const paint=new THREE.Mesh(sg,strip[0]); paint.frustumCulled=false; sc.add(paint); junk.push(sg,art,...strip);
   const shot=(size,m,type)=>{ held.material=props[M.indexOf(m)]; paint.material=strip[M.indexOf(m)]; const t=new THREE.WebGLRenderTarget(size,size*NT/N,{minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type,depthBuffer:true,stencilBuffer:false,generateMipmaps:true}); for(const o of O) o.material=m; rn.setRenderTarget(t); rn.setClearColor(0,0); rn.clear(); rn.render(sc,cam); rn.setRenderTarget(null); const q=rn.properties.get(t); if(q.__webglDepthbuffer){ rn.getContext().deleteRenderbuffer(q.__webglDepthbuffer); q.__webglDepthbuffer=null; } return t.texture; };
   const was=rn.shadowMap.autoUpdate; rn.shadowMap.autoUpdate=false; FANS.A=shot(N,M[0],THREE.UnsignedByteType); FANS.B=shot(N/2,M[1],THREE.UnsignedShort4444Type);   // which cloth takes a colour needs no fine steps: half the memory
   rn.shadowMap.autoUpdate=was; for(const g of junk) g.dispose(); for(const m of M.concat(props)) m.dispose();
@@ -96,12 +96,13 @@ void main(){
 #if BAKE==0
   a*=folk(n,vec3(.20,.76,.62),n.z,0.); gl_FragColor=vec4(sqrt(clamp(a,0.,1.)),1.);
 #else
-  gl_FragColor=vec4(vFlag>.5&&vFlag<1.5?w:0.,vFlag>1.5&&vFlag<2.5?w:0.,vFlag>2.5?w:0.,1.);
+  gl_FragColor=vec4(vFlag>.5&&vFlag<1.5?w:0.,vFlag>1.5&&vFlag<2.5?w:0.,vFlag>3.5?w:0.,vFlag>2.5&&vFlag<3.5?w:0.);
 #endif
 }`;
 const FAN_VERT=`
 #include <common>
-attribute vec4 iP,iA,iT,iL; uniform highp sampler2D tK; uniform float uTime,uLevel,uShowT,uWave; uniform vec2 uNearD,uRow2,uBeat,uEnd,uRun; uniform vec3 uLook; uniform vec4 uMood; varying vec2 vUv; varying vec3 vT,vB; varying float vS,vL,vD;
+attribute vec4 iP,iA,iT,iL; uniform highp sampler2D tK; uniform float uTime,uLevel,uShowT,uWave; uniform vec2 uNearD,uRow2,uBeat,uEnd,uRun; uniform vec3 uLook; uniform vec4 uMood; varying vec2 vUv; varying vec3 vT,vB,vH; varying float vS,vL,vD;
+${CROWD_HAIR}
 vec4 key(float c,int k){ return texelFetch(tK,ivec2(int(c+.5),k),0); }
 float rnd(float n){ return fract(sin(n)*43758.5453); }
 float turn(float a){ return mod(a+PI,PI2)-PI; }
@@ -136,16 +137,16 @@ void main(){
     else if(hold<4.5) P2=h+spin(vec2((q.x-.5)*.34,q.y*.65-.07)*g,.30*sin(t*4.7)-.12*sign(h.x)); else P2=vec2(H.x*m,H.y+.70)+spin(vec2(q.x-.5,(q.y-.5)*.6)*g,.06*sin(t*3.1)); }
   P2.x+=(sin(t*.7)*.022+(fract(ph*23.3)-.5)*.10)*max(P2.y-.5,0.); P2.y+=ch*(1.-up)*.035*abs(sin(uBeat.x*PI))+on*abs(sin(t*4.2))*.09*fract(ph*3.7);
   vec3 P=iP.xyz+(vec3(d.y,0.,-d.x)*P2.x+vec3(d.x,0.,d.y)*off)/max(D,.01)*s; P.y+=P2.y*s; vUv=vec2(uv.x,float(TALL)-uv.y)/vec2(float(SIZE),float(TALL));
-  vT=iT.rgb; vB=iL.rgb; vS=iT.a; vec3 l=vec3(0.,13.,clamp(P.z,3.,25.))-P; vL=iA.w*(230./(100.+dot(l,l)))*mix(uRow2.x,uRow2.y,smoothstep(.5,6.,iP.y))*mix(.50,1.,smoothstep(.15,.85,P2.y))*(1.+uWave*(1.1*smoothstep(.2,1.,sin((P.x+P.z)*.32-uShowT*5.))-.18)); vD=distance(P,cameraPosition);
+  vT=iT.rgb; vB=iL.rgb; { float h=floor(iT.a*.5); vS=iT.a-2.*h; vH=hair(h/16.); } vec3 l=vec3(0.,13.,clamp(P.z,3.,25.))-P; vL=iA.w*(230./(100.+dot(l,l)))*mix(uRow2.x,uRow2.y,smoothstep(.5,6.,iP.y))*mix(.50,1.,smoothstep(.15,.85,P2.y))*(1.+uWave*(1.1*smoothstep(.2,1.,sin((P.x+P.z)*.32-uShowT*5.))-.18)); vD=distance(P,cameraPosition);
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`;
 const FAN_FRAG=`
 #include <common>
 #include <dithering_pars_fragment>
-uniform sampler2D tA,tB; uniform vec3 uFolk,fogColor; uniform float fogNear,fogFar,uSat; varying vec2 vUv; varying vec3 vT,vB; varying float vS,vL,vD;
+uniform sampler2D tA,tB; uniform vec3 uFolk,fogColor; uniform float fogNear,fogFar,uSat; varying vec2 vUv; varying vec3 vT,vB,vH; varying float vS,vL,vD;
 ${CROWD_SOFT}
 void main(){
-  vec4 c=texture2D(tA,vUv,-.6), k=texture2D(tB,vUv,-.6); if(c.a<.5) discard; vec3 a=c.rgb/c.a, m=k.rgb/max(k.a,.05); a*=a; a*=mix(vec3(1.),vT,min(m.r,1.))*mix(vec3(1.),vB,min(m.g,1.))*mix(vec3(1.),vec3(1.06,.97,.90)*vS,min(m.b,1.));
+  vec4 c=texture2D(tA,vUv,-.6), k=texture2D(tB,vUv,-.6); if(c.a<.5) discard; vec3 a=c.rgb/c.a; k=min(k/c.a,1.); a*=a; a*=mix(vec3(1.),vT,k.r)*mix(vec3(1.),vB,k.g)*mix(vec3(1.),vec3(1.06,.97,.90)*vS,k.b)*mix(vec3(1.),vH,k.a);
   a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,uSat); gl_FragColor=vec4(crowdSoft(a*uFolk*vL,vD),1.); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar,vD));
   #include <tonemapping_fragment>
   #include <encodings_fragment>
@@ -171,8 +172,9 @@ FAN_AWAY=['#2458b8','#1f4fa8','#2f6ad0','#e9eef6','#16357a'];
 function crowdLook(vip,guest){   // a spectator: who it is, what he wears and what he has brought. guest: he is for the other side
   const r=Math.random, F=CROWD.F.meta, pick=a=>a[(r()*a.length)|0], lin=(h,k)=>new THREE.Color(h).convertSRGBToLinear().multiplyScalar(k); let who=8, t=r()*FANS.odds; for(const k of FANS.who){ who=k; if((t-=FOLK[k][2])<0) break; } if(vip) who=[13,11,9,15,17,19,13,12,17,15,19][(r()*11)|0];
   const W=FOLK[who], k=.80+r()*.32, shirt=pick(vip?FAN_VIP:guest?FAN_AWAY:r()<.07?FAN_LOUD:r()<(PRINT[who]?.82:.42)?FAN_HOME:FAN_WEAR), c=lin(shirt,1.3*k), d=lin(pick(r()<.6?W[1]:FAN_LEGS),1.4*k); let way=0, u=r(); while(way<FAN_ODDS.length-1&&(u-=FAN_ODDS[way])>0) way++;
-  const i=FANS.who.indexOf(who), red=FAN_HOME.includes(shirt), h=r(), hold=vip?0:guest?(h<.35?3:0):h<(red?.34:.16)?(r()<.62?1:2):h<(red?.42:.19)?4:i%4===0&&h<(red?.66:.30)?5+((r()*SIGNS.length)|0):0;   // boards only for those who throw both arms up
-  return {i,way,shirt,hold,guest,s:(.92+r()*.15)*(who===18?.82:who===19?.86:1),a:[...[c.r,c.g,c.b].map(v=>v*Math.min(1,1.05/Math.max(c.r,c.g,c.b))),.76+r()*.44],b:[d.r,d.g,d.b,(way+1)*(!PRINT[who]&&r()<.5?-1:1)]};
+  const i=FANS.who.indexOf(who), red=FAN_HOME.includes(shirt), h=r(), hold=vip?0:guest?(h<.35?3:0):h<(red?.32:.16)?(r()<.62?1:2):h<(red?.40:.19)?4:i%4===0&&h<(red?.54:.25)?5+((r()*SIGNS.length)|0):0;   // boards only for those who throw both arms up
+  const f=r(), hair=who===17?(f<.3?.80:f<.68?.42:.22):who===11?(f<.4?.80:.24+r()*.2):who===13?(f<.5?.84:.30+r()*.2):who===14||who===18?.45+r()*.75:.76+r()*.44;   // the fair and the grey one were photographed once each: most of the people who look like them are brown
+  return {i,way,shirt,hold,guest,s:(.92+r()*.15)*(who===18?.82:who===19?.86:1),a:[...[c.r,c.g,c.b].map(v=>v*Math.min(1,1.05/Math.max(c.r,c.g,c.b))),Math.round(hair*16)*2+.80+r()*.38],b:[d.r,d.g,d.b,(way+1)*(!PRINT[who]&&r()<.5?-1:1)]};
 }
 // ---------- the mood of the hall ----------
 // What happens on the floor moves the stands. A shot of the home side in the air brings them to the edge of the seat, a miss or a basket of the guests makes them take their heads in their hands, in the last

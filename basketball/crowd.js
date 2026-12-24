@@ -55,6 +55,8 @@ function bowlBuild(root){
 }
 
 // ---------- the look ----------
+// Hair takes the colour of the person as well, and the darker it gets the browner it is: with grey and fair hair on the pictures there is everything down to nearly black
+const CROWD_HAIR='vec3 hair(float h){ return h*mix(vec3(1.,.76,.58),vec3(1.),smoothstep(.2,.8,h)); }';
 const CROWD_VERT=`
 #include <common>
 attribute vec4 aN; attribute vec4 aW; attribute vec4 iPos,iClip,iCheer,iVar,iTint,iMisc,iLow;
@@ -67,6 +69,7 @@ varying vec3 vN,vP,vTint; varying vec2 vUv; varying vec4 vC; varying float vAo,v
 varying vec2 vCell,vCut; varying vec4 vBox;
 #endif
 vec4 r0,r1,r2;
+${CROWD_HAIR}
 void addBone(float j,float f,float w){ int x=int(j)*3,y=int(f); r0+=w*texelFetch(tBones,ivec2(x,y),0); r1+=w*texelFetch(tBones,ivec2(x+1,y),0); r2+=w*texelFetch(tBones,ivec2(x+2,y),0); }
 void addClip(vec2 C,float t,float w){
   float f=mod(t,C.y),i=floor(f);
@@ -89,7 +92,7 @@ void main(){
 #else
   vUv=uv;
 #endif
-  vTint=aW.w<.5?vec3(1.):aW.w<1.5?iTint.rgb:aW.w<2.5?iLow.rgb:aW.w<3.5?vec3(iTint.a):vec3(iMisc.x);
+  vTint=aW.w<.5?vec3(1.):aW.w<1.5?iTint.rgb:aW.w<2.5?iLow.rgb:aW.w<3.5?hair(iTint.a):vec3(iMisc.x);
   vAo=iMisc.z*(iPos.y>.2?mix(uRow.x,uRow.y,smoothstep(.5,6.,iPos.y))*mix(.5,1.,smoothstep(.15,.85,w.y-iPos.y)):1.);   // the lamps are aimed at the court: the rows sink into the dark
 #ifdef BAKE
   { vec3 e=w-iPos.xyz; vCell=vec2(e.x,dot(e,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]))); vBox=vec4(iMisc.xyz,iLow.x); vCut=vec2(iLow.w,(aW.x==5.?aW.z/255.:0.)+(aW.y==5.?1.-aW.z/255.:0.)); }   // where he is in his picture: see arena.js
