@@ -30,7 +30,33 @@ function foldGeo(g){
   for(const [q,c] of edge) if(c===1){ end.add(Math.floor(q/65536)); end.add(q%65536); }
   let top=-9; for(let i=0;i<n;i++) if(Y(i)*ay<jy) top=Math.max(top,p[i*3+1]); for(let i=0;i<n;i++) if(Y(i)*ay<jy&&p[i*3+1]>top-.012) band.push(i);
   const old=p.slice(); for(let i=0;i<n;i++){ if(!low(i)||!end.has(first[i])||old[i*3+1]>top+.004) continue; const c=first[i]; let b=-1, m=1e9; for(const j of band){ const d=(old[j*3]-old[c*3])**2+(old[j*3+2]-old[c*3+2])**2; if(d<m){ m=d; b=j; } } if(b<0) continue;
-    p[i*3]=old[b*3]-nor.getX(b)/127*.003; p[i*3+1]=top-.015; p[i*3+2]=old[b*3+2]-nor.getZ(b)/127*.003; for(let q=0;q<4;q++){ si[i*4+q]=si[b*4+q]; sw[i*4+q]=sw[b*4+q]; } }
+    p[i*3]=old[b*3]-nor.getX(b)/127*.010; p[i*3+1]=top-.012; p[i*3+2]=old[b*3+2]-nor.getZ(b)/127*.010; for(let q=0;q<4;q++){ si[i*4+q]=si[b*4+q]; sw[i*4+q]=sw[b*4+q]; } }
+}
+// The arm hole of a jersey. When the cloth was left to settle it stood off at the side like a wing, a hand's breadth out where the arm hole is lowest. A real one is bound with a ribbed edge that lies
+// against the ribs, and from there the cloth hangs straight down. So the edge is laid a finger's breadth from the skin, and what is below it goes in a straight line from there to where the cloth lies well.
+function armGeo(g,body){
+  const P=g.attributes.position.array, n=g.attributes.position.count, N=g.attributes.normal, ix=g.index.array, uv=g.attributes.uv, k=uv.normalized?1/65535:1, S=HUM.S.meta, jy=(S.box.jf[1]-.055)/S.atlas[1]/k, B=body.attributes.position.array, H=body.attributes.normal, U=1/1.98;   // U: a metre on a man of 1.98 m
+  const at=new Map(), one=new Int32Array(n), deg=new Int32Array(n+1), tri=[], I=v=>Math.round(v*3e4)+33000; for(let i=0;i<n;i++){ one[i]=i; if(uv.array[i*2+1]<jy) continue; const q=(I(P[i*3])*66001+I(P[i*3+1]))*66001+I(P[i*3+2]), o=at.get(q); if(o===undefined) at.set(q,i); else one[i]=o; }   // front and back are two pieces: along the seam every place is stored twice
+  for(let t=0;t<ix.length;t+=3){ const a=one[ix[t]], b=one[ix[t+1]], c=one[ix[t+2]]; if(uv.array[ix[t]*2+1]<jy||P[a*3+1]<.5) continue; tri.push(a,b,c); deg[a+1]+=2; deg[b+1]+=2; deg[c+1]+=2; }
+  for(let i=0;i<n;i++) deg[i+1]+=deg[i]; const nb=new Int32Array(deg[n]), at0=deg.slice(), put=(a,b)=>{ nb[at0[a]++]=b; }; for(let t=0;t<tri.length;t+=3) for(let j=0;j<3;j++){ const a=tri[t+j], b=tri[t+(j+1)%3]; put(a,b); put(b,a); }   // the neighbours of i: nb from deg[i] to deg[i+1], each of them twice, but at an open edge once
+  const rim=new Map(); for(let i=0;i<n;i++) for(let e=deg[i];e<deg[i+1];e++){ const w=nb[e]; let c=0; for(let q=deg[i];q<deg[i+1];q++) if(nb[q]===w) c++; if(c===1){ const l=rim.get(i); if(l) l.push(w); else rim.set(i,[w]); } }
+  const seen=new Set(), moved=new Uint8Array(n), dist=new Float32Array(n), pull=new Float32Array(n), r0=new Float32Array(n), r1=new Float32Array(n), r=new Float32Array(n); let any=false;
+  for(const s0 of rim.keys()){ if(seen.has(s0)) continue; const loop=[], st=[s0]; seen.add(s0); while(st.length){ const v=st.pop(); loop.push(v); for(const w of rim.get(v)) if(!seen.has(w)){ seen.add(w); st.push(w); } }
+    let mx=0, my=0, lo=9; for(const v of loop){ mx+=P[v*3]/loop.length; my+=P[v*3+1]/loop.length; lo=Math.min(lo,P[v*3+1]); } if(loop.length<20||Math.abs(mx)<.045||my<.6) continue;   // the two arm holes only
+    const sg=Math.sign(mx), skin=[]; for(let i=0;i<B.length;i+=3) if(B[i]*sg>.03&&B[i]*sg<.12&&B[i+1]>lo-.03&&B[i+1]<lo+.14) skin.push(i);
+    // how far the edge has to come in: to 9 mm from the skin all along the lower half of the hole, not at all at the straps
+    for(const v of loop){ const x=P[v*3], y=P[v*3+1], z=P[v*3+2]; let m=1e9, s=0; for(const j of skin){ const d=(B[j]-x)**2+(B[j+1]-y)**2+(B[j+2]-z)**2; if(d<m){ m=d; s=j; } } const X=H.getX(s/3), Y=H.getY(s/3), Z=H.getZ(s/3), u=Math.min(1,Math.max(0,(lo+.088-y)/.070)); pull[v]=Math.max(0,Math.abs((x-B[s])*X+(y-B[s+1])*Y+(z-B[s+2])*Z)/Math.hypot(X,Y,Z)-.009*U)*u*u*(3-2*u); }
+    for(let q=0;q<16;q++){ const o=loop.map(v=>{ const l=rim.get(v); return (pull[v]*2+pull[l[0]]+pull[l[l.length-1]])/4; }); loop.forEach((v,i)=>{ pull[v]=o[i]; }); }
+    // the cloth within fifteen centimetres of the edge: its distance from the middle of the trunk goes evenly from the edge to where it lies well
+    let a=9, b=-9; for(let i=0;i<n;i++) if(uv.array[i*2+1]>=jy&&Math.abs(P[i*3+1]-lo+.04)<.01){ a=Math.min(a,P[i*3+2]); b=Math.max(b,P[i*3+2]); } const zc=(a+b)/2, R=.150*U, L=v=>Math.hypot(P[v*3],P[v*3+2]-zc);
+    dist.fill(9); for(const v of loop) dist[v]=0; const all=loop.slice(); for(let q=0;q<all.length;q++){ const v=all[q]; for(let e=deg[v];e<deg[v+1];e++){ const w=nb[e], d=dist[v]+Math.hypot(P[v*3]-P[w*3],P[v*3+1]-P[w*3+1],P[v*3+2]-P[w*3+2]); if(d>=R||d>=dist[w]-1e-7) continue; if(dist[w]===9) all.push(w); dist[w]=d; pull[w]=pull[v]; } }
+    const free=all.slice(loop.length), even=(f,k,some)=>{ for(const v of free){ let a=0, c=0; for(let e=deg[v];e<deg[v+1];e++){ const w=nb[e]; if(some&&dist[w]===9) continue; a+=f[w]; c++; } f[v]+=(a/c-f[v])*k; } };
+    for(let i=0;i<10;i++) even(pull,1,true); for(const v of all) for(let e=deg[v];e<deg[v+1];e++) if(dist[nb[e]]===9) r[nb[e]]=L(nb[e]); for(const v of all){ r0[v]=L(v); r[v]=r1[v]=r0[v]-pull[v]*(1-dist[v]/R); } for(let i=0;i<60;i++) even(r,1.5,false);
+    for(const v of all){ const u=Math.min(1,Math.max(0,(pull[v]/U-.005)/.025)), q=u*u*(3-2*u), f=(r1[v]*(1-q)+r[v]*q)/r0[v]; if(Math.abs(f-1)<1e-5) continue; P[v*3]*=f; P[v*3+2]=zc+(P[v*3+2]-zc)*f; moved[v]=1; any=true; } }
+  if(!any) return; for(let i=0;i<n;i++) if(one[i]!==i&&moved[one[i]]) for(let j=0;j<3;j++) P[i*3+j]=P[one[i]*3+j];
+  const T=new Float32Array(n*3), turn=moved.slice(); for(let v=0;v<n;v++) if(moved[v]) for(let e=deg[v];e<deg[v+1];e++) turn[nb[e]]=1;
+  for(let t=0;t<tri.length;t+=3){ const a=tri[t]*3,b=tri[t+1]*3,c=tri[t+2]*3, ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2], vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2], x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx; for(const q of [a,b,c]){ T[q]+=x; T[q+1]+=y; T[q+2]+=z; } }
+  for(let i=0;i<n;i++){ const v=one[i]; if(!turn[v]) continue; const x=T[v*3],y=T[v*3+1],z=T[v*3+2],l=127/(Math.hypot(x,y,z)||1), s=x*N.getX(i)+y*N.getY(i)+z*N.getZ(i)<0?-1:1; N.setXYZ(i,Math.round(x*l*s),Math.round(y*l*s),Math.round(z*l*s)); }
 }
 const _fd={d:null,b:new Int32Array(8),v:new Float32Array(8)};
 function foldPick(f,a,o){   // f: the five joints of a player; a, from o: for every part four postures and their shares
