@@ -132,7 +132,7 @@ function showBase(){   // how bright everything is during the game
 }
 function showTint(p,r,g,b){ if(p.rig&&p.rig.g) p.rig.g.traverse(o=>{ const m=o.material; if(!m||!m.color||o===p.rig.cast) return; let c=SHOWN.own.get(m); if(!c) SHOWN.own.set(m,c=m.color.clone()); m.color.setRGB(c.r*r,c.g*g,c.b*b); }); }
 function showSet(h,key,rim,sky,folk){   // h: the lamps, folk: the people in the seats; key: from the front, rim: from behind, sky: from everywhere, for whoever stands on the court
-  const B=SHOWN.base; for(const [l,i] of B.L) l.intensity=i*(l.isHemisphereLight?sky:l.position.x<0?rim:key); for(const [u,v] of B.V) if(typeof v==='number') u.value=v*h; else u.value.copy(v).multiplyScalar(folk); for(const [m,c] of B.M) m.color.copy(c).multiplyScalar(.30+.70*h); for(const [q,c] of B.R) q.copy(c).multiplyScalar(.16+.84*h); GFX.U.uLamp.value=B.lamp*h;
+  const B=SHOWN.base; for(const [l,i] of B.L) l.intensity=i*(l.isHemisphereLight?sky:l===GFX.rim?rim:key); for(const [u,v] of B.V) if(typeof v==='number') u.value=v*h; else u.value.copy(v).multiplyScalar(folk); for(const [m,c] of B.M) m.color.copy(c).multiplyScalar(.30+.70*h); for(const [q,c] of B.R) q.copy(c).multiplyScalar(.16+.84*h); GFX.U.uLamp.value=B.lamp*h;
 }
 function showOff(){ const S=SHOWN; if(!S.on) return; S.on=false; showSet(1,1,1,1,1); for(const [m,c] of S.own) m.color.copy(c); S.own.clear(); S.base=null; SHOWUP.uHouse.value.set(1,9); SHOWUP.uOn.value=0; for(const c of S.U.uC.value) c.set(0,0,0); }
 function showUpdateLights(){   // from gfxRender, before every picture
