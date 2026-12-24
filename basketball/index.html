@@ -1126,7 +1126,7 @@ function startDunk(p,kind){
 function slam(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return; if(b.state==='dead'){ deadThrow(p); return; }
   const cf=contestAt(p,p.x,p.z), stop=blkDunk(p);
-  const fail=!!stop||Math.random()<(hurt(p)?0.5:(claOff(p)-1)*.14)+(p.dkOop?.05:0)+clamp(0.02+(cf-1)*0.055-(p.a.dunk-80)*0.002,0.01,0.3);   // nine out of ten go in, as in the NBA
+  const fail=!!stop||Math.random()<(hurt(p)?0.5:(claOff(p)-1)*.10)+(p.dkOop?.05:0)+clamp(0.02+(cf-1)*0.042-(p.a.dunk-80)*0.002,0.01,0.3);   // alone nearly all go in, in a crowd eight out of ten
   const D=distHoop(p)||1, ux=(p.x-RIM.x)/D, uz=Math.abs((p.z-RIM.z)/D);
   launch(p,{x:RIM.x,y:RIM.y+DUNK.at,z:RIM.z},{vx:-ux*1.1,vy:-DUNK.down,vz:-(p.z-RIM.z)/D*1.1,wx:0,wy:0,wz:0},inPts());
   b.slam=1; if(fail){ b.x=RIM.x+ux*(RIM.r+0.04); b.z=RIM.z+uz*(RIM.r+0.04); b.y=RIM.y+0.22; b.vx=-ux*0.6; b.vz=-uz*0.6; b.vy=-3.2; }
