@@ -3,7 +3,7 @@
 'use strict';
 // lag: how late (time constant, s) he notices that the man goes another way; push: how hard he pushes himself off sideways (m/s2), w, J: how quickly that push is there; each by difficulty. h: he counts with where his own speed carries him anyway (s); near: he wants to be in his place
 // after so many seconds; far: further ahead he does not look; step: in steps of; brake: he slows down in time for his place; gap: how far in front of the man he stands, by the scheme; hold: so far in front of the ring he stops giving ground, chest: as near as he lets the man come there
-const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:11, J:75, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, chest:.62, bite:[.30,.36], rim:[2.2,.72], jump:[.346,.4], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
+const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:11, J:75, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, chest:.62, bite:[.30,.36], rim:[.165,.78,.0010,.025], jump:[.31,.4], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
 const dfLv=p=>p.team===1?game.diff??1:1;   // the difficulty is for the other team
 function dfSee(p,m){   // how he sees the man: his place almost at once, his speed a moment late
   const S=p.ds||(p.ds={m:null,x:0,z:0,vx:0,vz:0,sp:0,t:-9}), now=game.time, dt=now-S.t; S.t=now;
@@ -57,8 +57,9 @@ function dfFool(p,d,m,M,dist){   // the chance that a dribble move sends him the
   const v=m.type==='hesi'||m.type==='stepback'||m.type==='jab', hx=RIM.x-d.x, hz=RIM.z-d.z, hl=Math.hypot(hx,hz)||1, go=v?(d.vx*hx+d.vz*hz)/hl:-(d.vx*m.lx+d.vz*m.lz);
   return M.base*.42+(p.a.handle-d.a.def)*.0065+(p.a.speed-d.a.speed)*.003+Math.min(3,p.combo-1)*.07-Math.max(0,dist-1.3)*.4+clamp(go/3.5,-.4,1)*.20;
 }
-const dfRim=(cf,p)=>1+DF.rim[0]*Math.pow(Math.max(0,cf-1)/2.6,DF.rim[1])/(p&&typeof claOff==='function'?1+.8*(claOff(p)-1):1);   // how much wider a lay-up scatters with somebody on him: the first hand already costs a lot. A hand in the face and a bump just before (clash.js) are not simply multiplied
-// A hand in the face of a jump shooter: of a hundred open threes of a good shooter 42 go in, with a man near him 35, with a hand up 28, with a hand in his eyes 21, with somebody all over him 15; from five metres 56, 49, 40, 32, 22
+// A lay-up with somebody on him: the first hand already costs a lot, and with somebody all over him he makes a good half of them, a weak finisher a few less. The man under your thumb scores for certain if you let go at the right moment, so if you do not it is a little harder for him. s0 is how wide it scatters with nobody near. A hand in the face and a bump just before (clash.js) are not simply added up
+const dfRim=(s0,cf,p)=>s0+Math.max(0,DF.rim[0]+(90-p.a.inside)*DF.rim[2]+(isUser(p)?DF.rim[3]:0)-s0)*Math.pow(Math.max(0,cf-1)/2.6,DF.rim[1])/(typeof claOff==='function'?1+.8*(claOff(p)-1):1);
+// A hand in the face of a jump shooter: of a hundred open threes of a good shooter 42 go in, with a man near him 36, with a hand up 30, with a hand in his eyes 23, with somebody all over him 17; from five metres 56, 49, 42, 34, 25
 const dfJump=cf=>DF.on?1+(cf-1)*DF.jump[0]:cf, dfTouch=win=>DF.on?PERFECT_WIN-(PERFECT_WIN-win)*DF.jump[1]:win;   // how much wider the shot scatters, and how exactly he has to let go
 const dfFloat=cf=>1+(DF.on?(dfJump(cf)-1)*.9:(cf-1)*.5);   // a floater: made for a crowd, four of ten with a hand in his eyes
 function dfDunk(p){   // is there room for a dunk? Over somebody who stands between him and the ring only a strong leaper goes, and he needs a run-up; everybody else has to lay it in around him

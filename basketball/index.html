@@ -894,7 +894,7 @@ function greenLive(p,dt){   // the zone on the screen is the zone that counts
   const m=p.meter, ci=contestInfo(p,p.x,p.z), w=greenFor(p,ci.score); m.level=ci.level; m.win=m.win===undefined?w:m.win+(w-m.win)*(1-Math.exp(-dt*(w<m.win?20:11)));
 }
 const meterFill=(p,t)=>Math.max(0,1+(t-p.idealT)/p.meter.span);   // it runs at the same speed for every shot, and only once the ball is in his hands
-function layupSigma(p,cf){return (0.30-0.0024*p.a.inside)*0.6*(DF.on?dfRim(cf,p):1+(cf-1)*0.85);}
+function layupSigma(p,cf){ const s=(0.30-0.0024*p.a.inside)*0.6; return DF.on?dfRim(s,cf,p):s*(1+(cf-1)*0.85); }
 function estMake(p,x,z){   // expected make chance for a typical release at this spot, with the current contest and legs
   const d=hdReachD(p,Math.hypot(x-RIM.x,z-RIM.z)), ci=contestInfo(p,x,z);
   if(d<2.6){ const s=layupSigma(p,ci.cf)*(1+0.35*tiredK(p,0.5)); return clamp(erf(0.2/(Math.SQRT2*s))*erf(0.267/(Math.SQRT2*s)),0,0.99); }   // measured with the real ball
@@ -1194,7 +1194,7 @@ function endMove(p){
   if(m.type==='stepback') p.sbWindow=0.8;
   if(m.type==='jab') p.sbWindow=0.7;
   if(!isUser(p)){
-    if(p.afterMove==='shoot'&&shotEP(p,p.x,p.z)>0.8) tryShoot(p,false);
+    if(p.afterMove==='shoot'&&tmGood(p)) tryShoot(p,false);
     else { p.mode='drive'; p.decT=0.25; }
     p.afterMove=null;
   }
@@ -1982,7 +1982,7 @@ function handlerAI(p,dt){
       return;
     }
     const ep=tmEP(p);
-    let thr=(1.08-(SC()-clock)*0.012*24/SC()); if(clock<3) thr=0;
+    let thr=(1.10-(SC()-clock)*0.008*24/SC()); if(clock<3) thr=0;
     if(ep>thr&&p.holdT>(isThree(p.x,p.z)&&n.d>1.8?0.22:0.6)){ tryShoot(p,false); return; }   // free at the line: up with it as soon as he has it
     const iso=pl&&pl.type==='iso';
     if(n.p&&n.d<1.9&&p.moveCool<=0&&p.holdT>0.4&&Math.random()<(0.22+p.a.handle/400)*(iso?1.6:1)){
@@ -2001,7 +2001,7 @@ function handlerAI(p,dt){
       let best=null,bev=ep+0.16;
       for(const t of teammates(p)){
         const lc=laneClear(p,t); if(!lc&&(Math.hypot(t.x-p.x,t.z-p.z)<7.5||tmFaced(p,t))) continue;   // blocked short lane: no pass; blocked long lane: a lob may work
-        let e=tmEP(t,Math.hypot(t.x-p.x,t.z-p.z)/17+0.5)+(distHoop(t)<3?0.12:0)-(lc?0:0.15)+(oopOK(p,t)&&t.a.dunk>=70?0.3:0);
+        let e=tmEP(t,Math.hypot(t.x-p.x,t.z-p.z)/17+0.55)+(distHoop(t)<3?0.12:0)-(lc?0:0.15)+(oopOK(p,t)&&t.a.dunk>=70?0.3:0);
         if(pl&&pl.stage==='roll'&&t===pl.screener) e+=0.35;
         if(pl&&pl.type==='offscreen'&&pl.stage==='cut'&&t===pl.shooter) e+=0.3;
         if(e>bev){bev=e;best=t;}
