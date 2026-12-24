@@ -172,6 +172,7 @@ function rpKick(s,side){   // the blow goes through the floor into the stand of 
   const B=BUMP, k=camera3.fov*Math.PI/180, l=Math.sign(side||0); bumpClear(); B.on=true; B.p[2]-=k*s*(l?.22:.60); B.y[2]-=k*s*l*.55; B.r[2]+=s*(l?-l*.05:.035); B.l[2]-=s*.36;
 }
 function rpTick(dt){   // called for every picture while a replay runs; true = it has drawn the scene itself
+  if(game.mode!=='game'){ rpClear(); return false; }   // he has gone back to the menu in the middle of it
   RP.clock+=dt;
   if(RP.on===1){ if(RP.clock<RP_WIPE) return false; RP.takes=rpPlan(RP.E); if(!RP.takes.length){ rpLeave(); return false; }
     RP.on=2; RP.clock=0; RP.k=0; RP.u=0; RP.soft=GFX.soft; RP.pt=0; bumpClear(); document.body.classList.add('replay'); simRoot.rotation.y=0; simRoot.position.z=0; if(RP.takes.length) RP.dir=RP.takes[0].dir; }

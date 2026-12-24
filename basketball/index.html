@@ -355,43 +355,43 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=47"></script>
-<script src="folds.js?v=47"></script>
-<script src="human.js?v=47"></script>
-<script src="bones.js?v=47"></script>
-<script src="face.js?v=47"></script>
-<script src="gait.js?v=47"></script>
-<script src="motion.js?v=47"></script>
-<script src="handling.js?v=47"></script>
-<script src="touch.js?v=47"></script>
-<script src="clash.js?v=47"></script>
-<script src="post.js?v=47"></script>
-<script src="rebound.js?v=47"></script>
-<script src="block.js?v=47"></script>
-<script src="defense.js?v=47"></script>
-<script src="calm.js?v=47"></script>
-<script src="team.js?v=47"></script>
-<script src="coach.js?v=47"></script>
-<script src="crowd.js?v=47"></script>
-<script src="gfx.js?v=47"></script>
-<script src="floor.js?v=47"></script>
-<script src="hall.js?v=47"></script>
-<script src="flow.js?v=47"></script>
-<script src="hz.js?v=47"></script>
-<script src="look.js?v=47"></script>
-<script src="cam.js?v=47"></script>
-<script src="cut.js?v=47"></script>
-<script src="hoop.js?v=47"></script>
-<script src="courtside.js?v=47"></script>
-<script src="sitter.js?v=47"></script>
-<script src="arena.js?v=47"></script>
-<script src="stage.js?v=47"></script>
-<script src="hud.js?v=47"></script>
-<script src="replay.js?v=47"></script>
-<script src="react.js?v=47"></script>
-<script src="life.js?v=47"></script>
-<script src="sound.js?v=47"></script>
-<script src="news.js?v=47"></script>
+<script src="type.js?v=48"></script>
+<script src="folds.js?v=48"></script>
+<script src="human.js?v=48"></script>
+<script src="bones.js?v=48"></script>
+<script src="face.js?v=48"></script>
+<script src="gait.js?v=48"></script>
+<script src="motion.js?v=48"></script>
+<script src="handling.js?v=48"></script>
+<script src="touch.js?v=48"></script>
+<script src="clash.js?v=48"></script>
+<script src="post.js?v=48"></script>
+<script src="rebound.js?v=48"></script>
+<script src="block.js?v=48"></script>
+<script src="defense.js?v=48"></script>
+<script src="calm.js?v=48"></script>
+<script src="team.js?v=48"></script>
+<script src="coach.js?v=48"></script>
+<script src="crowd.js?v=48"></script>
+<script src="gfx.js?v=48"></script>
+<script src="floor.js?v=48"></script>
+<script src="hall.js?v=48"></script>
+<script src="flow.js?v=48"></script>
+<script src="hz.js?v=48"></script>
+<script src="look.js?v=48"></script>
+<script src="cam.js?v=48"></script>
+<script src="cut.js?v=48"></script>
+<script src="hoop.js?v=48"></script>
+<script src="courtside.js?v=48"></script>
+<script src="sitter.js?v=48"></script>
+<script src="arena.js?v=48"></script>
+<script src="stage.js?v=48"></script>
+<script src="hud.js?v=48"></script>
+<script src="replay.js?v=48"></script>
+<script src="react.js?v=48"></script>
+<script src="life.js?v=48"></script>
+<script src="sound.js?v=48"></script>
+<script src="news.js?v=48"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -883,16 +883,16 @@ function contestInfo(p,x,z){
 }
 function contestAt(p,x,z){ return contestInfo(p,x,z).cf; }
 // Shot meter: letting go inside the green zone always scores, whatever the contest; outside it the shot falls back to the normal make chance.
-// The zone is as wide as the room he has: wide open it is six times as wide as under a hand in his face, and it moves while the meter runs, as the defender comes up to him or is left behind.
+// The zone is as wide as the room he has: a man a good step away takes two thirds of it, and with a hand in his face hardly anything is left (a practised thumb hits it one time in six, and wide open nearly always). It moves while the meter runs, as the defender comes up to him or is left behind.
 // GREEN: [contest score, seconds before and after the perfect moment]. A better shooter gets a little more, a long, fading or tired shot a little less.
-const GREEN=[[0,0.066],[0.15,0.054],[0.38,0.035],[0.62,0.022],[0.88,0.014],[1.3,0.009]];
+const GREEN=[[0,0.066],[0.15,0.050],[0.38,0.024],[0.62,0.011],[0.88,0.0055],[1.3,0.003]];
 // RANGE: [metres to the rim, how much of the zone is left]. At the line it is the usual width; every metre further back takes a big bite out of it, and from his own half there is hardly anything to hit.
 const RANGE=[[2.6,1.25],[5,1.12],[7.3,.95],[8,.80],[9,.52],[10,.32],[11.5,.16],[14.3,.045],[18,.018],[28,.010]];
 function greenRange(d){ if(d<=RANGE[0][0]) return RANGE[0][1]; for(let i=1;i<RANGE.length;i++) if(d<=RANGE[i][0]){ const a=RANGE[i-1], b=RANGE[i]; return lerp(a[1],b[1],(d-a[0])/(b[0]-a[0])); } return RANGE[RANGE.length-1][1]; }
 function greenFor(p,score){
   let i=1; while(i<GREEN.length-1&&score>GREEN[i][0]) i++;
   const a=GREEN[i-1], b=GREEN[i], w=lerp(a[1],b[1],clamp((score-a[0])/(b[0]-a[0]),0,1)), d=distHoop(p), lay=p.state==='layup', r=lay?(p.floater?(p.a.inside+p.a.mid)/2:p.a.inside):isThree(p.x,p.z)?p.a.three:d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2;
-  return Math.max(0.009,w*lerp(0.84,1.14,clamp((r-50)/40,0,1))*(p.fade?0.85:1)*(1-0.25*tiredK(p,0.6))*[1.25,1,0.85][game.diff??1])*(typeof hdWin==='function'?hdWin(p):1)*(lay?1:greenRange(typeof hdReachD==='function'?hdReachD(p,d):d));
+  return Math.max(0.0025,w*lerp(0.84,1.14,clamp((r-50)/40,0,1))*(p.fade?0.85:1)*(1-0.25*tiredK(p,0.6))*[1.25,1,0.85][game.diff??1])*(typeof hdWin==='function'?hdWin(p):1)*(lay?1:greenRange(typeof hdReachD==='function'?hdReachD(p,d):d));
 }
 function greenLive(p,dt){   // the zone on the screen is the zone that counts
   const m=p.meter, ci=contestInfo(p,p.x,p.z), w=greenFor(p,ci.score); m.level=ci.level; m.win=m.win===undefined?w:m.win+(w-m.win)*(1-Math.exp(-dt*(w<m.win?20:11)));
@@ -2089,7 +2089,7 @@ function zoneMan(p,holder){
   return best;
 }
 function defenseAI(p,dt){
-  dfRotate(p.team); const b=game.ball, off=game.off, dd=DIFF[game.diff], sch=game.size>1?game.defScheme[p.team]:'man';
+  dfRotate(p.team); dfSwap(p.team); const b=game.ball, off=game.off, dd=DIFF[game.diff], sch=game.size>1?game.defScheme[p.team]:'man';
   const holder=b.holder&&b.holder.team===off?b.holder:(DF.on||brTeam(p.team))&&b.state==='pass'&&b.passTo&&b.passTo.team===off?b.passTo:null;   // a good defender is on his way while the pass is
   const man=sch==='zone'?DF.on?dfZoneMan(p,holder):zoneMan(p,holder):manOf(p);
   const brain=brTeam(p.team), react=p.team===1?dd.react*(brain?.7:1):0.2;
@@ -3888,7 +3888,7 @@ function targetPose(p){
   if(hm==='shoot'){ cock=p.jumped?1:clamp(clamp(p.t/(p.gather||GATHER),0,1)*1.6-0.4,0,1); }
   const head=V(chest.x+(chest.x-pel.x)*0.15,chest.y+0.115*h,chest.z+(chest.z-pel.z)*0.2+0.01*h);
   // head tracks the ball (or the rim when shooting / handling); a pass goes where he looks, and a man guarding a dribbler watches his chest more than the bouncing ball
-  let look=b, ly=b.y; if(p.eye&&b.state==='dead'){ look=p.eye; ly=look.y; }
+  let look=b, ly=b.y; if(p.eye&&(b.state==='dead'||COVER.on)){ look=p.eye; ly=look.y; }
   else if(p.passW){ look=p.passW.t; ly=look.y+look.h*0.75; }
   else if(has&&p.grab&&p.grab.rb&&game.time-p.grab.t<HD_RB.hold+HD_RB.rip+.12){ look={x:p.x+Math.sin(p.yaw),z:p.z+Math.cos(p.yaw)}; ly=p.y+.62*h; }   // his chin goes down over the ball he has just torn down
   else if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; }
@@ -4266,16 +4266,15 @@ resize();
 if(has3D) gfxTier(renderer,0);
 
 // ---------- the menu ----------
-// Three players of each side wait at centre court while the camera drifts past them. Before the models are here: a flight round the empty arena.
-const MENU={on:false,t:0,spots:[[[1.35,12.55,1.35],[.35,13.65,1.75],[.10,11.55,1.15]],[[-3.6,14.3,1.9],[-4.5,12.6,1.4],[-3.9,10.7,1.0]]]};
+// Three players of each side wait at centre court (look.js, COVER). Before the models are here: a flight round the empty arena.
+const MENU={on:false,t:0};
 function menuCast(){   // a fresh game that nobody plays yet
   const sz=game.size; newGame('game3'); game.mode='menu'; game.banner=null; game.user=null; game.play=null; game.dead=0; game.ball.holder=null; game.ball.state='dead'; game.size=sz; game.refs.forEach(r=>{ r.rig.g.visible=false; });
-  game.teams.forEach((T,t)=>T.forEach((p,i)=>{ const q=MENU.spots[t][i]; resetP(p,q[0],q[1]); p.yaw=p.syaw=p.ryaw=q[2]; p.rx=p.x; p.ry=0; p.rz=p.z; })); MENU.on=true;
+  coverCast(); MENU.on=true;
 }
 function menuScene(dt){
   GFX.near=.1; GFX.clear=null; const t=MENU.t+=dt; if(HUM.ready&&(RH.done||!RH.live)&&!MENU.on&&!startWant) menuCast();
-  if(MENU.on){ const a=t*.16; camera3.fov=22; camera3.position.set(7.4+.5*Math.sin(a),1.62+.10*Math.sin(a*.7),12.9+.75*Math.sin(a*.53)); camera3.lookAt(0,1.22,13.85+.25*Math.sin(a*.53));
-    const b=game.ball; b.x=b.rx=camera3.position.x; b.y=b.ry=1.8; b.z=b.rz=camera3.position.z-.5; ballMesh.position.set(b.x,b.y,b.z); ballMesh.visible=false; for(const p of game.players) poseRig(p,dt); marksHide(); }
+  if(MENU.on){ game.time+=dt; coverCam(camera3,dt); for(const p of game.players) poseRig(p,dt); ballMesh.visible=true; placeBall(dt); marksHide(); }
   else { camera3.fov=40; camera3.position.set(2+14*Math.cos(t*.12),6.5,7+9*Math.sin(t*.12)); camera3.lookAt(0,1.6,4); }
   camera3.aspect=W/H; camera3.updateProjectionMatrix(); updateNet(dt); for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; updateCrowd(dt); cubeUpdate();
 }
@@ -4330,7 +4329,7 @@ function start(mode){
   if(!has3D) return;
   audioInit(); audioResume(); goFull();
   if(!peopleReady()||!RH.done&&RH.live){ startWant=mode; show('loading',true); return; }
-  startWant=null; show('loading',false); MENU.on=false; ballMesh.visible=true;
+  startWant=null; show('loading',false); MENU.on=false; coverOff(); ballMesh.visible=true;
   game.lastMode=mode; newGame(mode);
   document.body.classList.add('playing'); ['menu','endMenu','pauseMenu','tacMenu'].forEach(id=>show(id,false));
   lastLabelsKey=''; last=performance.now(); acc=0; flowNew();

@@ -270,12 +270,12 @@ function blkArc(W,S,C,D,sd,h,LA,u,G,N,Y){   // the hand on its way round the sho
   Y.set(sd*.85,-.12,0).addScaledVector(v,u<0?.60*(1-q):-.15*smooth(u/.1)); if(u>0) Y.y+=.30*smooth(u/.12); Y.normalize();
 }
 const blkDone=s=>!!s&&!!s.bkH&&game.time-s.bkH.t>.14&&game.time-s.bkH.t<1.7;   // his shot has been knocked away: no hand in his face any more
-const blkLost=p=>{ const b=game.ball, t=blkNow()-(b.swT??-9); return t>.13&&t<1.3&&b.swD&&b.swD!==p&&b.swD.team===p.team&&b.state!=='shot'?smooth((t-.13)/.22):0; };   // another one of his side has hit it, he is still in the air: his arms come down
+const blkLost=p=>{ const b=game.ball, s=b.shooter, t=blkNow()-(b.swT??-9), u=blkNow()-(b.releaseT??-9); if(t>.13&&t<1.3&&b.swD&&b.swD!==p&&b.swD.team===p.team&&b.state!=='shot') return smooth((t-.13)/.22); return b.slam&&u>.04&&u<1.2&&s&&s.team!==p.team?smooth((u-.04)/.24):0; };   // another one of his side has hit it, or the other man has thrown it down, and he is still in the air: his arms come down
 function blkArms(p,m,i,sd,hi,h,c,s,px,pz,x,y,n,dt){   // both arms of a man who goes up at a shot: called for each, hi: the one that is up
   if(hi) blkHand(p,m,sd,h,c,s,px,pz,x,n,dt); const u=blkU(p), W=p.bsw, V=_swv, G=V[7], N=V[8], Y=V[9], T=V[10]; if(u===null||W.kind==='tip'){ if(p.bkD&&!hi){ x.set(sd*.30*h,.84*h,.02*h); y.set(sd*.6,.1,-.8).normalize(); } const g=blkLost(p); if(g>0){ x.lerp(T.set(sd*(hi?.20:.25)*h,(hi?.82:.68)*h,.24*h),g); y.lerp(T.set(sd*.75,-.6,-.3),g).normalize(); n.lerp(T.set(-sd*.6,-.1,.6),g).normalize(); } return; }
-  const r=smooth((u-.20)/.24), k=smooth((u+W.at-W.t0)/Math.max(.012,Math.min(.085,(W.at-W.t0)*.7)));
+  const r=smooth((u-.16)/.24), k=smooth((u+W.at-W.t0)/Math.max(.012,Math.min(.085,(W.at-W.t0)*.7)));
   if(hi){ const X=W.x-px, Z=W.z-pz; blkArc(W,V[0].copy(SK.pos[i?11:7]),V[1].set(X*c-Z*s,W.y-motHigh(p),X*s+Z*c),V[2].set(W.D.x*c-W.D.z*s,W.D.y,W.D.x*s+W.D.z*c),sd,h,blkArm(p,.5),u,G,N,Y); }
-  else { const f=smooth((u+.13)/.16), far=p.bkD?1:0; G.set(sd*.15*h,1.03*h,.27*h).lerp(T.set(sd*lerp(.215,.32,far)*h,lerp(.66,.80,far)*h,lerp(-.03,-.05,far)*h),f); N.set(-sd*.2,.2,.95).lerp(T.set(-sd*.9,-.1,.3),f).normalize(); Y.set(sd*.80,-.40,.10).lerp(T.set(sd*.55,-.25,-.80),f).normalize(); }   // the other one reaches up in front of him and is pulled down and back when the stroke comes
+  else { const f=smooth((u+.13)/.16), S=SK.pos[i?11:7]; G.set(sd*.15*h,1.03*h,.27*h); if(p.bkD) G.lerp(T.set(sd*.32*h,.80*h,-.05*h),f); else G.lerp(T.set(S.x+sd*.055*h,S.y-.215*h,S.z+.09*h),f); N.set(-sd*.2,.2,.95).lerp(T.set(-sd*.9,-.1,.3),f).normalize(); Y.set(sd*.80,-.40,.10); if(p.bkD) Y.lerp(T.set(sd*.55,-.25,-.80),f); else Y.lerp(T.set(sd*.40,-.62,-.62),f); Y.normalize(); }   // the other one reaches up in front of him and is pulled down when the stroke comes, the elbow to the ribs (seen from its own shoulder: the trunk is bent over)
   if(r>0){ G.lerp(T.set(sd*.205*h,.63*h,.17*h),r); N.lerp(T.set(-sd*.80,-.1,.2),r).normalize(); Y.lerp(T.set(sd*.60,-.60,-.50),r).normalize(); }
   x.lerp(G,k); n.lerp(N,k).normalize(); y.lerp(Y,k).normalize();
 }

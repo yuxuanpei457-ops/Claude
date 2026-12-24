@@ -81,7 +81,7 @@ const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; unifor
     if(mm<3.24){ L=vec4(0.,-.12568306,-.25136612,0.); o=vec2(.25,.5); }
     else if(max(e.x,e.y)<0.){ if(c.z<1.&&max(b.x,b.y)<4.65){ L=vec4(0.,-.02217742,-.04435484,0.); o=vec2(.60546875,.1572); big=1.-c.z; } }   // a very large emblem, stained into the wood round mid-court
     else if(e.y>0.){ if(b.x<4.2&&abs(qy+1.1)<1.) { L=vec4(-s.y*.05952381,0.,0.,s.y*.19); o=vec2(.75,-2.059); } }
-    else if(b.y<2.85&&abs(b.x-8.06)<.5){ L=vec4(0.,s.x*.08680556,s.x*.25,0.); o=vec2(.75,-1.555); }
+    else if(b.y<2.85&&abs(b.x-8.06)<.5){ L=vec4(0.,-.08680556,-.25,0.); o=vec2(.75,s.x>0.?2.475:-1.555); }   // both to be read from the side of the cameras
     vec2 lg=vec2(0.); if(o.x>0.) lg=smoothstep(.3,.7,textureGrad(tMark,vec2(dot(L.xy,m),dot(L.zw,m))+o,vec2(dot(L.xy,gx),dot(L.zw,gx)),vec2(dot(L.xy,gy),dot(L.zw,gy))).rg);
     if(big>0.){ al*=1.-vec3(.30,.40,.47)*(max(lg.r*.55,lg.g)*big); lg=vec2(0.); }
     // paint: the lane grows darker towards the free-throw line and carries slanted bands
