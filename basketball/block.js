@@ -2,7 +2,7 @@
 // A shot can be blocked while the ball is on its way up. A defender goes up so that he is at his highest when it leaves the hands, one hand goes to the place where that happens, and it is
 // settled at the release who gets it: by the reach of his arm, by how close he is, by how good he is at it. The hand that is drawn is there at that very moment, and a hand that misses goes past the ball.
 const BLK={ dive:6.2, far:[.45,.18], up:.858, fw:.02, sd:.103, gap:.19, stand:.40, lie:.95, sink:.10, lean:.090, bend:.32, turn:.58,   // the shoulder of the raised arm (height, front, side, in body heights), how far off the ball the open hand waits (m), how far from it he wants his own axis (m), dive: the fastest he flies at a ball that is far away (m/s); far: how often a computer player throws himself at a lay-up and at a jump shot he could not reach otherwise; where on the ball the palm lies (on his side of it, a little above the middle; in radii), how far the shoulder comes along when he bends over to it (body heights), how far that is bent, and how far he turns that shoulder to the front
-  off:{std:.05,roll:.11,clutch:.05,rev:-.04,power:-.05,float:.23}, at:{std:1.245,roll:1.25,clutch:1.20,rev:1.26,power:1.22,float:1.18},   // where the ball leaves a shooter: in front of him, above his soles
+  off:{std:.17,roll:.18,clutch:.145,rev:.06,power:.165,float:.19}, at:{std:1.18,roll:1.14,clutch:1.16,rev:1.24,power:1.21,float:1.10},   // where the ball leaves a shooter: in front of him, above his soles
   k:{std:.33,roll:.31,power:.33,clutch:.26,rev:.22,float:.20,shoot:.10}, me:1, ai:.48 }, _bks={x:0,y:0,z:0,t:0}, _bkP=[], _bke={}, _bka=new THREE.Vector3(), _bkb=new THREE.Vector3(), _bkc=new THREE.Vector3();
 const blkMe=p=>isUser(p)&&!game.autoDefOn, blkArm=(p,k)=>{ const B=p.rig&&p.rig.B; return B?((B.len[8]+B.len[9])*.985+B.hand*k)*p.h:(.312+.11*k)*p.h; };   // from the shoulder to the palm (k .5) or to the finger tips (k .95)
 const _bks2={l:0,f:0,tw:0}, blkTilt=p=>p.bkD?p.bkD.phi:0, blkUpY=(h,a)=>(a?.53+(BLK.up-.53)*Math.cos(a):BLK.up)*h, blkUpZ=(h,a)=>a?(BLK.up-.53)*Math.sin(a)*h:0;   // how high and how far in front of his feet the shoulder is when his whole body leans forward by a
@@ -18,7 +18,7 @@ function blkSpot(s){   // where a man who goes up with the ball will let go of i
   const o=_bks; if(!s||s.released||s.pump||game.ball.holder!==s||s.ftShot) return null; const h=s.h; let x=s.x, z=s.z, f=0;
   if(s.state==='layup'&&s.lay){ const L=s.lay, K=LAYUPS[L.k]||LAYUPS.std, V=s.lvF||s.lv, l=Math.hypot(V.x,V.z)||1, run=s.jumped?0:Math.max(0,L.jt-s.t), air=L.jt+L.rel-Math.max(s.t,L.jt), g=s.euro||s.floater||L.k==='rev'?1:Math.min(.7,1.8/l), r=s.euro?.8:.92;
     x+=V.x*r*run; z+=V.z*r*run; if(s.euro&&run>0){ const a=Math.max(0,.14-s.t), e=-1.9*Math.min(a,run)+2.3*Math.max(0,run-a); x+=s.euro.x*e; z+=s.euro.z*e; } if(s.jumped){ x+=s.lv.x*air; z+=s.lv.z*air; } else { x+=V.x*g*air; z+=V.z*g*air; }
-    o.t=run+air; f=BLK.off[L.k]||0; o.y=(BLK.at[L.k]||1.24)*h+blkUp(s,2.9+s.a.dunk*.004+(s.floater?0:K.vy),L.rel); }
+    o.t=run+air; f=BLK.off[L.k]||0; o.y=(BLK.at[L.k]||1.24)*h+Math.max(0,layVy(s)*L.rel-4.905*L.rel*L.rel); }
   else if(s.state==='shoot'){ o.t=(isUser(s)&&s.userShot?s.idealT:s.aiRelease)-s.t; f=(s.hdV||hdSig(s)).en[2]+.063; o.y=hdRelH(s)*h+Math.max(0,s.jumpV*(s.idealT-s.gather)-4.905*(s.idealT-s.gather)**2); }
   else if(s.state==='dunk'){ o.t=(s.dkT||0)+(s.dkF||.3)-s.t; const dx=s.x-RIM.x, dz=s.z-RIM.z, l=Math.hypot(dx,dz)||1; o.x=RIM.x+dx/l*.16; o.z=RIM.z+dz/l*.16; o.y=RIM.y+.27; return o; }
   else return null;

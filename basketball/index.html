@@ -1022,13 +1022,14 @@ function releaseFloater(p){
 }
 // The kinds of lay-ups: how long from the take-off until the ball leaves the hand (rel), a little more spring where he needs the time in the air (vy),
 // how far from the middle of the ring he is by then (d), what the replay calls it (n).
-const LAYUPS={std:{rel:.26,vy:0,d:1.0},roll:{rel:.30,vy:.12,d:1.15,n:'挑篮得分'},clutch:{rel:.40,vy:.42,d:.95,n:'拉杆上篮'},rev:{rel:.38,vy:.34,d:.9,n:'反手上篮'},power:{rel:.28,vy:0,d:.95},float:{rel:.22,vy:0,d:2.5}};
-function pickLayup(p,dh,sp){   // where he comes from, how fast, and who is in the way decide how he finishes
-  const sx=p.x-RIM.x, sz=p.z-RIM.z, near=nearestOpp(p), o=near.p, front=!!o&&near.d<1.9&&(o.x-p.x)*(RIM.x-p.x)+(o.z-p.z)*(RIM.z-p.z)>0, r=Math.random();
-  if(Math.abs(sx)>1.7&&sz>-.5&&sz<Math.abs(sx)*.62+.35&&sp>2.4&&!opponents(p).some(q=>Math.hypot(q.x-RIM.x,q.z-RIM.z-.4)<.8)) return r<.72?'rev':'std';   // along the base line: under the ring and up on the other side
-  if(sp<2.1||dh<1.5) return r<(p.a.reb>80?.75:.5)?'power':'std';
-  if(front&&p.a.inside>=72&&r<.42) return 'clutch';
-  return !front&&r<.5?'roll':'std';
+const LAYUPS={std:{rel:.26,vy:0,d:1.0},roll:{rel:.30,vy:.06,d:1.15,n:'挑篮得分'},clutch:{rel:.46,vy:.24,d:.95,n:'拉杆上篮'},rev:{rel:.38,vy:.18,d:.9,n:'反手上篮'},power:{rel:.28,vy:-.15,d:.95},float:{rel:.22,vy:0,d:2.5}};
+const layVy=p=>((p.floater?2.9:3.2)+p.a.dunk*(p.floater?.004:.0055)+(p.floater?0:(LAYUPS[p.lay.k]||LAYUPS.std).vy))*(1-0.1*tiredK(p,0.5));   // how fast he leaves the floor (block.js looks ahead with it too)
+function pickLayup(p,dh,sp){   // where he comes from, how fast, and who is in the way decide how he finishes, and what he likes to do himself (HD_OWN in handling.js)
+  const sx=p.x-RIM.x, sz=p.z-RIM.z, near=nearestOpp(p), o=near.p, front=!!o&&near.d<1.9&&(o.x-p.x)*(RIM.x-p.x)+(o.z-p.z)*(RIM.z-p.z)>0, own=hdOwn(p), pick=(k,w)=>{ const a=w*(own[k]??1), b=(1-w)*(own.std??1); return Math.random()*(a+b)<a?k:'std'; };
+  if(Math.abs(sx)>1.7&&sz>-.5&&sz<Math.abs(sx)*.62+.35&&sp>2.4&&!opponents(p).some(q=>Math.hypot(q.x-RIM.x,q.z-RIM.z-.4)<.8)) return pick('rev',.72);   // along the base line: under the ring and up on the other side
+  if(sp<2.1||dh<1.5) return pick('power',p.a.reb>80?.75:.5);
+  if(front) return p.a.inside>=72?pick('clutch',.42):'std';
+  return pick('roll',.5);
 }
 function startLayup(p,side,kind){
   const b0=game.ball.holder===p?ballLocal(p):null;
@@ -1084,14 +1085,13 @@ function overIron(pos,aim,a0){
     if(ok) break; }
   return v;
 }
+function layPos(q){ const d=Math.hypot(q.x-RIM.x,q.z-RIM.z)||1, r=Math.max(d,0.55); return {x:RIM.x+(q.x-RIM.x)/d*r,y:q.y,z:Math.max(BOARD.z+0.2,RIM.z+(q.z-RIM.z)/d*r)}; }   // where a lay-up can leave the hand: not from right under the ring and not from behind the board (the hand goes there, see hdLay)
 function releaseLayup(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return; if(b.state==='dead'){ deadThrow(p); return; }
   const D=distHoop(p)||1; const ux=(p.x-RIM.x)/D; let uz=(p.z-RIM.z)/D;
   if(uz<-0.2) uz=Math.abs(uz);
   // the ball leaves from the hand; never from right under the ring
-  const bl=ballLocal(p), hw=localToWorld(p,bl.x,bl.y,bl.z), hd=Math.hypot(hw.x-RIM.x,hw.z-RIM.z)||1, rd=Math.max(hd,0.55);
-  const pos={x:RIM.x+(hw.x-RIM.x)/hd*rd,y:hw.y,z:RIM.z+(hw.z-RIM.z)/hd*rd};
-  if(pos.z<BOARD.z+0.2) pos.z=BOARD.z+0.2;
+  const bl=ballLocal(p), pos=layPos(localToWorld(p,bl.x,bl.y,bl.z));
   const cf=contestAt(p,p.x,p.z), s=layupSigma(p,cf)*(1+0.35*tiredK(p,0.5))*(hurt(p)?2.4:claOff(p));
   const green=layGreen(p), along=-0.02+(green?0:gauss()*s), lat=green?0:gauss()*s*0.6;
   const aim={x:RIM.x-ux*along-uz*lat,y:RIM.y,z:RIM.z-uz*along+ux*lat};
@@ -2235,7 +2235,7 @@ function updatePlayer(p,dt){
     p.t+=dt;
     const jt=p.lay?p.lay.jt:0.1;
     if(p.euro&&p.y===0&&!p.jumped){ const s=p.t<0.14?-1.9:2.3; p.lv={x:p.lvF.x*0.8+p.euro.x*s,z:p.lvF.z*0.8+p.euro.z*s}; }
-    if(!p.jumped&&p.t>=jt){ p.jumped=true; p.vy=(2.9+p.a.dunk*0.004+(p.floater?0:LAYUPS[p.lay.k].vy))*(1-0.1*tiredK(p,0.5)); drain(p,4.5); p.lay.yaw=p.yaw; const lk=p.euro||p.floater||p.lay.k==='rev'?1:Math.min(0.7,1.8/(Math.hypot(p.lvF.x,p.lvF.z)||1))   /* he glides to the rim instead of going straight up */; p.lv={x:p.lvF.x*lk,z:p.lvF.z*lk}; p.lvA={x:p.vx,z:p.vz,t:p.t}; }
+    if(!p.jumped&&p.t>=jt){ p.jumped=true; p.vy=layVy(p); drain(p,4.5); p.lay.yaw=p.yaw; const lk=p.euro||p.floater||p.lay.k==='rev'?1:Math.min(0.7,1.8/(Math.hypot(p.lvF.x,p.lvF.z)||1))   /* he glides to the rim instead of going straight up */; p.lv={x:p.lvF.x*lk,z:p.lvF.z*lk}; p.lvA={x:p.vx,z:p.vz,t:p.t}; }
     if(!p.jumped&&!p.euro&&!p.floater&&p.lay.k!=='rev'&&p.t>jt*0.72){ const k=1-(1-Math.min(0.7,1.8/(Math.hypot(p.lvF.x,p.lvF.z)||1)))*0.75*(p.t-jt*0.72)/(jt*0.28); p.lv={x:p.lvF.x*k,z:p.lvF.z*k}; }   // the last step brakes: forward speed turns into lift
     if(p.meter&&p.meter.lay&&!p.meter.res){ p.meter.fill=meterFill(p,p.t); greenLive(p,dt); if(b.holder!==p) p.meter=null; }
     // the user's ball waits for the thumb through the late half of the green window, then leaves anyway
