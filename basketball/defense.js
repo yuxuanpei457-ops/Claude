@@ -3,7 +3,7 @@
 'use strict';
 // lag: how late (time constant, s) he notices that the man goes another way; push: how hard he pushes himself off sideways (m/s2), w, J: how quickly that push is there; each by difficulty. h: he counts with where his own speed carries him anyway (s); near: he wants to be in his place
 // after so many seconds; far: further ahead he does not look; step: in steps of; brake: he slows down in time for his place; gap: how far in front of the man he stands, by the scheme; hold: so far in front of the ring he stops giving ground, chest: as near as he lets the man come there
-const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:11, J:75, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, chest:.62, bite:[.30,.36], rim:[.165,.78,.0010,.04], jump:[.31,.4], dunk:[.55,82,.012,4,.07], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
+const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:11, J:75, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, give:3.2, chest:.62, bite:[.30,.36], rim:[.165,.78,.0010,.04], jump:[.31,.4], dunk:[.55,82,.012,4,.07], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
 const dfLv=p=>p.team===1?game.diff??1:1;   // the difficulty is for the other team
 function dfSee(p,m){   // how he sees the man: his place almost at once, his speed a moment late
   const S=p.ds||(p.ds={m:null,x:0,z:0,vx:0,vz:0,sp:0,t:-9}), now=game.time, dt=now-S.t; S.t=now;
@@ -29,6 +29,7 @@ function dfSolve(p,m,a,b){   // the speed (into _dfv) with which he is in that p
   for(;;t+=DF.step){ dfAt(S,t+h,a,b,o); const dx=o.x-px, dz=o.z-pz, D=Math.hypot(dx,dz), u=D>.01?(p.vx*dx+p.vz*dz)/D:0, e=D/t-Math.min(run,Math.max(0,u)+A*t*.5); if(e<=0){ if(t0&&e0>e){ t=t0+(t-t0)*e0/(e0-e); dfAt(S,t+h,a,b,o); } ok=true; break; } if(t>DF.far) break; t0=t; e0=e; }
   let vx=(o.x-px)/t, vz=(o.z-pz)/t; const rx=vx-wx, rz=vz-wz, r=Math.hypot(rx,rz), c=Math.sqrt(2*DF.brake*off)+.3; if(ok&&r>c){ vx=wx+rx*c/r; vz=wz+rz*c/r; }
   if(!ok){ const l=Math.hypot(vx,vz)||1; vx*=run/l; vz*=run/l; }
+  { const ax=RIM.x-m.x, az=RIM.z-m.z, d=Math.hypot(ax,az)||1, ux=ax/d, uz=az/d, dx=p.x-m.x, dz=p.z-m.z, al=dx*ux+dz*uz, lat=Math.abs(dx*uz-dz*ux), back=vx*ux+vz*uz-DF.give; if(DF.give>0&&back>0&&al>.2&&d<9){ const f=back*smooth((al-.2)/.3)*(1-smooth((lat-.30)/.35))*smooth((9-d)/1.5); vx-=ux*f; vz-=uz*f; } }   // he stands in front of him: he gives ground more slowly than the man comes, takes him on his chest and makes him stop or go round
   _dfv.x=vx; _dfv.z=vz; return ok;
 }
 function dfWant(p,vx,vz,run,jog){   // he wants to move with this speed
