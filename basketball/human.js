@@ -380,7 +380,7 @@ function humBody(F){   // rest skeleton of one character in the form the kinemat
     inv:(()=>{ const b=F.num('bind'), q=F.num('tq'), o=[]; for(let i=0;i<66;i++) o.push(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(q[i*4],q[i*4+1],q[i*4+2],q[i*4+3])).multiply(new THREE.Matrix4().makeTranslation(-b[i*3],-b[i*3+1],-b[i*3+2]))); return o; })(),
     fax:(()=>{ const a=F.num('faxis'), o=[]; for(let i=0;i<66;i++) o.push(new THREE.Vector3(a[i*3],a[i*3+1],a[i*3+2])); return o; })(),d:{v:3,regions:{}},clips:null};
 }
-// a skeleton that is just a texture of 66 matrices, in the player's own frame
+// a skeleton that is just a texture of matrices, in the player's own frame: the 66 bones and, from number 66 on, those of bones.js
 class HumSkeleton{ constructor(){ this.bones=[]; this.boneInverses=[]; this.boneTextureSize=20; this.boneMatrices=new Float32Array(20*20*4); this.boneTexture=new THREE.DataTexture(this.boneMatrices,20,20,THREE.RGBAFormat,THREE.FloatType); this.frame=-1; this.dirty=true; }
   update(){ if(this.dirty){ this.boneTexture.needsUpdate=true; this.dirty=false; } } dispose(){ this.boneTexture.dispose(); } }
 
@@ -445,7 +445,7 @@ function humLoadChar(key){
     for(const n of ['kit','gear','suit','hair','crown','star','eyes','face','mouth']) if(F.has(n+'_p')){ const g=C.geo[n]=humGeo(F,n); if(n==='crown') g.setAttribute('aCut',new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count),1,true));
       if(n==='kit'){ g.setAttribute('aKit',new THREE.BufferAttribute(F.raw('kit_k'),4,true)); foldGeo(g); } if(n==='gear'||n==='mouth') g.setAttribute('aCol',new THREE.BufferAttribute(F.raw(n+'_c'),4,true));
       if(n==='hair'&&F.has('hair_f')){ g.setAttribute('aFur',new THREE.BufferAttribute(F.raw('hair_f'),4,true)); g.setAttribute('aHead',new THREE.BufferAttribute(F.raw('hair_h'),2,true)); } if(n==='star') g.setAttribute('aFade',new THREE.BufferAttribute(F.raw('star_f'),4,true)); }
-    if(F.meta.strips) C.geo.strips=stripGeo(F); C.ready=true; return C; });
+    bnChar(C,F); if(F.meta.strips) C.geo.strips=stripGeo(F); C.ready=true; return C; });
 }
 async function humLoad(){   // fails as a whole, and only where the real people cannot be used at all
   if(typeof DecompressionStream==='undefined') throw new Error('no gzip support');
@@ -496,7 +496,7 @@ function humSolve(p,R,pos,Q){   // pos (metres, player frame) and Q (rotation aw
 // The shorts hang from the thighs and the jersey from the shoulders: each is a weight on a soft spring that is pulled along, swings past and is held back by the air.
 const CLOTH=[[54,56,.85],[60,62,.85],[4,2,.7]];
 function humCloth(p,R,dt){
-  const K=R.meshes.kit; if(!K||!K.material.userData.sway) return; R.foldT=(R.foldT||0)+Math.max(0,dt); const g=R.g.position, yaw=R.g.rotation.y, c=Math.cos(yaw), s=Math.sin(yaw), S=R.cloth||(R.cloth=CLOTH.map(()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,tx:0,ty:0,tz:0,on:false})));
+  bnWork(R,p.h,dt); const K=R.meshes.kit; if(!K||!K.material.userData.sway) return; R.foldT=(R.foldT||0)+Math.max(0,dt); const g=R.g.position, yaw=R.g.rotation.y, c=Math.cos(yaw), s=Math.sin(yaw), S=R.cloth||(R.cloth=CLOTH.map(()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,tx:0,ty:0,tz:0,on:false})));
   CLOTH.forEach(([a,b,k],i)=>{ const A=R.p66[a], B=R.p66[b], o=S[i], lx=A.x+(B.x-A.x)*k, ly=A.y+(B.y-A.y)*k, lz=A.z+(B.z-A.z)*k, tx=g.x+c*lx+s*lz, ty=g.y+ly, tz=g.z-s*lx+c*lz, u=K.material.userData.sway[i];
     if(dt<=0){ if(!o.on) u.set(0,0,0); return; }
     if(!o.on||Math.hypot(tx-o.tx,ty-o.ty,tz-o.tz)>.6){ Object.assign(o,{x:tx,y:ty,z:tz,vx:0,vy:0,vz:0,on:true}); }
@@ -509,7 +509,7 @@ function humMatrices(R,h){
   for(let i=0;i<66;i++){ const q=R.q66[i], P=R.p66[i], e=inv[i].elements, x=q.x,y=q.y,z=q.z,w=q.w, o=i*16;
     const r00=(1-2*(y*y+z*z))*h,r01=2*(x*y-z*w)*h,r02=2*(x*z+y*w)*h, r10=2*(x*y+z*w)*h,r11=(1-2*(x*x+z*z))*h,r12=2*(y*z-x*w)*h, r20=2*(x*z-y*w)*h,r21=2*(y*z+x*w)*h,r22=(1-2*(x*x+y*y))*h;
     for(let c=0;c<4;c++){ const a=e[c*4],b=e[c*4+1],d=e[c*4+2]; M[o+c*4]=r00*a+r01*b+r02*d+(c===3?P.x:0); M[o+c*4+1]=r10*a+r11*b+r12*d+(c===3?P.y:0); M[o+c*4+2]=r20*a+r21*b+r22*d+(c===3?P.z:0); M[o+c*4+3]=c===3?1:0; } }
-  R.sk.dirty=true;
+  bnMatrices(R,h); R.sk.dirty=true;
 }
 // finger curls (radians per joint, thumb first): relaxed, on the ball, open and ready, reaching, a loose fist while running, snapped follow-through, laid on somebody. A hand at rest is never flat: every
 // finger is bent a little more than the one before it. HAND_CLOSE: how near the fingers are to each other (0 as they grow, more = closer)
