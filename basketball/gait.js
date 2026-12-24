@@ -388,17 +388,29 @@ function gaitSeat(p,m,h,HL,air,dt,Q,hip){   // hip, lean: how high the hips are 
 }
 // ---------- mass: the hips never change their speed up or down from one picture to the next; what the push-off or the landing asks for at once is spread over a tenth of a second ----------
 function gaitMass(p,m,py,hip,dt){
-  const S=m.ms||(m.ms={y:undefined,V:0,E:0,r:0}), Y=py+hip.y; if(!(dt>0)){ hip.y+=S.E; return; }
-  if(S.y===undefined||dt>.1||Math.abs(Y-S.y)>.45||p.fall>0||p.hang>0){ S.E=S.r=0; S.V=S.y===undefined?0:clamp((Y-S.y)/dt,-6,6); S.y=Y; return; }
+  const S=m.ms||(m.ms={y:undefined,V:0,E:0,r:0}), Y=py+hip.y, D=m.lnd; if(!(dt>0)){ hip.y+=D&&D.on?D.y-Y:S.E; return; }
+  if(S.y===undefined||dt>.1||Math.abs(Y-S.y)>.45||p.fall>0||p.hang>0){ S.E=S.r=0; S.V=S.y===undefined?0:clamp((Y-S.y)/dt,-6,6); S.y=Y; if(D) D.on=false; return; }
+  if(D&&D.on){ gaitDrop(p,D,S,Y,dt); hip.y+=D.y-Y; return; }
   const V=(Y-S.y)/dt, w=30, r=S.r+S.V-V, e=Math.exp(-w*dt), j=r+w*S.E; S.E=clamp(e*(S.E+j*dt),-.07,.05); S.r=e*(r-j*w*dt); S.V=V; S.y=Y; hip.y+=S.E;
+}
+// ---------- the landing: so much weight comes down on two legs. They push against it as hard as legs can, he sinks until all of his speed is used up, and he gets up again as slowly as a man gets up. ----------
+// The old pose used to go over into the new one with the speed of the fall in it, and that threw him up again like a trampoline: 1.3 to 1.9 m/s; captured men come up with .4 to .9.
+// g: how hard the legs brake (m/s2: so much, and so much more for every m/s he falls), reb: after a rebound so much less, he sinks deeper; sit: and how low he sits on top of that for a moment, by what he did up there; deep: how low the hips may get at the most (of his legs), the second one for a man who comes down running, with one foot in front of the other; up: how fast he gets up, standing and when he runs on (m/s); k, w: how he comes to rest (per second); till: from when on, and over how long, the steps he runs on with take over again (s); q: the same when something new begins and he has to be up; lean: how much of it the chest goes along with
+const DRP={on:true,g:[8,4.6],reb:.74,sit:{reb:.80,shoot:.34,jump:.34,layup:.10,dunk:.12,else:.12},deep:[.60,.71],up:[.78,1.0],k:7.5,w:14,till:[.30,.35],q:[7,22,32,70],lean:.60};
+function gaitDrop(p,D,S,Y,dt){
+  const V=clamp((Y-S.y)/dt,-7,5), sp=Math.hypot(p.vx,p.vz), HL=p.rig.B.rest[14].y*p.h; if(!D.t){ D.y=S.y+S.E; D.v=clamp(S.V+S.r,-D.fall-.8,-.4); D.g=Math.max((DRP.g[0]+DRP.g[1]*-D.v)*(D.reb?DRP.reb:1),(D.v*D.v-1)/(2*Math.max(.05,D.y-D.deep*HL)))*(1+.35*smooth((sp-2.5)/2)); D.f=Y; if(D.fv) D.fv.f=0; }
+  D.t+=dt; const quick=p.state!=='idle'&&p.state!=='steal', q=DRP.q, z=quick?1:smooth((D.t-DRP.till[0])/DRP.till[1]), up=lerp(lerp(DRP.up[0],DRP.up[1],smooth((sp-1)/2)),q[0],z*z), k=lerp(DRP.k,q[1],z), w=lerp(DRP.w,q[2],z), g=lerp(D.g,q[3],z); S.y=Y; S.V=V; let n=dt>.01?2:1; const h=dt/n;
+  for(;n>0;n--){ const vs=clamp((Y-D.y)*k,-2,up); D.v+=clamp((vs-D.v)*w,-9.81,g)*h; D.y+=D.v*h; }
+  D.y=Math.max(D.y,Y-.36*p.h);
+  if(D.t>.18&&Math.abs(Y-D.y)<(z>.8?.04:.015)&&(z>.8||Math.abs(D.v-V)<.35)){ D.on=false; S.E=D.y-Y; S.r=D.v-V; }
 }
 // ---------- he comes down with his whole weight: the knees take the speed out of him, the chest goes down with them, and he pushes himself up again ----------
 function gaitLand(p,m,y,air,dt,Q,hip){
   if(!(dt>0)){ hip.y-=m.ld||0; return; } const L=m.la||(m.la={y:0,v:0,u:0,air:false,a:0}); m.ld=m.ld||0; if(air&&rblOn(p)) m.rbA=game.time; const cl=gaitClasp(p,m,air,dt);
-  if(air){ if(L.air) L.v+=((y-L.y)/dt-L.v)*(1-Math.exp(-dt*40)); else L.v=0; L.a+=dt; } else if(L.air){ if(L.a>.12) L.u+=clamp(-L.v,.8,3.4)*(p.fall>0?.85:RBL.on&&game.time-(m.rbA??-9)<.12?RBL.sink:m.act==='jump'?.30:m.act==='dunk'?.25:m.act==='shoot'?.45:m.act==='layup'?.30:m.act?.50:.80); L.a=0; } L.air=air; L.y=y;
+  if(air){ if(L.air) L.v+=((y-L.y)/dt-L.v)*(1-Math.exp(-dt*40)); else L.v=0; L.a+=dt; } else if(L.air){ if(L.a>.12&&DRP.on&&!(p.fall>0)&&!(p.hang>0)){ const D=m.lnd||(m.lnd={on:false,t:0,y:0,v:0,g:0}), rb=RBL.on&&game.time-(m.rbA??-9)<.12; D.on=true; D.t=0; D.fall=clamp(-L.v,.6,6); D.reb=rb; D.deep=m.act==='layup'||L.k==='layup'?DRP.deep[1]:DRP.deep[0]; if(!m.act) m.hv[1]=Math.max(0,m.hv[1]); L.u+=D.fall*(rb?DRP.sit.reb:DRP.sit[m.act]??DRP.sit.else); } else if(L.a>.12) L.u+=clamp(-L.v,.8,3.4)*(p.fall>0?.85:RBL.on&&game.time-(m.rbA??-9)<.12?RBL.sink:m.act==='jump'?.30:m.act==='dunk'?.25:m.act==='shoot'?.45:m.act==='layup'?.30:m.act?.50:.80); L.a=0; } L.air=air; L.y=y; if(air) L.k=m.act;
   if(p.state==='jump'&&m.act==='jump'&&!air&&m.jt<m.jp) hip.y-=(p.jw0>.1?.050:.040)*p.h*(1-smooth(((m.jD||0)-.12)/.12))*Math.sin(Math.PI*clamp(m.jt/m.jp,0,1)**.8)**2;   // down first, then up; who is low already pushes at once
-  const w=air?16:p.fall>0?9:6.8, e=Math.exp(-w*dt), j=L.u+w*m.ld; m.ld=clamp(e*(m.ld+j*dt),0,.17*p.h); L.u=e*(L.u-j*w*dt); hip.y-=m.ld;   // captured men land with the chest upright: the knees and the hips give, 15 to 25 cm in a tenth of a second
-  if(L.c===undefined) L.c=1; motFollow(L,'c',m.act==='shoot'?.6:1.2,10,dt); const a=m.ld*L.c+cl*RBL.tuck[2]; if(a>.004){ hip.z-=m.ld*.35+cl*.02*p.h; for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_gq.setFromAxisAngle(SK.X,a*f)); }
+  const w=air?16:p.fall>0?9:6.8, e=Math.exp(-w*dt), j=L.u+w*m.ld; m.ld=clamp(e*(m.ld+j*dt),0,.17*p.h); L.u=e*(L.u-j*w*dt); hip.y-=m.ld; const D=m.lnd, dw=D&&D.on&&D.t>0&&m.ms?clamp(m.ms.y-D.y,0,.34):0;   // captured men land with the chest upright: the knees and the hips give, 15 to 25 cm in a tenth of a second
+  if(L.c===undefined) L.c=1; motFollow(L,'c',m.act==='shoot'?.6:1.2,10,dt); const a=(m.ld+dw*DRP.lean)*L.c+cl*RBL.tuck[2]; if(a>.004){ hip.z-=(m.ld+dw*DRP.lean)*.35+cl*.02*p.h; for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_gq.setFromAxisAngle(SK.X,a*f)); }
 }
 // Up for a rebound: both legs push, the shins fold back while he is on his way up, and when he has the ball and tears it down to his chest he closes up like a clasp knife: knees and hips come together over it. He comes down on
 // two feet wider than his shoulders and sinks deep over them, so that nobody pushes him off his place.
