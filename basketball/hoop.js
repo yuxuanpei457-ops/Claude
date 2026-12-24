@@ -32,16 +32,14 @@ function hoopPadTex(){   // the picture on the tall pad: slanted bands, the embl
   g.fillStyle='rgba(255,120,80,.10)'; for(let i=0;i<7;i++){ g.beginPath(); g.moveTo(-200,1024-i*210); g.lineTo(712,560-i*210); g.lineTo(712,470-i*210); g.lineTo(-200,934-i*210); g.fill(); }
   flameSign(g,256,138,210); g.save(); g.translate(256,628); g.rotate(-Math.PI/2); fitText(g,'COURTSIDE',-350,-88,700,176,{wide:1.35}); g.restore(); g.fillStyle='#e8b54a'; g.fillRect(0,1000,512,10); return canvasTex(c);
 }
-let hoopTex=null;
-function buildHoop(scene){
-  const red=std('#8c1626',.62), dark=std('#1b1e26',.5,.35), cover=std('#15171d',.8), alu=std('#aeb4bd',.38,.75), white=std('#f4f6fa',.45), orange=std('#e0471a',.38,.35), add=(m,g,sh=true)=>{ const o=new THREE.Mesh(g,m); o.castShadow=sh; o.receiveShadow=true; scene.add(o); return o; };
-  if(!hoopTex){ hoopTex=hoopPadTex(); WORDS.push(()=>{ hoopTex.image=hoopPadTex().image; hoopTex.needsUpdate=true; }); }
+let hoopKit=null;
+function hoopParts(){   // both baskets are drawn from the same three shapes: what stands still, the board with everything on it, the ring
+  const as=(hex,r,m=0)=>l=>l.map(g=>[g,hex,r,m]), red=as('#8c1626',.62), dark=as('#1b1e26',.5,.35), cover=as('#15171d',.8), alu=as('#aeb4bd',.38,.75), white=as('#f4f6fa',.45), orange=as('#e0471a',.38,.35);
+  SOLID.U.tPad.value=hoopPadTex(); WORDS.push(()=>{ const t=SOLID.U.tPad.value; t.image=hoopPadTex().image; t.needsUpdate=true; });
   // base: tall pad towards the court, low padded chassis behind it
-  add(red,hoopMerge([hoopPad(1.06,1.98,.34,.07,0,1.03,-1.86,.045),hoopPad(1.24,.66,.30,.07,-0,.37,-1.95,.045),hoopPad(.24,.62,1.55,.06,-.55,.35,-2.82,.045),hoopPad(.24,.62,1.55,.06,.55,.35,-2.82,.045)]));
-  { const m=new THREE.MeshStandardMaterial({map:hoopTex,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2}), p=new THREE.PlaneGeometry(.95,1.87), S=[]; p.translate(0,1.05,-1.86+.17+.0015); for(const s of [-1,1]){ const q=new THREE.PlaneGeometry(.24,1.18), u=q.attributes.uv; for(let i=0;i<u.count;i++) u.setXY(i,.31+u.getX(i)*.38,.035+u.getY(i)*.71); q.rotateY(s*Math.PI/2); q.translate(s*.5317,1.34,-1.86); S.push(q); }   // the name on both sides as well
-    const o=add(m,hoopMerge([p,...S]),false); o.renderOrder=1;
-     }
-  add(cover,hoopMerge([hoopPad(1.0,.52,1.75,.05,0,.33,-2.95,.03),hoopPad(.62,.62,1.0,.05,0,.82,-2.95,.04)]));
+  const pads=[hoopPad(1.06,1.98,.34,.07,0,1.03,-1.86,.045),hoopPad(1.24,.66,.30,.07,-0,.37,-1.95,.045),hoopPad(.24,.62,1.55,.06,-.55,.35,-2.82,.045),hoopPad(.24,.62,1.55,.06,.55,.35,-2.82,.045)], show=[];
+  { const p=new THREE.PlaneGeometry(.95,1.87); p.translate(0,1.05,-1.86+.17+.003); show.push(p); for(const s of [-1,1]){ const q=new THREE.PlaneGeometry(.24,1.18), u=q.attributes.uv; for(let i=0;i<u.count;i++) u.setXY(i,.31+u.getX(i)*.38,.035+u.getY(i)*.71); q.rotateY(s*Math.PI/2); q.translate(s*.533,1.34,-1.86); show.push(q); } }   // the name on both sides as well
+  const low=[hoopPad(1.0,.52,1.75,.05,0,.33,-2.95,.03),hoopPad(.62,.62,1.0,.05,0,.82,-2.95,.04)];
   // mast, lifting arms (a parallelogram), hydraulic cylinder, frame behind the board
   const zE=.93, G=[hoopBeam([0,.5,-2.42],[0,2.42,-2.42],.40,.30)];
   for(const s of [-1,1]){ const x=s*.19;
@@ -53,26 +51,28 @@ function buildHoop(scene){
   // what holds the padding: straps with buckles across the low pads, seams, a kick plate along the floor, wheels under the chassis
   for(const s of [-1,1]){ for(const z of [-2.30,-2.82,-3.34]) G.push(hoopBox(.252,.632,.032,s*.55,.35,z),hoopBox(.012,.075,.060,s*.678,.42,z)); G.push(hoopBox(.006,1.86,.010,s*.5305,1.03,-2.012),hoopBox(.246,.05,1.51,s*.55,.045,-2.82)); for(const z of [-2.2,-3.45]) G.push(hoopTube([s*.60,.035,z],[s*.68,.035,z],.034,14)); }
   G.push(hoopBox(1.075,.055,.352,0,.062,-1.86),hoopBox(1.252,.05,.312,0,.045,-1.95),hoopBox(1.246,.008,.306,0,.52,-1.95));
-  add(dark,hoopMerge(G)); add(alu,hoopMerge([hoopTube([0,1.96,-2.28],[0,2.24,-1.56],.045,16),hoopTube([0,2.24,-1.56],[0,2.50,-.90],.026,16),hoopTube([-.23,1.98,-2.36],[.23,1.98,-2.36],.035,14),hoopTube([-.23,2.36,-2.62],[.23,2.36,-2.62],.03,14)]));
+  const base=solidGeo([...red(pads),...show.map(g=>[g,'#ffffff',.6,0,SOLID_PAD]),...cover(low),...dark(G),...alu([hoopTube([0,1.96,-2.28],[0,2.24,-1.56],.045,16),hoopTube([0,2.24,-1.56],[0,2.50,-.90],.026,16),hoopTube([-.23,1.98,-2.36],[.23,1.98,-2.36],.035,14),hoopTube([-.23,2.36,-2.62],[.23,2.36,-2.62],.03,14)])]);
   // the board
-  const boardGroup=new THREE.Group(); scene.add(boardGroup); const put=(m,g,sh=false)=>{ const o=new THREE.Mesh(g,m); o.castShadow=sh; boardGroup.add(o); return o; };
-  const by=(BOARD.y0+BOARD.y1)/2, bh=BOARD.y1-BOARD.y0, bw=BOARD.x1-BOARD.x0, zb=BOARD.z;
-  const glass=put(new THREE.MeshStandardMaterial({color:0xbfd4e4,transparent:true,opacity:.13,roughness:.04,metalness:0,envMapIntensity:2.2,depthWrite:false}),hoopBox(bw-.03,bh-.03,.012,0,by,zb-.007)); glass.renderOrder=3;
-  put(alu,hoopMerge([hoopBox(bw,.03,.05,0,BOARD.y0+.015,zb-.026),hoopBox(bw,.03,.05,0,BOARD.y1-.015,zb-.026),hoopBox(.03,bh-.06,.05,BOARD.x0+.015,by,zb-.026),hoopBox(.03,bh-.06,.05,BOARD.x1-.015,by,zb-.026)]),true);
-  const ln=(w,h,x,y)=>hoopBox(w,h,.004,x,y,zb-.0015), e=.03+.025;
-  put(white,hoopMerge([ln(bw-.06,.05,0,BOARD.y0+e),ln(bw-.06,.05,0,BOARD.y1-e),ln(.05,bh-.16,BOARD.x0+e,by),ln(.05,bh-.16,BOARD.x1-e,by),ln(.61,.05,0,3.505),ln(.61,.05,0,3.075),ln(.05,.38,-.28,3.29),ln(.05,.38,.28,3.29)]));
-  put(red,hoopMerge([hoopPad(bw+.07,.075,.10,.03,0,BOARD.y0-.012,zb-.028,.02),hoopPad(.07,.40,.10,.03,BOARD.x0-.012,BOARD.y0+.17,zb-.028,.02),hoopPad(.07,.40,.10,.03,BOARD.x1+.012,BOARD.y0+.17,zb-.028,.02)]),true);
-  // clock on top: shot clock and game clock on four sides
-  if(!clockCanvas){ clockCanvas=document.createElement('canvas'); clockCanvas.width=256; clockCanvas.height=192; clockTex=canvasTex(clockCanvas); GFX.moving.push(clockTex); }
-  { const y=BOARD.y1+.33, z=zb-.34; put(cover,hoopMerge([hoopBox(.68,.50,.50,0,y,z),hoopBox(.05,.16,.05,-.2,BOARD.y1+.02,z+.18),hoopBox(.05,.16,.05,.2,BOARD.y1+.02,z+.18)]),true);
-    const F=(w,x,zz,ry)=>{ const g=new THREE.PlaneGeometry(w,.45); g.rotateY(ry); g.translate(x,y,zz); return g; }; put(new THREE.MeshBasicMaterial({map:clockTex}),hoopMerge([F(.62,0,z+.2515,0),F(.62,0,z-.2515,Math.PI),F(.46,.3415,z,Math.PI/2),F(.46,-.3415,z,-Math.PI/2)])); }
+  const by=(BOARD.y0+BOARD.y1)/2, bh=BOARD.y1-BOARD.y0, bw=BOARD.x1-BOARD.x0, zb=BOARD.z, ln=(w,h,x,y)=>hoopBox(w,h,.004,x,y,zb-.0015), e=.03+.025, yc=BOARD.y1+.33, zc=zb-.34;
+  const F=(w,x,zz,ry)=>{ const g=new THREE.PlaneGeometry(w,.45); g.rotateY(ry); g.translate(x,yc,zz); return g; }, board=solidGeo([
+    ...alu([hoopBox(bw,.03,.05,0,BOARD.y0+.015,zb-.026),hoopBox(bw,.03,.05,0,BOARD.y1-.015,zb-.026),hoopBox(.03,bh-.06,.05,BOARD.x0+.015,by,zb-.026),hoopBox(.03,bh-.06,.05,BOARD.x1-.015,by,zb-.026)]),
+    ...white([ln(bw-.06,.05,0,BOARD.y0+e),ln(bw-.06,.05,0,BOARD.y1-e),ln(.05,bh-.16,BOARD.x0+e,by),ln(.05,bh-.16,BOARD.x1-e,by),ln(.61,.05,0,3.505),ln(.61,.05,0,3.075),ln(.05,.38,-.28,3.29),ln(.05,.38,.28,3.29)]),
+    ...red([hoopPad(bw+.07,.075,.10,.03,0,BOARD.y0-.012,zb-.028,.02),hoopPad(.07,.40,.10,.03,BOARD.x0-.012,BOARD.y0+.17,zb-.028,.02),hoopPad(.07,.40,.10,.03,BOARD.x1+.012,BOARD.y0+.17,zb-.028,.02)]),
+    ...cover([hoopBox(.68,.50,.50,0,yc,zc),hoopBox(.05,.16,.05,-.2,BOARD.y1+.02,zc+.18),hoopBox(.05,.16,.05,.2,BOARD.y1+.02,zc+.18)]),   // clock on top: shot clock and game clock on four sides
+    ...[F(.62,0,zc+.2515,0),F(.62,0,zc-.2515,Math.PI),F(.46,.3415,zc,Math.PI/2),F(.46,-.3415,zc,-Math.PI/2)].map(g=>[g,'#000000',1,0,SOLID_CLOCK]),
+    ...[hoopBox(bw+.02,.022,.04,0,BOARD.y1+.005,zb-.015),hoopBox(.022,bh,.04,BOARD.x0-.005,by,zb-.015),hoopBox(.022,bh,.04,BOARD.x1+.005,by,zb-.015)].map(g=>[g,'#000000',1,0,SOLID_LED])]);   // the strip round the glass: red when the shot clock is out
   // ring, mount, hooks for the net
   const R=[], rg=new THREE.TorusGeometry(RIM.r+RIM.tube*.5,RIM.tube,12,56); rg.rotateX(Math.PI/2); R.push(rg);
-  { const zp=zb+.012, z0=RIM.z, y=0, r=RIM.r+RIM.tube; const P=(dx,dy,dz,x,yy,zz)=>hoopBox(dx,dy,dz,x,yy,zz-z0); R.push(P(.20,.155,.018,0,-.045,zp),P(.15,.012,z0-r-zp+.03,0,-.006,(zp+z0-r)/2+.01),P(.13,.07,.06,0,-.045,zp+.035));
+  { const zp=zb+.012, z0=RIM.z, r=RIM.r+RIM.tube; const P=(dx,dy,dz,x,yy,zz)=>hoopBox(dx,dy,dz,x,yy,zz-z0); R.push(P(.20,.155,.018,0,-.045,zp),P(.15,.012,z0-r-zp+.03,0,-.006,(zp+z0-r)/2+.01),P(.13,.07,.06,0,-.045,zp+.035));
     for(const s of [-1,1]){ const a=s*.62, x=Math.sin(a)*r, z=-Math.cos(a)*r; R.push(hoopTube([s*.075,-.10,zp-z0+.01],[x,-.008,z],.0075,8),hoopTube([s*.085,-.006,zp-z0+.01],[Math.sin(a*.75)*r,-.004,-Math.cos(a*.75)*r],.0075,8)); } }
   for(let i=0;i<NET_N;i++){ const a=i/NET_N*Math.PI*2, h=new THREE.TorusGeometry(.0085,.0026,5,10); h.rotateY(a+Math.PI/2); h.translate(Math.sin(a)*(RIM.r+.002),-.013,Math.cos(a)*(RIM.r+.002)); R.push(h); }
-  const rimMesh=add(orange,hoopMerge(R)); rimMesh.position.set(RIM.x,RIM.y,RIM.z);
-  return {rimMesh,boardGroup,net:netBuild(scene)};
+  return {base,board,ring:solidGeo(orange(R)),glass:hoopBox(bw-.03,bh-.03,.012,0,by,zb-.007),glassMat:new THREE.MeshStandardMaterial({color:0xbfd4e4,transparent:true,opacity:.13,roughness:.04,metalness:0,envMapIntensity:2.2,depthWrite:false})};
+}
+function buildHoop(scene){
+  if(!clockCanvas){ clockCanvas=document.createElement('canvas'); clockCanvas.width=256; clockCanvas.height=192; clockTex=canvasTex(clockCanvas); GFX.moving.push(clockTex); SOLID.U.tClock.value=clockTex; }
+  const K=hoopKit||(hoopKit=hoopParts()), add=(g,to)=>{ const o=new THREE.Mesh(g,solidMat()); o.castShadow=true; o.name='basket'; to.add(o); return o; }, boardGroup=new THREE.Group();
+  add(K.base,scene); scene.add(boardGroup); add(K.board,boardGroup); const glass=new THREE.Mesh(K.glass,K.glassMat); glass.renderOrder=3; boardGroup.add(glass);
+  const rimMesh=add(K.ring,scene); rimMesh.position.set(RIM.x,RIM.y,RIM.z); return {rimMesh,boardGroup,net:netBuild(scene)};
 }
 function hoopClock(v,t){   // the digits over the board
   const g=clockCanvas.getContext('2d'); g.fillStyle='#050608'; g.fillRect(0,0,256,192); g.textAlign='center'; g.textBaseline='middle';
