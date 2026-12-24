@@ -30,11 +30,11 @@ THREE.ShaderChunk.shadowmap_pars_fragment=THREE.ShaderChunk.shadowmap_pars_fragm
           +mix(texture2DCompare(shadowMap,uv+vec2(-dx,0.),shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(2.*dx,0.),shadowCoord.z),f.x)+mix(texture2DCompare(shadowMap,uv+vec2(-dx,dy),shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(2.*dx,dy),shadowCoord.z),f.x)
           +mix(texture2DCompare(shadowMap,uv+vec2(0.,-dy),shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(0.,2.*dy),shadowCoord.z),f.y)+mix(texture2DCompare(shadowMap,uv+vec2(dx,-dy),shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(dx,2.*dy),shadowCoord.z),f.y)
           +mix(mix(sA,sB,f.x),mix(sC,sD,f.x),f.y))/9.;`);
-THREE.ShaderChunk.lights_fragment_begin=THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= all\( bvec2\( directLight\.visible, receiveShadow \) \) \? (getShadow\( directionalShadowMap[^;]*?\)) : 1\.0;/,'gfxKey=1.; if(directLight.visible&&receiveShadow){ if(dot(geometry.normal,directLight.direction)>GFX_BACK) gfxKey=$1; else gfxKey=0.; } directLight.color *= gfxKey;').replace('IncidentLight directLight;','IncidentLight directLight;\n#ifndef GFX_BACK\n#define GFX_BACK 0.\n#endif\n');   // a side that faces away from the lamp stands in its own shadow; under the skin and through hair light creeps a little further round (human.js)
+THREE.ShaderChunk.lights_fragment_begin=THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= all\( bvec2\( directLight\.visible, receiveShadow \) \) \? (getShadow\( directionalShadowMap[^;]*?\)) : 1\.0;/,'gfxKey=1.; if(directLight.visible&&receiveShadow){ if(dot(geometry.normal,directLight.direction)>GFX_BACK) gfxKey=max($1,directionalLightShadow.shadowRadius); else gfxKey=0.; } directLight.color *= gfxKey;').replace('IncidentLight directLight;','IncidentLight directLight;\n#ifndef GFX_BACK\n#define GFX_BACK 0.\n#endif\n');   // a side that faces away from the lamp stands in its own shadow; under the skin and through hair light creeps a little further round (human.js). shadowRadius, which these soft shadows have no use for, says how much light a shadow lets through: none, but in a close shot a little (gfxFill)
 THREE.ShaderChunk.lights_physical_pars_fragment=THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometry.normal, directLight.direction ) );','float dotNL = saturate( dot( geometry.normal, directLight.direction ) );\n#ifndef CLEARCOAT\n if(dotNL<=0.) return;\n#endif\n');
 THREE.ShaderChunk.lights_fragment_end+=`
 #if defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 0 )
-  { float gk=mix(1.,mix(.50,1.,gfxKey),smoothstep(-.10,.75,dot(geometryNormal,directionalLights[0].direction))); reflectedLight.directDiffuse*=gk; reflectedLight.indirectDiffuse*=gk; reflectedLight.indirectSpecular*=gk; reflectedLight.directSpecular*=gk; }
+  { float gk=mix(1.,mix(.50+1.4*directionalLightShadows[0].shadowRadius,1.,gfxKey),smoothstep(-.10,.75,dot(geometryNormal,directionalLights[0].direction))); reflectedLight.directDiffuse*=gk; reflectedLight.indirectDiffuse*=gk; reflectedLight.indirectSpecular*=gk; reflectedLight.directSpecular*=gk; }
 #endif
 `;
 
@@ -54,7 +54,7 @@ const SHOWUP_GLSL=`${HOUSE_GLSL} uniform float uOn; uniform vec4 uHalf,uLogo,uSp
 function gfxLights(scene){
   const col=(r,g,b)=>new THREE.Color(r,g,b), dir=(c,i,p,t)=>{ const l=new THREE.DirectionalLight(c,i); l.position.set(...p); l.target.position.set(...t); scene.add(l.target); scene.add(l); l.layers.enableAll(); return l; };
   const hemi=new THREE.HemisphereLight(col(.80,.88,1),col(.54,.42,.32),.14); hemi.layers.enableAll(); scene.add(hemi);
-  const key=dir(col(1,.972,.935),2.45,[5,16,19],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=2.4;
+  const key=dir(col(1,.972,.935),2.45,[5,16,19],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=0;
   GFX.fill=dir(col(.90,.94,1),.85,[13,7,-6],[0,1,7]); GFX.rim=dir(col(.90,.95,1),2.6,[-13,12,-3],[0,1,9]);   // from the camera side; from behind, for the edges
   key.userData.floor=.90; GFX.fill.userData.floor=1.35; GFX.rim.userData.floor=.62;   // the men are lit with more contrast than the floor under them: strong from above and behind, little from the front, so that they stand out from the seats. The floor takes this share of each
   GFX.key=key; GFX.hemi=hemi; return key;
@@ -64,13 +64,14 @@ const FORM={k:.50,n:0,seen:new WeakSet()};
 function gfxForm(scene){   // people are added and exchanged during loading; now and then is enough
   if(FORM.n-->0&&FORM.rigs===SOFT.rigs.size) return; FORM.n=60; FORM.rigs=SOFT.rigs.size; scene.traverse(o=>{ if(o.isSkinnedMesh) for(const m of [].concat(o.material)) if(m.isMeshStandardMaterial&&!FORM.seen.has(m)){ FORM.seen.add(m); m.envMapIntensity*=FORM.k; } });
 }
-// The second light stands on the camera's side, across from the main one, so that a jersey turned away from that keeps its colour and its number. For close shots it moves beside the lens and gets weaker, as every crew does it.
+// The second light stands on the camera's side, across from the main one, so that a jersey turned away from that keeps its colour and its number. For close shots it moves beside the lens and gets weaker, as every crew does it; with the big lamps behind the man it gets stronger instead, or his face would be black.
 // A big hall has air in it: what is far away gets paler and cooler, not darker. That sets the seats back behind the players, whose jerseys have the same colours. a: how much of it; from close by the blur does the same work. Screens and bands of light (GFX.leds) shine through it: in the picture of the stands they carry no alpha, so they keep their full colour
 function gfxAir(a){ const U=GFX.back&&GFX.back.material.uniforms; if(!U) return; const h=SHOWN.on?clamp(GFX.U.uLamp.value/SHOWN.base.lamp,0,1):1; a*=h; const s=1-.20*a, w=1-.11*a; U.air.value.set(.052*a,.059*a,.074*a); U.k.value.set(s*w-1,(1-s)*w); }   // h: with the lamps out there is nothing to light it up
-const FILL={at:new THREE.Vector3(13,7,-6),to:new THREE.Vector3(0,1,7),v:new THREE.Vector3()};
+const FILL={at:new THREE.Vector3(13,7,-6),to:new THREE.Vector3(0,1,7),v:new THREE.Vector3(),dim:-.30,back:1.1,lift:.24};   // dim, back: what a close shot does to its strength, and what is added when the big lamps are behind the man. lift: how much light the shadow of another man lets through then
 function gfxFill(cam,x,z){   // returns by how much its strength changes
   const l=GFX.fill, w=2*Math.hypot(cam.position.x-x,cam.position.y-1,cam.position.z-z)*Math.tan(cam.fov*Math.PI/360)*cam.aspect, k=SHOWUP.uOn.value>.5?0:1-smooth(clamp((w-6)/7,0,1));
-  l.position.copy(FILL.at).lerp(FILL.v.set(cam.position.x,cam.position.y+1.2,cam.position.z),k); l.target.position.copy(FILL.to).lerp(FILL.v.set(x,1.3,z),k); l.target.updateMatrixWorld(); l.updateMatrixWorld(); GFX.rim.intensity*=1-.40*k; gfxAir(1-.6*k); return -.30*k;
+  l.position.copy(FILL.at).lerp(FILL.v.set(cam.position.x,cam.position.y+1.2,cam.position.z),k); l.target.position.copy(FILL.to).lerp(FILL.v.set(x,1.3,z),k); l.target.updateMatrixWorld(); l.updateMatrixWorld(); GFX.rim.intensity*=1-.40*k; gfxAir(1-.6*k); const m=cam.matrixWorld.elements, q=GFX.key, a=q.position.x-q.target.position.x, b=q.position.z-q.target.position.z, on=-(m[8]*a+m[10]*b)/(Math.hypot(m[8],m[10])*Math.hypot(a,b)||1);
+  q.shadow.radius=FILL.lift*k; return k*(FILL.dim+FILL.back*smooth((on+.15)/.95));
 }
 const _gl={r:null,u:null,f:null,m:null};
 function gfxShadowFollow(x,z,size=22){   // the sharp part of the shadow map stays where the game is; whole texels only, so edges do not crawl. size: how much of the floor it covers, in metres
