@@ -1,11 +1,11 @@
 // The director. While the ball is dead a broadcast does not stay on the wide picture: it cuts to the man who scored, to the coach, the bench, the crowd, and back before play goes on.
 // It only uses time in which nobody can do anything. Whoever touches the screen is back in the game at once, and .4 s before the ball is his the game camera is there in any case.
 'use strict';
-const CUT={on:false,shots:[],k:0,u:0,wait:0,key:'',to:null,q:1,kind:'',skip:false,long:false,soft:null,S:null,fx:0,fz:14,use:true,n:0};
+const CUT={on:false,shots:[],k:0,u:0,wait:0,star:null,key:'',to:null,q:1,kind:'',skip:false,long:false,soft:null,S:null,fx:0,fz:14,use:true,n:0};
 const CUT_BACK=.40;
 const cutWorld=(x,z,o)=>{ o.x=game.flip?-x:x; o.z=game.flip?28-z:z; return o; };
 function cutMen(v){ for(const p of game.players.concat(game.refs||[])) if(p.rig) p.rig.g.visible=v&&p.onCourt!==false; ballMesh.visible=v; CUT.men=v; }   // while the picture is about the people beside the court nobody walks through it
-function cutFar(){ const s=RX.ev&&RX.ev.s; if(s&&s.re) s.re.cam=null; }   // he need not play to the lens any longer
+function cutFar(){ const p=CUT.star; if(p&&p.re) p.re.cam=null; CUT.star=null; }   // he need not play to the lens any longer
 function cutOff(){ cutFar(); if(CUT.men===false) cutMen(true); if(CUT.on){ CUT.on=false; CUT.S=null; if(CUT.soft!==null) GFX.soft=CUT.soft; CUT.soft=null; document.body.classList.remove('cut'); } }
 function cutSkip(){   // a touch: back to the game, and the time that was only added for the pictures is over too
   if(!CUT.shots.length||CUT.skip||game.mode!=='game') return; if(!CUT.on&&!CUT.long||CUT.kind==='end'&&game.time-CUT.t0<1.6) return;   /* not by the thumb that was still playing when the horn went */ CUT.skip=true; cutOff(); if(CUT.long) game.dead=Math.min(game.dead,CUT_BACK);
@@ -29,11 +29,11 @@ function cutMan(p,o={}){   // from the side in front of him, or over the shoulde
 }
 function cutStar(p,wait){   // the man of the moment, from in front. The side is chosen as the ball drops, and he knows it: on his way back he turns to the lens (rxCam), which travels with him
   const all=game.players.concat(game.refs||[]).filter(q=>q.onCourt!==false), e=p.re, s=RX.ev&&RX.ev.spots&&RX.ev.spots.get(p), own=isUser(p)&&input.mag>.12, f=game.flip?Math.PI:0, W=q=>cutWorld(q.x,q.z,{}); if(!e) return null;
-  const y=p.yaw+f, path=own?Math.atan2(p.vx,p.vz)+f:s?Math.atan2(s.x-p.x,s.z-p.z)+f:y, T=[0,.6,1.2,1.8].map(t=>t+wait), at=T.map(t=>W(cutLater(p,t))), men=T.map(t=>all.filter(q=>q!==p).map(q=>W(cutLater(q,t)))), D=4.4; let B=null;
+  const y=p.yaw+f, ref=e.k==='fouler'&&e.g&&e.g!=='hand'&&(e.ref||(e.ref=(game.refs||[]).slice().sort((a,c)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(c.x-p.x,c.z-p.z))[0])), path=own?Math.atan2(p.vx,p.vz)+f:ref?Math.atan2(ref.x-p.x,ref.z-p.z)+f:s?Math.atan2(s.x-p.x,s.z-p.z)+f:y, T=[0,.6,1.2,1.8].map(t=>t+wait), at=T.map(t=>W(cutLater(p,t))), men=T.map(t=>all.filter(q=>q!==p).map(q=>W(cutLater(q,t)))), D=4.4; let B=null;
   for(let i=0;i<24;i++) for(const d of [D,D*.82]){ const a=i/24*Math.PI*2, X=Math.sin(a)*d, Z=Math.cos(a)*d; if(at.some(P=>Math.abs(P.x+X)>8.5||P.z+Z<-1.5||P.z+Z>29.5)) continue; let g=0; T.forEach((t,k)=>{ const P=at[k], x=P.x+X, z=P.z+Z; let v=1; const test=(wx,wz,r)=>{ const u=((x-wx)*X+(z-wz)*Z)/(d*d), s=Math.abs((wx-x)*Z-(wz-z)*X)/d; if(u>-.12&&u<.90) v=Math.min(v,clamp((s-r-1.1*Math.max(0,.62-u))/.45,0,1)); };   /* nobody in front of him, and nobody big beside the lens */
       for(const w of men[k]) test(w.x,w.z,.36); for(const e of [-2.2,30.2]) for(const h of [0,.8]) test(0,e+(e<0?h:-h),.5); g+=(.9-.15*k)*v; });
     const turn=Math.abs(angDiff(y,a)), walk=Math.abs(angDiff(path,a)); g-=(turn>2?.8:turn>1.3?.3:0)+(walk<1.1?0:own?1.5:walk>2.2?.25:.45)+(d<D?.12:0)-(X>0?.12:0)-Math.random()*.15; if(!B||g>B.g) B={g,a,X,Z}; }
-  if(!B||B.g<1.2) return null; const q=Math.abs(angDiff(path,B.a))<1.57?path:path+Math.PI; let o=clamp(angDiff(B.a,q),-.50,.50); if(Math.abs(o)<.28) o=(o||Math.random()-.5)<0?-.28:.28; if(!own) e.cam={a:B.a+o};   // a little past the lens, towards where he is going
+  if(!B||B.g<1.2) return null; const q=Math.abs(angDiff(path,B.a))<1.57?path:path+Math.PI; let o=clamp(angDiff(B.a,q),-.50,.50); if(Math.abs(o)<.28) o=(o||Math.random()-.5)<0?-.28:.28; if(!own){ e.cam={a:B.a+o}; CUT.star=p; }   // a little past the lens, towards where he is going
   const up=e.g==='three'||e.g==='fists'||e.g==='leap'; return {who:p,soft:6.4,fov:up?21:18,y:1.25,X:B.X,Z:B.Z,at:()=>{ const q=W({x:p.rx??p.x,z:p.rz??p.z}); q.y=(p.ry??p.y??0)*.6+p.h*(up?.86:.80); return q; },follow:1,lead:o<0?.14:-.14,in:.06,go(){ const P=this.at(); this.x=P.x+B.X; this.z=P.z+B.Z; return this; }};
 }
 const cutSide=L=>Object.assign(L[Math.random()<.65?0:1%L.length],{solo:true});   // cameras on the floor that look at the people beside it
@@ -63,7 +63,7 @@ function cutPlan(kind){
   else if(kind==='quarter'){ const half=game.quarter===3; longer(half?7.4:5.6); CUT.wait=.7; add(cutHall,2.2); add(cutDance,half?2.2:9); if(half) add(()=>cutBench(game.score[0]>=game.score[1]?0:1),9); }
   else if(kind==='timeout'){ longer(4.6); const t=CUT.who; CUT.wait=.6; add(()=>cutCoach(t),1.9); add(CUT.n%2?cutDance:()=>cutBench(t),9); }
   else if(kind==='score'&&E.s){ const s=E.s, l=left-CUT.wait; if(l>1.05&&(E.big>=1||E.kind==='three'||E.kind==='dunk'||CUT.n%2)){ if(E.big>=2) longer(2.35+Math.min(.5,E.big*.1)); const S=cutStar(s,CUT.wait), star=()=>S?S.go():cutMan(s); if(S) RX.five=null; if(l>2.4){ add(star,1.6); add(s.team===0?[cutCrowd,cutFox,cutCrowd,cutDance][CUT.n>>1&3]:()=>cutCoach(1),9); } else add(star,9); } }
-  else if(kind==='foul'&&E&&E.cam&&E.cam.length&&game.pendingFT){ longer(2.7); const [d,q]=E.cam; CUT.wait=.45; if(q&&CUT.n%2) add(()=>cutMan(q)||cutMan(d),9); else add(()=>cutMan(d)||q&&cutMan(q),9); }
+  else if(kind==='foul'&&E&&E.cam&&E.cam.length&&game.pendingFT){ longer(2.7); CUT.wait=.45; const [d,q]=E.cam, L=q&&CUT.n%2&&game.ball.holder!==q?[q,d]:[d,q], S=cutStar(L[0],CUT.wait)||L[1]&&cutStar(L[1],CUT.wait); add(()=>S?S.go():cutMan(L[0])||L[1]&&cutMan(L[1]),9); }
   CUT.shots=L; CUT.k=-1; CUT.u=0; CUT.skip=false; CUT.kind=kind;
 }
 function cutNext(){   // the next picture that has a clear view
@@ -78,7 +78,7 @@ function cutCam(cam,dt){   // after the game camera has found its place, which i
   if(key&&key!==CUT.key){ CUT.key=key; cutOff(); cutPlan(over?'end':game.qBreak?'quarter':took>0?'timeout':E.what==='score'?'score':'foul'); }
   if(CUT.skip||!CUT.shots.length) return; if(game.paused) dt=0; CUT.u+=dt; if(!CUT.on){ if(CUT.u<CUT.wait||CUT.k>=CUT.shots.length) return; if(!cutNext()) return; } else if(CUT.u>CUT.shots[CUT.k][1]&&(over||game.dead-CUT_BACK>.9)) { if(!cutNext()) { cutOff(); return; } }
   { const Q=CUT.S; if(Q.who&&!over){ Q.age=(Q.age||0)+dt; Q.hid=cutFree(Q.x,Q.z,Q.who,game.players.concat(game.refs||[]).filter(q=>q.onCourt!==false))<.4?(Q.hid||0)+dt:0;   // somebody has walked in front of him: another camera, or back to the game when there is no time left
-    if(Q.hid>.25&&Q.age>.7){ const N=game.dead-CUT_BACK>.9?cutMan(Q.who):null; cutFar(); if(N){ CUT.S=N; N.t=N.at(); } else { CUT.shots=[]; cutOff(); return; } } } }
+    if(Q.hid>.25&&Q.age>.7){ cutFar(); const R=game.dead-CUT_BACK>.9?cutStar(Q.who,.05):null, N=R?R.go():game.dead-CUT_BACK>.9?cutMan(Q.who):null; if(N){ CUT.S=N; N.t=N.at(); } else { CUT.shots=[]; cutOff(); return; } } } }
   if(CUT.S.solo) cutMen(false); const S=CUT.S, u=CUT.u, t=S.at(), k=1-Math.exp(-dt*7); if(S.follow&&u>0){ const dx=(t.x-S.t.x)*k, dz=(t.z-S.t.z)*k; S.x+=dx*S.follow; S.z+=dz*S.follow; } S.t.x+=(t.x-S.t.x)*k; S.t.y+=(t.y-S.t.y)*k*.6; S.t.z+=(t.z-S.t.z)*k;
   const w=.004, wx=w*Math.sin(u*1.9), wy=w*.7*Math.sin(u*2.6+1); let x=S.x+(S.mx||0)*u, z=S.z+(S.mz||0)*u, y=S.y, tx=S.t.x, tz=S.t.z;
   if(S.orbit){ const c=Math.cos(S.orbit*u), n=Math.sin(S.orbit*u), ax=x-tx, az=z-tz; x=tx+ax*c+az*n; z=tz+az*c-ax*n; }
