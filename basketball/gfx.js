@@ -64,14 +64,17 @@ const FORM={k:.50,n:0,seen:new WeakSet()};
 function gfxForm(scene){   // people are added and exchanged during loading; now and then is enough
   if(FORM.n-->0&&FORM.rigs===SOFT.rigs.size) return; FORM.n=60; FORM.rigs=SOFT.rigs.size; scene.traverse(o=>{ if(o.isSkinnedMesh) for(const m of [].concat(o.material)) if(m.isMeshStandardMaterial&&!FORM.seen.has(m)){ FORM.seen.add(m); m.envMapIntensity*=FORM.k; } });
 }
-// The second light stands on the camera's side, across from the main one, so that a jersey turned away from that keeps its colour and its number. For close shots it moves beside the lens and gets weaker, as every crew does it; with the big lamps behind the man it gets stronger instead, or his face would be black.
+// The second light stands on the camera's side, across from the main one, so that a jersey turned away from that keeps its colour and its number. A close shot is lit for the man in it, as every crew does it: one lamp behind him on each side, which draw
+// a bright edge along his hair, shoulders and arms, and a softer one that shapes his face. Which of the lamps does what depends on where the main light, the only one that throws shadows, stands: behind him it makes one of the edges itself, and the second light comes to the front; else the second light makes that edge.
 // A big hall has air in it: what is far away gets paler and cooler, not darker. That sets the seats back behind the players, whose jerseys have the same colours. a: how much of it; from close by the blur does the same work. Screens and bands of light (GFX.leds) shine through it: in the picture of the stands they carry no alpha, so they keep their full colour
 function gfxAir(a){ const U=GFX.back&&GFX.back.material.uniforms; if(!U) return; const h=SHOWN.on?clamp(GFX.U.uLamp.value/SHOWN.base.lamp,0,1):1; a*=h; const s=1-.20*a, w=1-.11*a; U.air.value.set(.052*a,.059*a,.074*a); U.k.value.set(s*w-1,(1-s)*w); }   // h: with the lamps out there is nothing to light it up
-const FILL={at:new THREE.Vector3(13,7,-6),to:new THREE.Vector3(0,1,7),v:new THREE.Vector3(),dim:-.30,back:1.1,lift:.24};   // dim, back: what a close shot does to its strength, and what is added when the big lamps are behind the man. lift: how much light the shadow of another man lets through then
-function gfxFill(cam,x,z){   // returns by how much its strength changes
-  const l=GFX.fill, w=2*Math.hypot(cam.position.x-x,cam.position.y-1,cam.position.z-z)*Math.tan(cam.fov*Math.PI/360)*cam.aspect, k=SHOWUP.uOn.value>.5?0:1-smooth(clamp((w-6)/7,0,1));
-  l.position.copy(FILL.at).lerp(FILL.v.set(cam.position.x,cam.position.y+1.2,cam.position.z),k); l.target.position.copy(FILL.to).lerp(FILL.v.set(x,1.3,z),k); l.target.updateMatrixWorld(); l.updateMatrixWorld(); GFX.rim.intensity*=1-.40*k; gfxAir(1-.6*k); const m=cam.matrixWorld.elements, q=GFX.key, a=q.position.x-q.target.position.x, b=q.position.z-q.target.position.z, on=-(m[8]*a+m[10]*b)/(Math.hypot(m[8],m[10])*Math.hypot(a,b)||1);
-  q.shadow.radius=FILL.lift*k; return k*(FILL.dim+FILL.back*smooth((on+.15)/.95));
+const FILL={at:new THREE.Vector3(13,7,-6),to:new THREE.Vector3(0,1,7),rim:new THREE.Vector3(-13,12,-3),rto:new THREE.Vector3(0,1,9),v:new THREE.Vector3(),edge:3.3,kick:2.2,face:1.25,key:.78,lift:.24};   // for close shots: how strong the lamps behind him are, the one in front of him, how much of the main light is left when that comes from the front. lift: how much light the shadow of another man lets through then
+function gfxFill(cam,x,z){
+  const l=GFX.fill, r=GFX.rim, q=GFX.key, w=2*Math.hypot(cam.position.x-x,cam.position.y-1,cam.position.z-z)*Math.tan(cam.fov*Math.PI/360)*cam.aspect, k=SHOWUP.uOn.value>.5?0:1-smooth(clamp((w-6)/7,0,1));
+  l.position.copy(FILL.at); l.target.position.copy(FILL.to); r.position.copy(FILL.rim); r.target.position.copy(FILL.rto); q.shadow.radius=FILL.lift*k; gfxAir(1-.6*k);
+  if(k>0){ const m=cam.matrixWorld.elements, n=Math.hypot(m[8],m[10])||1, bx=m[8]/n, bz=m[10]/n, kx=q.position.x-q.target.position.x, kz=q.position.z-q.target.position.z, h=Math.hypot(kx,kz)||1, on=-(bx*kx+bz*kz)/h, side=bz*kx-bx*kz>0?1:-1, back=smooth((on+.30)/.5), put=(o,a,y)=>{ const c=Math.cos(a), s=Math.sin(a); o.position.lerp(FILL.v.set(x+(bx*c+bz*s)*10,1.3+y,z+(bz*c-bx*s)*10),k); o.target.position.lerp(FILL.v.set(x,1.3,z),k); };   // a: how far round him, seen from the lens
+    put(r,-side*2.4,6); r.intensity+=(FILL.edge-r.intensity)*k; const f=on>-.30; put(l,f?-side*.75:side*2.4,f?4:6); l.intensity+=((f?.45+(FILL.face-.45)*back:.45+(FILL.kick-.45)*smooth((-.30-on)/.30))-l.intensity)*k; q.intensity*=1-(1-FILL.key)*(1-back)*k; }
+  for(const o of [l,r]){ o.target.updateMatrixWorld(); o.updateMatrixWorld(); }
 }
 const _gl={r:null,u:null,f:null,m:null};
 function gfxShadowFollow(x,z,size=22){   // the sharp part of the shadow map stays where the game is; whole texels only, so edges do not crawl. size: how much of the floor it covers, in metres
@@ -165,7 +168,7 @@ function gfxRender(rn,scene,cam,fx,fz){
   for(const H of HOOPM) if(H.root) H.root.visible=H.root!==GFX.clear;   // clear: a basket in the way of the camera
   const P=rn.capabilities.isWebGL2?GFX.post:null, screen=()=>rn.setRenderTarget(P?P.target(rn):null);
   if(!GFX.ready||GFX.plain){ cam.layers.enableAll(); screen(); rn.render(scene,cam); if(P) P.finish(rn); return; }
-  scene.updateMatrixWorld(); scene.autoUpdate=false; cam.updateMatrixWorld(); gfxTargets(rn); gfxForm(scene); const lamp=GFX.fill.intensity, edge=GFX.rim.intensity; GFX.fill.intensity+=gfxFill(cam,fx,fz); humNear(rn,cam); gfxUploads(rn); const R=GFX.rt, bg=scene.background; let over=false; scene.background=null; rn.setClearColor(0x000000,0);
+  scene.updateMatrixWorld(); scene.autoUpdate=false; cam.updateMatrixWorld(); gfxTargets(rn); gfxForm(scene); const lamp=GFX.fill.intensity, edge=GFX.rim.intensity, main=GFX.key.intensity; gfxFill(cam,fx,fz); humNear(rn,cam); gfxUploads(rn); const R=GFX.rt, bg=scene.background; let over=false; scene.background=null; rn.setClearColor(0x000000,0);
   foldRender(rn); gfxShadows(rn,scene,cam,fx,fz); GFX.U.uPool.value.set(fx,fz); SOFT.eye=cam.position; softRender(rn,ballMesh); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH);
   lookMirror(rn,cam);   // what the floor shows (look.js)
   for(const o of GFX.far) o.layers.set(L_STANDS); if(near) for(const o of GFX.mid) o.layers.set(L_STANDS);
@@ -173,7 +176,7 @@ function gfxRender(rn,scene,cam,fx,fz){
   else if(GFX.near>.1&&!GFX.flat){ cam.layers.set(L_STANDS); screen(); GFX.hold=true; gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); GFX.hold=false; cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; over=true; }   // into the same picture, the game over it
   else { cam.layers.set(L_BOTH); cam.layers.enable(L_STANDS); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; }
   floorGloss(rn,cam);   // lamps and stands in the lacquer (floor.js)
-  humLevel(0); screen(); rn.autoClearColor=!over; rn.render(scene,cam); rn.autoClearColor=true; if(P) P.finish(rn); scene.background=bg; GFX.back.visible=false; scene.autoUpdate=true; GFX.fill.intensity=lamp; GFX.rim.intensity=edge;
+  humLevel(0); screen(); rn.autoClearColor=!over; rn.render(scene,cam); rn.autoClearColor=true; if(P) P.finish(rn); scene.background=bg; GFX.back.visible=false; scene.autoUpdate=true; GFX.fill.intensity=lamp; GFX.rim.intensity=edge; GFX.key.intensity=main;
 }
 function gfxInit(rn,scene){
   const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null},air:{value:new THREE.Vector3()},k:{value:new THREE.Vector2()}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; uniform vec3 air; uniform vec2 k; void main(){ vec4 c=texture2D(t,vUv); gl_FragColor=vec4(c.rgb*(1.+c.a*k.x)+c.a*(dot(c.rgb,vec3(.3,.55,.15))*k.y+air),1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=.85; gfxLast(scene); GFX.ready=true;
