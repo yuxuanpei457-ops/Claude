@@ -153,10 +153,10 @@ function hdSell(p,m,dt){
   e.ln=lerp(S.ln[0],S.ln[1],g)*(V.type==='hesi'?1:k); e.r=lerp(S.r[0],S.r[1],g)*V.sg*k*out; e.tw=lerp(S.tw[0],S.tw[1],g)*V.sg*k*out; e.hd=lerp(S.hd[0],S.hd[1],g)*V.sg*k*out; return e;
 }
 // The other side of the ball: the arm does not go out alone. A steal is a lunge from the hips with that shoulder in front, a hand in the shooter's face takes the shoulder up with it, and in both the trunk comes back later than the hand.
-function hdGuard(p,m,e){
+function hdGuard(p,m,e,dt){
   if(p.ref||p.fall>0||game.ball&&game.ball.holder===p) return; const st=p.state;
   if(st==='steal'){ const sd=p.stealSide||1, t=p.t, hit=p.stealRes==='hit', up=smooth(t/STEAL_T), th=smooth((t-STEAL_T)/.14), rc=smooth((t-(hit?.26:.32))/(STEAL_DUR-.24)); e.on=true; e.ln=(.40*up+(hit?-.06:.05)*th)*(1-rc); e.tw=-sd*(.44*up-.62*th*(hit?1:.75))*(1-rc); e.r=sd*.13*up*(1-rc); return; }
-  if(st==='jump'&&p.jumpKind==='block'&&p.y>.02&&m.upS){ const k=smooth(motAir(p)[0]/.16)*smooth(motAir(p)[1]/.20); e.on=true; e.tw=-m.upS*.30*k; e.r=-m.upS*.13*k; e.ln=.05*k; return; }
+  if(st==='jump'&&p.jumpKind==='block'&&p.y>.02&&m.upS) return blkBody(p,m,e,dt);
   if(st==='idle'&&m.ct&&m.ct.s&&!(p.y>.02)){ e.on=true; e.tw=-m.ct.s*.30; e.r=-m.ct.s*.09; e.ln=-.10; }
 }
 const _szZ=new THREE.Vector3(0,0,1);
@@ -166,7 +166,7 @@ function hdTrunk(p,m,Q,dt){   // the chest goes down with the ball and opens to 
   else if(p.passW||m.hp&&m.hp.tr<.20){ if(p.passW&&p.passDir) m.pt=p.passDir.sg*clamp((Math.abs(p.passDir.az)-.2)*.75,0,HD_PS.turn)*passTurn(p); ln=p.passW?.035:m.hp.ty==='lob'?-.03:.10; const a=m.ht?m.ht.b:0; rl=ln*Math.sin(a); ln*=Math.cos(a); pt=m.pt||0; }   // he steps into a pass, and his shoulders turn to the man it goes to
   else if(p.catchT>0&&p.grab&&game.ball.holder===p&&!(p.y>.03)) ln=.07*Math.sin(Math.PI*clamp((game.time-p.grab.t)/.30,0,1));   // and gives with a catch
   else if(p.rc){ const b=rxTrunk(p); if(b){ ln=b[0]; tw=b[1]*(m.mir?-1:1); } }   // and a fist is pumped with the whole back
-  const e=hdSell(p,m,dt); if(!e.on) hdGuard(p,m,e); ln+=e.ln; const o=m.ht||(m.ht={a:0,b:0,c:0,h:0}); motFollow(o,'a',ln,20,dt); motFollow(o,'b',tw*(m.mir?-1:1)+e.tw+pt,pt?24:e.on?20:m.hp&&m.hp.tr<.7?9:14,dt); motFollow(o,'c',e.r+rl,e.on?19:11,dt); motFollow(o,'h',e.hd,e.on?22:10,dt); if(Math.abs(o.c)>.002) for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(_szZ,-o.c*f)); if(Math.abs(o.a)>.002) for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(S_X,o.a*f)); if(Math.abs(o.b)>.002) for(const [f,l] of _wind) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(_up,o.b*f));
+  const e=hdSell(p,m,dt); if(!e.on) hdGuard(p,m,e,dt||0); ln+=e.ln; const o=m.ht||(m.ht={a:0,b:0,c:0,h:0}); motFollow(o,'a',ln,20,dt); motFollow(o,'b',tw*(m.mir?-1:1)+e.tw+pt,pt?24:e.on?20:m.hp&&m.hp.tr<.7?9:14,dt); motFollow(o,'c',e.r+rl,e.on?19:11,dt); motFollow(o,'h',e.hd,e.on?22:10,dt); if(Math.abs(o.c)>.002) for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(_szZ,-o.c*f)); if(Math.abs(o.a)>.002) for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(S_X,o.a*f)); if(Math.abs(o.b)>.002) for(const [f,l] of _wind) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(_up,o.b*f));
 }
 
 // ---------- the pump fake ----------
