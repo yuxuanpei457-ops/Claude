@@ -17,14 +17,15 @@ function bowlSegs(o){
   S.push([2*a,t=>[-a+t,cz-Z-o,0],'end',-1]); S.push([q,t=>{ const w=Math.PI*1.5+t/(R+o); return [a+Math.cos(w)*(R+o),cz-b+Math.sin(w)*(R+o),-Math.PI/2-w]; },'corner',4]); return S;
 }
 const AISLE=.55;   // half the width of the stairs between two blocks
+const VIP={o:.91,y:.25,w:.62,wall:1.90,led:[1.25,1.83]};   // behind the benches and the scorer's table there are no steps yet: one row of armchairs at the height of the court, and behind it a wall with a band of moving pictures (vipBuild in courtside.js). How far back, how high, how wide a seat is; the top of the wall; where the band runs
 function bowlBlocks(kind,len){   // seat ranges on one segment
   if(kind==='side') return [[AISLE,len/2-5.4-AISLE],[len/2-5.4+AISLE,len/2+5.4-AISLE],[len/2+5.4+AISLE,len-AISLE]];
   if(kind==='end') return [[AISLE,len/2-4.4-AISLE],[len/2-4.4+AISLE,len/2+4.4-AISLE],[len/2+4.4+AISLE,len-AISLE]];
   return [[AISLE,len-AISLE]];
 }
 function bowlSeats(cb){
-  for(let r=0;r<BOWL.rows;r++) for(const [len,at,kind,side] of bowlSegs(r*BOWL.d)){
-    if(r===0&&kind==='side'&&side<0) continue;   // team benches and the scorer's table stand here
+  for(let r=0;r<BOWL.rows;r++) for(const [len,at,kind,side] of bowlSegs(r*BOWL.d+(r===2?.12:0))){   // the third row sits behind a wall on one side of the hall: room for the feet
+    if(r<2&&kind==='side'&&side<0){ if(r){ const [l,f]=bowlSegs(VIP.o)[4], n=Math.floor((l-2*AISLE)/VIP.w); for(let i=0;i<n;i++){ const p=f(AISLE+(l-2*AISLE)*(i+.5)/n); cb(p[0],VIP.y,p[1],p[2],0,kind,side); } } continue; }   // team benches and the scorer's table stand here, and the armchairs behind them
     for(const [a,b] of bowlBlocks(kind,len)){ const n=Math.floor((b-a)/.55+.01); if(n<1) continue; const st=(b-a)/n; for(let i=0;i<n;i++){ const p=at(a+st*(i+.5)); cb(p[0],bowlHeight(r),p[1],p[2],r,kind,side); } }
   }
 }
@@ -33,19 +34,22 @@ function bowlBuild(root){
   const pos=[], nor=[], uv=[], idx=[], N=10, quad=(a,b,c,d,n)=>{ const o=pos.length/3; for(const p of [a,b,c,d]) pos.push(...p); for(let i=0;i<4;i++) nor.push(...n); uv.push(0,0,1,0,1,1,0,1); idx.push(o,o+1,o+2,o,o+2,o+3); };
   for(let r=0;r<BOWL.rows;r++){
     const o0=r*BOWL.d-.43, o1=o0+BOWL.d, y1=bowlHeight(r), y0=r?y1-BOWL.h:0, A=bowlSegs(o0), B=bowlSegs(o1);
-    A.forEach(([la,fa,kind,side],s)=>{ if(r===0&&kind==='side'&&side<0) return; const [lb,fb]=B[s], n=kind==='corner'?N:1; const low=r===1&&kind==='side'&&side<0?0:y0;
+    A.forEach(([la,fa,kind,side],s)=>{ const vip=kind==='side'&&side<0; if(r===0&&vip) return; const [lb,fb]=B[s], n=N, low=vip&&r<3?[0,0,VIP.y][r]:y0, top=vip&&r===1?VIP.y:y1;
       for(let i=0;i<n;i++){ const p=fa(la*i/n), q=fa(la*(i+1)/n), P=fb(lb*i/n), Q=fb(lb*(i+1)/n), f=[Math.sin(p[2]),0,Math.cos(p[2])];
-        quad([p[0],low,p[1]],[p[0],y1,p[1]],[q[0],y1,q[1]],[q[0],low,q[1]],f); quad([p[0],y1,p[1]],[P[0],y1,P[1]],[Q[0],y1,Q[1]],[q[0],y1,q[1]],[0,1,0]); } });
+        quad([p[0],low,p[1]],[p[0],top,p[1]],[q[0],top,q[1]],[q[0],low,q[1]],f); quad([p[0],top,p[1]],[P[0],top,P[1]],[Q[0],top,Q[1]],[q[0],top,q[1]],[0,1,0]); if(vip&&r===1) for(const [h,k] of [i?0:[p,1],i<n-1?0:[q,-1]].filter(Boolean)) for(const [x,y] of [[0,y1],[BOWL.d,y0]]) quad([h[0]+x,0,h[1]],[h[0]+x,y,h[1]],[h[0]+x-BOWL.d,y,h[1]],[h[0]+x-BOWL.d,0,h[1]],[0,0,-k]); } });   // the last ones: the sides of the steps in the corners, where the low row begins
   }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx);
   const m=new THREE.Mesh(g,standMaterial('#565d73')); root.add(m); m.layers.set(L_STANDS);
-  // stairs: every row is climbed in two steps; a light strip on the edge
+  // stairs: every row is climbed in two steps. Dark carpet, a strip of warm light on every edge, and along the seats two low sides of steel that carry a line of light up to the top
   const at=[]; for(const [len,,kind,side] of bowlSegs(0)){ const c=kind==='side'?[0,len/2-5.4,len/2+5.4,len]:kind==='end'?[0,len/2-4.4,len/2+4.4,len]:[]; at.push(c); }
-  const spots=[]; for(let r=1;r<BOWL.rows;r++) bowlSegs(r*BOWL.d-.43-.21).forEach(([len,f,kind,side],s)=>{ if(kind==='side'&&side<0&&r===1) return; at[s].forEach(t=>{ const p=f(t); spots.push([p[0],bowlHeight(r)-.25,p[1],p[2]]); }); });
-  const st=new THREE.InstancedMesh(new THREE.BoxGeometry(AISLE*2,.25,.43),m.material,spots.length), ed=new THREE.InstancedMesh(new THREE.BoxGeometry(AISLE*1.8,.012,.03),new THREE.MeshBasicMaterial({color:new THREE.Color(.95,.72,.38)}),spots.length), d=new THREE.Object3D();
-  spots.forEach((p,i)=>{ d.position.set(p[0],p[1]-.125+.001,p[2]); d.rotation.set(0,p[3],0); d.updateMatrix(); st.setMatrixAt(i,d.matrix); d.position.set(p[0]+Math.sin(p[3])*.2,p[1]+.004,p[2]+Math.cos(p[3])*.2); d.updateMatrix(); ed.setMatrixAt(i,d.matrix); }); root.add(st); root.add(ed); st.layers.set(L_STANDS); ed.layers.set(L_STANDS);
+  const K=courtKit(), warm=[], cool=[], d=new THREE.Object3D(), W=AISLE*2-.10, face=(f,t,o,w,y0,y1,z0,z1)=>{ const g=new THREE.PlaneGeometry(w,Math.hypot(y1-y0,z1-z0)), [x,z,ry]=f(t); g.rotateX(-Math.atan2(z0-z1,y1-y0)); g.translate(o,(y0+y1)/2,(z0+z1)/2); g.rotateY(ry); g.translate(x,0,z); return g; };   // a strip across the stairs at place t of the path f, from height y0, z0 in front of the path, to y1, z1
+  for(let r=1;r<BOWL.rows;r++) bowlSegs(r*BOWL.d-.43).forEach(([len,f,kind,side],s)=>{ const low=kind==='side'&&side<0, y=bowlHeight(r), h=y-.25; if(low&&r<3) return; for(const t of at[s]){
+    const up=(a,b)=>v=>v>(a+b)/2?1:.34; K.put(face(f,t,0,W,h,y,.004,.004),'#4d5468',up(h,y)).put(face(f,t,0,W,y+.004,y+.004,.004,-.43),'#4a5164',1); if(!low||r>3) K.put(face(f,t,0,W,y-.5,h,.43,.43),'#4d5468',up(y-.5,h)); K.put(face(f,t,0,W,h,h,.43,0),'#4a5164',1);   // darker where a step meets the one below
+    warm.push(face(f,t,0,W-.10,y+.006,y+.006,.006,-.034),face(f,t,0,W-.10,y-.016,y+.006,.006,.006)); } });
+  bowlSegs(0).forEach(([,,kind,side],s)=>at[s].forEach(t=>{ const r0=kind==='side'&&side<0?2:1, P=(r,u,y)=>{ const [x,z]=bowlSegs(r*BOWL.d-.43)[s][1](t+u); return [x,bowlHeight(r)+y,z]; }; for(const u of [-1,1]){ const a=P(r0,u*(AISLE-.035),-.02), b=P(BOWL.rows-1,u*(AISLE-.035),-.02); K.put(hoopBeam(a,b,.05,.22),'#4a5162',.8); a[1]+=.135; b[1]+=.135; cool.push(hoopBeam(a,b,.03,.022)); } }));
+  const put=(g,m)=>{ const o=new THREE.Mesh(g,m); o.layers.set(L_STANDS); root.add(o); }; put(K.make(),standMaterial('#ffffff',{VCOL:1})); for(const [L,c] of [[warm,[.86,.64,.36]],[cool,[.42,.66,1.0]]]){ const e=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}); e.color.setRGB(...c); put(hoopMerge(L),e); }
   const rails=[]; bowlSegs(0).forEach(([,,kind,side],s)=>at[s].forEach(t0=>{ for(const [r0,r1] of [[2,5],[6,9]]){ const sg=r=>{ const [l,f]=bowlSegs(r*BOWL.d)[s], [l0]=bowlSegs(0)[s]; const p=f(t0*l/l0); return [p[0],bowlHeight(r)+.92,p[1]]; }; rails.push([sg(r0),sg(r1)]); } }));
-  const rm=new THREE.InstancedMesh(new THREE.CylinderGeometry(.02,.02,1,6),standMaterial('#6d717a'),rails.length*4), up=new THREE.Vector3(0,1,0), v=new THREE.Vector3(); let k=0;
+  const rm=new THREE.InstancedMesh(new THREE.CylinderGeometry(.02,.02,1,6),standMaterial('#a9aeb9'),rails.length*4), up=new THREE.Vector3(0,1,0), v=new THREE.Vector3(); let k=0;
   const seg=(a,b)=>{ v.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]); const l=v.length(); d.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2); d.quaternion.setFromUnitVectors(up,v.divideScalar(l)); d.scale.set(1,l,1); d.updateMatrix(); rm.setMatrixAt(k++,d.matrix); d.scale.set(1,1,1); };
   for(const [a,b] of rails){ seg(a,b); for(const t of [0,.5,1]){ const p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]; seg([p[0],p[1]-.92,p[2]],p); } } root.add(rm); rm.layers.set(L_STANDS);
 }
@@ -86,7 +90,7 @@ void main(){
   vUv=uv;
 #endif
   vTint=aW.w<.5?vec3(1.):aW.w<1.5?iTint.rgb:aW.w<2.5?iLow.rgb:aW.w<3.5?vec3(iTint.a):vec3(iMisc.x);
-  vAo=iMisc.z*(iPos.y>.2?mix(uRow.x,uRow.y,smoothstep(.5,6.,iPos.y)):1.);   // the lamps are aimed at the court: the rows sink into the dark
+  vAo=iMisc.z*(iPos.y>.2?mix(uRow.x,uRow.y,smoothstep(.5,6.,iPos.y))*mix(.5,1.,smoothstep(.15,.85,w.y-iPos.y)):1.);   // the lamps are aimed at the court: the rows sink into the dark
 #ifdef BAKE
   { vec3 e=w-iPos.xyz; vCell=vec2(e.x,dot(e,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]))); vBox=vec4(iMisc.xyz,iLow.x); }   // where he is in his picture: see arena.js
 #endif
@@ -94,64 +98,67 @@ void main(){
 }`;
 // White shirts in the stands must not outshine the game: what is very bright there comes down, and behind a close picture of the players the rows lie a little darker.
 const CROWD_SOFT='vec3 crowdSoft(vec3 f,float d){ f*=mix(.72,1.,smoothstep(9.,30.,d)); return f/(1.+1.2*max(0.,dot(f,vec3(.3,.6,.1))-.20)); }';
+// The light on people: warm from the lamps over the court, cooler where they turn away from them, and a thin cold edge from the lamps behind. l: towards the lamps, f: how much one looks at the front of the body
+const CROWD_LIGHT='vec3 folk(vec3 n,vec3 l,float f){ float k=clamp(dot(n,l)*.80+.20,0.,1.); return mix(vec3(.50,.54,.66),vec3(1.32,1.25,1.12),k*k)+vec3(.42,.55,.78)*pow(1.-max(f,0.),3.)*smoothstep(-.1,.7,n.y); }';
 const CROWD_FRAG=`
 #include <common>
 #include <dithering_pars_fragment>
 ${CROWD_SOFT}
-uniform sampler2D map; uniform vec3 uSky,uGround,uKey,uGlow,uFolk,fogColor; uniform float fogNear,fogFar;
-#ifdef STAND
-uniform vec3 uColor;
-#endif
+${CROWD_LIGHT}
+uniform sampler2D map; uniform vec3 uFolk,fogColor; uniform float fogNear,fogFar;
 varying vec3 vN,vP,vTint; varying vec2 vUv; varying vec4 vC; varying float vAo,vFlag;
 void main(){
-#if defined(STAND)&&defined(VCOL)
-  vec3 a=vC.rgb;
-#elif defined(STAND)
-  vec3 a=uColor;
-#elif defined(VCOL)
+#ifdef VCOL
   vec3 a=vC.rgb*vC.rgb*mix(vec3(1.),vTint,clamp(2.-vC.a*2.,0.,1.));
 #else
-  vec4 t=texture2D(map,vUv,-.5); vec3 a=t.rgb; a=a*(a*(a*.305306011+.682171111)+.012522878); a*=mix(vec3(1.),vTint,clamp(2.-t.a*2.,0.,1.));
+  vec4 t=texture2D(map,vUv,-.5); vec3 a=t.rgb; a=a*(a*(a*.305306011+.682171111)+.012522878); a*=mix(vec3(1.),vTint,clamp(2.-t.a*2.,0.,1.));   // the soft shadows are in the picture, only the turn of the body towards the lamps is left to do
 #endif
-#ifndef STAND
   if(vFlag>2.5) a*=vec3(1.20,1.02,.90);   // the lamps are warm on a face
-#endif
-  vec3 n=normalize(vN); if(!gl_FrontFacing&&STAND_SIDE) n=-n;
-  // lamps hang over the court, the floor glows back, the ceiling is dark blue
-  vec3 c=vec3(0.,0.,clamp(vP.z,3.,25.)),l=c+vec3(0.,13.,0.)-vP; float d=dot(l,l); l/=sqrt(d); float k=clamp(dot(n,l)*.62+.38,0.,1.); k*=k; vec3 b=normalize(c+vec3(0.,.4,0.)-vP);
-  vec3 L=mix(uGround,uSky,n.y*.5+.5)*vAo+uKey*k*(190./(60.+d))*mix(vAo,1.,.3)+uGlow*max(dot(n,b)*.6+.4,0.)*vAo*(170./(60.+dot(c-vP,c-vP)));
-  vec3 v=normalize(cameraPosition-vP); float rim=pow(1.-max(dot(n,v),0.),3.); L+=uSky*rim*.5*vAo;
-#ifndef STAND
-  // people: the soft shadows are in the picture, only the turn of the body towards the lamps is left to do
-  L=(uFolk*(.70+.42*clamp(dot(n,l)*.7+.3,0.,1.))*(230./(100.+d))+uSky*rim*.35)*vAo;
-#endif
-  L*=1.25+2.2*smoothstep(6.,15.,vP.y);   // the upper tiers have lamps of their own
-  float far=distance(cameraPosition,vP); gl_FragColor=vec4(a*L,1.); if(max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3)>0.) gl_FragColor.rgb=crowdSoft(gl_FragColor.rgb,far);
-  float fd=smoothstep(fogNear,fogFar,far); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fd);
+  vec3 l=vec3(0.,13.,clamp(vP.z,3.,25.))-vP; float d=dot(l,l), far=distance(cameraPosition,vP); a*=uFolk*folk(normalize(vN),l*inversesqrt(d),dot(normalize(vN),(cameraPosition-vP)/far))*((230./(100.+d))*vAo*(1.25+2.2*smoothstep(6.,15.,vP.y)));   // the upper tiers have lamps of their own
+  if(max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3)>0.) a=crowdSoft(a,far); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),1.);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
   #include <dithering_fragment>
 }`;
+// Steps, chairs, the table: nothing on them is finer than their corners, so the light is worked out there and only blended in between
 const STAND_VERT=`
-varying vec3 vN,vP,vTint; varying vec2 vUv; varying vec4 vC; varying float vAo,vFlag;
+#include <common>
+${CROWD_SOFT}
+uniform vec3 uSky,uGround,uKey,uGlow,fogColor; uniform float fogNear,fogFar; varying vec3 vC;
 #ifdef VCOL
 attribute vec4 aC;
+#else
+uniform vec3 uColor;
 #endif
 void main(){ vec4 p=vec4(position,1.); vec3 n=normal;
 #ifdef USE_INSTANCING
   p=instanceMatrix*p; n=mat3(instanceMatrix)*n;
 #endif
-  p=modelMatrix*p; vN=normalize(mat3(modelMatrix)*n); vP=p.xyz; vTint=vec3(1.); vUv=vec2(0.); vC=vec4(0.); vFlag=0.; vAo=1.;
-#ifdef SEAT
-  vAo=mix(.25,1.,smoothstep(.05,.9,position.y))*(normal.z<-.5?.5:1.);
-#endif
+  p=modelMatrix*p; n=normalize(mat3(modelMatrix)*n); vec3 P=p.xyz, e=cameraPosition-P; float far=length(e); e/=far; if(dot(n,e)<0.) n=-n;
 #ifdef VCOL
-  vC=aC; vAo=aC.a;
+  vec3 a=aC.rgb; float ao=aC.a;
+#else
+  vec3 a=uColor; float ao=1.;
+#ifdef SEAT
+  ao=mix(.25,1.,smoothstep(.05,.9,position.y))*(normal.z<-.5?.5:1.);
 #endif
-  gl_Position=projectionMatrix*viewMatrix*p; }`;
-function standMaterial(col,def={}){ return new THREE.ShaderMaterial({defines:Object.assign({STAND:1,STAND_SIDE:'true'},def),uniforms:Object.assign({},CROWD.U,{uColor:{value:new THREE.Color(col).convertSRGBToLinear()}}),vertexShader:STAND_VERT,fragmentShader:CROWD_FRAG,side:THREE.DoubleSide}); }
+#endif
+  // lamps hang over the court, the floor glows back, the ceiling is dark blue
+  vec3 c=vec3(0.,0.,clamp(P.z,3.,25.)), l=c+vec3(0.,13.,0.)-P, b=c-P; float d=dot(l,l), g=dot(b,b), k=clamp(dot(n,l)*inversesqrt(d)*.62+.38,0.,1.); b.y+=.4; k*=k;
+  vec3 L=mix(uGround,uSky,n.y*.5+.5)*ao+uKey*k*(190./(60.+d))*mix(ao,1.,.3)+uGlow*max(dot(n,normalize(b))*.6+.4,0.)*ao*(170./(60.+g))+uSky*pow(1.-dot(n,e),3.)*.5*ao;
+  a*=L*(1.25+2.2*smoothstep(6.,15.,P.y)); if(max(abs(P.x)-10.3,abs(P.z-14.)-17.3)>0.) a=crowdSoft(a,far); vC=mix(a,fogColor,smoothstep(fogNear,fogFar,far)); gl_Position=projectionMatrix*viewMatrix*p; }`;
+const STAND_FRAG=`
+#include <common>
+#include <dithering_pars_fragment>
+varying vec3 vC;
+void main(){ gl_FragColor=vec4(vC,1.);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+  #include <dithering_fragment>
+}`;
+function standMaterial(col,def={}){ return new THREE.ShaderMaterial({defines:def,uniforms:Object.assign({},CROWD.U,{uColor:{value:new THREE.Color(col).convertSRGBToLinear()}}),vertexShader:STAND_VERT,fragmentShader:STAND_FRAG,side:THREE.DoubleSide}); }
 function crowdMaterial(def){
-  return new THREE.ShaderMaterial({defines:Object.assign({STAND_SIDE:'false'},def),uniforms:CROWD.U,vertexShader:CROWD_VERT,fragmentShader:CROWD_FRAG,side:THREE.DoubleSide});
+  return new THREE.ShaderMaterial({defines:def,uniforms:CROWD.U,vertexShader:CROWD_VERT,fragmentShader:CROWD_FRAG,side:THREE.DoubleSide});
 }
 
 // ---------- files ----------
