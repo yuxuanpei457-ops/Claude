@@ -354,30 +354,30 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=31"></script>
-<script src="folds.js?v=31"></script>
-<script src="human.js?v=31"></script>
-<script src="face.js?v=31"></script>
-<script src="gait.js?v=31"></script>
-<script src="motion.js?v=31"></script>
-<script src="handling.js?v=31"></script>
-<script src="touch.js?v=31"></script>
-<script src="team.js?v=31"></script>
-<script src="coach.js?v=31"></script>
-<script src="crowd.js?v=31"></script>
-<script src="gfx.js?v=31"></script>
-<script src="look.js?v=31"></script>
-<script src="cut.js?v=31"></script>
-<script src="hoop.js?v=31"></script>
-<script src="courtside.js?v=31"></script>
-<script src="arena.js?v=31"></script>
-<script src="stage.js?v=31"></script>
-<script src="hud.js?v=31"></script>
-<script src="replay.js?v=31"></script>
-<script src="react.js?v=31"></script>
-<script src="life.js?v=31"></script>
-<script src="sound.js?v=31"></script>
-<script src="news.js?v=31"></script>
+<script src="type.js?v=32"></script>
+<script src="folds.js?v=32"></script>
+<script src="human.js?v=32"></script>
+<script src="face.js?v=32"></script>
+<script src="gait.js?v=32"></script>
+<script src="motion.js?v=32"></script>
+<script src="handling.js?v=32"></script>
+<script src="touch.js?v=32"></script>
+<script src="team.js?v=32"></script>
+<script src="coach.js?v=32"></script>
+<script src="crowd.js?v=32"></script>
+<script src="gfx.js?v=32"></script>
+<script src="look.js?v=32"></script>
+<script src="cut.js?v=32"></script>
+<script src="hoop.js?v=32"></script>
+<script src="courtside.js?v=32"></script>
+<script src="arena.js?v=32"></script>
+<script src="stage.js?v=32"></script>
+<script src="hud.js?v=32"></script>
+<script src="replay.js?v=32"></script>
+<script src="react.js?v=32"></script>
+<script src="life.js?v=32"></script>
+<script src="sound.js?v=32"></script>
+<script src="news.js?v=32"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -2218,7 +2218,7 @@ function updateYaw(p,dt){
   else if(p.state==='shoot') t=toHoop;
   else if(p.state==='oop') t=toHoop+clamp(angDiff(toHoop,Math.atan2(b.x-p.x,b.z-p.z)),-.7,.7)*(p.y>0?.45:1);   // he looks over his shoulder for the ball, his chest is already on its way to the ring
   else if(b.holder===p){ t=toHoop; let ux=p.vx, uz=p.vz, us=sp; if(isUser(p)&&p.desire.mag>0.3){ const w=(p.wantSp||4)*p.desire.mag*0.65; ux=ux*0.35+p.desire.x*w; uz=uz*0.35+p.desire.z*w; us=Math.hypot(ux,uz); }   // the body already turns where the thumb points
-    if(us>1.7){ const mv=Math.atan2(ux,uz), k=smooth((us-1.7)/1.5); t=toHoop+angDiff(toHoop,mv)*k; } }   // on the move he faces where he runs, standing he squares up to the basket
+    if(us>.7){ const mv=Math.atan2(ux,uz), a=angDiff(toHoop,mv), back=smooth((Math.abs(a)-2)/.5)*(1-smooth((us-2.2)/1)); t=toHoop+a*smooth((us-.7)/.8)*(1-back); } }   // on the move he faces where he runs, standing he squares up to the basket
   else if(game.mode==='practice') t=toHoop;
   else if(b.state==='dead'){ const F=p.face, mv=Math.atan2(p.vx,p.vz); t=F?Math.atan2(F.x-p.x,F.z-p.z):Math.atan2(b.x-p.x,b.z-p.z); if(!F||sp>2.9) t+=angDiff(t,mv)*smooth((sp-(F?2.9:.35))/.7); }
   else if(p.box) t=p.boxYaw;   // his back to the man he keeps out
@@ -2227,7 +2227,7 @@ function updateYaw(p,dt){
   else if(p.team!==game.off){
     const m=manOf(p); const tgt=m&&Math.hypot(m.x-p.x,m.z-p.z)<4?m:(b.holder||b);
     t=Math.atan2(tgt.x-p.x,tgt.z-p.z); p.runD=sp>(p.runD?3.7:4.4); if(p.runD) t=Math.atan2(p.vx,p.vz);
-  } else { t=Math.atan2(b.x-p.x,b.z-p.z); if(sp>1.4){ const mv=Math.atan2(p.vx,p.vz); t+=angDiff(t,mv)*smooth((sp-1.4)/1.2); } }
+  } else { t=Math.atan2(b.x-p.x,b.z-p.z); if(sp>.8){ const mv=Math.atan2(p.vx,p.vz); const a=angDiff(t,mv), back=smooth((Math.abs(a)-2)/.5)*(1-smooth((sp-1.6)/1)); t+=a*smooth((sp-.8)/.9)*(1-back); } }
   // spring-driven turning (smooth start and stop, no snapping)
   p.yawT=t;
   const d=angDiff(p.yaw,t), calm=p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=p.state!=='idle'?13:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):sp<1.5?9:13;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
