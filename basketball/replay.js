@@ -44,7 +44,8 @@ function rpNote(kind,who,w,o){
   RP.ev.push(E); if(RP.ev.length>8) RP.ev.shift();
 }
 function rpWatch(){   // a man sits down because another one has run into him: that is worth seeing again, the harder it was the more
-  for(const p of game.players){ const f=p.fall>0; if(f&&!p.rpF){ const o=p.clO, t=game.time-(p.clashT??-9); if(o&&t>=0&&t<1&&p.clV>1.5&&o.team!==p.team&&o.state!=='dunk'&&!(o.hang>0)) rpNote('hit',o,2.3+clamp((p.clV-2)*.45,-.2,1.3),{with:p,t:p.clashT+.02,rel:p.clashT+.02,text:'撞翻 '+p.name}); } p.rpF=f; }
+  for(const p of game.players){ const f=p.fall>0; if(f&&!p.rpF){ const o=p.clO, t=game.time-(p.clashT??-9), L=RP.ev[RP.ev.length-1]; if(L&&L.kind==='hit'&&L.who===p&&L.with===o&&t<1.2) L.text='撞倒在一起';
+    else if(o&&t>=0&&t<1&&p.clV>1.5&&o.team!==p.team&&o.state!=='dunk'&&!(o.hang>0)) rpNote('hit',o,2+clamp((p.clV-2)*.4,-.2,1),{with:p,t:p.clashT+.02,rel:p.clashT+.02,text:'撞翻 '+p.name}); } p.rpF=f; }
 }
 function rpPick(){   // the best of the last seconds, if it is good enough for the time that has passed since the last replay
   const T=game.time, gap=T-RP.last, need=game.over?1:gap<14?4.6:gap<28?3:gap<50?2.2:gap<80?1.5:1.1; if(!RP.n||!RP.ok) return null; const t0=RP.t[rpK(0)]; let B=null;
@@ -95,8 +96,9 @@ function rpCamera(E,T,key,o){   // o: rim (keep the ring in view), avoid (direct
     const w=a*Math.PI/180; C.set(S.x+Math.sin(w)*d,y,S.z+Math.cos(w)*d); const cz=C.z>14?28-C.z:C.z;
     if(C.x<-8.1||C.x>9.1||cz<-2.2||cz<-.9&&Math.abs(C.x)<2.15||cz<-.55&&Math.abs(C.x)>3.7) continue;   // boards, basket stand, photographers
     let v=0, W=0, near=0, apart=0; for(const t of at){ const k=Math.exp(-Math.pow((t-key)/.5,2))+.25; rpAt(s,9,t,H); rpAt(s,3,t,X); rpBall(t,B); if(t<key+.1) apart=Math.max(apart,_rpv.subVectors(H,C).angleTo(_rpa.subVectors(B,C))); v+=k*(.38*rpClearView(C,H,t,s,f)+.30*rpClearView(C,X,t,s,f)+.32*rpClearView(C,B,t,s,f)); W+=k; for(let i=0;i<RP.S;i++) if(i!==s&&i!==q){ rpAt(i,1,t,X); let e=Math.hypot(X.x-C.x,X.z-C.z); const cone=Math.abs(angDiff(Math.atan2(X.x-C.x,X.z-C.z),Math.atan2(S.x-C.x,S.z-C.z)))<.62; if(e<2.2) for(const j of [58,64]){ rpAt(i,j,t,X); e=Math.min(e,.25+X.distanceTo(C)); } near=Math.max(near,e<1.3?1.6-e:0,cone&&e<3.2?.25+.45*(3.2-e):0); } }
-    let g=2.6*v/W-1.1*near-.9*Math.max(0,apart-.8), dm=99, y0=null, y1=0, y2=0; for(let i=0;i<=8;i++){ rpAt(s,1,T[Math.round(i/8*(n-1))],X); dm=Math.min(dm,Math.hypot(X.x-C.x,X.z-C.z)); const z=Math.atan2(X.x-C.x,X.z-C.z), e=y0===null?0:angDiff(y0,z); y0=y0??z; y1=Math.min(y1,e); y2=Math.max(y2,e); } g-=2.5*Math.max(0,2.5-dm)+.9*Math.max(0,y2-y1-.9); _rpv.copy(C).sub(h0).normalize(); g+=.42*Math.max(-.4,_rpv.dot(h1)); if(moved>.6) g+=(o.side??.22)*Math.abs(Math.sin(w-run)); if(y<.8) g+=o.low??.10; if(o.rim) g+=.25*rpClearView(C,ring,key,s,f); if(q>=0){ rpAt(q,3,key,X); g+=.4*rpClearView(C,X,key,q,f); const e=Math.abs(angDiff(Math.atan2(C.x-S.x,C.z-S.z),Math.atan2(X.x-S.x,X.z-S.z))); g+=.35*Math.sin(Math.min(e,Math.PI)); }
-    if(o.avoid!==undefined) g-=1.7*Math.max(0,Math.cos(angDiff(w,o.avoid))-.25); if(RP.dir!==undefined) g-=.12*Math.max(0,Math.cos(angDiff(w-(f?Math.PI:0),RP.dir))); g-=.04*Math.abs(d-(o.d0||4.8)); g+=rand(0,.08); if(g>bs){ let m=0; for(const t of at){ rpAt(s,3,t,X); m+=Math.min(1.5,rpArms(C,X,t,s))/at.length; } g-=1.8*m; } if(g>bs){ bs=g; best={p:C.clone(),w,d,score:g}; } }   // seen well, nobody in front, he does not run past the lens, his face, from the side of the run
+    let g=2.6*v/W-1.5*near-.9*(E.kind==='hit'?0:Math.max(0,apart-.8)), dm=99, y0=null, y1=0, y2=0; for(let i=0;i<=8;i++){ rpAt(s,1,T[Math.round(i/8*(n-1))],X); dm=Math.min(dm,Math.hypot(X.x-C.x,X.z-C.z)); const z=Math.atan2(X.x-C.x,X.z-C.z), e=y0===null?0:angDiff(y0,z); y0=y0??z; y1=Math.min(y1,e); y2=Math.max(y2,e); } g-=2.5*Math.max(0,2.5-dm)+.9*Math.max(0,y2-y1-.9); _rpv.copy(C).sub(h0).normalize(); g+=.42*Math.max(-.4,_rpv.dot(h1)); if(moved>.6) g+=(o.side??.22)*Math.abs(Math.sin(w-run)); if(y<.8) g+=o.low??.10; if(o.rim) g+=.25*rpClearView(C,ring,key,s,f); if(q>=0){ rpAt(q,3,key,X); g+=.4*rpClearView(C,X,key,q,f); const e=Math.abs(angDiff(Math.atan2(C.x-S.x,C.z-S.z),Math.atan2(X.x-S.x,X.z-S.z))); g+=.35*Math.sin(Math.min(e,Math.PI)); if(E.kind==='hit') for(const x of [.3,.6,.9]){ rpAt(q,1,key+x,X); g+=.3*rpClearView(C,X,key+x,q,f)-.15; } }   // and afterwards the one who sits on the floor
+    if(E.kind!=='hit') for(const x of [-.10,-.03,.04]){ rpBall(key+x,B); g-=.5*(1-rpClearView(C,B,key+x,s,f)); }   // the moment itself must not be hidden behind a back
+    if(o.avoid!==undefined) g-=1.4*Math.max(0,Math.cos(angDiff(w,o.avoid))-.4); if(RP.dir!==undefined) g-=.12*Math.max(0,Math.cos(angDiff(w-(f?Math.PI:0),RP.dir))); g-=.04*Math.abs(d-(o.d0||4.8)); g+=rand(0,.08); if(g>bs){ let m=0; for(const t of at){ rpAt(s,3,t,X); m+=Math.min(1.5,rpArms(C,X,t,s))/at.length; } g-=1.8*m; } if(g>bs){ bs=g; best={p:C.clone(),w,d,score:g}; } }   // seen well, nobody in front, he does not run past the lens, his face, from the side of the run
   return best;
 }
 function rpTake(E,kind,key,pace,o={}){
@@ -106,10 +108,10 @@ function rpTake(E,kind,key,pace,o={}){
   // what has to be in the picture: from the shoes to the ball on the way in, then only what matters
   for(let i=0;i<M;i++){ const u=i/(M-1), t=T[Math.min(n-1,Math.round(u*(n-1)))], x=t-key, C=c.p.clone().addScaledVector(side,(u-.5)*dolly).addScaledVector(ahead,(u-.5)*dolly*.8); C.y+=(u-.5)*dolly*(c.p.y<1?.45:-.25); pos.push(C);
     const close=o.close?1:smooth((x+.75)/.6)*(1-.65*smooth((x-.28)/.4)), L=[[rpAt(s,9,t,V()),.17],[rpAt(s,3,t,V()),.24]], B=rpBall(t,V()); if(kind!=='rim'){ const h=L[0][0], a=_rpv.subVectors(h,C).angleTo(_rpa.subVectors(B,C)); if(a>.7) B.lerpVectors(h,B,1-smooth((a-.7)/.35)); }   // a ball that comes from behind the lens cannot be in the picture: it waits for it to fly in
-    if(kind==='block'&&x>0) B.lerp(rpAt(s,3,t,V()),smooth((x-.05)/.40));   // and a ball that is swatted away is left to go: the two men are what counts
+    if(kind==='hit') B.lerp(rpAt(s,3,t,V()),smooth((x+.55)/.40)); if(kind==='block'&&x>0) B.lerp(rpAt(s,3,t,V()),smooth((x-.05)/.40));   // and a ball that is swatted away is left to go: the two men are what counts
     if(kind!=='rim') for(const b of [58,64]){ const v=rpAt(s,b,t,V()); v.y=lerp(v.y,rpAt(s,1,t,P).y-.25,close); L.push([v,.10]); } else L.length=0;
     if(kind==='rim'?B.distanceTo(ring)<1.25&&B.y>2.35:kind!=='shot'||x<.12) L.push([B,.15]); if(o.rim&&x>-.62&&Math.hypot(ring.x-S.x,ring.z-S.z)<2.6) L.push([ring,.26*close]);
-    if(kind==='rim'){ L.push([ring.clone().setY(2.78),.42]); } if(q>=0&&o.both!==false){ L.push([rpAt(q,9,t,V()),.15],[rpAt(q,3,t,V()),.22]); if(kind==='ankle') L.push([rpAt(q,58,t,V()),.1]); }
+    if(kind==='rim'){ L.push([ring.clone().setY(2.78),.42]); } if(q>=0&&o.both!==false){ L.push([rpAt(q,9,t,V()),.15],[rpAt(q,3,t,V()),.22]); if(kind==='ankle'||kind==='hit') L.push([rpAt(q,58,t,V()),.1]); if(kind==='hit') for(const j of [9,13]) L.push([rpAt(s,HUM.S.meta.crep[j],t,V()),.13]); }
     P.set(0,0,0); for(const [v] of L) P.add(v); P.multiplyScalar(1/L.length); let y0=0,p0=0,need=30;
     y0=Math.atan2(P.x-C.x,P.z-C.z); p0=Math.atan2(P.y-C.y,Math.hypot(P.x-C.x,P.z-C.z));
     for(let r=0;r<4;r++){ let xa=9,xb=-9,ya=9,yb=-9; const cy=Math.cos(y0),sy=Math.sin(y0),cp=Math.cos(p0),sp=Math.sin(p0); for(const [v,rad] of L){ const dx=v.x-C.x,dy=v.y-C.y,dz=v.z-C.z, h=dx*sy+dz*cy, F=Math.max(.35,h*cp+dy*sp), X=-(dx*cy-dz*sy), Y=dy*cp-h*sp, R=rad/F; xa=Math.min(xa,X/F-R); xb=Math.max(xb,X/F+R); ya=Math.min(ya,Y/F-R); yb=Math.max(yb,Y/F+R); }
@@ -140,10 +142,10 @@ function rpFace(E){   // and then the man himself: how he takes it, close by and
   return {T,key:cap+9,kind:'face',pos,hide,yaw:ya,pit:pi,fov:fo,dir:best.w-(f?Math.PI:0),flip:f,sound:true,score:bs,w:best.w};
 }
 function rpPlan(E){
-  const A=[], add=t=>{ if(t) A.push(t); return t; }, face=E.w>=1.8?rpFace(E):null, big=E.w>=(face?4:2.9), k=E.kind==='oop'?'dunk':E.kind, cap=RP.t[RP.i]-.02;
-  if(k==='dunk'){ const a=add(rpTake(E,'dunk',E.t,RP_PACE.dunk[0],{rim:true,both:false,side:.4})); if(big) add(rpTake(E,'dunk',E.t,RP_PACE.dunk[1],{rim:true,both:false,close:true,avoid:a?a.w:undefined,far:[3,3.8,4.7],d0:3.8,room:1.22,y:[.5,1.5,2.7],low:.02})); }
+  const A=[], add=(t,a)=>{ if(t&&!(a&&t.score<a.score-.55)) A.push(t); return t; }, face=E.w>=1.8?rpFace(E):null, big=E.w>=(face?4:2.9), k=E.kind==='oop'?'dunk':E.kind, cap=RP.t[RP.i]-.02;
+  if(k==='dunk'){ const a=add(rpTake(E,'dunk',E.t,RP_PACE.dunk[0],{rim:true,both:false,side:.4})); if(big) add(rpTake(E,'dunk',E.t,RP_PACE.dunk[1],{rim:true,both:false,close:true,avoid:a?a.w:undefined,far:[3,3.8,4.7],d0:3.8,room:1.22,y:[.5,1.5,2.7],low:.02}),a); }
   else if(k==='layup'){ add(rpTake(E,'layup',E.rel,RP_PACE.layup[0],{rim:true,both:false,side:.4})); }
-  else if(k==='block'){ const a=add(rpTake(E,'block',E.t,RP_PACE.block[0],{room:1.22})); if(big) add(rpTake(E,'block',E.t,RP_PACE.block[1],{close:true,avoid:a?a.w:undefined,far:[2.9,3.7,4.5],d0:3.6,room:1.24})); }
+  else if(k==='block'){ const a=add(rpTake(E,'block',E.t,RP_PACE.block[0],{room:1.22})); if(big) add(rpTake(E,'block',E.t,RP_PACE.block[1],{close:true,avoid:a?a.w:undefined,far:[2.9,3.7,4.5],d0:3.6,room:1.24}),a); }   // a second angle only if it shows him nearly as well
   else if(k==='hit') add(rpTake(E,'hit',E.t,RP_PACE.hit[0],{room:1.18,far:[3.2,4.2,5.4],d0:4.2,y:[.5,1.1,1.8]}));
   else if(k==='ankle') add(rpTake(E,'ankle',E.t,RP_PACE.ankle[0],{room:1.20,far:[3.6,4.6,5.6]}));
   else { add(rpTake(E,'shot',E.rel,RP_PACE.shot[0],{both:false,far:[3.2,4,5.2],d0:4})); const x=rpBall(E.rel,_rpv).x*(E.flip?-1:1); add(rpTake(E,'rim',E.t,RP_PACE.rim[0],{at:[x>0?-1.95:1.95,2.7,3.75],both:false,room:1.3,fmin:30})); }
@@ -174,7 +176,7 @@ function rpTick(dt){   // called for every picture while a replay runs; true = i
   if(RP.on===1){ if(RP.clock<RP_WIPE) return false; RP.takes=rpPlan(RP.E); if(!RP.takes.length){ rpLeave(); return false; }
     RP.on=2; RP.clock=0; RP.k=0; RP.u=0; RP.soft=GFX.soft; RP.pt=0; bumpClear(); document.body.classList.add('replay'); simRoot.rotation.y=0; simRoot.position.z=0; if(RP.takes.length) RP.dir=RP.takes[0].dir; }
   if(RP.on===3&&RP.clock>=RP_WIPE){ rpLeave(); return false; }
-  let K=RP.takes[RP.k]; RP.u+=dt*60; if(RP.u>=K.T.length-1){ if(RP.k<RP.takes.length-1){ K=RP.takes[++RP.k]; RP.u=0; RP.pt=0; } else { RP.u=K.T.length-1.001; if(RP.on===2) rpOut(); } }
+  let K=RP.takes[RP.k]; RP.u+=dt*60; if(RP.u>=K.T.length-1){ if(RP.k<RP.takes.length-1){ K=RP.takes[++RP.k]; RP.u=0; RP.pt=0; bumpClear(); } else { RP.u=K.T.length-1.001; if(RP.on===2) rpOut(); } }
   const i=Math.floor(RP.u), t=lerp(K.T[i],K.T[Math.min(K.T.length-1,i+1)],RP.u-i), adv=RP.pt?clamp(t-RP.pt,0,.05):0; RP.pt=t;
   if(!K.sound&&t>=K.key){ K.sound=true; const q=ballMesh.position; if(K.kind==='dunk'){ sSlam(q); rpKick(.9,0); } else if(K.kind==='block'){ sBlock(q); const A=rpBall(K.key+.05,_rpv), x=A.x, z=A.z; rpBall(K.key,_rpv); rpKick(.8,(x-_rpv.x)*Math.cos(K.w)-(z-_rpv.z)*Math.sin(K.w)); } else if(K.kind==='hit'){ rpAt(RP.who.indexOf(RP.E.who),3,K.key,_rpv); sBump(1,_rpv); const x=_rpv.x, z=_rpv.z; rpAt(RP.who.indexOf(RP.E.with),3,K.key,_rpv); rpKick(.8,(_rpv.x-x)*Math.cos(K.w)-(_rpv.z-z)*Math.sin(K.w)); } else if(K.kind==='rim') sSwish(q); }
   // the camera moves on its rail, breathes a little, and feels the blow

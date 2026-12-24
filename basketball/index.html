@@ -1116,7 +1116,7 @@ function dunkKnock(p){
 }
 function knockBack(d,ux,uz,v,sit){ if(d.state==='steal') d.state='idle'; d.kb={x:(ux*v-d.vx)/.12,z:(uz*v-d.vz)/.12,t:.12}; d.pax=d.paz=d.ldT=0; const J=d.tj||(d.tj={x:0,z:0,w:0}); J.x+=ux*1.1; J.z+=uz*1.1; d.jvT=0; d.contestT=-1; d.handUpT=0; if(!sit) d.stumbleT=.5; else if(d.y>0) d.down=1.85; else d.fall=1.85; }   // u: the way he is pushed
 function startDunk(p,kind){
-  Object.assign(p,{state:'dunk',t:0,jumped:false,released:false,lvA:null,dkMeet:null,dkOver:null});
+  Object.assign(p,{state:'dunk',t:0,jumped:false,released:false,lvA:null,dkMeet:null,dkOver:null,dkOop:false});
   const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, v=clamp(Math.hypot(p.vx,p.vz),2.4,5.6), c=Math.cos(p.yaw), s=Math.sin(p.yaw), rx=(RIM.x-p.x)*c-(RIM.z-p.z)*s;
   const D=DUNKS[p.dk=DUNKS[kind]?kind:pickDunk(p,v)]; p.dkF=clamp(.95*Math.sqrt(2*DUNK.up(p)/G),D.tf,.52); p.dkTwo=!!D.two; p.dkHand=D.two||!(rx>.3&&p.x<RIM.x-.9)?1:0; p.dkTurn=D.turn?(p.x>RIM.x?1:-1)*D.turn:0;
   // he gathers and takes one or two steps to the take-off spot: the longer the flight, the further out it is. Up off one foot out of a run the other leg needs time to come through (low)
@@ -1126,14 +1126,16 @@ function startDunk(p,kind){
 function slam(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return; if(b.state==='dead'){ deadThrow(p); return; }
   const cf=contestAt(p,p.x,p.z), stop=blkDunk(p);
-  const fail=!!stop||Math.random()<(hurt(p)?0.5:(claOff(p)-1)*.14)+clamp(0.02+(cf-1)*0.055-(p.a.dunk-80)*0.002,0.01,0.3);   // nine out of ten go in, as in the NBA
+  const fail=!!stop||Math.random()<(hurt(p)?0.5:(claOff(p)-1)*.14)+(p.dkOop?.05:0)+clamp(0.02+(cf-1)*0.055-(p.a.dunk-80)*0.002,0.01,0.3);   // nine out of ten go in, as in the NBA
   const D=distHoop(p)||1, ux=(p.x-RIM.x)/D, uz=Math.abs((p.z-RIM.z)/D);
   launch(p,{x:RIM.x,y:RIM.y+DUNK.at,z:RIM.z},{vx:-ux*1.1,vy:-DUNK.down,vz:-(p.z-RIM.z)/D*1.1,wx:0,wy:0,wz:0},inPts());
   b.slam=1; if(fail){ b.x=RIM.x+ux*(RIM.r+0.04); b.z=RIM.z+uz*(RIM.r+0.04); b.y=RIM.y+0.22; b.vx=-ux*0.6; b.vz=-uz*0.6; b.vy=-3.2; }
   else { b.x=RIM.x+ux*0.03; b.z=RIM.z+uz*0.03; }
   if(stop){ b.blkT=b.releaseT; b.blk=null; b.x=stop.bk.x; b.y=stop.bk.y; b.z=stop.bk.z; blkHit(b,stop,p,true); p.hang=.05; hangOn(p); game.rimShake=.6; return; }
-  const K=DUNKS[p.dk]||DUNKS.one; p.hang=fail?0.05:K.hang; hangOn(p); b.hit=fail?.35:p.dkMeet?1:p.dk==='one'||p.dk==='two'?.70:.85; if(!fail){ const over=p.dkOver=dunkKnock(p); game.cheer=Math.max(game.cheer,over?2.6:p.team===0?1.4:.8); game.cheerT=p.team; if(over){ sCrowd(.5,1.8); floatText('隔扣!!',p.x,3.5,p.z,'#ffd34d',26); } rpNote('dunk',p,(p.dk==='one'||p.dk==='two'?3:3.6)+(over?1.4:0),{text:over?'隔扣 '+over.name:K.n,with:over,t:game.time+.04}); }
+  const K=DUNKS[p.dk]||DUNKS.one; p.hang=fail?0.05:K.hang; hangOn(p); b.hit=fail?.35:p.dkMeet?1:p.dk==='one'||p.dk==='two'?.70:.85; if(!fail){ const over=p.dkOver=dunkKnock(p); game.cheer=Math.max(game.cheer,over?2.6:p.team===0?1.4:.8); game.cheerT=p.team; if(over){ sCrowd(.5,1.8); floatText('隔扣!!',p.x,3.5,p.z,'#ffd34d',26); } rpNote(p.dkOop?'oop':'dunk',p,(p.dkOop?4:p.dk==='one'||p.dk==='two'?3:3.6)+(over?1.4:0),{text:over?'隔扣 '+over.name:p.dkOop?null:K.n,with:over,t:game.time+.04}); if(p.dkOop&&!over) floatText('空中接力暴扣!',p.x,p.h+1.0,p.z,'#ffd34d',22); }
 }
+// An alley-oop. tf: from the floor to the slam, ts: from the moment he has the ball in his hands above the ring to the slam. He is in the air before the ball is there, catches it at the top of his leap and throws it down
+const OOP={tf:.52,ts:.19}, oopVy=p=>(DUNK.up(p)+.5*G*OOP.tf*OOP.tf)/OOP.tf, oopTop=p=>{ const t=OOP.tf-OOP.ts; return oopVy(p)*t-.5*G*t*t+1.24*p.h+.05; };   // where the ball meets his hands
 function dunkBang(b,made){   // the ball goes through the ring, or bangs off it, and his hands are on the iron: only now it is heard and felt, so that the way down is not slowed by it
   const k=b.hit||.7, R=game.ring; b.slam=2; game.rimShake=1; R.v+=made?1.6+1.2*k:1; sSlam(); flowHit(k); if(made) b.vy*=.64;   // the net takes the speed out of the ball
 }
@@ -1393,10 +1395,12 @@ function doPassNow(p,t,type){
   b.x=b.sx=sx;b.y=b.sy=sy;b.z=b.sz=sz;b.wx=b.wy=b.wz=0;
   let err=(100-p.a.pass)*0.006;
   if(type==='oop'){
-    const dh=distHoop(t)||1, ax=RIM.x+(t.x-RIM.x)/dh*0.55, az=RIM.z+Math.abs((t.z-RIM.z)/dh)*0.55, cy=3.25;
+    const dh=distHoop(t)||1, dk=t.a.dunk>=68, far=dk?clamp(dh,.62,1.0):.55, ux=(t.x-RIM.x)/dh, uz=Math.abs((t.z-RIM.z)/dh), ax=RIM.x+ux*far, az=RIM.z+uz*far, cy=dk?oopTop(t):3.25, lead=dk?OOP.tf-OOP.ts:.36;
     const T=clamp(Math.hypot(ax-sx,az-sz)/7.5+0.5,0.7,1.25);
-    b.vx=(ax-sx)/T+gauss()*err*0.7; b.vz=(az-sz)/T+gauss()*err*0.7; b.vy=(cy-sy+0.5*G*T*T)/T;
-    b.passTX=b.passTT=undefined; t.state='oop'; t.oop={t0:game.time,T,ax,az,jumped:false}; t.vx*=0.7; t.vz*=0.7;
+    const bx=ax-ux*.10, bz=az-uz*.10; b.vx=(bx-sx)/T; b.vz=(bz-sz)/T; b.vy=(cy-sy+0.5*G*T*T)/T;
+    for(let n=0;n<3;n++){ const q={x:sx,y:sy,z:sz,vx:b.vx,vy:b.vy,vz:b.vz,wx:0,wy:0,wz:0}; for(let t=0;t<T-1e-4;t+=PHYS_DT) integrate(q,PHYS_DT); b.vx+=(bx-q.x)/T; b.vy+=(cy-q.y)/T; b.vz+=(bz-q.z)/T; }   // the air slows the ball down: he throws it accordingly
+    b.vx+=gauss()*err*0.4; b.vz+=gauss()*err*0.4;
+    b.passTX=b.passTT=undefined; t.state='oop'; t.oop={t0:game.time,T,ax,az,lead,dk,jumped:false}; t.vx*=0.7; t.vz*=0.7;
     if(isUser(p)||t.team===0) floatText('空中接力!',t.x,t.h+0.8,t.z,'#ffd34d',18);
   } else {
     const sp={chest:15.5+p.a.pass*0.07,precise:17+p.a.pass*0.07,bounce:12+p.a.pass*0.05,lob:8.8+p.a.pass*0.03}[type];   // a hard chest pass travels about 21 m/s
@@ -1421,8 +1425,10 @@ function doPassNow(p,t,type){
 }
 function oopFinish(r){
   const b=game.ball; b.holder=r; b.state='held'; b.passTo=null; r.oop=null; b.bouncePass=false;
-  game.cheer=Math.max(game.cheer,2.6); game.cheerT=r.team; sCrowd(0.45,1.6); rpNote('oop',r,4);
-  if(r.a.dunk>=68){ r.state='dunk'; r.lvA=null; r.jumped=true; r.released=false; r.dk=r.a.reb>80||Math.random()<.4?'two':'one'; r.dkTwo=r.dk==='two'; r.dkHand=1; r.dkTurn=0; r.dkF=0.3; r.dkT=0.08; r.t=0.38; r.lv={x:0,z:0}; slam(r); floatText('空中接力暴扣!',r.x,r.h+1.0,r.z,'#ffd34d',22); }
+  game.cheer=Math.max(game.cheer,2.6); game.cheerT=r.team; sCrowd(0.45,1.6); sCatch();
+  if(r.a.dunk>=68){   // he has it, above the ring: now down with it
+    const dh=distHoop(r)||1, ux=(RIM.x-r.x)/dh, uz=(RIM.z-r.z)/dh, v=clamp((dh-.46)/OOP.ts,0,5); Object.assign(r,{state:'dunk',jumped:true,released:false,dkOop:true,dk:r.a.reb>80||r.a.dunk<80||Math.random()<.6?'two':'one',dkHand:1,dkTurn:0,dkMeet:null,dkOver:null,dkF:OOP.tf,dkT:.08,t:.08+OOP.tf-OOP.ts,dkY:r.yaw,dkE:undefined,dunkUx:ux,dunkUz:uz,lv:{x:ux*v,z:uz*v}}); r.dkTwo=r.dk==='two'; r.lvA={x:r.vx,z:r.vz,t:r.t};
+    r.vy=clamp((DUNK.up(r)-r.y+.5*G*OOP.ts*OOP.ts)/OOP.ts,r.vy-1.2,r.vy+1.2); }
   else { r.state='layup'; r.lvA=null; r.jumped=true; r.released=false; r.floater=false; r.euro=null; r.lay=null; r.t=0.5; releaseLayup(r); floatText('空中接力!',r.x,r.h+1.0,r.z,'#ffd34d',20); }
 }
 // ----- steal: lunge, reach for the ball with the near hand, resolve at contact -----
@@ -2271,7 +2277,7 @@ function updatePlayer(p,dt){
   if(p.flinchT>0) p.flinchT-=dt; if(p.catchT>0&&!(p.state==='jump'&&p.catchT<0.24)&&!(p.inbounder===true&&game.ball.holder===p)) p.catchT-=dt*(1+1.7*(p.grab&&p.grab.run||0));   // caught on the run it goes straight into the first dribble
   else if(p.state==='move') updateMove(p,dt);
   else if(p.state==='oop'){ const o=p.oop; if(!o){ p.state='idle'; }
-    else { const el=game.time-o.t0; if(!o.jumped&&el>=o.T-0.36&&p.y===0){ o.jumped=true; p.vy=3.3+p.a.dunk*0.005; drain(p,5); }
+    else { const el=game.time-o.t0; if(!o.jumped&&el>=o.T-o.lead&&p.y===0){ o.jumped=true; p.vy=o.dk?oopVy(p):3.3+p.a.dunk*0.005; drain(p,5); }
       if(el>o.T+0.8&&p.y<=0){ p.state='idle'; p.oop=null; } } }
   updateYaw(p,dt);
 }
@@ -2552,7 +2558,7 @@ function updateBall(dt){
     }
     const r=b.passTo;
     if(pt==='oop'){
-      if(r&&r.state==='oop'&&r.y>0.15&&Math.hypot(b.x-r.x,b.y-(r.y+r.h*1.2),b.z-r.z)<0.6){ oopFinish(r); return; }
+      if(r&&r.state==='oop'&&r.y>0.15&&(!r.oop.dk||game.time-r.oop.t0>=r.oop.T-.01)&&Math.hypot(b.x-r.x,b.y-(r.y+r.h*1.24),b.z-r.z)<(r.oop.dk?.75:.6)){ oopFinish(r); return; }   // a dunker waits for it at the top, he does not snatch it out of the air on its way
     } else if(r&&Math.hypot(b.x-r.x,b.z-r.z)<(pt==='lob'?1.15:0.95)&&b.y<r.h*(pt==='lob'?1.38:1.25)+r.y&&b.y>0.15){   // within his reach (high for a lob): he lets it come to his hands and takes it where it is closest
       const dx=b.x-r.x, dy=b.y-r.y-0.76*r.h, dz=b.z-r.z; if(Math.hypot(dx,dz,dy*(dy>0?0.8:0.55))<0.62||dx*(b.vx-r.vx)+dy*b.vy+dz*(b.vz-r.vz)>=0){ b.bouncePass=false; gain(r,'catch'); sCatch(); return; } }
     if(game.time-b.passT>(pt==='lob'?3.0:2.2)){ b.state='loose'; b.bouncePass=false; }

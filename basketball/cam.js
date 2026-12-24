@@ -54,8 +54,9 @@ function bumpStep(dt){   // the swing itself is worked out exactly, so it is the
 function bumpClear(){ for(const k of ['p','y','r','l']) BUMP[k][0]=BUMP[k][1]=BUMP[k][2]=0; BUMP.on=false; }
 
 // A man running at the basket: the camera comes a little nearer and lower (go: 0 to 1). The slam itself comes from flowHit; the landing after it, a blocked shot and a man on his back are noticed here.
+const CAMDUNK=1.75;   // a man who goes up to dunk is worth more than a lay-up: closer still, and from lower down
 function camDrive(dt){
-  const B=BUMP, b=game.ball, h=b.holder, up=p=>p.state==='dunk'||p.state==='layup', run=game.mode==='game'&&b.state!=='dead'&&!INTRO.run?h?up(h)?1:(game.full?1:.7)*smooth((-h.vz-2.4)/2.2):0:0;
+  const B=BUMP, b=game.ball, h=b.holder, up=p=>p.state==='dunk'||p.state==='layup', run=game.mode==='game'&&b.state!=='dead'&&!INTRO.run?h?h.state==='dunk'?CAMDUNK:up(h)?1:(game.full?1:.7)*smooth((-h.vz-2.4)/2.2):b.state==='pass'&&b.passType==='oop'?CAMDUNK*smooth((game.time-b.passT)/.4):0:0;
   if(camS.go===undefined||dt>=.5){ camS.go=0; camSpring('go',0,1,9); B.dunk=null; B.at=game.time; B.down.clear(); bumpClear(); return; }
   camSpring('go',run,run>camS.go?3.4:1.5,dt); if(game.paused) return; bumpStep(dt/Math.max(.1,HIT.s));   // the stand swings on in real time while the blow holds up the game
   if(B.dunk&&B.dunk.landT>.2){ camBump(.36); B.dunk=null; }   // and down he comes
