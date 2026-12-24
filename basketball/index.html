@@ -1185,7 +1185,7 @@ function startMove(p,type,side){
 }
 function updateMove(p,dt){
   const m=p.mv, M=MOVES[m.type];
-  m.t+=dt;
+  m.t+=dt*hdWait(p,m);
   if(m.t>=M.fakeT){
     if(!m.fired){ m.fired=true; fireMove(p); if(p.state!=='move') return; }
     if(m.type==='stepback'&&!m.hop&&m.t>=.20){ m.hop=true; if(p.y===0) p.vy=1.25; }

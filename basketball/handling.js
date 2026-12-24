@@ -31,6 +31,20 @@ function hdWrap(o,i,P,V,S,reach,pos,h,dt){   // P: the palm with the ball, V: it
   const T=W.T-W.t; if(dt>0&&T>1e-3){ hdTo1(s[0],s[1],a1,w1,Math.max(T,dt),dt,s,0); hdTo1(s[2],s[3],r1,q1,Math.max(T,dt),dt,s,2); W.t+=dt; }
   const k=smooth((s[0]-.7)/.8), lo=lerp(0,Math.hypot(Math.sin(s[0])*.215,Math.cos(s[0])*.180)*h,k), R=Math.max(s[2],lo), U=Math.sin(s[0])*R*sd, Q=Math.cos(s[0])*R; hdBy(pos,U,Q,P); W.k=smooth(W.t/(.6*W.T)); return W.T-W.t;
 }
+// A spin: the ball stays on the hand it was in, close to his hip, and is pulled round with him; that hand slows down before the end and lets it go in front of him, he turns on past it, and the other hand has it as he comes out.
+// th: the way of the ball in the room, seen from the middle of his hips (share of the move, share of a full turn: 0 is the way he looked before), r: how far away it is (body heights); rel: when it leaves the hand, at: when the other hand has it (shares of the move), to: where that is (to its side, in front of him); n: how much the palm looks at him; elb: where the elbow stands (out to the side, down, back); wait: how slowly the move begins while the ball is not in his hand yet
+const HD_SN={th:[[0,.110],[.09,.170],[.25,.455],[.40,.690],[.56,.818]],r:[[0,.265],[.25,.235],[.45,.225],[.60,.235]],rel:.53,n:.74,at:.86,to:[.20,.28],elb:[.60,.60,.52],silk:1.6,wait:.30,most:.30};
+const hdKeyed=(K,x)=>{ let i=0; while(i<K.length-2&&x>K[i+1][0]) i++; const a=K[Math.max(0,i-1)], b=K[i], c=K[i+1], d=K[Math.min(K.length-1,i+2)], T=c[0]-b[0], u=clamp((x-b[0])/T,0,1), q=u*u, k=q*u, m0=i?(c[1]-a[1])/(c[0]-a[0])*T:(c[1]-b[1])*.6, m1=i<K.length-2?(d[1]-b[1])/(d[0]-b[0])*T:c[1]-b[1]; return b[1]*(2*k-3*q+1)+m0*(k-2*q+u)+c[1]*(3*q-2*k)+m1*(k-q); };   // a smooth line through some points
+const hdTurned=(mv,t)=>mv.cap.dir*2*Math.PI*motTurn(mv.cap,clamp(t/mv.dur,0,1));   // how far round he is t seconds into a spin
+function hdWait(p,mv){   // how fast the time of a move runs. A spin that begins while the ball is on its way waits for it: he gets down and plants his foot, and turns when he has it in his hand
+  if(mv.type!=='spin'||mv.rl||mv.t>.16*mv.dur) return 1; const o=p.mo&&p.mo.ball; if(!o||!(o.ph>0)||p.vbT===undefined||game.time-p.vbT>.12) return 1; mv.wt=mv.wt||0; if(mv.wq===undefined) mv.wq=o.ph===2?HD_SN.wait:1; const on=o.ph===2&&mv.wt<HD_SN.most; if(on) mv.wt+=1/120; mv.wq+=((on?HD_SN.wait:1)-mv.wq)*(on?.12:.20); return mv.wq;
+}
+function hdSpin(mv,o,i,P,V,pos,h,dt,yw){   // P: the palm with the ball, V: its speed, yw: the way he is drawn. Takes P one step further; returns how long it still takes until he lets the ball go
+  const sd=i?-1:1, C=hdHips(pos), W=o.wk||(o.wk={on:false,t:0,T:0,k:0,s:[0,0,0,0]}), at=(t,y)=>{ const u=clamp(t/mv.dur,0,1), a=mv.yaw0+mv.cap.dir*2*Math.PI*hdKeyed(HD_SN.th,u)-y, r=hdKeyed(HD_SN.r,u)*h+BALL_R*HD_SN.n, x=Math.sin(a)*r, z=Math.cos(a)*r; return [(x*C.sx+z*C.sz)*sd,z*C.sx-x*C.sz]; }, w=24, s=W.s, q=at(mv.t,yw);
+  if(!W.on){ W.on=true; W.t=0; const x=P.x-C.x, z=P.z-C.z, q0=at(mv.t-dt,yw-(hdTurned(mv,mv.t)-hdTurned(mv,mv.t-dt))); s[0]=(x*C.sx+z*C.sz)*sd-q0[0]; s[1]=z*C.sx-x*C.sz-q0[1]; s[2]=clamp((V.x*C.sx+V.z*C.sz)*sd-(q[0]-q0[0])/dt,-3,3); s[3]=clamp(V.z*C.sx-V.x*C.sz-(q[1]-q0[1])/dt,-3,3); }
+  if(dt>0){ const e=Math.exp(-w*dt); for(const k of [0,1]){ const j=s[k+2]+s[k]*w; s[k]=e*(s[k]+j*dt); s[k+2]=e*(s[k+2]-j*w*dt); } W.t+=dt; }   // what he had to begin with fades out
+  hdBy(pos,(q[0]+s[0])*sd,q[1]+s[1],P); W.k=smooth(W.t/.10); W.a=Math.atan2(q[0],q[1]); W.T=W.t+Math.max(0,HD_SN.rel*mv.dur-mv.t); return W.T-W.t;
+}
 const _hbK=['hold','min','lo','hi','c','up','dn','top'], hdMix=(B,M,w)=>{ if(w>.001) for(const x of _hbK) B[x]=lerp(B[x],M[x],w); };
 function hdBeat(p,m,sp,dt,sy){   // which of them he is now, one passing into the other. sy: how high his shoulders are (body heights): who is down low has the ball low as well
   const B=m.beat||(m.beat={pr:0,sp:0,mv:0,go:0,sy:.636,n:0,...HD_DR.walk}), n=p.ref?null:nearestOpp(p), pr=n&&n.p&&!(n.p.fall>0)?smooth((2.3-n.d)/1.0):0; motFollow(B,'pr',pr,7,dt); motFollow(B,'sp',sp,9,dt); if(sy) motFollow(B,'sy',clamp(sy,.45,.70),9,dt);
