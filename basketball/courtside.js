@@ -92,8 +92,8 @@ function vipBuild(root,led){   // led: the material of the band of moving pictur
 const FRONT={list:[],on:[.17,.085],D:{value:new THREE.Vector2()},props:null,n:0};
 function frontAdd(l,o,ups){ FRONT.list.push({l,o}); }
 function frontMake(){   // once everybody has a seat
-  const C=CROWD.C, P=CROWD.F.meta.people, UP=['arms_up','joy','stand_clap','fists'], L=FRONT.list; for(const f of L){ const [x,y,z,ry,w,ph,s,dim,a,b,c,hair,d,e,g]=f.l, who=FANS.who[w], p=P[who], way=f.o.way, own=way>1?FANS.poses.find(q=>q.who===who&&q.way===FAN_WAYS[way-2]):null, fit=(LADY[who]?p[8].filter(n=>CALM_SIT.includes(n)):p[8]).filter(n=>n!==p[6]), sit=own?['',0,own.row,1]:C[way?fit[w%fit.length]||p[6]:p[6]], cl=C[w%2?'clap1':'clap0'], up=C[UP[w%4]];
-    f.who=who; f.vip=Math.abs(f.l[15])>64?1:0; f.twin=p[7]; f.ph=ph; f.hold=own&&own.hold; f.x=x; f.y=y+.7; f.z=z; f.lod=1; f.c=f.u=0; f.v=new Float32Array([x,y,z,ry, sit[2],sit[3],cl[2],cl[3], up[2],up[3],0,0, s,f.l[15]<0?-1:1,ph*sit[3]*5,.9+ph*.2, a,b,c,hair, hair,0,dim*2,own?(way===2?.5:0):.7, d,e,g,1]); }
+  const C=CROWD.C, P=CROWD.F.meta.people, UP=['arms_up','joy','stand_clap','fists'], L=FRONT.list; for(const f of L){ const [x,y,z,ry,w16,ph,s,dim,a,b,c,hair,d,e,g]=f.l, w=w16%16, who=FANS.who[w], p=P[who], way=f.o.way, own=way>1?FANS.poses.find(q=>q.who===who&&q.way===FAN_WAYS[way-2]):null, fit=(LADY[who]?p[8].filter(n=>CALM_SIT.includes(n)):p[8]).filter(n=>n!==p[6]), sit=own?['',0,own.row,1]:C[way?fit[w%fit.length]||p[6]:p[6]], cl=C[w%2?'clap1':'clap0'], up=C[UP[w%4]];
+    f.who=who; f.w=w; f.guest=w16>255; f.vip=Math.abs(f.l[15])>64?1:0; f.clap=cl; f.act='clap'; f.twin=p[7]; f.ph=ph; f.hold=own&&own.hold; f.x=x; f.y=y+.7; f.z=z; f.lod=1; f.c=f.u=0; f.v=new Float32Array([x,y,z,ry, sit[2],sit[3],cl[2],cl[3], up[2],up[3],0,0, s,f.l[15]<0?-1:1,ph*sit[3]*5,.9+ph*.2, a,b,c,hair, hair,0,dim*2,own?(way===2?.5:0):.7, d,e,g,1]); }
   for(const f of L) for(const l of [0,1]) for(const w of [f.who,f.twin]) crowdPick(w,l,false);   // unpacked now, not in the middle of a replay
   // phones, cups and popcorn as three small things that can be drawn many times
   FRONT.props={}; const mk=(k,f)=>{ const K=courtKit(); K.at(0,0,0); f(K); const m=new THREE.InstancedMesh(K.make(),standMaterial('#ffffff',{VCOL:1}),48); m.count=0; m.visible=false; m.frustumCulled=false; m.name='fans'; m.layers.set(L_STANDS); CROWD.root.add(m); FRONT.props[k]=m; };
@@ -103,11 +103,13 @@ function frontMake(){   // once everybody has a seat
 }
 const _fr={m:new THREE.Matrix4(),q:new THREE.Quaternion(),p:new THREE.Vector3(),s:new THREE.Vector3(),y:new THREE.Vector3(0,1,0)};
 function frontStep(pl,e,k,dt){   // from crowdUpdate, after the people at the court
-  const R=FRONT, O=R.props; if(!O) return; const N=R.D.value.set(k/R.on[0],k/R.on[1]), bt=FANS.U.uBeat.value.y, lv=CROWD.cheer; for(const n in O) O[n].count=0; R.n=0;
+  const R=FRONT, O=R.props; if(!O) return; const N=R.D.value.set(k/R.on[0],k/R.on[1]), bt=FANS.U.uBeat.value.y, C=CROWD.C; for(const n in O) O[n].count=0; R.n=0;
   for(const f of R.list){ if(e.x>BOWL.X-.3&&f.x>BOWL.X-.6) continue; const d=Math.hypot(f.x-e.x,f.y-e.y,f.z-e.z); if(d>=(f.vip?N.y:N.x)||d<.9) continue;   // the near side is cut away when the camera hangs over it
     let out=false; for(let i=0;i<6;i++){ const q=pl[i]; if(q.normal.x*f.x+q.normal.y*f.y+q.normal.z*f.z+q.constant<-1.1){ out=true; break; } } if(out) continue;
-    const h=(f.ph*7.3)%1, u=smooth(clamp((lv-(.45+f.ph*1.25))/.30,0,1)), c=(lv>=.10+h*.55&&!(f.hold&&f.hold.kind==='phone'))||bt>.02&&h<=bt?1:0, g=1-Math.exp(-dt*6); f.c+=(c-f.c)*g; f.u+=(u-f.u)*g; const v=f.v; v[11]=f.u; v[10]=f.c*(1-f.u); const H=k/d; f.lod=H>(f.lod?.34:.30)?0:1;
-    const s=crowdPick(f.u>.5&&f.twin?f.twin:f.who,f.lod,false); if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(v,s.n*28); s.n++; R.n++;
+    const h=(f.ph*7.3)%1, o=moodOf(f), v=f.v, g=1-Math.exp(-dt*6), act=o.feet>.02?'feet':bt>.02&&h<=bt||o.clap>.5?'clap':o.oh>.02?'oh':o.edge>.02?'edge':'', a=act==='feet'?o.feet:act==='clap'?(f.hold&&f.hold.kind==='phone'&&!(bt>.02&&h<=bt)?0:1):act?o[act]:0;   // one thing at a time: what he does now ends before the next begins
+    if(act&&act!==f.act&&f.c<.03){ f.act=act; const w=act==='clap'?f.clap:act==='feet'?C.stand:FANS.poses.find(q=>q.who===f.who&&q.way===(act==='oh'?'oh':f.ph*19.3%1<.6?'lean':'yell')); v[6]=w.row??w[2]; v[7]=w.row!==undefined?1:w[3]; }
+    f.c+=((act===f.act?a:0)-f.c)*g; f.u+=(o.up-f.u)*g; v[11]=f.u; v[10]=f.c*(1-f.u); const up=f.u>.5||f.act==='feet'&&f.c>.5; const H=k/d; f.lod=H>(f.lod?.34:.30)?0:1;
+    const s=crowdPick(up&&f.twin?f.twin:f.who,f.lod,false); if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(v,s.n*28); s.n++; R.n++;
     if(f.hold&&v[10]+v[11]<.25){ const m=O[f.hold.kind], a=f.hold.at, S=v[12], M=v[13], cs=Math.cos(v[3]), sn=Math.sin(v[3]), x=a.x*M*S, z=a.z*S; if(m.count<48){ _fr.q.setFromAxisAngle(_fr.y,v[3]); _fr.p.set(v[0]+x*cs+z*sn,v[1]+a.y*S,v[2]+z*cs-x*sn); if(f.hold.wide) _fr.q.multiply(_ck.q.setFromAxisAngle(_ck.v.set(0,0,1),Math.PI/2)); m.setMatrixAt(m.count++,_fr.m.compose(_fr.p,_fr.q,_fr.s.set(S,S,S))); } } }
   for(const n in O){ const m=O[n]; m.visible=m.count>0; if(m.count) m.instanceMatrix.needsUpdate=true; }
 }
