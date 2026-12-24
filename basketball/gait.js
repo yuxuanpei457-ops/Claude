@@ -52,7 +52,7 @@ function gaitSway(s,u,v,T,D){ const f=u-(s>0?0:.5)-(D-.5)/2, x=f-Math.floor(f); 
 const SWAY=1;
 const GAIT_W={N:[1,1,1,1,1],D:[.85,.45,.15,0,0],G:[.9,.55,.35,.25,.2],R:[1,.85,.75,.4,.6]};   // how much of the hips, belly, chest, arms and head of the stride he takes on: with the ball, or guarding, they have other work. R: a guard who runs forwards comes up out of his crouch
 function gaitPose(m,q,hip,off){   // lays the stride over the pose he has without it (standing, or dribbling); off: so many seconds from now
-  const G=m.ga; if(!G||!G.on||!(G.A>.001)) return; const u=G.ph-(G.dl||0)+off/G.T, v=G.v, D=G.D, T=G.te||G.T, own=G.ub!==undefined, ub=own?G.ub+off*G.ur:u, vb=own?G.vb:v, Db=own?G.Db:D, uf=u-Math.floor(u), bf=ub-Math.floor(ub); let n=0, my=0;   // my: how high the hips are in these strides on the whole
+  const G=m.ga; if(!G||!G.on||!(G.A>.001)) return; const u=G.ph-(G.dl||0)+off/G.T, v=G.v, D=G.Dd??G.D, T=G.te||G.T, own=G.ub!==undefined, ub=own?G.ub+off*G.ur:u, vb=own?G.vb:v, Db=own?G.Db:D, uf=u-Math.floor(u), bf=ub-Math.floor(ub); let n=0, my=0;   // my: how high the hips are in these strides on the whole
   for(const g of ['F','B','SL','SR']){ const w=smooth(G.w[g]); if(!(w>.0001)) continue; n+=w; const k=w/n, one=n===w;
     if(g==='F'||g==='B'){ const L=GAIT[g]; let i=0; while(i<L.length-2&&v>L[i+1].v) i++; const a=L[i], b=L[i+1]; let t=clamp((v-a.v)/(b.v-a.v),0,1); if(g==='F'&&i===2) t=smooth((v-1.75)/.75); my+=(a.y+(b.y-a.y)*t)*w; gaitTake(a,gaitWarp(a,uf,D),_gA,_gh,one?1:k*(1-t)/(1-k*t),T,v); if(t>.0001) gaitTake(b,gaitWarp(b,uf,D),_gA,_gh,one?t:k*t,T,v);
       i=0; while(i<L.length-2&&vb>L[i+1].v) i++; const c=L[i], d=L[i+1]; t=g==='F'&&i===2?smooth((vb-1.75)/.75):smooth((vb-c.v)/(d.v-c.v)); gaitTake(c,gaitWarp(c,bf,Db),_gA,null,one?1:k*(1-t)/(1-k*t)); if(t>.0001) gaitTake(d,gaitWarp(d,bf,Db),_gA,null,one?t:k*t); }   // the upper body goes from one captured speed over to the next without a kink
@@ -154,7 +154,7 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
     if(f.st&&st&&G.mv){ const o=home(i,_gv,yaw,G.psi), e=Math.hypot(f.x-px-o.x,f.z-pz-o.z); if(m.nd&&m.nd[i]>.010*h&&sp>.8&&vx*(f.x-px)+vz*(f.z-pz)<0&&u>.1&&(G.f[1-i].st||G.f[1-i].w>(sp>2.2?.35:.6))){ f.el=true; f.d0=u; st=false; }   // the hips would have to sink for the foot behind him: it leaves the floor before its time, and has longer for its way
       else if(TWS&&sp>.5&&u>.12&&Math.abs(angDiff(yaw,f.yaw))>TWS&&(G.f[1-i].st||G.f[1-i].w>.75)){ f.el=true; f.d0=u; st=false; }   // the body has turned away from this foot: he steps round instead of screwing it into the floor
       else if(e>(.5*D*T*sp+.13*h)&&e>.24*h&&(G.f[1-i].st||G.v>2)&&(vx*(f.x-px)+vz*(f.z-pz)<0||sp<.5)){ jump(lift(i)); st=false; } }   // left too far behind: it has to come along now
-    if(f.st&&!st){ f.st=false; if(!f.el) f.d0=undefined; f.lx=f.x; f.lz=f.z; f.lyaw=f.yaw; f.w=0; f.nw=true; f.hi=G.fix?.45:1; f.sh=clamp((1-(f.d0!==undefined?f.d0:D))*T/(1+(jam?.7:CAD.hu)*clamp(G.hu,0,1))/.24,.45,1); }   // sh: a quick short step goes lower over the floor
+    if(f.st&&!st){ f.st=false; if(!f.el) f.d0=undefined; f.lx=f.x; f.lz=f.z; f.lyaw=f.yaw; f.w=0; f.nw=true; f.hi=G.fix?.45:1; f.sh=clamp((1-(f.d0!==undefined?f.d0:D))*T/(1+(jam?.7:CAD.hu)*clamp(G.hu,0,1))/.24,LEG.lo,1); }   // sh: a quick short step goes lower over the floor
     if(!f.st){ const d0=f.d0!==undefined&&f.d0<D?f.d0:D; f.md=f.nw?.13:clamp(Math.hypot(f.tx-f.lx,f.tz-f.lz)/5.5,.12,lerp(.16,.22,smooth(sp/3)));   // a foot can only go so fast
       const wu=clamp((u-d0)/(1-d0),0,1); f.bk=!st&&!f.nw&&(f.bk||f.w>.6)&&f.w-wu>(f.bk?.02:.18); const w=st?Math.min(1,f.w+Math.max(dt/f.md,f.w>.88?1:0)):f.bk?Math.max(wu,f.w-dt/BKT):Math.max(f.w,Math.min(f.w+dt/f.md,wu)), left=st?(1-w)*.11:Math.max((1-w)*f.md,(1-Math.min(w,wu))*(1-d0)*T/(1+(jam?.7:CAD.hu)*clamp(G.hu,0,1))); f.w=w; f.left=left;
       let ax=W.x-vx, az=W.z-vz; const l=Math.hypot(ax,az), mx=(sp<2.5&&l>1?6:9)*left; if(l>mx&&l>0){ ax*=mx/l; az*=mx/l; } const lx=vx+ax, lz=vz+az, yv=clamp((p.yawV||0)*left*.6,-.6,.6), o=home(i,_gv,yaw+yv,G.psi);   // his speed and heading when it comes down
@@ -197,7 +197,7 @@ function gaitFoot(p,m,i,L,F,rt,dy,kd,h){
 // ---------- a foot has weight ----------
 // Steps begin and end, plans change, one way of moving goes over into another: what the foot is asked to do may turn round from one picture to the next. No leg can do that. The foot is drawn with no more
 // force than a real leg has (captured men: 99 of 100 pictures below 100 m/s2); what it falls behind by then it makes up smoothly. While nothing is asked too hard, it is exactly where it should be.
-const LEG={a:125,v:4,w:28,af:135,wf:36,n:.35,m:.06,on:.15,s:4};   // the most it is sped up or braked, and how eagerly it catches up: in the air, and on the floor; n, m: about to land (near) it may be moved harder, and lands no further than m from its place: a foot that slides over the floor is worse than one that hurries; on: how long after landing it stops catching up as if in the air (s); s: into a shot or a lay-up there is no time to lose, he throws his legs that much harder
+const LEG={a:125,v:4,w:28,af:160,wf:60,n:.35,m:.09,on:.15,s:4,lo:.75};   // the most it is sped up or braked, and how eagerly it catches up: in the air, and on the floor; n, m: about to land (near) it may be moved harder, and lands no further than m from its place: a foot that slides over the floor is worse than one that hurries; on: how long after landing it stops catching up as if in the air (s); s: into a shot or a lay-up there is no time to lose, he throws his legs that much harder; lo: how low over the floor the quickest little step may be, as a share of a whole one
 function gaitCalm(m,i,L,off,h,rt,on,near,put,dt,px,py,pz,c,s){
   const K=(m.lc||(m.lc=[{},{}]))[i], q=L.an, x=px+q.x*c+q.z*s, y=py+q.y, z=pz-q.x*s+q.z*c; if(!(dt>0)) { if(K.n) { const a=x+K.ex-px, b=z+K.ez-pz; q.set(a*c-b*s,q.y+K.ey,a*s+b*c); } return; }
   if(!K.n||put||Math.hypot(x-K.tx,y-K.ty,z-K.tz)>.55){ const o=K.n&&!put&&Math.hypot(x-K.tx,y-K.ty,z-K.tz)<=.9; K.n=1; if(!o) K.ex=K.ey=K.ez=0; else { K.ex=K.tx+K.ex-x; K.ey=K.ty+K.ey-y; K.ez=K.tz+K.ez-z; } K.tx=x; K.ty=y; K.tz=z; K.vx=K.vy=K.vz=K.ux=K.uy=K.uz=0; if(!o) return; }
@@ -206,7 +206,8 @@ function gaitCalm(m,i,L,off,h,rt,on,near,put,dt,px,py,pz,c,s){
   let ax=g(K.ex,K.vx,tx,K.ux)-K.vx, ay=g(K.ey,K.vy,ty,K.uy)-K.vy, az=g(K.ez,K.vz,tz,K.uz)-K.vz; K.ux=tx; K.uy=ty; K.uz=tz; const l=Math.hypot(ax,ay,az); if(l>A&&!K.f){ ax*=A/l; ay*=A/l; az*=A/l; } K.f=0;
   const X=K.tx+K.ex, Y=K.ty+K.ey, Z=K.tz+K.ez; K.vx+=ax; K.vy+=ay; K.vz+=az; K.ex=X+K.vx*dt-x; K.ey=Y+K.vy*dt-y; K.ez=Z+K.vz*dt-z;
   const n=Math.hypot(K.ex,K.ez), M=lerp(.16,LEG.m,Math.max(near,K.o))*h; if(n>M){ K.ex*=M/n; K.ez*=M/n; } const lo=Math.min(0,rt-_gv.copy(off).multiplyScalar(h).applyQuaternion(L.q).y-y); K.ey=clamp(K.ey,lo,.12*h);   // not through the floor
-  K.vx=(x+K.ex-X)/dt; K.vy=(y+K.ey-Y)/dt; K.vz=(z+K.ez-Z)/dt; K.tx=x; K.ty=y; K.tz=z; const a=x+K.ex-px, b=z+K.ez-pz; q.set(a*c-b*s,y+K.ey-py,a*s+b*c);
+  K.vx=(x+K.ex-X)/dt; K.vy=(y+K.ey-Y)/dt; K.vz=(z+K.ez-Z)/dt; K.tx=x; K.ty=y; K.tz=z; const a=x+K.ex-px, b=z+K.ez-pz;  q.set(a*c-b*s,y+K.ey-py,a*s+b*c);
+  if(on&&K.o<1&&m.ga&&m.ga.on&&m.ga.f[i].st){ const f=m.ga.f[i], F=m.feet[i]; f.x+=K.ex; f.z+=K.ez; F.lx+=K.ex; F.lz+=K.ez; F.ox+=K.ex; F.oz+=K.ez; K.tx+=K.ex; K.tz+=K.ez; K.ex=K.ez=0; }   // a foot that comes down a little beside its place stays there: the plan goes to the foot, the foot is not dragged over the floor to the plan
 }
 const TUCK=[1.45,1.15];   // hip to ankle, in lengths of the shin or thigh: where the leg begins to resist, and what it never goes below (a knee bent by about 113 degrees)
 function gaitTuck(L,H,L1,L2){   // running, he does not fold the leg flat against his thigh: it would have to be flung open again in a tenth of a second
@@ -223,6 +224,16 @@ function gaitKnee(m,i,S,L,k,L1,L2,w,put,dt,px,py,pz,c,s){   // S: the hip, k: wh
     r=ik(S,L.an,L1,L2,q);   // the knee turned about the line from hip to ankle
     if(f>.002){ q.multiplyScalar(L1/n); const b=_gi.set(r.B.x-S.x,r.B.y-S.y,r.B.z-S.z).lerp(q,f); b.multiplyScalar(L1/(b.length()||1)).add(S); const e=_gx.subVectors(L.an,b); e.multiplyScalar(L2/(e.length()||1)).add(b); r={B:{x:b.x,y:b.y,z:b.z},C:{x:e.x,y:e.y,z:e.z}}; } }
   { const P=r.B, a=px+P.x*c+P.z*s, b=py+P.y, d=pz-P.x*s+P.z*c; N.vx=(a-N.x)/dt; N.vy=(b-N.y)/dt; N.vz=(d-N.z)/dt; N.x=a; N.y=b; N.z=d; } return r;
+}
+// The foot turns about its ankle like something that has a weight, too: no more turning force than an ankle has; near the floor it hurries to be right, and on the floor it is.
+const ANK={a:450,w:30,m:.5}, _gkD=new THREE.Quaternion(), _gkE=new THREE.Vector3(), _gkU=new THREE.Vector3();
+function gaitAnkle(m,i,w,Q,put,dt){   // w: how far he is through the step, 0..1; undefined: the foot is on the floor or he is in the air
+  const th=i?18:14, T=Q[th+2], K=(m.gank||(m.gank=[0,1].map(()=>({n:0,q:new THREE.Quaternion(),p:new THREE.Quaternion(),v:new THREE.Vector3(),u:new THREE.Vector3()}))))[i]; if(!(dt>0)){ if(K.n){ _gkD.copy(T); T.copy(K.q); Q[th+3].premultiply(_gkD.invert()).premultiply(T); } return; }
+  const near=w===undefined?1:smooth((w-.6)/.35); if(!K.n||put||dt>.12||K.p.angleTo(T)>1.6){ K.n=1; K.q.copy(T); K.p.copy(T); K.v.set(0,0,0); K.u.set(0,0,0); return; }
+  rotLog(_gkD.copy(K.q).multiply(_gq.copy(K.p).invert()),_gkE); rotLog(_gkD.copy(T).multiply(_gq.copy(K.p).invert()),_gkU).multiplyScalar(1/dt);
+  const W=ANK.w*(1+near), A=ANK.a*dt*(w===undefined?5:1+near), E=Math.exp(-W*dt); let l=0; const g=['x','y','z'].map(k=>{ const e=_gkE[k], j=(K.v[k]-K.u[k]+W*e)*dt, a=(E*(e+j)-e)/dt+_gkU[k]-K.v[k]; l+=a*a; return a; }); l=Math.sqrt(l); const f=l>A?A/l:1; K.v.x+=g[0]*f; K.v.y+=g[1]*f; K.v.z+=g[2]*f; K.u.copy(_gkU);
+  K.q.premultiply(rotExp(K.v.x*dt,K.v.y*dt,K.v.z*dt,_gq)).normalize(); const M=lerp(ANK.m,.12,near), a=K.q.angleTo(T); if(a>M){ _gkD.copy(T).slerp(K.q,M/a); K.q.copy(_gkD); }
+  K.p.copy(T); _gkD.copy(T).invert(); T.copy(K.q); Q[th+3].premultiply(_gkD).premultiply(T);
 }
 // ---------- a hard stop or a cut: he sits down into it over the braking leg and comes up again ----------
 // The foot that swings past does not scrape the floor: he pulls the toes up as far as it takes. Looked at are the sole under the ball of the foot and the tip of the shoe.

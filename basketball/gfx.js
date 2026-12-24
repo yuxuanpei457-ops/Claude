@@ -247,22 +247,22 @@ function gfxChoose(rn,want,fps,byHand){
 const PACE={at:0,shown:0,times:[],screen:16.7,n:0,ms:0,js:0,jsAt:0,g:[],ask:3,next:0,skip:0,up:0,fell:0,why:'',trial:null,sure:-1e9,rest:9e4,s:1,base:0,bad:0,again:0,plan:null,view:{k:'',n:0,ms:{},at:{}}};
 const PACE_FIX=.17, paceCost=s=>PACE_FIX+(1-PACE_FIX)*s*s, paceScale=(room,ms)=>ms>0?Math.sqrt(clamp((room/ms-PACE_FIX)/(1-PACE_FIX),.04,1)):1;   // PACE_FIX: the share of shadows, mirror and stands, which stay as they are
 function paceGoal(){ return Math.max(PACE.screen<12&&PACE.slow120?16.7:PACE.screen,GFX.fps?1000/GFX.fps:0); }
-function paceTurn(now){   // is this call of the browser one of those we draw in?
-  const P=PACE, d=now-P.at; P.at=now; if(d>3&&d<60){ P.times.push(d); if(P.times.length>=40){ P.times.sort((a,b)=>a-b); const q=P.times[8]; P.times.length=0; const s=[8.34,11.1,16.7].find(x=>Math.abs(q/x-1)<.12); if(s) P.screen=s; } }
+function paceTurn(now,mid){   // is this call one of those we draw in? mid: not the browser's but one of our own, in between (hz.js)
+  const P=PACE, d=now-P.at; if(!mid) P.at=now; if(!mid&&d>3&&d<60){ P.times.push(d); if(P.times.length>=40){ P.times.sort((a,b)=>a-b); const q=P.times[8]; P.times.length=0; const s=[8.34,11.1,16.7,33.4].find(x=>Math.abs(q/x-1)<.12); if(s&&(s<30||HZ.on)) P.screen=hzBeat(s); } }
   const want=paceGoal(); if(want<P.screen*1.3){ P.shown=now; return true; } if(now-P.shown<want-P.screen*.5) return false; P.shown=now; return true;
 }
 function gfxWait(rn){ const gl=rn.getContext(); rn.setRenderTarget(null); gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PACE.px||(PACE.px=new Uint8Array(4))); }
 function gfxView(){ return !game.ball||game.mode==='menu'?'menu':RP.on>=2&&RP.takes[RP.k]?'r'+RP.takes[RP.k].kind:CUT.on?CUT.S&&CUT.S.hall?'hall':CUT.S&&CUT.S.who?'man':'side':INTRO.t<INTRO.T?INTRO.t<INTRO.mid?'open1':'open2':''; }   // which camera: '' is the game's own
 function gfxTimed(rn,on,draw){   // draws, and sometimes waits for the chip and takes the time
   const P=PACE, V=P.view, t=performance.now(), k=gfxView(), auto=GFX.want<0, c=GFX_TIERS[GFX.tier].cost; if(k!==V.k){ V.k=k; V.n=0; P.n=P.ms=P.js=0; P.skip=2; } V.n++;
-  if(k){ const ms=V.ms[k]||P.base*1.7; GFX.scale=ms?clamp(paceScale(paceGoal()*.80-P.jsAt*.3,ms*c),auto?.6:.75,1):1;
+  if(k){ const ms=V.ms[k]||P.base*1.7, goal=k==='menu'?Math.max(paceGoal(),HZ.beat):paceGoal(); GFX.scale=ms?clamp(paceScale(goal*.80-P.jsAt*.3,ms*c),auto?.6:.75,1):1;
     if(k==='menu'?V.n!==40:V.n!==2||t-V.at[k]<2e4){ draw(); return; } gfxWait(rn); draw(); const b=performance.now(); gfxWait(rn); V.at[k]=performance.now(); V.ms[k]=(V.at[k]-b)/(c*paceCost(GFX.scale)); P.skip=2; return; }
   const calm=P.bad>1||flowQuiet(); if(P.plan&&calm&&P.skip<=0){ const [i,s]=P.plan; P.plan=null; if(i!==GFX.tier) gfxTier(rn,i); P.s=s; P.g.length=0; P.ask=3; P.up=0; P.skip=2; }
-  GFX.scale=auto?P.s:1; if(!on||P.skip>0||!calm||P.plan||!(P.ask>0||auto&&(GFX.tier>GFX.floor||P.s<1)&&t>P.next)){ draw(); return; }   // on the highest level and in time there is nothing to find out
+  GFX.scale=auto?P.s:1; if(!on||P.skip>0||!calm||P.plan||!(P.ask>0||auto&&(GFX.tier>GFX.floor||P.s<1||HZ.on)&&t>P.next)){ draw(); return; }   // on the highest level and in time there is nothing to find out
   gfxWait(rn); draw(); const b=performance.now(); gfxWait(rn); const e=performance.now(); P.g.push(e-b); if(P.g.length>3) P.g.shift(); if(P.ask>0) P.ask--; P.next=e+5000; P.skip=2;
 }
 function paceBegin(rn,base){   // base: how long the chip needs for a picture on the highest level at full scale, as the rehearsal has found out (flow.js). The game begins on the level that fits, not on the highest one to come down from it in the middle of the first attack
-  const P=PACE, C=GFX_TIERS, last=C.length-1, room=paceGoal()*.74-Math.max(2,P.jsAt)*.3, fine=i=>Math.min(window.devicePixelRatio||1,C[i].dpr), fit=i=>paceScale(room,base*C[i].cost); P.base=base; if(GFX.want>=0) return; let i=GFX.floor; while(i<last&&fit(i)*fine(i)<fine(i+1)) i++; if(P.screen<12&&!P.slow120&&!GFX.fps&&fine(i)*clamp(fit(i),.7,1)<2.1){ P.slow120=true; paceBegin(rn,base); return; }   // 120 pictures a second only if they can be good ones
+  const P=PACE, C=GFX_TIERS, last=C.length-1, room=paceGoal()*.74-Math.max(2,P.jsAt)*.3, fine=i=>Math.min(window.devicePixelRatio||1,C[i].dpr), fit=i=>paceScale(room,base*C[i].cost); P.base=base; if(GFX.want>=0) return; let i=GFX.floor; while(i<last&&fit(i)*fine(i)<fine(i+1)) i++; if(P.screen<12&&!P.slow120&&!HZ.on&&!GFX.fps&&fine(i)*clamp(fit(i),.7,1)<2.1){ P.slow120=true; paceBegin(rn,base); return; }   // 120 pictures a second only if they can be good ones
   if(i!==GFX.tier) gfxTier(rn,i); P.s=clamp(fit(i),.7,1); P.g.length=0; P.g.push(base*C[i].cost*paceCost(P.s)); P.ask=0; P.next=performance.now()+8000;
 }
 function paceMid(){ const g=[...PACE.g].sort((a,b)=>a-b); return g.length?g[g.length>>1]:0; }
@@ -273,16 +273,16 @@ function gfxTick(rn,dt,js){   // after every picture of the game: dt seconds sin
   const C=GFX_TIERS, last=C.length-1, auto=GFX.want<0, now=C[GFX.tier], fine=i=>Math.min(window.devicePixelRatio||1,C[i].dpr); P.base=g/(now.cost*paceCost(GFX.scale)); const at=g+own*.3, fit=(i,k)=>paceScale(goal*k-own*.3,P.base*C[i].cost);   // at: the chip's time for a picture as it is now, fit: the scale at which level i takes the share k of the time there is
   const set=(i,s)=>{ P.plan=[i,s]; };   // done when nobody would notice (gfxTimed)
   if(P.trial){ const t=P.trial; P.trial=null; if(avg>t.ms*.88){ P.sure=performance.now(); P.rest*=2; P.why=t.why; set(t.tier,t.s); return; } P.fell++; }   // much less to draw and still no faster: it was not the drawing
-  P.why=!late?'':at>goal*(avg>31&&avg<36?.93:.80)?'chip':own>goal*.80?'code':'system'; if(!auto) return;
-  if(P.screen<12&&!GFX.fps&&late&&now.dpr*P.s<2.1&&!P.slow120){ P.slow120=true; set(0,1); return; }   // 120 pictures a second only while they can be good ones
+  P.why=!late&&!(HZ.on&&HZ.n>1&&at>goal*.92)?'':at>goal*(avg>31&&avg<36?.93:.80)?'chip':own>goal*.80?'code':'system'; if(!auto) return;
+  if(P.screen<12&&!HZ.on&&!GFX.fps&&late&&now.dpr*P.s<2.1&&!P.slow120){ P.slow120=true; set(0,1); return; }   // 120 pictures a second only while they can be good ones
   if(P.why==='chip'&&(GFX.tier<last||P.s>.72)){ let i=GFX.tier; while(i<last&&fit(i,.74)*fine(i)<fine(i+1)) i++; P.fell++; set(i,clamp(fit(i,.74),.7,1)); return; }   // a little coarser on the same level, or the next level that fits
   if(late&&!(P.why==='system'&&avg>31&&avg<36)&&GFX.tier<last-1&&P.bad>1&&performance.now()-P.sure>P.rest){ P.trial={tier:GFX.tier,s:P.s,ms:avg,why:P.why}; gfxTier(rn,GFX.tier+2); return; }
   let i=GFX.tier, s=fit(i,.68); if(s>=1&&i>GFX.floor){ const q=fit(i-1,.68); if(q*fine(i-1)>=fine(i)){ i--; s=q; } }   // and finer again when there is time for it
   if(s*fine(i)>P.s*fine(GFX.tier)*1.06||i<GFX.tier&&s>=1){ if(++P.up>=Math.min(40,5*2**Math.max(0,P.fell-1))) set(i,s); } else P.up=0;
 }
 function gfxInfo(){
-  const P=PACE, f=GFX.ms?Math.round(1000/GFX.ms):0, g=paceMid(); if(!f) return '开始比赛后，这里会显示实际帧率';
-  return '现在：'+GFX.T.name+'画质，每秒 '+f+' 帧（'+(GFX.want<0&&P.s<.98?'清晰度 '+Math.round(P.s*100)+'%，':'')+'画面 '+Math.max(1,Math.round(g))+' 毫秒，计算 '+Math.max(1,Math.round(P.jsAt))+' 毫秒）'+(P.why==='system'?'。系统现在每秒只给网页 '+f+' 帧，和画质无关，常见原因是低电量模式或手机发热':P.why==='chip'&&GFX.want>=0?'。这一档画面太重，选低一档会更流畅':'')+(flowInfo()?'。'+flowInfo():'');
+  const P=PACE, f=GFX.ms?Math.round(1000/GFX.ms):0, g=paceMid(), z=hzInfo(); if(!f) return z||'开始比赛后，这里会显示实际帧率';
+  return (z&&(!!HZ.d.on!==HZ.on||HZ.d.fell)?z:'')+'现在：'+GFX.T.name+'画质，每秒 '+f+' 帧（'+(GFX.want<0&&P.s<.98?'清晰度 '+Math.round(P.s*100)+'%，':'')+'画面 '+Math.max(1,Math.round(g))+' 毫秒，计算 '+Math.max(1,Math.round(P.jsAt))+' 毫秒）'+(P.why==='system'?'。系统现在每秒只给网页 '+f+' 帧，和画质无关，常见原因是低电量模式或手机发热':P.why==='chip'&&GFX.want>=0?'。这一档画面太重，选低一档会更流畅':'')+(flowInfo()?'。'+flowInfo():'')+(z&&!(!!HZ.d.on!==HZ.on||HZ.d.fell)?'。'+z:'');   // what he has to do for the switch comes first: the end of a long line may be cut off
 }
 
 // ---------- a safety net ----------
