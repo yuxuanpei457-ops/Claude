@@ -113,7 +113,7 @@ function flowUp(p,m,q,py,need,soon,h,dt,put,hard){   // the same for their heigh
         const d=S.y-Y, M=(d>0?.04:m.act&&m.act!=='load'?.20:.08)*h; if(Math.abs(d)>M){ const y=S.y-S.vy*dt; S.y=Y+Math.sign(d)*M; S.vy=(S.y-y)/dt; } } S.ty=Y; }
     d=S.y-Y; }
   // down for a foot that is far away, in good time and without a bump; what is still missing the heel makes up for
-  if(dt>0) motFollow(D,'f',soon,22,dt); const to=clamp(Math.max(need,D.f)+d,0,.15*h); if(dt>0){ const up=to<D.u; D.u+=(to-D.u)*(1-Math.exp(-dt*(up?FLT.sink[2]:FLT.sink[0]))); motFollow(D,'d',D.u,to>D.d?FLT.sink[1]:FLT.sink[3],dt); const lo=(hard??need)+d-.034*h; if(D.d<lo){ D.d+=(lo-D.d)*(1-Math.exp(-70*dt)); if(D.u<lo) D.u=lo; } if(D.d<0) D.d=0; }
+  if(dt>0) motFollow(D,'f',soon,22,dt); const to=clamp(Math.max(need,D.f)+d,0,.15*h); if(dt>0){ const up=to<D.u; D.u+=(to-D.u)*(1-Math.exp(-dt*(up?FLT.sink[2]:FLT.sink[0]))); motFollow(D,'d',D.u,to>D.d?FLT.sink[1]:FLT.sink[3],dt); const lo=Math.min(hard??need,.12*h)+d-.034*h; if(D.d<lo){ D.d+=(lo-D.d)*(1-Math.exp(-70*dt)); if(D.u<lo) D.u=lo; } if(D.d<0) D.d=0; }
   m.drop=D.d-d; q.y+=d-D.d; if(S) S.h=py+q.y; return d;
 }
 function flowReach(m,i,dx,dz,left,yaw,fy,h){   // a step goes no further out than his leg reaches from the height the hips can be at when the foot comes down: he takes a shorter one, instead of dropping onto it. dx, dz: from the hips to the ball of the foot; gives back by how much that is too far
