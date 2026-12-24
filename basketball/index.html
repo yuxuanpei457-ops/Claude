@@ -355,32 +355,32 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=40"></script>
-<script src="folds.js?v=40"></script>
-<script src="human.js?v=40"></script>
-<script src="face.js?v=40"></script>
-<script src="gait.js?v=40"></script>
-<script src="motion.js?v=40"></script>
-<script src="handling.js?v=40"></script>
-<script src="touch.js?v=40"></script>
-<script src="block.js?v=40"></script>
-<script src="calm.js?v=40"></script>
-<script src="team.js?v=40"></script>
-<script src="coach.js?v=40"></script>
-<script src="crowd.js?v=40"></script>
-<script src="gfx.js?v=40"></script>
-<script src="look.js?v=40"></script>
-<script src="cut.js?v=40"></script>
-<script src="hoop.js?v=40"></script>
-<script src="courtside.js?v=40"></script>
-<script src="arena.js?v=40"></script>
-<script src="stage.js?v=40"></script>
-<script src="hud.js?v=40"></script>
-<script src="replay.js?v=40"></script>
-<script src="react.js?v=40"></script>
-<script src="life.js?v=40"></script>
-<script src="sound.js?v=40"></script>
-<script src="news.js?v=40"></script>
+<script src="type.js?v=41"></script>
+<script src="folds.js?v=41"></script>
+<script src="human.js?v=41"></script>
+<script src="face.js?v=41"></script>
+<script src="gait.js?v=41"></script>
+<script src="motion.js?v=41"></script>
+<script src="handling.js?v=41"></script>
+<script src="touch.js?v=41"></script>
+<script src="block.js?v=41"></script>
+<script src="calm.js?v=41"></script>
+<script src="team.js?v=41"></script>
+<script src="coach.js?v=41"></script>
+<script src="crowd.js?v=41"></script>
+<script src="gfx.js?v=41"></script>
+<script src="look.js?v=41"></script>
+<script src="cut.js?v=41"></script>
+<script src="hoop.js?v=41"></script>
+<script src="courtside.js?v=41"></script>
+<script src="arena.js?v=41"></script>
+<script src="stage.js?v=41"></script>
+<script src="hud.js?v=41"></script>
+<script src="replay.js?v=41"></script>
+<script src="react.js?v=41"></script>
+<script src="life.js?v=41"></script>
+<script src="sound.js?v=41"></script>
+<script src="news.js?v=41"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -896,7 +896,7 @@ function estMake(p,x,z){   // expected make chance for a typical release at this
 }
 function shotEP(p,x,z){ return estMake(p,x,z)*(Math.hypot(x-RIM.x,z-RIM.z)<2.6?inPts():ptsFor(x,z)); }
 // How hard people push (m/s2): your own man, the defender on him, defenders near the play and away from it, attackers near it and away from it; brake: how early he slows down for the spot he runs to
-const MOVE={user:7.4,start:2,onb:6.4,near:5.2,far:3.8,off:4.6,idle:3.2,brake:3,k:2.4,w:[14,9.5,6],J:[90,50,25]};
+const MOVE={user:6.1,start:1.6,easy:.60,onb:5.6,near:5.2,far:3.8,off:4.6,idle:3.2,brake:3,k:2.4,w:[12.5,9.5,6],J:[74,46,25]};   // easy: how much of his push he uses for a small change of speed: into a walk he steps, he does not leap
 function laneLate(p){ return Math.max(p.lane3||0,p.lane3D||0)>1.6; }   // his three seconds in the lane are running out: now he hurries
 function setDesire(p,tx,tz,sprint){
   { const q=calmPlace(p,tx,tz); tx=q.x; tz=q.z; }
@@ -2285,7 +2285,7 @@ function hoopCollide(p){
 function moveAcc(p,dx,dz){   // how hard he can push off: most from a stand, less the faster he already runs; braking and cutting take a little more
   const v=Math.hypot(p.vx,p.vz), l=Math.hypot(dx,dz)||1, k=v>0.3?(dx*p.vx+dz*p.vz)/(l*v):1, us=isUser(p), on=!us&&p.team!==game.off&&manOf(p)===game.user&&game.ball.holder===game.user;
   if(game.ball.state==='dead'&&!(us&&input.mag>.12)) return !CLM.on||p.desire.sprint?k>0?3.6:5.5:k>0?2.2:3;   // nothing is at stake: he sets off and pulls up easily
-  const hot=p.desire.sprint||game.ball.holder===p||p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.state!=='held', A1=(us?MOVE.user+MOVE.start*Math.max(0,1-v/3):p.ref?6:laneLate(p)?MOVE.onb:p.team!==game.off?(on?MOVE.onb:hot?MOVE.near:MOVE.far):hot?MOVE.off:MOVE.idle)+(p.a?p.a.speed*0.012:0), A=calmPush(p,A1);   // a defender is on his toes; the one you control obeys the thumb
+  const hot=p.desire.sprint||game.ball.holder===p||p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.state!=='held', A1=(us?(MOVE.user+MOVE.start*Math.max(0,1-v/3))*lerp(MOVE.easy,1,smooth((l-1.2)/3)):p.ref?6:laneLate(p)?MOVE.onb:p.team!==game.off?(on?MOVE.onb:hot?MOVE.near:MOVE.far):hot?MOVE.off:MOVE.idle)+(p.a?p.a.speed*0.012:0), A=calmPush(p,A1);   // a defender is on his toes; the one you control obeys the thumb
   return k>0?A*(1-0.5*k*Math.min(1,v/7.5)):A*(1-(us?0.12:on?0.3:0.18)*k);
 }
 // A man weighs a hundred kilos: the push of his legs builds up and dies away, it is not there at once and gone at once. He is at speed after two or three steps and needs as many to stop
