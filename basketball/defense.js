@@ -4,6 +4,12 @@
 // lag: how late (time constant, s) he notices that the man goes another way; push: how hard he pushes himself off sideways (m/s2), w, J: how quickly that push is there; each by difficulty. h: he counts with where his own speed carries him anyway (s); near: he wants to be in his place
 // after so many seconds; far: further ahead he does not look; step: in steps of; brake: he slows down in time for his place; gap: how far in front of the man he stands, by the scheme; hold: so far in front of the ring he stops giving ground, chest: as near as he lets the man come there
 const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:11, J:75, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, chest:.62, bite:[.30,.36], rim:[.165,.78,.0010,.04], jump:[.31,.4], dunk:[.55,82,.012,4,.07], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
+// Running out to a man with the ball: the last steps are short ones, so that he can go back with him and does not run into him. He has slowed down (brake, m/s2) to base (m/s) at the distance stop from him, sooner when the man comes at him (back: part of his speed); ahead: his legs answer so much later (s). Not when the man is shooting: then he flies at the ball
+const DFCO={on:true, stop:1.3, brake:4.5, base:.5, back:.7, ahead:.12, thumb:[1.0,.9]};
+function dfCome(p,m,S,vx,vz,own){   // how much too fast he wants to go towards him
+  if(!DFCO.on||m.state==='shoot') return 0; const x=m.x-p.x, z=m.z-p.z, l=Math.hypot(x,z)||1, v=(vx*x+vz*z)/l; if(l<1||l>6||v<=0||distHoop(p)>distHoop(m)-.3) return 0;
+  const go=Math.max(0,(p.vx*x+p.vz*z)/l), come=Math.max(0,-(S.vx*x+S.vz*z)/l); return Math.max(0,v-Math.max(0,Math.sqrt(2*DFCO.brake*Math.max(0,l-(own?DFCO.thumb[0]:DFCO.stop)-(go+come)*DFCO.ahead))+(own?DFCO.thumb[1]:DFCO.base)-come*DFCO.back*(own?.5:1)));
+}
 const dfLv=p=>p.team===1?game.diff??1:1;   // the difficulty is for the other team
 // By difficulty: con: how much a hand in the face and a body in the way cost you (alone: more of it one-on-one, on both sides: there is nobody behind him, he gives all he has); give: how fast a guard in front of you gives ground (m/s); dig: how often the others go for the ball when you run past them; see: how early they step in when you are on your way to the ring
 const DFLV={con:[.86,1,1.25], alone:1.15, give:[4.2,3.2,2.4], dig:[.55,1,1.7], see:[.85,1,1.2]};
@@ -38,6 +44,7 @@ function dfSolve(p,m,a,b){   // the speed (into _dfv) with which he is in that p
   for(;;t+=DF.step){ dfAt(S,t+h,a,b,o); const dx=o.x-px, dz=o.z-pz, D=Math.hypot(dx,dz), u=D>.01?(p.vx*dx+p.vz*dz)/D:0, e=D/t-Math.min(run,Math.max(0,u)+A*t*.5); if(e<=0){ if(t0&&e0>e){ t=t0+(t-t0)*e0/(e0-e); dfAt(S,t+h,a,b,o); } ok=true; break; } if(t>DF.far) break; t0=t; e0=e; }
   let vx=(o.x-px)/t, vz=(o.z-pz)/t; const rx=vx-wx, rz=vz-wz, r=Math.hypot(rx,rz), c=Math.sqrt(2*DF.brake*off)+.3; if(ok&&r>c){ vx=wx+rx*c/r; vz=wz+rz*c/r; }
   if(!ok){ const l=Math.hypot(vx,vz)||1; vx*=run/l; vz*=run/l; }
+  { const c=dfCome(p,m,S,vx,vz); if(c>0){ const l=Math.hypot(m.x-p.x,m.z-p.z); vx-=(m.x-p.x)/l*c; vz-=(m.z-p.z)/l*c; } }
   { const ax=RIM.x-m.x, az=RIM.z-m.z, d=Math.hypot(ax,az)||1, ux=ax/d, uz=az/d, dx=p.x-m.x, dz=p.z-m.z, al=dx*ux+dz*uz, lat=Math.abs(dx*uz-dz*ux), back=vx*ux+vz*uz-DFLV.give[dfLv(p)]; if(back>0&&al>.2&&d<9){ const f=back*smooth((al-.2)/.3)*(1-smooth((lat-.30)/.35))*smooth((9-d)/1.5); vx-=ux*f; vz-=uz*f; } }   // he stands in front of him: he gives ground more slowly than the man comes, takes him on his chest and makes him stop or go round
   _dfv.x=vx; _dfv.z=vz; return ok;
 }
@@ -51,9 +58,10 @@ function dfGuard(p,man,sch){   // the man with the ball. true: done
 // The man under your thumb guards the ball: the thumb says where, his legs know how. As long as it points roughly the right way he goes along with the man, as fast as he has to and no faster; let go of it and he stays in front with small steps. Push the other way, and he goes the other way.
 const HAND={near:[1.9,3.2], k:.62, idle:.55, slow:2.6};
 function dfAssist(p){
-  const h=game.ball.holder; if(!DF.on||!h||game.ball.state!=='held'||h.team===p.team||p.team===game.off||game.mode!=='game'||game.inb||p.state!=='idle'||distHoop(h)>12) return; const D=Math.hypot(h.x-p.x,h.z-p.z), n=1-smooth((D-HAND.near[0])/(HAND.near[1]-HAND.near[0])); if(!(n>0)) return;
-  dfTakes(p,h,D);
-  const W=p.desire, V=_dfv; dfSolve(p,h,dfGap(p,h,game.size>1?game.defScheme[p.team]:'man'),0); let vx=V.x, vz=V.z; const v=Math.hypot(vx,vz), top=W.sprint?V.run:V.jog, ux=W.x*W.mag*top, uz=W.z*W.mag*top, u=Math.hypot(ux,uz);
+  const h=game.ball.holder; if(!DF.on||!h||game.ball.state!=='held'||h.team===p.team||p.team===game.off||game.mode!=='game'||game.inb||p.state!=='idle'||distHoop(h)>12) return; const D=Math.hypot(h.x-p.x,h.z-p.z), n=1-smooth((D-HAND.near[0])/(HAND.near[1]-HAND.near[0])), W=p.desire, V=_dfv;
+  if(W.mag>.3&&D>1&&D<6){ const fk=1-.2*tiredK(p,.7), t=(W.sprint?5.3+p.a.speed*.016:3.2+p.a.speed*.012)*fk*W.mag, c=dfCome(p,h,dfSee(p,h),W.x*t,W.z*t,true); if(c>.05) dfWant(p,W.x*t-(h.x-p.x)/D*c,W.z*t-(h.z-p.z)/D*c,(5.3+p.a.speed*.016)*fk,(3.2+p.a.speed*.012)*fk); }   // you run him at the man with the ball: he gets there on his feet
+  if(!(n>0)) return;
+  dfTakes(p,h,D); dfSolve(p,h,dfGap(p,h,game.size>1?game.defScheme[p.team]:'man'),0); let vx=V.x, vz=V.z; const v=Math.hypot(vx,vz), top=W.sprint?V.run:V.jog, ux=W.x*W.mag*top, uz=W.z*W.mag*top, u=Math.hypot(ux,uz);
   if(u<.35){ if(distHoop(h)<distHoop(p)-.3||v<.4) return; const k=n*HAND.idle*Math.min(1,HAND.slow/(v*HAND.idle||1)); dfWant(p,vx*k,vz*k,V.run,V.jog); return; }
   const c=v>.3?(ux*vx+uz*vz)/(u*v):.6, k=n*HAND.k*smooth((c+.05)/.65); if(k<.02) return; dfWant(p,ux+(vx-ux)*k,uz+(vz-uz)*k,V.run,V.jog);
 }
