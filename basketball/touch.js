@@ -34,6 +34,18 @@ function tcHeads(a,o){   // two heads that come together go past each other, and
   const l=dx*ca-dz*sa, h=game.ball.holder; let s=M.get(o); if(s===undefined) s=Math.abs(l)>.05?Math.sign(l):h===a||h===o?(h.ballSide>0?-1:1):-1; else if(s*l<-.14) s=-s; M.set(o,s); W.set(a,s); }
 function faceRoom(a,o,nx,nz){   // two opponents who look each other in the face stay further apart than two shoulders, or a chest and a back: how much further (n points from a to o)
   if(a.team===o.team||a.y>.05||o.y>.05) return 0; return .095*(a.h+o.h)*.5*smooth((Math.sin(a.yaw)*nx+Math.cos(a.yaw)*nz-.45)/.4)*smooth((-Math.sin(o.yaw)*nx-Math.cos(o.yaw)*nz-.45)/.4); }
+// People see each other coming. Two who are going to run into each other used to notice it in the last hand's breadth and were stopped there as by a wall, harder than any legs could do it. Now whoever is on his way into somebody
+// brakes in time, just as late as good legs allow, and who is only passing goes a little out of the way. Nobody is pushed by it: everyone holds back his own speed.
+// see: from how near on (m); t: how many seconds ahead; soft: how fast they may still touch (m/s); brake: they begin when it takes this much (m/s2), most: and never more; side: going round; gap: how much room they leave
+const AHEAD={on:true,see:3.2,t:.85,soft:.7,brake:6,most:13,side:4.5,gap:.12};
+function bodyAhead(a,c,dx,dz,d,dt){
+  if(!AHEAD.on||a.fall>0||c.fall>0||a.y>.3&&c.y>.3||Math.abs(a.y-c.y)>.9||a.hang>0||c.hang>0) return; const rx=c.vx-a.vx, rz=c.vz-a.vz, vv=rx*rx+rz*rz, t=-(dx*rx+dz*rz)/(vv||1); if(!(t>0)||t>AHEAD.t||vv<1.2) return;
+  const mx=dx+rx*t, mz=dz+rz*t, miss=Math.hypot(mx,mz), nx=dx/d, nz=dz/d, H=bodyGirth(a,nx,nz)+bodyGirth(c,-nx,-nz); if(miss>H+AHEAD.gap) return; const h=game.ball.holder||game.ball.passTo, scr=a.screenSet||c.screenSet, tight=a.team!==c.team&&(a===h&&manOf(c)===a||c===h&&manOf(a)===c)||a.box===c||c.box===a;
+  const own=p=>!p.ref&&p.team<2&&(p.state==='idle'||p.state==='steal')&&p.y<.02&&!(p.biteT>0)&&!(p.stumbleT>0);
+  if(!scr&&miss<H){ const v=Math.sqrt(vv), s=Math.max(.05,v*t-Math.sqrt(H*H-miss*miss)), need=v>AHEAD.soft?(v-AHEAD.soft)**2/(2*s):0; if(need>AHEAD.brake){ const f=Math.min(need,AHEAD.most)*dt, va=a.vx*nx+a.vz*nz, vc=-(c.vx*nx+c.vz*nz), A=own(a)?Math.max(0,va):0, C=own(c)?Math.max(0,vc):0, S=Math.max(0,va)+Math.max(0,vc)||1; if(A){ const q=Math.min(A,f*A/S); a.vx-=nx*q; a.vz-=nz*q; } if(C){ const q=Math.min(C,f*C/S); c.vx+=nx*q; c.vz+=nz*q; } } }   // each of them brakes what he himself runs towards the other
+  if(tight||scr||miss<1e-3) return; const k=Math.min(AHEAD.side,2*(H+AHEAD.gap-miss)/(t*t))*smooth((AHEAD.t-t)/.25)*dt, ex=mx/miss, ez=mz/miss, go=p=>own(p)&&!isUser(p)&&p!==h&&!laneLate(p)?smooth((Math.hypot(p.vx,p.vz)-.9)/.8):0, ka=go(a), kc=go(c), n=ka+kc||1;   // round each other: the way they are going to miss each other anyway
+  a.vx-=ex*k*ka/n; a.vz-=ez*k*ka/n; c.vx+=ex*k*kc/n; c.vz+=ez*k*kc/n;
+}
 const ROOM={d:1.02,k:3,out:1.1}, _room={x:0,z:0};
 function ownRoom(p,x,z){   // away from the ball a defender keeps an arm's length from the man he watches: he does not walk into him, and gives way when the man comes closer (x,z: the speed he wants)
   const v=_room, b=game.ball; v.x=x; v.z=z; if(p.team>1||p.team===game.off||p.box||game.mode!=='game'||b.state!=='held'&&b.state!=='pass') return v;
