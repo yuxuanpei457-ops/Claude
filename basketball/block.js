@@ -270,7 +270,7 @@ function blkArc(W,S,C,D,sd,h,LA,u,G,N,Y){   // the hand on its way round the sho
   Y.set(sd*.85,-.12,0).addScaledVector(v,u<0?.60*(1-q):-.15*smooth(u/.1)); if(u>0) Y.y+=.30*smooth(u/.12); Y.normalize();
 }
 const blkDone=s=>!!s&&!!s.bkH&&game.time-s.bkH.t>.14&&game.time-s.bkH.t<1.7;   // his shot has been knocked away: no hand in his face any more
-const blkLost=p=>{ const b=game.ball, t=blkNow()-(b.swT??-9); return t>.13&&t<1.3&&b.swD&&b.swD!==p&&b.swD.team===p.team&&b.state!=='shot'?smooth((t-.13)/.22):0; };   // another one of his side has hit it, he is still in the air: his arms come down
+const blkLost=p=>{ const b=game.ball, s=b.shooter, t=blkNow()-(b.swT??-9), u=blkNow()-(b.releaseT??-9); if(t>.13&&t<1.3&&b.swD&&b.swD!==p&&b.swD.team===p.team&&b.state!=='shot') return smooth((t-.13)/.22); return b.slam&&u>.04&&u<1.2&&s&&s.team!==p.team?smooth((u-.04)/.24):0; };   // another one of his side has hit it, or the other man has thrown it down, and he is still in the air: his arms come down
 function blkArms(p,m,i,sd,hi,h,c,s,px,pz,x,y,n,dt){   // both arms of a man who goes up at a shot: called for each, hi: the one that is up
   if(hi) blkHand(p,m,sd,h,c,s,px,pz,x,n,dt); const u=blkU(p), W=p.bsw, V=_swv, G=V[7], N=V[8], Y=V[9], T=V[10]; if(u===null||W.kind==='tip'){ if(p.bkD&&!hi){ x.set(sd*.30*h,.84*h,.02*h); y.set(sd*.6,.1,-.8).normalize(); } const g=blkLost(p); if(g>0){ x.lerp(T.set(sd*(hi?.20:.25)*h,(hi?.82:.68)*h,.24*h),g); y.lerp(T.set(sd*.75,-.6,-.3),g).normalize(); n.lerp(T.set(-sd*.6,-.1,.6),g).normalize(); } return; }
   const r=smooth((u-.20)/.24), k=smooth((u+W.at-W.t0)/Math.max(.012,Math.min(.085,(W.at-W.t0)*.7)));
