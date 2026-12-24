@@ -2713,7 +2713,7 @@ function init3D(){
   floorBuild(scene); arenaBuild(scene);
   const hA=new THREE.Group(); scene.add(hA); HOOPM.push(buildHoop(hA)); HOOPM[0].root=hA;
   const hB=new THREE.Group(); hB.rotation.y=Math.PI; hB.position.z=28; scene.add(hB); HOOPM.push(buildHoop(hB)); HOOPM[1].root=hB;
-  buildBall(); lookBeams(); cubeBuild(scene); showInit(); loadPeople();
+  buildBall(); blkStreakMake(); lookBeams(); cubeBuild(scene); showInit(); loadPeople();
   try{ const pm=new THREE.PMREMGenerator(renderer); const r=pm.fromScene(buildEnvScene(),0.035); scene.environment=hallLight(renderer,r.texture); r.dispose(); pm.dispose(); }catch(e){ console.warn(e); }
   marksBuild(simRoot);
   gfxCasters(scene);
@@ -4142,7 +4142,7 @@ function syncScene(dt){
   for(const p of game.players) poseRig(p,dt);
   for(const r of game.refs||[]) poseRig(r,dt);
   const b=game.ball;
-  placeBall(dt);
+  placeBall(dt); blkStreak(dt);
   let wx=b.wx,wy=b.wy,wz=b.wz;
   if(b.holder){ const h=b.holder; wx=Math.cos(h.yaw)*10; wz=-Math.sin(h.yaw)*10; wy=0; }
   else if(b.y<=BALL_R+0.01){ wx=b.vz/BALL_R; wz=-b.vx/BALL_R; }
