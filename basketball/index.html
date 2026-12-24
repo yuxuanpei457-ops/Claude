@@ -2292,7 +2292,7 @@ function updateYaw(p,dt){
   // spring-driven turning (smooth start and stop, no snapping)
   p.yawT=t;
   const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=air?9:p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=air?4:p.state==='steal'?9:p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):isUser(p)?sp<1.5?9:11:8;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
-  const v0=p.yawV||0, A=FLT.on?p.state!=='idle'||p.passW?FLT.yaw[2]:isUser(p)?FLT.yaw[0]:FLT.yaw[1]:1e4, vd=Math.sign(d)*Math.min(w*.5*Math.abs(d),Math.sqrt(1.5*A*Math.abs(d)),V); p.yawV=v0+clamp((vd-v0)*Math.min(2*w,1/dt),-A,A)*dt;   // and nobody is flung round from one moment to the next: he winds up and slows down again
+  const v0=p.yawV||0, E=p.state==='idle'&&!p.passW&&!air?calmTurn(p):null, A=E?E[0]:FLT.on?p.state!=='idle'||p.passW?FLT.yaw[2]:isUser(p)?FLT.yaw[0]:FLT.yaw[1]:1e4, vd=Math.sign(d)*Math.min(w*.5*Math.abs(d),Math.sqrt(1.5*A*Math.abs(d)),E?Math.min(V,E[1]):V); p.yawV=v0+clamp((vd-v0)*Math.min(2*w,1/dt),-A,A)*dt;   // and nobody is flung round from one moment to the next: he winds up and slows down again
   p.yaw+=p.yawV*dt;
 }
 // a player's body vs the ring, backboard and stanchion: the head and shoulders stay out of the cylinder, the chest in front of the glass
