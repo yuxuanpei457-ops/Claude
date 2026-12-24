@@ -49,7 +49,8 @@ const FLR_GLOSS={
   fs:`varying vec3 vD; uniform vec3 uEye,uLd[3],uLc[3]; uniform sampler2D tStand; uniform mat4 uVP; uniform float uStand,uLamp;
     vec3 stands(vec3 P,vec3 R){   // rows rise by .588 per metre from 1 m, 10.6 m from the middle line and 17.6 m from mid-court
       vec3 o=vec3(P.x,P.y-1.15,P.z-14.); vec2 s=sign(R.xz); float tx=(.588*(o.x*s.x-10.6)-o.y)/(R.y-.588*abs(R.x)), tz=(.588*(o.z*s.y-17.6)-o.y)/(R.y-.588*abs(R.z)); if(tx<0.) tx=1e3; if(tz<0.) tz=1e3; float t=min(tx,tz);
-      vec3 H=P+R*t; if(t>90.||H.y>7.2) return vec3(.006,.007,.010); vec4 c=uVP*vec4(H,1.); vec2 u=c.xy/max(c.w,.01)*.5+.5; vec2 e=smoothstep(vec2(-.02),vec2(.06),u)*smoothstep(vec2(1.02),vec2(.94),u); vec3 g=texture2D(tStand,clamp(u,.005,.995)).rgb; g=min(g*g,vec3(.22)); return mix(vec3(.030,.028,.034),g,e.x*e.y*step(0.,c.w)); }
+      vec3 H=P+R*t; if(t>90.||H.y>9.) return vec3(.006,.007,.010); vec4 c=uVP*vec4(H,1.); vec2 u=c.xy/max(c.w,.01)*.5+.5; vec2 e=smoothstep(vec2(-.02),vec2(.06),u)*smoothstep(vec2(1.02),vec2(.94),u); vec3 g=vec3(0.); for(int i=-2;i<3;i++) g+=texture2D(tStand,clamp(u+vec2(0.,float(i)*.034),.005,.995)).rgb*(i==0?.28:abs(i)==1?.22:.14);   // lacquer draws a picture out towards the eye
+      g=min(g*g,vec3(.22)); return mix(vec3(.006,.007,.010),mix(vec3(.030,.028,.034),g,e.x*e.y*step(0.,c.w)),smoothstep(9.,4.2,H.y)); }
     // the lamps: drawn out along the line of sight, brighter than any picture could hold
     float rowg(float x,float s,float w){ float d=(fract(x/s+.5)-.5)*s; return exp(-d*d/(w*w)); }
     float lamps(vec3 P,vec3 R){ vec2 a=abs(R.xz)/max(length(R.xz),1e-3); float u=1./max(R.y,.03),bx=mix(.80,8.,a.x),bz=mix(.80,8.,a.y),k=1./(bx*bz); vec2 H=P.xz+R.xz*(12.6-P.y)*u,d;
