@@ -121,7 +121,7 @@ void main(){
   float o=smoothstep(0.,.2,uMood.y-.15-fract(ph*9.1)*.85)*(1.-guest); c1=S0+3.*(fract(ph*29.7)<.7?float(OH):float(LEAN)); GO(c1,o)
   float ch=smoothstep(0.,.05,uBeat.y-fract(ph*7.3))*(1.-guest); g=max(ch,own==float(PHONE)?0.:smoothstep(0.,.08,lv-.10-fract(ph*7.3)*.55)); c1=S0+3.*(float(NIDLE)+(ch>.5?min(floor(fract(uBeat.x+fract(ph*13.7)*.10)*float(CLAP)),float(CLAP)-1.):mod(floor(t*7.5),float(CLAP)))); GO(c1,g)
   g=smoothstep(0.,.12,uMood.w-fract(ph*17.1))*(1.-guest); c1=U0+3.*float(CHEER); GO(c1,g)
-  float on=smoothstep(0.,.45,lv-(.45+ph*1.25)), r=turn(atan(iP.x,iP.z-14.)-uRun.x)*2.6; on=max(on,uRun.y*max(0.,1.-r*r));   // the last: the wave that runs round the hall
+  float on=smoothstep(0.,.45,lv-(.30+ph*1.15)), r=turn(atan(iP.x,iP.z-14.)-uRun.x)*2.6; on=max(on,uRun.y*max(0.,1.-r*r));   // the last: the wave that runs round the hall
   if(on>0.){ float f=t*6.5, n=float(2*CHEER-2), f0=mod(floor(f),n), f1=mod(f0+1.,n); f0=f0>float(CHEER)-.5?n-f0:f0; f1=f1>float(CHEER)-.5?n-f1:f1; vec4 A=key(U0+3.*f0,0), B=key(U0+3.*f1,0); f=fract(f); H=mix(H,mix(A.xy,B.xy,f),on); if(on>.5){ c=U0+3.*(f<.5?f0:f1); K=f<.5?A:B; } }
   float up=step(float(UP0)-.5,c); vec2 M=vec2(m,1.), W=(H-K.xy)*M; vec4 G=up>.5?vec4(KUP):vec4(KSIT);   // W: how far the head in this picture is from where it should be by now
   if(part<.5){   // the body: three heights, the feet stay, the seat gives a little, the shoulders go with the head
@@ -196,7 +196,7 @@ function fanMood(dt,ball){   // from crowdUpdate, once a picture
 }
 function moodOf(f){   // the same for one of the bodies in the front rows (courtside.js): how much he cheers, stands, and which way he sits. The numbers are those of FAN_VERT
   const M=MOOD, fr=x=>x-Math.floor(x), ph=f.ph, E=M.U.uEnd.value, lv=Math.max(f.guest?M.guest:M.home,(f.z-14)*E.x>15.5&&Math.abs(f.x)<9.5?E.y:0), st=(x,a)=>smooth(clamp(x/a,0,1)), o=f.mood||(f.mood={}); let r=Math.atan2(f.x,f.z-14)-M.U.uRun.value.x; r=Math.atan2(Math.sin(r),Math.cos(r))*2.6;
-  o.up=Math.max(st(lv-.45-ph*1.25,.45),M.run*Math.max(0,1-r*r)); o.feet=f.guest||f.vip?0:st(M.stand*1.1-fr(ph*17.1),.12); o.clap=st(lv-.10-fr(ph*7.3)*.55,.08); o.oh=f.guest?0:st(M.oh-.15-fr(ph*9.1)*.85,.2); o.edge=f.guest?0:st(M.edge-.15-fr(ph*5.7)*.85,.2); return o;
+  o.up=Math.max(st(lv-.30-ph*1.15,.45),M.run*Math.max(0,1-r*r)); o.feet=f.guest||f.vip?0:st(M.stand*1.1-fr(ph*17.1),.12); o.clap=st(lv-.10-fr(ph*7.3)*.55,.08); o.oh=f.guest?0:st(M.oh-.15-fr(ph*9.1)*.85,.2); o.edge=f.guest?0:st(M.edge-.15-fr(ph*5.7)*.85,.2); return o;
 }
 function fanMake(rn){
   const F=FANS; F.odds=F.who.reduce((a,k)=>a+FOLK[k][2],0); fanBake(rn); fanSeat(); frontMake(); flashBuild(); F.ready=true;
