@@ -142,7 +142,7 @@ void main(){
   vec3 n=normalize(vN), v=(cameraPosition-vP)/far; float f=1.-max(dot(n,v),0.); a*=uFolk*.82*vAo*(vec3(.40,.40,.42)*(.72+.40*n.y)+vec3(2.45,2.38,2.29)*sitLamp(n,vec3(.243,.777,.583))+vec3(.76,.80,.85)*sitLamp(n,vec3(.673,.311,-.673))+vec3(2.34,2.47,2.60)*sitLamp(n,vec3(-.624,.528,-.577))*(1.-.35*f))*(1.-.35*f*f); a/=1.+1.2*max(0.,dot(a,vec3(.35,.5,.15))-.34); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3);   // the lamps of the players (gfxLights)
 #else
   vec3 l=vec3(0.,13.,clamp(vP.z,3.,25.))-vP; float d=dot(l,l); float off=max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3),seat=step(0.,off); a*=uFolk*folk(normalize(vN),l*inversesqrt(d),dot(normalize(vN),(cameraPosition-vP)/far),1.-seat)*((230./(100.+d))*vAo*(1.25+2.2*smoothstep(6.,15.,vP.y)));   // the upper tiers have lamps of their own
-  if(seat>.5) a=crowdSoft(mix(vec3(dot(a,vec3(.25,.62,.13))),a,mix(.90,.78,crowdAir(off))),far); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*crowdAir(off));
+  float air=crowdAir(off); if(seat>.5) a=mix(a*.92/(1.+1.1*max(0.,dot(a,vec3(.35,.5,.15))-.32)),crowdSoft(mix(vec3(dot(a,vec3(.25,.62,.13))),a,.78),far),air); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*air);   // the armchairs beside the court still have their own colours, the rows above fade into the hall
 #endif
   #include <tonemapping_fragment>
   #include <encodings_fragment>
@@ -292,6 +292,7 @@ function subLight(R){   // on the bench a man is drawn from the middle list of t
   const sits=()=>!R.who.onCourt, cap=(k,f)=>{ let v=R[k]; Object.defineProperty(R,k,{configurable:true,enumerable:true,get:()=>v,set:x=>{ v=sits()?f(x):x; }}); }; R.light=true; cap('lv',x=>Math.max(1,x)); cap('px',x=>Math.min(LOD.cast,x)); cap('fine',()=>false);
 }
 function subStep(dt){   // from crowdUpdate: they are made one by one, on the title screen or while nobody plays
+  if(!SUBS.ref&&typeof HUM!=='undefined'&&HUM.ready&&HUM.ch.ref0.geo.suit){ SUBS.ref=true; refCloth(); }
   if((SUBS.t-=dt)>0||typeof game==='undefined'||typeof HUM==='undefined'||!HUM.ready||!GFX.T.folds) return; const b=game.ball, title=game.mode==='menu'; SUBS.t=title?.15:.3; if(!title&&(game.mode!=='game'||INTRO.t>=INTRO.T&&b&&b.state!=='dead')) return;
   for(const first of [true,false]) for(const p of CROWD.all) if(p.chair>0&&(p.chair<4||p.chair>19)===first){ const w=subWho(p); if(!w) continue; const own=!Array.isArray(w), m=own?w:SUBS.men.get(w[0]); if(!own&&!SUBS.men.has(w[0])){ SUBS.men.set(w[0],subMake(p,w[1])); return; } if(m&&m.rig&&m.rig.human&&!m.onCourt&&!SIT.men.has(sitKey(w))&&sitTake(sitKey(w),m.rig,m.h)) return; } SUBS.t=2;   // who sits on the other chairs depends on the kind of game: they come last
 }
