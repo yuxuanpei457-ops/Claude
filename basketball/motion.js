@@ -44,7 +44,7 @@ function motFeatures(){
   const W=MOT_W, D=MOT.ND; MOT.grp={};
   for(const [g,tags] of [['N',['N','R']],['I',['N','I']],['D',['D']],['G',['G']],['R',['R']]]){ const idx=[], mir=[];
     for(const T of MOT.takes) if(tags.includes(T.tag)) for(let i=0;i<T.n-7;i++){ const f=T.at+i; if(g==='N'&&T.tag==='N'&&Math.hypot(rv[f*3],rv[f*3+1])<.4&&Math.hypot(TR[f*9+6],TR[f*9+7])<.16) continue; if(g==='G'&&MOT.hip[f*3+1]>.93&&Math.hypot(MOT.rv[f*3],MOT.rv[f*3+1])<1.6) continue; if(g==='D'){ let ok=true; for(let k=0;k<7;k++) if(MOT.bs[f+k]===4) ok=false; if(!ok) continue; } idx.push(f,f); mir.push(0,1); }
-    const n=idx.length, X=new Float32Array(n*D); for(let k=0;k<n;k++) motFeat(idx[k],mir[k],X,k*D,g==='D'); MOT.grp[g]={n,idx:Int32Array.from(idx),mir:Uint8Array.from(mir),X}; }
+    const n=idx.length, X=new Float32Array(n*D); for(let k=0;k<n;k++) motFeat(idx[k],mir[k],X,k*D,g==='D'); MOT.grp[g]={n,idx:Int32Array.from(idx),mir:Uint8Array.from(mir),X,sw:g==='D'?Float32Array.from(idx,motSwap):null}; }
   MOT.ft=new Int16Array(N); for(const T of MOT.takes) for(let i=0;i<T.n;i++) MOT.ft[T.at+i]=T.i;
 }
 function motFeat(f,mir,X,o,ball){
@@ -54,9 +54,12 @@ function motFeat(f,mir,X,o,ball){
   for(let k=0;k<3;k++){ const t=f*9+k*3; X[o+14+k*2]=MOT.traj[t]*sg*W.tp[k]; X[o+15+k*2]=MOT.traj[t+1]*W.tp[k]; const y=MOT.traj[t+2]*sg; X[o+20+k*2]=Math.sin(y)*W.td[k]; X[o+21+k*2]=Math.cos(y)*W.td[k]; }
   if(ball){ const b=MOT.ball, by=(b[f1*3+1]-b[f0*3+1])*dt; X[o+26]=b[f*3]*sg*W.ball; X[o+27]=b[f*3+1]*W.ball; X[o+28]=b[f*3+2]*W.ball; X[o+29]=by*W.bv; let e=f; const end=T.at+T.n-1; while(e<end&&MOT.bs[e]===0) e++; const hd=MOT.bs[e]; X[o+30]=(hd===1?1:hd===2?-1:0)*sg*W.side; }
 }
-function motSearch(g,Q,nd,except,jit,seed,old){   // closest frame of a group: [candidate, cost]; old: pieces he has only just done
+function motSwap(f){   // does the captured man take the ball to his other hand soon? 1: with this dribble, .4: with the next one
+  const T=MOT.takes.find(t=>f>=t.at&&f<t.at+t.n), end=T.at+T.n; let h=0, k=0, was=0; for(let i=f;i<end&&i<f+48;i++){ const b=MOT.bs[i]; if((b===1||b===2)&&was!==b){ if(h&&b!==h) return k>1?.4:1; h=b; k++; if(k>2) break; } was=b; } return 0;
+}
+function motSearch(g,Q,nd,except,jit,seed,old,keep){   // closest frame of a group: [candidate, cost]; old: pieces he has only just done
   const G=MOT.grp[g], X=G.X, D=MOT.ND; let best=1e9, bi=-1; const again=k=>{ if(old) for(const s of old) if(G.mir[k]===s.mir&&G.idx[k]>=s.lo&&G.idx[k]<=s.hi) return true; return false; };
-  for(let k=0,o=0;k<G.n;k++,o+=D){ let c=0; for(let j=14;j<nd;j++){ const e=X[o+j]-Q[j]; c+=e*e; } if(c>=best) continue; for(let j=0;j<14;j++){ const e=X[o+j]-Q[j]; c+=e*e; } if(jit) c+=jit*Math.abs(Math.sin((k>>4)*12.9898+seed*78.233)); if(c<best){ if(except&&G.idx[k]>=except[0]&&G.idx[k]<except[1]||again(k)) continue; best=c; bi=k; } }
+  for(let k=0,o=0;k<G.n;k++,o+=D){ let c=keep?keep*G.sw[k]:0; for(let j=14;j<nd;j++){ const e=X[o+j]-Q[j]; c+=e*e; } if(c>=best) continue; for(let j=0;j<14;j++){ const e=X[o+j]-Q[j]; c+=e*e; } if(jit) c+=jit*Math.abs(Math.sin((k>>4)*12.9898+seed*78.233)); if(c<best){ if(except&&G.idx[k]>=except[0]&&G.idx[k]<except[1]||again(k)) continue; best=c; bi=k; } }
   return [bi,best];
 }
 
@@ -205,14 +208,20 @@ function motUpdate(p,m,dt){
     m.dx=w.x; m.dz=w.z; m.next=.1+.02*((p.idx||0)%3);
     if(!m.T||m.g===''||m.g!==g) motQueryPose(p,m,Q,HLm,g); else motFeat(m.T.at+Math.min(m.T.n-1,Math.round(m.f)),m.mir,Q,0,g==='D');
     if(g==='D'){ Q[30]=((p.state==='move'&&p.mv&&p.mv.s1)||p.ballSideCur||p.ballSide||-1)>0?MOT_W.side:-MOT_W.side; const b=m.ball; if(b.ph>0){ const W=MOT_W; Q[26]=b.x/HLm*W.ball; Q[27]=b.y/HLm*W.ball; Q[28]=b.z/HLm*W.ball; Q[29]=(b.vy||0)/HLm*W.bv; } }
-    motAhead(p,Q,HLm);
-    const G=MOT.grp[g], cur=m.T?m.T.at+Math.round(m.f):-1; let cc=1e9; if(!end){ const o=_cf; motFeat(cur,m.mir,o,0,g==='D'); cc=0; for(let j=0;j<nd;j++){ const e=o[j]-Q[j]; cc+=e*e; } }
-    const [bi,bc]=motSearch(g,Q,nd,end&&m.T?[m.T.at+m.f-3,m.T.at+m.T.n]:null,v<.3&&ws<.3&&g!=='D'?2.2:0,(p.idx||0)+(p.team||0)*7.3+(p.ref?3.1:0),m.T&&m.old?motOld(m,13+57*(1-smooth((Math.max(v,ws)-.3)/1.7))):null);
+    motAhead(p,Q,HLm); const keep=g==='D'?motKeep(p,m,w,ws,Q):0;
+    const G=MOT.grp[g], cur=m.T?m.T.at+Math.round(m.f):-1; let cc=1e9; if(!end){ const o=_cf; motFeat(cur,m.mir,o,0,g==='D'); cc=keep?keep*motSwap(cur):0; for(let j=0;j<nd;j++){ const e=o[j]-Q[j]; cc+=e*e; } }
+    const [bi,bc]=motSearch(g,Q,nd,end&&m.T?[m.T.at+m.f-3,m.T.at+m.T.n]:null,v<.3&&ws<.3&&g!=='D'?2.2:0,(p.idx||0)+(p.team||0)*7.3+(p.ref?3.1:0),m.T&&m.old?motOld(m,13+57*(1-smooth((Math.max(v,ws)-.3)/1.7))):null,keep);
     if(bi>=0&&(end||bc<cc*.82-.12)){ const f=G.idx[bi], T=MOT.takes[MOT.ft[f]]; if(!(T===m.T&&G.mir[bi]===m.mir&&Math.abs(f-cur)<4)){ motJump(m,T,f-T.at,G.mir[bi],m.g===""?.11:.13,dt); } }
     m.g=g; m.cost=bc; }
   motNote(m,dt); motPose(m,dt);
 }
 const _cf=new Float32Array(31);
+// The ball stays in the hand that has it. Only when he cuts sharply to his other side does it come along, in one dribble in front of him, and then it stays over there. Returns what a piece costs that takes the ball across.
+function motKeep(p,m,w,ws,Q){
+  if(p.state!=='idle') return 0; const y=p.ryaw??p.yaw, l=w.x*Math.cos(y)-w.z*Math.sin(y), sd=(p.ballSideCur||p.ballSide||-1)>0?1:-1, now=game.time;
+  if(l*sd<-.80*ws&&ws>2.4&&!(now-(m.sideT??-9)<1.3)&&!(now-(m.cutT??-9)<1.3)&&!p.passW) m.cutT=now;
+  if(now-(m.cutT??-9)<.45&&!(m.sideT>=m.cutT)){ Q[30]=-sd*MOT_W.side*1.4; return 0; } return 9;
+}
 function motLive(){ const b=game.ball; return game.mode==='game'&&!!b&&(b.state==='held'||b.state==='pass'||b.state==='shot'||b.state==='loose'||b.state==='jb')&&!(game.ft||game.over||game.quarterBreak>0); }
 function motQueryPose(p,m,Q,HLm,g){   // feet as they are on the screen now (after an action or a change of role)
   const W=MOT_W, F=m.feet, yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw), px=p.rx??p.x, pz=p.rz??p.z;
@@ -748,7 +757,7 @@ function motBall(p,m,dt,h,HL,B,pos,Q,c,s,px,py,pz,has){
     const had=m.had; if(!m.had){ m.had=true; m.moved=true; } mode=5;
     if(p.passW&&m.hp&&m.hp.on) mode=3; else if(p.passW&&p.passW.one>=0) mode=p.passW.one+1; else if(st==='shoot'||p.passW||st==='dunk'&&(!p.jumped&&!(m.dk&&m.dk.w[1]+m.dk.w[0]>.55)||m.dk&&m.dk.two)) mode=3; else if(st==='dunk') mode=m.dk&&m.dk.w[1]>.55?2:m.dk&&m.dk.w[0]>.55?1:3; else if(st==='layup') mode=m.dk&&m.dk.lay?(m.dk.two||!(m.dk.w[m.dk.fin]>.55)?3:m.dk.fin?2:1):m.T&&(m.T.tag==='layup'||m.T.tag==='power')&&m.f>m.T.o.take+4?(m.mir?1:2):3; else if(m.g==='D'&&(st==='idle'&&!(p.catchT>0)||st==='move'&&p.mv&&p.mv.cap)) drb=true;
     let ga; if((mode===3||p.passW)&&o.ph===2&&had&&!(p.jumped&&st!=='idle')){ ga=p.passW?p.passW.T-p.passW.L:st==='shoot'?(p.shotW||0)-p.t:st==='layup'?(p.lay?p.lay.jt:.3)-p.t-.09:st==='dunk'?(p.dkT||.1)-p.t-(p.dk==='wind'?.10:.05):0; if(ga>0){ drb=true; mode=-1; } } const wasD=o.dr; o.dr=drb;
-    if(drb){ if(!had&&(put||!(p.grab&&game.time-p.grab.t<.3))){ const n=o.hd===0||o.hd===1?o.hd:1; o.x=_pp[n].x; o.y=_pp[n].y; o.z=_pp[n].z; o.vx=o.vy=o.vz=0; } motDribble(p,m,dt,h,HL,B,had,ga,pos); mode=o.mode; o.eT=0; }   // given to him at a dead ball: it is simply there
+    if(drb){ if(!had&&(put||!(p.grab&&game.time-p.grab.t<.3))){ const n=o.hd===0||o.hd===1?o.hd:1; o.x=_pp[n].x; o.y=_pp[n].y; o.z=_pp[n].z; o.vx=o.vy=o.vz=0; } motDribble(p,m,dt,h,HL,B,had,ga,pos); mode=o.mode; o.eT=0; if(o.ph===1&&st==='idle'&&had){ const sd=o.hd?-1:1; if((p.ballSide>0?1:-1)!==sd){ p.ballSide=p.ballSideCur=sd; m.sideT=game.time; } } }   // given to him at a dead ball: it is simply there. The ball has gone over to his other hand: from now on that is its side
     else { o.ph=0;
     HS=mode!==3?null:p.passW&&m.hp&&m.hp.on&&m.dk===m.hp.D?m.hp:st==='shoot'?hdLive(m)?m.hs:null:(st==='layup'||st==='dunk')&&m.hg&&m.hg.on&&m.dk===m.hg.D?m.hg:null;   // hands and ball on a course of their own (handling.js)
     // what the hands say about where the ball is, and how fast that place moves
