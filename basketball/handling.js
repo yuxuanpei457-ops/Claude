@@ -142,9 +142,12 @@ function hdPass(p,m,h,B,Q,pos,has,py,dt){
 // ln: chest down, r: lean to his left (+), tw: shoulders turned to his left (+), hd: the head on top of that. [while he fakes, when he goes]
 const HD_SELL={cross:{ln:[.15,.24],r:[-.22,.19],tw:[-.22,.27],hd:[-.38,.14]},btb:{ln:[.12,.20],r:[-.18,.17],tw:[-.16,.30],hd:[-.34,.12]},btl:{ln:[.16,.20],r:[-.16,.14],tw:[-.18,.22],hd:[-.32,.10]},inout:{ln:[.13,.24],r:[-.26,.20],tw:[-.26,.22],hd:[-.42,.12]},
   hesi:{ln:[-.05,.27],r:[0,0],tw:[0,0],hd:[0,0]},spin:{ln:[.17,.13],r:[0,0],tw:[.24,.10],hd:[.55,.20]},stepback:{ln:[.22,-.07],r:[0,0],tw:[0,0],hd:[0,0]},jab:{ln:[.19,.02],r:[.10,0],tw:[.16,0],hd:[.10,0]}}, _hse={ln:0,r:0,tw:0,hd:0,on:false};
-function hdSell(p,m){
+const HD_SHD=.55;
+function hdSell(p,m,dt){
   const e=_hse; e.ln=e.r=e.tw=e.hd=0; e.on=false; if(p.ref||p.fall>0||p.stumbleT>0||game.ball.holder!==p) return e; const V=p.state==='move'?p.mv:null;
-  if(!V){ if(p.state==='idle'&&p.firstStep>0&&!p.passW&&!(p.catchT>0)) e.ln=.15*smooth(p.firstStep/.35)*clamp(Math.hypot(p.vx,p.vz)/3.2,0,1); return e; }   // the first step out of a move stays low
+  if(!V){ if(p.state==='idle'&&p.firstStep>0&&!p.passW&&!(p.catchT>0)) e.ln=.15*smooth(p.firstStep/.35)*clamp(Math.hypot(p.vx,p.vz)/3.2,0,1);   // the first step out of a move stays low
+    const R=p.tk; let t=0; if(R&&R.k==='drive'&&R.o&&p.state==='idle'&&!p.passW&&!(p.catchT>0)&&!(p.y>.02)){ const y=p.ryaw??p.yaw, c=Math.cos(y), s=Math.sin(y), x=(R.o.rx??R.o.x)-(p.rx??p.x), z=(R.o.rz??R.o.z)-(p.rz??p.z), az=Math.atan2(x*c-z*s,x*s+z*c), sd=(p.ballSideCur||p.ballSide||-1)>0?1:-1; t=sd*clamp(.95+az*sd,0,HD_SHD)*R.w*smooth((2.3-Math.abs(az))/.6); }
+    if(m.sh===undefined) m.sh=0; motFollow(m,'sh',t,7,dt||0); e.tw=m.sh; return e; }   // he goes into his man with the shoulder that is away from the ball: the body is between the two
   const S=HD_SELL[V.type]; if(!S) return e; if(V.sg===undefined){ const c=Math.cos(V.yaw0), s=Math.sin(V.yaw0); V.sg=V.type==='spin'?(V.cap?V.cap.dir:V.s):V.type==='jab'?-(p.ballSide||1):V.lx*c-V.lz*s>=0?1:-1; }
   const F=MOVES[V.type].fakeT, g=smooth((V.t-F*.72)/(F*.55)), out=1-smooth((V.t/V.dur-.80)/.20)*.6, k=clamp(.72+((p.a.handle||75)-60)*.011,.72,1.12); e.on=true;
   e.ln=lerp(S.ln[0],S.ln[1],g)*(V.type==='hesi'?1:k); e.r=lerp(S.r[0],S.r[1],g)*V.sg*k*out; e.tw=lerp(S.tw[0],S.tw[1],g)*V.sg*k*out; e.hd=lerp(S.hd[0],S.hd[1],g)*V.sg*k*out; return e;
@@ -163,7 +166,7 @@ function hdTrunk(p,m,Q,dt){   // the chest goes down with the ball and opens to 
   else if(p.passW||m.hp&&m.hp.tr<.20){ if(p.passW&&p.passDir) m.pt=p.passDir.sg*clamp((Math.abs(p.passDir.az)-.2)*.75,0,HD_PS.turn)*passTurn(p); ln=p.passW?.035:m.hp.ty==='lob'?-.03:.10; const a=m.ht?m.ht.b:0; rl=ln*Math.sin(a); ln*=Math.cos(a); pt=m.pt||0; }   // he steps into a pass, and his shoulders turn to the man it goes to
   else if(p.catchT>0&&p.grab&&game.ball.holder===p&&!(p.y>.03)) ln=.07*Math.sin(Math.PI*clamp((game.time-p.grab.t)/.30,0,1));   // and gives with a catch
   else if(p.rc){ const b=rxTrunk(p); if(b){ ln=b[0]; tw=b[1]*(m.mir?-1:1); } }   // and a fist is pumped with the whole back
-  const e=hdSell(p,m); if(!e.on) hdGuard(p,m,e); ln+=e.ln; const o=m.ht||(m.ht={a:0,b:0,c:0,h:0}); motFollow(o,'a',ln,20,dt); motFollow(o,'b',tw*(m.mir?-1:1)+e.tw+pt,pt?24:e.on?20:m.hp&&m.hp.tr<.7?9:14,dt); motFollow(o,'c',e.r+rl,e.on?19:11,dt); motFollow(o,'h',e.hd,e.on?22:10,dt); if(Math.abs(o.c)>.002) for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(_szZ,-o.c*f)); if(Math.abs(o.a)>.002) for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(S_X,o.a*f)); if(Math.abs(o.b)>.002) for(const [f,l] of _wind) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(_up,o.b*f));
+  const e=hdSell(p,m,dt); if(!e.on) hdGuard(p,m,e); ln+=e.ln; const o=m.ht||(m.ht={a:0,b:0,c:0,h:0}); motFollow(o,'a',ln,20,dt); motFollow(o,'b',tw*(m.mir?-1:1)+e.tw+pt,pt?24:e.on?20:m.hp&&m.hp.tr<.7?9:14,dt); motFollow(o,'c',e.r+rl,e.on?19:11,dt); motFollow(o,'h',e.hd,e.on?22:10,dt); if(Math.abs(o.c)>.002) for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(_szZ,-o.c*f)); if(Math.abs(o.a)>.002) for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(S_X,o.a*f)); if(Math.abs(o.b)>.002) for(const [f,l] of _wind) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(_up,o.b*f));
 }
 
 // ---------- the pump fake ----------
