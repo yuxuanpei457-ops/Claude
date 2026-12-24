@@ -276,7 +276,7 @@ function gaitSink(p,m,air,dt,Q,hip){
 // him is pushed out straight; when they stop, the chest goes 10 to 15 degrees back and they sit down into it. So the body follows the push of his own legs (p.pax: what somebody else does to him is not in it):
 // it goes over at once and comes back slowly. go, stop: how far the chest goes, rad; from: from which push on, and over how much more of it (m/s2); fade: how much of it is left at full speed; side: how much
 // of it sideways (a back does not bend that far); li, lo: how fast over and back; load, up: how deep he goes before the first push and how high it takes him (body heights), T: when (s)
-const DRV={go:.46,stop:.34,gf:[2,4.6],sf:[1.0,4.0],fade:.45,side:.42,li:15,lb:22,lo:5,over:.47,load:.030,up:.026,T:[.12,.36,.8],G:.20,gb:.45};
+const DRV={go:.46,stop:.34,gf:[2,4.6],sf:[1.0,4.0],fade:.45,side:.42,li:17,lb:18,lo:6,over:.47,load:.030,up:.026,T:[.12,.36,.8],G:.20,gb:.45};
 const _brk=[[1,[0]],[.75,[1]],[.42,[2]],[.18,[3,6,10]],[.1,[4]],[.1,[7,8,9,11,12,13]]];   // who brakes tucks his hips in under him, the chest stays over them
 const _ovr=[[.5,[1]],[.85,[2]],[1,[3,6,10]],[.5,[4]],[.2,[5]],[.6,[7,8,9,11,12,13]]];
 const _grd=[[.55,[0]],[.80,[1]],[.95,[2]],[1,[3,6,10]],[.5,[4]],[.2,[5]],[.6,[7,8,9,11,12,13]]];
@@ -289,7 +289,7 @@ function gaitDrive(p,m,dt,Q,hip,c,s,mm,air){
       gx=x*g*DRV.side; gz=Math.max(-.15*DRV.go,z*g); bx=x*b*DRV.side; bz=z*b;
       if(F>4&&V<1.3&&D.t>.7&&dt>0&&p.state==='idle'){ D.t=0; D.k=0; } if(D.t<.12) D.k=Math.max(D.k,smooth((F-3)/5)); } }
   D.t+=dt; if(m.g==='D'&&p.state==='idle'&&!air&&mm){ const v=Math.hypot(p.vx,p.vz), w=_c1.set(0,1,0).applyQuaternion(Q[3]), e=.19+.08*smooth((v-.4)/1.2)+.15*(m.ga&&m.ga.on&&m.ga.pr||0)*smooth((v-.4)/1.2)-Math.atan2(w.z,w.y); az+=Math.max(0,e); }   // with the ball he bends over it, also when he walks
-  motFollow(m,'lx',ax,9,dt); motFollow(m,'lz',az,9,dt); { const k=gx*gx+gz*gz>=D.x*D.x+D.z*D.z?DRV.li:DRV.lo, j=bx*bx+bz*bz>=D.bx*D.bx+D.bz*D.bz?DRV.lb:DRV.lo; motFollow(D,'x',gx,k,dt); motFollow(D,'z',gz,k,dt); motFollow(D,'bx',bx,j,dt); motFollow(D,'bz',bz,j,dt); }
+  motFollow(m,'lx',ax,9,dt); motFollow(m,'lz',az,9,dt); { const k=gx*gx+gz*gz>=D.x*D.x+D.z*D.z?DRV.li:DRV.lo, j=bx*bx+bz*bz>=D.bx*D.bx+D.bz*D.bz?DRV.lb:DRV.lo, S=D.s||(D.s=[0,0,0,0]), e=(i,v,w)=>S[i]+=(v-S[i])*(1-Math.exp(-w*dt)); motFollow(D,'x',e(0,gx,k),k,dt); motFollow(D,'z',e(1,gz,k),k,dt); motFollow(D,'bx',e(2,bx,j),j,dt); motFollow(D,'bz',e(3,bz,j),j,dt); }   // three times smoothed, and each time faster: over in the same time, but the shoulders are not snatched away from the arms in the first picture
   const T=DRV.T, t=D.t, y=t<T[2]?D.k*(DRV.load*smooth(t/T[0])*(1-smooth((t-T[0])/(T[1]-T[0])))-DRV.up*smooth((t-T[0])/(T[1]-T[0]))*(1-smooth((t-T[1])/(T[2]-T[1])))):0; motFollow(D,'y',air?0:y,40,dt); hip.y-=D.y*h;   // down for a tenth of a second, then the leg behind him is pushed out straight and lifts him
   const tilt=(x,z,L)=>{ const a=Math.hypot(x,z); if(a<.002) return 0; _c1.set(z/a,0,-x/a); for(const [f,l] of L) for(const i of l) Q[i].premultiply(_gq.setFromAxisAngle(_c1,a*f)); return a; };   // he bends at the hips and up the spine; the hips stay over the feet. Turned about the soles all in one piece he looked like a stick that falls over
   if(D.g===undefined) D.g=0; motFollow(D,'g',mm&&!air&&m.g==='G'&&!(p.fall>0)?DRV.G*smooth((Math.hypot(p.vx,p.vz)-.6)/1.4):0,6,dt); if(D.g>.003){ hip.z-=D.g*.10*h; tilt(0,D.g,_grd); }   // who slides along with his man folds at the hips, his back flat
