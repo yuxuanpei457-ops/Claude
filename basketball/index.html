@@ -2718,7 +2718,7 @@ function init3D(){
   const best={alpha:false,depth:false,stencil:false,antialias:false,powerPreference:'high-performance'}; let cv=hzTake(glc), gl2=cv.getContext('webgl2',best); if(!gl2&&HZ.on){ cv=hzBack(); gl2=cv.getContext('webgl2',best); }   // every picture is drawn beside the screen first (GFX.post): the screen itself needs neither depth nor samples
   renderer=new THREE.WebGLRenderer(gl2?Object.assign({canvas:cv,context:gl2},best):{canvas:cv,antialias:true,stencil:false,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1.12;   // curve: gfx.js
+  renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1.16;   // curve: gfx.js
   scene=new THREE.Scene(); scene.background=new THREE.Color(0x07080c); scene.fog=new THREE.Fog(0x27324a,34,140);
   camera3=new THREE.PerspectiveCamera(40,1,0.1,200);
   dirLight=gfxLights(scene); gfxInit(renderer,scene); guardInit(cv);

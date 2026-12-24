@@ -96,7 +96,7 @@ const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; unifor
     vec4 so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw),a=texture2D(tRefl,clamp(ru+tilt*vec2(.0016,.0030),.002,.998));
     C*=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(1.-.94*min(1.,so.a)); vec3 R=a.rgb*a.rgb/max(a.a,.02)+G.rgb*G.rgb*((4.6+3.6*sm)*(1.-a.a));
     float t=1.-v.y*inversesqrt(dot(v,v)),F=.105+.88*t*t*t,gl=(1.-.40*outer)*(1.-.35*w)*(.92+.5*sm),pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80))));
-    C=mix(vec3(dot(C,vec3(.3,.6,.1))),C,.68)*(.925*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl))+R*(F*(1.+.9*a.a)*gl*uRefl);
+    C=mix(vec3(dot(C,vec3(.3,.6,.1))),C,.75)*(.97*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl))+R*(F*(1.+.9*a.a)*gl*uRefl);
     C=CustomToneMapping(C); C=max(1.055*pow(C,vec3(.41666))-.055,0.); gl_FragColor=vec4(mix(C,uFog,smoothstep(uFogD.x,uFogD.y,vF)),1.); }`;
 function floorBuild(scene){
   WORDS.push(()=>{ const t=GFX.U.tMark.value; GFX.U.tMark.value=markTex(); t.dispose(); });
@@ -113,7 +113,7 @@ function floorGloss(rn,cam){   // before the main picture, once the stands and t
     FLR.L=[]; FLR.sky=[]; scene.traverse(o=>{ if(o.isDirectionalLight) FLR.L.push(o); else if(o.isHemisphereLight) FLR.sky.push(o); }); }
   if(!FLR.rt||FLR.rt.width!==w||FLR.rt.height!==h){ if(FLR.rt) FLR.rt.dispose(); FLR.rt=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false}); FLR.rt.texture.generateMipmaps=false; }
   const e=FLR.env, R=U.uRest.value.set(e[0],e[1],e[2]).multiplyScalar(.9835), u=FLR.u; for(const s of FLR.sky){ const c=s.color, g=s.groundColor, i=s.intensity; R.x+=c.r*i; R.y+=c.g*i; R.z+=c.b*i; SOLID.U.uSky.value.set(c.r,c.g,c.b).multiplyScalar(i); SOLID.U.uGnd.value.set(g.r,g.g,g.b).multiplyScalar(i); }
-  FLR.L.forEach((l,i)=>{ if(i>2) return; const d=u.uLd.value[i].copy(l.position).sub(l.target.position).normalize(), c=u.uLc.value[i].set(l.color.r,l.color.g,l.color.b).multiplyScalar(l.intensity); SOLID.U.uLd.value[i].copy(d); SOLID.U.uLc.value[i].copy(c); c.multiplyScalar(Math.max(0,d.y)); if(l===K) U.uKey.value.copy(c); else R.add(c); });
+  FLR.L.forEach((l,i)=>{ if(i>2) return; const d=u.uLd.value[i].copy(l.position).sub(l.target.position).normalize(), c=u.uLc.value[i].set(l.color.r,l.color.g,l.color.b).multiplyScalar(l.intensity); SOLID.U.uLd.value[i].copy(d); SOLID.U.uLc.value[i].copy(c); c.multiplyScalar(Math.max(0,d.y)*(l.userData.floor||1)); if(l===K) U.uKey.value.copy(c); else R.add(c); });
   U.uEye.value.setFromMatrixPosition(cam.matrixWorld); const m=U.uReflM.value.elements; { const y=U.uEye.value.y, k=y/(y+13); U.uGx.value.set(m[0],m[1],m[3]).multiplyScalar(k); U.uGz.value.set(m[8],m[9],m[11]).multiplyScalar(k); } const s=K.shadow; U.uShM.value=s.matrix; U.uShN.value=s.mapSize.x; U.tShadow.value=s.map?s.map.texture:null;
   u.uInv.value=cam.projectionMatrixInverse; u.uCam.value=cam.matrixWorld; rn.setRenderTarget(FLR.rt); rn.render(FLR.g,FLR.cam); U.tGlo.value=FLR.rt.texture; GFX.ground.material=U.uOn.value>.5||!FLR.n++?FLR.show:FLR.play;   // the very first picture uses the other one as well, so that both are ready
 }
