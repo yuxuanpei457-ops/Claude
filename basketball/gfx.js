@@ -74,7 +74,7 @@ function gfxFill(cam,x,z){
   l.position.copy(FILL.at); l.target.position.copy(FILL.to); r.position.copy(FILL.rim); r.target.position.copy(FILL.rto); q.shadow.radius=FILL.lift*k; gfxAir(1-.6*k);
   if(k>0){ const m=cam.matrixWorld.elements, n=Math.hypot(m[8],m[10])||1, bx=m[8]/n, bz=m[10]/n, kx=q.position.x-q.target.position.x, kz=q.position.z-q.target.position.z, h=Math.hypot(kx,kz)||1, on=-(bx*kx+bz*kz)/h, side=bz*kx-bx*kz>0?1:-1, back=smooth((on+.30)/.5), put=(o,a,y)=>{ const c=Math.cos(a), s=Math.sin(a); o.position.lerp(FILL.v.set(x+(bx*c+bz*s)*10,1.3+y,z+(bz*c-bx*s)*10),k); o.target.position.lerp(FILL.v.set(x,1.3,z),k); };   // a: how far round him, seen from the lens
     put(r,-side*2.4,6); r.intensity+=(FILL.edge-r.intensity)*k; const f=on>-.30; put(l,f?-side*.75:side*2.4,f?4:6); l.intensity+=((f?.45+(FILL.face-.45)*back:.45+(FILL.kick-.45)*smooth((-.30-on)/.30))-l.intensity)*k; q.intensity*=1-(1-FILL.key)*(1-back)*k; }
-  for(const o of [l,r]){ o.target.updateMatrixWorld(); o.updateMatrixWorld(); }
+  if(COVER.on) coverLamps(cam,x,z); for(const o of [l,r]){ o.target.updateMatrixWorld(); o.updateMatrixWorld(); }
 }
 const _gl={r:null,u:null,f:null,m:null};
 function gfxShadowFollow(x,z,size=22){   // the sharp part of the shadow map stays where the game is; whole texels only, so edges do not crawl. size: how much of the floor it covers, in metres

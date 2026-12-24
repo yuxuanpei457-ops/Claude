@@ -3888,7 +3888,7 @@ function targetPose(p){
   if(hm==='shoot'){ cock=p.jumped?1:clamp(clamp(p.t/(p.gather||GATHER),0,1)*1.6-0.4,0,1); }
   const head=V(chest.x+(chest.x-pel.x)*0.15,chest.y+0.115*h,chest.z+(chest.z-pel.z)*0.2+0.01*h);
   // head tracks the ball (or the rim when shooting / handling); a pass goes where he looks, and a man guarding a dribbler watches his chest more than the bouncing ball
-  let look=b, ly=b.y; if(p.eye&&b.state==='dead'){ look=p.eye; ly=look.y; }
+  let look=b, ly=b.y; if(p.eye&&(b.state==='dead'||COVER.on)){ look=p.eye; ly=look.y; }
   else if(p.passW){ look=p.passW.t; ly=look.y+look.h*0.75; }
   else if(has&&p.grab&&p.grab.rb&&game.time-p.grab.t<HD_RB.hold+HD_RB.rip+.12){ look={x:p.x+Math.sin(p.yaw),z:p.z+Math.cos(p.yaw)}; ly=p.y+.62*h; }   // his chin goes down over the ball he has just torn down
   else if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; }
@@ -4266,16 +4266,15 @@ resize();
 if(has3D) gfxTier(renderer,0);
 
 // ---------- the menu ----------
-// Three players of each side wait at centre court while the camera drifts past them. Before the models are here: a flight round the empty arena.
-const MENU={on:false,t:0,spots:[[[1.35,12.55,1.35],[.35,13.65,1.75],[.10,11.55,1.15]],[[-3.6,14.3,1.9],[-4.5,12.6,1.4],[-3.9,10.7,1.0]]]};
+// Three players of each side wait at centre court (look.js, COVER). Before the models are here: a flight round the empty arena.
+const MENU={on:false,t:0};
 function menuCast(){   // a fresh game that nobody plays yet
   const sz=game.size; newGame('game3'); game.mode='menu'; game.banner=null; game.user=null; game.play=null; game.dead=0; game.ball.holder=null; game.ball.state='dead'; game.size=sz; game.refs.forEach(r=>{ r.rig.g.visible=false; });
-  game.teams.forEach((T,t)=>T.forEach((p,i)=>{ const q=MENU.spots[t][i]; resetP(p,q[0],q[1]); p.yaw=p.syaw=p.ryaw=q[2]; p.rx=p.x; p.ry=0; p.rz=p.z; })); MENU.on=true;
+  coverCast(); MENU.on=true;
 }
 function menuScene(dt){
   GFX.near=.1; GFX.clear=null; const t=MENU.t+=dt; if(HUM.ready&&(RH.done||!RH.live)&&!MENU.on&&!startWant) menuCast();
-  if(MENU.on){ const a=t*.16; camera3.fov=22; camera3.position.set(7.4+.5*Math.sin(a),1.62+.10*Math.sin(a*.7),12.9+.75*Math.sin(a*.53)); camera3.lookAt(0,1.22,13.85+.25*Math.sin(a*.53));
-    const b=game.ball; b.x=b.rx=camera3.position.x; b.y=b.ry=1.8; b.z=b.rz=camera3.position.z-.5; ballMesh.position.set(b.x,b.y,b.z); ballMesh.visible=false; for(const p of game.players) poseRig(p,dt); marksHide(); }
+  if(MENU.on){ game.time+=dt; coverCam(camera3,dt); for(const p of game.players) poseRig(p,dt); ballMesh.visible=true; placeBall(dt); marksHide(); }
   else { camera3.fov=40; camera3.position.set(2+14*Math.cos(t*.12),6.5,7+9*Math.sin(t*.12)); camera3.lookAt(0,1.6,4); }
   camera3.aspect=W/H; camera3.updateProjectionMatrix(); updateNet(dt); for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; updateCrowd(dt); cubeUpdate();
 }
@@ -4330,7 +4329,7 @@ function start(mode){
   if(!has3D) return;
   audioInit(); audioResume(); goFull();
   if(!peopleReady()||!RH.done&&RH.live){ startWant=mode; show('loading',true); return; }
-  startWant=null; show('loading',false); MENU.on=false; ballMesh.visible=true;
+  startWant=null; show('loading',false); MENU.on=false; coverOff(); ballMesh.visible=true;
   game.lastMode=mode; newGame(mode);
   document.body.classList.add('playing'); ['menu','endMenu','pauseMenu','tacMenu'].forEach(id=>show(id,false));
   lastLabelsKey=''; last=performance.now(); acc=0; flowNew();

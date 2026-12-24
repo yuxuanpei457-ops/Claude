@@ -80,7 +80,7 @@ const ballPos=()=>game.ball?{x:game.ball.x,y:game.ball.y,z:game.ball.z}:null, sn
 function sBounce(v,pos){ const n=performance.now(); if(n-lastBounce<40) return; lastBounce=n; pos=pos||ballPos(); v=Math.min(1,v); if(sndHere()) return void sndOne('bounce',6,.26+.62*v,{pos,wet:.10,rate:.97+.05*v});
   tone('sine',150,62,.11,.55*v+.06,0,pos,.45); tone('triangle',790,700,.06,.09*v+.02,0,pos,.45); noise('highpass',2600,.7,.012,.18*v+.03,.001,0,pos,.3); }
 // A dribble sounds the way it is played: f is how fast the ball came down (m/s; a loose one 4 to 5, on the run 6, in traffic and across the body 8 to 12). The hard ones shake the floor
-function sDribble(f,pos){ const v=.07+.63*clamp((f-3.5)/8,0,1); sBounce(v,pos); if(v>.36&&SND.on) tone('sine',92,46,.10,.34*(v-.30),0,pos||ballPos(),.12,.002); }
+function sDribble(f,pos){ if(COVER.on) return; const v=.07+.63*clamp((f-3.5)/8,0,1); sBounce(v,pos); if(v>.36&&SND.on) tone('sine',92,46,.10,.34*(v-.30),0,pos||ballPos(),.12,.002); }
 function sRim(v,pos){ pos=pos||ballPos(); v=Math.min(1,v); if(sndHere()) return void sndOne('rim',4,.22+.60*v,{pos,wet:.16,vary:.05}); for(const [f,d,a] of [[512,.6,.26],[1338,.42,.15],[2387,.26,.1]]) tone('sine',f,f*.995,d,a*v+a*.15,0,pos,.4,.001); }
 function sBoard(v,pos){ pos=pos||ballPos(); v=Math.min(1,v); if(sndHere()) return void sndOne('board',2,.24+.55*v,{pos,wet:.16}); tone('sine',120,80,.16,.4*v+.05,0,pos,.45); noise('bandpass',1300,1.8,.12,.1*v,.002,.01,pos,.35); }
 function sSwish(pos){ pos=pos||ballPos(); if(sndHere()) return void sndOne('net',3,game.ball&&game.ball.rimHit?.42:.80,{pos,wet:.10}); noise('highpass',4200,.8,.09,.32,.004,0,pos,.25); noise('bandpass',6800,1.2,.22,.08,.02,.04,pos,.25); }
