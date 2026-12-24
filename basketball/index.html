@@ -1153,8 +1153,8 @@ function ringStep(dt){   // the ring gives way on its hinge under a man's weight
 const ringDrop=z=>Math.sin(game.ring.a)*(z-BOARD.z);   // how far the ring has come down at this distance from the board
 function doJump(p,kind,lx=0,lz=0){
   if(p.state!=='idle'||p.y>0||p.stumbleT>0||p.fall>0) return; if(kind==='block'){ const j={x:lx,z:lz}; if(blkJump(p,j)) return; lx=j.x; lz=j.z; }   // to the ball, and not before he can get there (block.js)
-  p.state='jump'; p.t=0; p.jumpKind=kind; p.vy=kind==='block'?blkVy(p):(2.4+p.a.reb*0.005)*(1-0.12*tiredK(p,0.55)); drain(p,4.5);
-  p.jv={x:p.vx*0.6+lx,z:p.vz*0.6+lz}; p.jvT=0.14; p.jvy=p.vy; p.vy=0; p.jw=p.jw0=kind==='block'||game.jb&&!game.jb.tipped?0.12:0.14;   // first his knees bend and push: everybody needs that moment, the ones the computer plays too
+  p.state='jump'; p.t=0; p.jumpKind=kind; const tip=game.jb&&!game.jb.tipped; p.vy=kind==='block'?blkVy(p):tip?(2.4+p.a.reb*0.005)*(1-0.12*tiredK(p,0.55)):hbVy(p); drain(p,4.5);
+  p.jv={x:p.vx*0.6+lx,z:p.vz*0.6+lz}; p.jvT=0.14; p.jvy=p.vy; p.vy=0; p.jw=p.jw0=kind==='block'||tip?0.12:HD_RB.wind; if(kind==='reb') p.hb={t0:game.time,at:0,got:0};   // first his knees bend and push: everybody needs that moment, the ones the computer plays too
 }
 
 // ----- dribble moves -----
@@ -1451,7 +1451,7 @@ function switchUser(){
 function gain(p,how){
   const b=game.ball; const fromShot=b.fromShot;
   { const c=Math.cos(p.yaw), s=Math.sin(p.yaw), dx=b.x-p.x, dz=b.z-p.z;   // where the ball met his hands, in his own frame
-    p.grab={x:clamp(dx*c-dz*s,-0.6,0.6),y:clamp(b.y-p.y,0.2,1.3*p.h),z:clamp(dx*s+dz*c,-0.2,0.75),t:game.time,run:!(p.y>.03)&&p.state!=='jump'?smooth((Math.hypot(p.vx,p.vz)-1.4)/2.4):0}; p.catchT=Math.max(p.catchT||0,how==='catch'?0.34+0.26*smooth((b.y-p.y-0.85*p.h)/(0.25*p.h)):0.4); p.passAnim=0; }
+    p.grab={x:clamp(dx*c-dz*s,-0.6,0.6),y:clamp(b.y-p.y,0.2,1.3*p.h),z:clamp(dx*s+dz*c,-0.2,0.75),t:game.time,run:!(p.y>.03)&&p.state!=='jump'?smooth((Math.hypot(p.vx,p.vz)-1.4)/2.4):0}; p.catchT=Math.max(p.catchT||0,how==='catch'?0.34+0.26*smooth((b.y-p.y-0.85*p.h)/(0.25*p.h)):0.4); p.passAnim=0; if(how==='reb'&&b.y-p.y>.94*p.h){ p.grab.rb=1; { const x=b.vx-p.vx, z=b.vz-p.vz; p.grab.v=[x*c-z*s,b.vy-p.vy,x*s+z*c]; } p.catchT=HD_RB.hold+HD_RB.rip+HD_RB.keep; if(p.hb) p.hb.got=game.time; { const at={x:b.x,y:b.y,z:b.z}; sSlap(at); sCatch(at); } const q=nearestOpp(p), o=q&&q.p; p.grab.sd=o&&(o.x-p.x)*c-(o.z-p.z)*s>0?-1:1; } }
   b.holder=p; b.state='held'; b.passTo=null; b.lastTeam=p.team; p.holdT=0; p.decT=0.35; b.fromShot=false;
   if(window.motNear){ const n=motNear(p); if(n&&nearFree(p,n)) p.ballSide=p.ballSideCur=n; }   // he puts it on the floor with the hand one can see
   if(game.mode==='practice') return;
@@ -1942,7 +1942,7 @@ function userControl(p,dt){
     else if(input.aDown) game.inb.call='chest';
     else if(input.dDown) game.inb.call='precise';
   } else {
-    if(input.aDown||input.keepJ>game.time){ input.keepJ=0; doJump(p,'block',w.x*input.mag*0.8,w.z*input.mag*0.8); }
+    if(!hbPress(p,w)&&(input.aDown||input.keepJ>game.time)){ input.keepJ=0; doJump(p,'block',w.x*input.mag*0.8,w.z*input.mag*0.8); }
     if(input.cDown) tryStealUser(p);
     if(input.bDown&&game.mode==='game'&&game.size>1){ if(game.numOpen>0){ game.numOpen=0; switchUser(); } else game.numOpen=4; }
   }
@@ -2167,11 +2167,11 @@ function reboundAI(p,dt){
     if(rising&&DF.on&&BRD.on&&p.team!==game.off&&dl>2.2) setDesire(p,lx,lz,true);   // he is far out and has nobody to hold off: he turns and runs in at once
     else if(rising) setDesire(p,(p.x+lx)/2,(p.z+lz)/2+off,false); else setDesire(p,lx+(p.x-lx)/dl*second,lz+(p.z-lz)/dl*second,true);
   } else { const q=wait||{x:clamp(p.x,-3,3),z:9}; setDesire(p,q.x,q.z,DF.on&&BRD.on&&p.team!==game.off&&Math.hypot(q.x-p.x,q.z-p.z)>1.4); }
-  const hd=Math.hypot(b.x-p.x,b.z-p.z), reach=p.h*1.33;
   const overCyl=b.state==='shot'&&!b.touched&&b.y>RIM.y&&Math.hypot(b.x-RIM.x,b.z-RIM.z)<1.3;   // never go up at a ball still headed for the rim
-  if(!overCyl&&b.vy<0&&hd<1.1&&b.y>reach-0.05&&b.y<reach+0.75&&p.y===0){   // everybody reacts in his own time
-    if(!p.rebAt) p.rebAt=game.time+0.12*((Math.floor((b.releaseT||0)*97)+p.idx*7+p.team*5)%11/11)*(1.3-p.a.reb*0.006);
-    if(game.time>=p.rebAt){ p.rebAt=0; doJump(p,'reb',(b.x-p.x)*1.2,(b.z-p.z)*1.2); } } else p.rebAt=0;
+  const sees=!b.touched||b.tchR!==b.releaseT||lx===b.landX&&lz===b.landZ, J=p.y===0&&!overCyl&&sees&&(b.touched||b.vy<0)&&Math.hypot(b.x-p.x,b.z-p.z)<2.6?hbPlan(p):null;
+  if(J&&J.wait<=0){   // everybody reacts in his own time
+    if(!p.rebAt) p.rebAt=game.time+HD_RB.late*((Math.floor((b.releaseT||0)*97)+p.idx*7+p.team*5)%11/11)*(1.3-p.a.reb*0.006);
+    if(game.time>=p.rebAt){ p.rebAt=0; hbGo(p,J); } } else if(!J) p.rebAt=0;
   blkChase(p);   // a ball that was smashed away: he runs to where it will be (block.js)
 }
 
@@ -2261,7 +2261,7 @@ function updatePlayer(p,dt){
   } else if(p.state==='jump') p.t+=dt;
   else if(p.state==='steal'){ p.t+=dt; if(!p.stealDone&&p.t>=STEAL_T) resolveSteal(p);
     if(p.t>=STEAL_DUR&&p.state==='steal'){ p.state='idle'; if(p.stealRes==='miss') p.stumbleT=Math.max(p.stumbleT,0.3); } }
-  if(p.flinchT>0) p.flinchT-=dt; if(p.catchT>0&&!(p.state==='jump'&&p.catchT<0.24)&&!(p.inbounder===true&&game.ball.holder===p)) p.catchT-=dt*(1+1.7*(p.grab&&p.grab.run||0));   // caught on the run it goes straight into the first dribble
+  if(p.flinchT>0) p.flinchT-=dt; if(p.catchT>0&&!(p.state==='jump'&&p.catchT<(p.grab&&p.grab.rb?HD_RB.keep:0.24))&&!(p.inbounder===true&&game.ball.holder===p)) p.catchT-=dt*(1+1.7*(p.grab&&p.grab.run||0)+(p.grab&&p.grab.rb&&p.state==='idle'&&p.desire.mag>.5?1.2:0));   // caught on the run it goes straight into the first dribble
   else if(p.state==='move') updateMove(p,dt);
   else if(p.state==='oop'){ const o=p.oop; if(!o){ p.state='idle'; }
     else { const el=game.time-o.t0; if(!o.jumped&&el>=o.T-o.lead&&p.y===0){ o.jumped=true; p.vy=o.dk?oopVy(p):3.3+p.a.dunk*0.005; drain(p,5); }
@@ -2564,8 +2564,8 @@ function updateBall(dt){
     const order=game.players.slice().sort(()=>Math.random()-0.5), tip=game.jbLive&&game.jb&&game.jb.jumpers; if(tip&&b.y<BALL_R+0.04) game.jb.floor=true;
     for(const p of order){
       if(p.state==='dunk'||p.state==='shoot'||p.state==='layup'||p.hang>0||p.fall>0||tip&&!game.jb.floor&&tip.includes(p)) continue;   // the two who jumped may only tap the ball, not catch it, until somebody else or the floor has touched it
-      const hd=Math.hypot(b.x-p.x,b.z-p.z), air=p.state==='jump'||p.y>0.12, reach=air?p.h*(p.state==='jump'?1.02+0.31*smooth((p.t-0.08)/0.24):1.33)+p.y+0.1:p.h*1.06;
-      if(hd<(air?0.6:0.72)&&b.y<reach&&b.y>(air?p.y+0.66*p.h:0)){   // in the air he takes it with the hands he holds up, on the floor when it has come down to them
+      const hd=Math.hypot(b.x-p.x,b.z-p.z), air=p.state==='jump'||p.y>0.12, reach=air?(p.state==='jump'?hbHigh(p,p.t):p.h*1.33)+p.y+0.1:p.h*1.20;
+      if(hd<(air?0.6:0.72)&&b.y<reach&&b.y>(air?p.y+0.66*p.h:0)&&hbCan(p,b.x-p.x,b.y-p.y,b.z-p.z)){   // in the air he takes it with the hands he holds up, on the floor when it has come down to them
         let ch=b.y<1.4?0.55:0.22+p.a.reb/300;
         if(p.stumbleT>0) ch*=0.3; ch*=dfGrab(p,hd);
         if(p.sealT>game.time&&p.sealT<game.time+1.2&&p.sealBy&&!(p.sealBy.fall>0)&&Math.hypot(p.sealBy.x-b.x,p.sealBy.z-b.z)<hd+0.1) ch*=0.25;   // he was boxed out: the other one is between him and the ball
@@ -3891,6 +3891,7 @@ function targetPose(p){
   // head tracks the ball (or the rim when shooting / handling); a pass goes where he looks, and a man guarding a dribbler watches his chest more than the bouncing ball
   let look=b, ly=b.y; if(p.eye&&b.state==='dead'){ look=p.eye; ly=look.y; }
   else if(p.passW){ look=p.passW.t; ly=look.y+look.h*0.75; }
+  else if(has&&p.grab&&p.grab.rb&&game.time-p.grab.t<HD_RB.hold+HD_RB.rip+.12){ look={x:p.x+Math.sin(p.yaw),z:p.z+Math.cos(p.yaw)}; ly=p.y+.62*h; }   // his chin goes down over the ball he has just torn down
   else if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; }
   else if(b.holder&&b.holder!==p){ const H=b.holder; ly=lerp(ly,H.y+H.h*0.62,0.75*(1-smooth((b.y-H.y-0.80*H.h)/(0.22*H.h)))); }   // when it goes up everybody looks up
   if(p.fall>0) look=null;
