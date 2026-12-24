@@ -37,7 +37,7 @@ function floorLines(){   // one quarter of the court, the others are its mirror 
     l=min(bar(x,y,-1,7.5,0,2*LW),bar(x,y,7.5-2*LW,7.5,0,15),bar(x,y,-1,7.5,14-LW,15),ring(mid,1.83),ring(mid,.61),bar(x,y,2.44-LW,2.44+LW,0,5.79+LW),bar(x,y,-1,2.44+LW,5.79-LW,5.79+LW),bar(x,y,1.22-LW,1.22+LW,1.22,rz),bar(x,y,6.6,7.5,8.53-LW,8.53+LW));
     for(const z of [2.1,3,3.9,4.8]) l=min(l,bar(x,y,2.44,2.68,z-LW,z+LW));
     if(fy>=0) l=min(l,ring(f,1.83)); else { const a=Math.atan2(x,-fy), k=Math.round(a/P); if(k<4) l=min(l,max(ring(f,1.83),(abs(a-k*P)-P/4)*1.83)); else l=min(l,max(ring(f,1.83),(2.75-a/P+.5)*P*1.83)); }   // broken in the half towards the basket
-    if(y>=rz) l=min(l,ring(rim,1.22)); const three=y<CORNER_Z?x-CORNER_X:rim-THREE_R; l=min(l,abs(three)-LW);
+    if(y>=rz) l=min(l,ring(rim,1.22)); const three=y<CORNER_Z?x-CORNER_X:rim-THREE_R; l=min(l,max(abs(three)-LW,-y));   // it ends at the end line
     const box=(w,a,b)=>{ const u=x-w, v=abs(y-(a+b)/2)-(b-a)/2; return h(max(u,0),max(v,0))+min(max(u,v),0); }, o=(j*W+i)*4;
     d[o]=put(l); d[o+1]=put(min(box(2.44,0,5.79),mid-1.83)); d[o+2]=put(three); d[o+3]=put(abs(box(2.30,.14,5.65))-.011); }
   const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat); t.magFilter=t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.needsUpdate=true; return t;
