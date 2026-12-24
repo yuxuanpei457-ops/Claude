@@ -369,6 +369,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 <script src="coach.js?v=41"></script>
 <script src="crowd.js?v=41"></script>
 <script src="gfx.js?v=41"></script>
+<script src="flow.js?v=41"></script>
 <script src="look.js?v=41"></script>
 <script src="cut.js?v=41"></script>
 <script src="hoop.js?v=41"></script>
@@ -4230,7 +4231,7 @@ function menuCast(){   // a fresh game that nobody plays yet
   game.teams.forEach((T,t)=>T.forEach((p,i)=>{ const q=MENU.spots[t][i]; resetP(p,q[0],q[1]); p.yaw=p.syaw=p.ryaw=q[2]; p.rx=p.x; p.ry=0; p.rz=p.z; })); MENU.on=true;
 }
 function menuScene(dt){
-  GFX.near=.1; GFX.clear=null; const t=MENU.t+=dt; if(HUM.ready&&!MENU.on&&!startWant) menuCast();
+  GFX.near=.1; GFX.clear=null; const t=MENU.t+=dt; if(HUM.ready&&RH.done&&!MENU.on&&!startWant) menuCast();
   if(MENU.on){ const a=t*.16; camera3.fov=22; camera3.position.set(7.4+.5*Math.sin(a),1.62+.10*Math.sin(a*.7),12.9+.75*Math.sin(a*.53)); camera3.lookAt(0,1.22,13.85+.25*Math.sin(a*.53));
     const b=game.ball; b.x=b.rx=camera3.position.x; b.y=b.ry=1.8; b.z=b.rz=camera3.position.z-.5; ballMesh.position.set(b.x,b.y,b.z); ballMesh.visible=false; for(const p of game.players) poseRig(p,dt); marksHide(); }
   else { camera3.fov=40; camera3.position.set(2+14*Math.cos(t*.12),6.5,7+9*Math.sin(t*.12)); camera3.lookAt(0,1.6,4); }
@@ -4239,7 +4240,8 @@ function menuScene(dt){
 function loadTick(){   // how far the download is, and the start that was waiting for it
   if(LOAD.done) return; const k=peopleReady()?1:Math.min(.99,HUM.loaded/HUM.total), pc=Math.floor(k*100); if(pc!==LOAD.pc){ LOAD.pc=pc; $('loadBar').style.width=pc+'%'; $('loadTx').textContent=k<1?'正在加载球员 '+pc+'%':''; $('openNews').hidden=k<1; $('ver').textContent=k<1?'':'第 '+HUM.rel+' 版'+(HUM.failed?'（这台设备打不开真人模型，先用简化人物）':''); }
   if(LOAD.bad!==(HUM.trouble>2)){ LOAD.bad=HUM.trouble>2; $('loadMsg').textContent=LOAD.bad?'网络不稳，正在接着下载，已经下好的不会重来':LOAD.msg; }
-  if(k>=1){ LOAD.done=true; sndLoad(); if(startWant) setTimeout(()=>{ if(startWant) start(startWant); },0); }
+  if(k>=1&&!RH.done){ const q=Math.floor(RH.k*100); if(q!==LOAD.q){ if(LOAD.q===undefined) $('loadMsg').textContent='球员正在幕后热身，这样开场就不会卡'; LOAD.q=q; $('loadTx').textContent='球员热身 '+q+'%'; $('loadBar').style.width=q+'%'; } return; }
+  if(k>=1){ LOAD.done=true; $('loadTx').textContent=''; sndLoad(); if(startWant) setTimeout(()=>{ if(startWant) start(startWant); },0); }
 }
 const LOAD={pc:-1,done:false,bad:false,msg:$('loadMsg').textContent};
 let last=performance.now(), lastDraw=last, acc=0;
@@ -4249,7 +4251,8 @@ function frame(now){
   try{ frameRun(now); }catch(e){ if(!frame.bad||now-frame.bad>5000){ frame.bad=now; console.error(e); } }
 }
 function frameRun(now){
-  const t0=performance.now(), dt=clamp((now-last)/1000,0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
+  const t0=performance.now(), dt=clamp(flowDt(now-last),0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
+  if(has3D&&!RH.done&&game.mode==='menu') rhStep();   // behind the menu, before it is drawn
   const live=(game.mode==='game'||game.mode==='practice')&&!game.paused&&H<=W, playing=live&&RP.on<2;   // while a replay is shown the game stands still
   if(playing){
     acc+=dt; const step=1/120; let n=0;
@@ -4262,7 +4265,7 @@ function frameRun(now){
     else menuScene(dt);
     { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f&&!MENU.on; gfxTimed(renderer,playing,()=>gfxRender(renderer,scene,camera3,rp?RP.foc.x:CUT.on?CUT.fx:f?f.fx*.6:0,rp?RP.foc.z:CUT.on?CUT.fz:f?f.fz:MENU.on?13.5:5)); }
   }
-  audioTick(); drawHUD(); if(has3D){ if(playing) gfxTick(renderer,(now-lastDraw)/1000,performance.now()-t0); lastDraw=now; loadTick(); guardOpen(playing&&!document.hidden); }
+  audioTick(); drawHUD(); if(has3D){ if(playing){ const js=performance.now()-t0; gfxTick(renderer,(now-lastDraw)/1000,js); flowNote(now-lastDraw,js); } lastDraw=now; loadTick(); guardOpen(playing&&!document.hidden); }
 }
 requestAnimationFrame(frame);
 
@@ -4283,11 +4286,11 @@ let startWant=null;   // tapped while the models were still on their way: the ga
 function start(mode){
   if(!has3D) return;
   audioInit(); audioResume(); goFull();
-  if(!peopleReady()){ startWant=mode; show('loading',true); return; }
+  if(!peopleReady()||!RH.done){ startWant=mode; show('loading',true); return; }
   startWant=null; show('loading',false); MENU.on=false; ballMesh.visible=true;
   game.lastMode=mode; newGame(mode);
   document.body.classList.add('playing'); ['menu','endMenu','pauseMenu','tacMenu'].forEach(id=>show(id,false));
-  lastLabelsKey=''; last=performance.now(); acc=0;
+  lastLabelsKey=''; last=performance.now(); acc=0; flowNew();
 }
 for(const [b,sh] of [['openSet','setSheet'],['openHelp','helpSheet'],['openNews','newsSheet']]) $(b).onclick=()=>{ const on=!$(sh).classList.contains('show'); for(const [x,y] of [['openSet','setSheet'],['openHelp','helpSheet'],['openNews','newsSheet']]){ const v=on&&y===sh; show(y,v); $(x).classList.toggle('sel',v); $(x).setAttribute('aria-expanded',v); } };
 newsInit();
