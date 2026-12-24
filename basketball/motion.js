@@ -280,8 +280,9 @@ function motCalm(K,A,O,qc,dt,h,g){   // K: memory of one arm; A.W the wrist and 
   K.r.copy(x); A.W.copy(x).add(K.e).applyQuaternion(qc).add(O);
   // the same for the turn of the hand
   const w=rotLog(_calR.copy(A.rel).multiply(_calS.copy(K.q).invert()),_cal2).multiplyScalar(1/dt), sp=w.length();
-  if(K.pq||_cal3.subVectors(w,K.w).length()>17*dt*60){ _cal3.copy(K.w).add(K.g); const l=_cal3.length(); if(l>22) _cal3.multiplyScalar(22/l); const d=_calS.copy(rotExp(K.f.x,K.f.y,K.f.z,_calR)).multiply(K.q).premultiply(rotExp(_cal3.x*dt,_cal3.y*dt,_cal3.z*dt,_calR)); rotLog(d.multiply(_calR.copy(A.rel).invert()),K.f); if(K.pq&&sp<22){ K.w.copy(w); K.pq=0; } else { const l=K.w.length(); if(l>8) K.w.multiplyScalar(8/l); K.pq=1; } K.g.copy(_cal3).sub(K.w); }
-  else { K.w.copy(w); const y=CALM.ya, ex=Math.exp(-y*dt), j=_cal3.copy(K.f).multiplyScalar(y).add(K.g); K.f.addScaledVector(j,dt).multiplyScalar(ex); K.g.addScaledVector(j,-y*dt).multiplyScalar(ex); }
+  if(K.pq||_cal3.subVectors(w,K.w).length()>17*dt*60*(1+3*g)){ _cal3.copy(K.w).add(K.g); const l=_cal3.length(); if(l>22) _cal3.multiplyScalar(22/l); const d=_calS.copy(rotExp(K.f.x,K.f.y,K.f.z,_calR)).multiply(K.q).premultiply(rotExp(_cal3.x*dt,_cal3.y*dt,_cal3.z*dt,_calR)); rotLog(d.multiply(_calR.copy(A.rel).invert()),K.f); if(K.pq&&sp<22){ K.w.copy(w); K.pq=0; } else { const l=K.w.length(); if(l>8) K.w.multiplyScalar(8/l); K.pq=1; } K.g.copy(_cal3).sub(K.w); }
+  else { K.w.copy(w); const y=CALM.ya*(1+1.5*g), ex=Math.exp(-y*dt), j=_cal3.copy(K.f).multiplyScalar(y).add(K.g); K.f.addScaledVector(j,dt).multiplyScalar(ex); K.g.addScaledVector(j,-y*dt).multiplyScalar(ex); }
+  { const l=K.f.length(), mx=1.1-.5*g; if(l>mx){ K.f.multiplyScalar(mx/l); const q=K.g.dot(K.f)/(mx*mx); if(q>0) K.g.addScaledVector(K.f,-q); } }   // what is left of the old turn never bends a wrist further than a wrist goes
   K.q.copy(A.rel); if(K.f.lengthSq()>1e-8) A.rel.premultiply(rotExp(K.f.x,K.f.y,K.f.z,_calR));
 }
 const _calQ=new THREE.Quaternion(), _calR=new THREE.Quaternion(), _calS=new THREE.Quaternion(), _cal1=new THREE.Vector3(), _cal1b=new THREE.Vector3(), _cal2=new THREE.Vector3(), _cal3=new THREE.Vector3();
