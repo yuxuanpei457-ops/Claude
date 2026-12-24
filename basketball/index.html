@@ -641,7 +641,7 @@ function resetP(p,x,z){
     jumped:false,released:false,meter:null,decT:0.6,holdT:0,mv:null,biteT:0,fall:0,down:0,screenSet:false,screenedT:0,
     euro:null,firstStep:0,combo:0,isoSpot:null,inbounder:false,lane3:0,lane3D:0,ftShot:false,jw:0,jw0:0});
   p.yaw=p.team===game.off?Math.atan2(RIM.x-x,RIM.z-z):Math.atan2(x-RIM.x,z-RIM.z);
-  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.fc=null; rxClear(p);
+  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.fc=p.fb=null; rxClear(p);
 }
 function giveBall(p){ const b=game.ball; b.holder=p; b.state='held'; b.fromShot=false; b.scored=false; b.touched=false; b.passTo=null; b.lastTeam=p.team; p.holdT=0; }
 function resetAssign(){ for(const t of [0,1]) game.assign[t]=game.teams[t].map((p,i)=>game.teams[1-t][i]); brMatch(); }
@@ -657,7 +657,7 @@ function flipWorld(){
   const L=28, fx=o=>{ for(const k of ['x','sx','rx','tx']) if(o[k]!==undefined) o[k]=-o[k]; for(const k of ['z','sz','rz','tz']) if(o[k]!==undefined) o[k]=L-o[k]; };
   for(const p of game.players.concat(game.refs||[])){
     fx(p); p.vx=-p.vx; p.vz=-p.vz; p.pvx=-(p.pvx||0); p.pvz=-(p.pvz||0); p.accX=-(p.accX||0); p.accZ=-(p.accZ||0);
-    p.yaw+=Math.PI; if(p.syaw!==undefined) p.syaw+=Math.PI; if(p.ryaw!==undefined) p.ryaw+=Math.PI; if(p.jy!==undefined) p.jy+=Math.PI; if(p.tj){ p.tj.x=-p.tj.x; p.tj.z=-p.tj.z; } p.bk=p.bkp=null; if(p.yh) p.yh.y=null; if(p.fc){ p.fc.x=-p.fc.x; p.fc.z=-p.fc.z; p.fc.d+=Math.PI; } if(p.mo&&p.mo.bq) p.mo.bq.t=-9; if(p.jv){ p.jv.x=-p.jv.x; p.jv.z=-p.jv.z; }
+    p.yaw+=Math.PI; if(p.syaw!==undefined) p.syaw+=Math.PI; if(p.ryaw!==undefined) p.ryaw+=Math.PI; if(p.jy!==undefined) p.jy+=Math.PI; if(p.tj){ p.tj.x=-p.tj.x; p.tj.z=-p.tj.z; } p.bk=p.bkp=null; if(p.yh) p.yh.y=null; if(p.fc){ p.fc.x=-p.fc.x; p.fc.z=-p.fc.z; p.fc.d+=Math.PI; } if(p.fb) p.fb.d+=Math.PI; if(p.mo&&p.mo.bq) p.mo.bq.t=-9; if(p.jv){ p.jv.x=-p.jv.x; p.jv.z=-p.jv.z; }
     for(const v of [p.lv,p.lvF,p.biteV,p.euro,p.stealV]) if(v){ v.x=-v.x; v.z=-v.z; } if(p.stealPt){ p.stealPt.x=-p.stealPt.x; p.stealPt.z=L-p.stealPt.z; }
     if(p.mv){ const m=p.mv; m.fx=-m.fx; m.fz=-m.fz; m.lx=-m.lx; m.lz=-m.lz; m.vx=-m.vx; m.vz=-m.vz; m.yaw0+=Math.PI; }
     if(p.feet) for(const f of p.feet){ f.px=-f.px; f.pz=L-f.pz; if(f.sw){ const w=f.sw; w.fx=-w.fx; w.fz=L-w.fz; w.tx=-w.tx; w.tz=L-w.tz; w.rx0=-w.rx0; w.rz0=-w.rz0; if(w.ox!==undefined){ w.ox=-w.ox; w.oz=L-w.oz; } } }   // a foot in mid-swing keeps swinging through the change of ends
@@ -2261,6 +2261,7 @@ function updateYaw(p,dt){
   else if(p.state==='oop') t=toHoop+clamp(angDiff(toHoop,Math.atan2(b.x-p.x,b.z-p.z)),-.7,.7)*(p.y>0?.45:1);   // he looks over his shoulder for the ball, his chest is already on its way to the ring
   else if(b.holder===p&&p.passW&&p.passDir){   // he turns to the man he passes to; at a run only his shoulders do
     const a=p.passDir.az, k=(1-smooth((sp-1.2)/2.2))*passTurn(p), mv=sp>.7?p.yaw+clamp(angDiff(p.yaw,Math.atan2(p.vx,p.vz)),-1.6,1.6):p.yaw; t=lerp(mv+clamp(a,-.35,.35),p.yaw+(Math.abs(a)>.7?a-p.passDir.sg*.7:0),k); }
+  else if(b.holder===p&&!isUser(p)&&CLM.on&&CLM.face) t=calmBall(p,sp,toHoop,dt);
   else if(b.holder===p){ t=toHoop; let ux=p.vx, uz=p.vz, us=sp; if(isUser(p)&&p.desire.mag>0.3){ const w=(p.wantSp||4)*p.desire.mag*0.65; ux=ux*0.35+p.desire.x*w; uz=uz*0.35+p.desire.z*w; us=Math.hypot(ux,uz); }   // the body already turns where the thumb points
     if(us>.7){ const mv=Math.atan2(ux,uz), a=angDiff(toHoop,mv), back=smooth((Math.abs(a)-2)/.5)*(1-smooth((us-2.2)/1)); t=toHoop+a*smooth((us-.7)/.8)*(1-back); } }   // on the move he faces where he runs, standing he squares up to the basket
   else if(game.mode==='practice') t=toHoop;
