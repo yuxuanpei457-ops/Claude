@@ -238,7 +238,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
       <h3>操作</h3>
       <ul>
         <li><b>左半屏拖动</b>移动，推到底冲刺</li>
-        <li><b>投篮</b>：按住起跳，绿条涨到绿区时松开=<b>必进</b>。绿区大小跟着防守实时变：空位很宽，防守人贴上来或起跳封盖就当场变窄；没松在绿区按正常命中率算；轻点是假投。篮下按投篮自动上篮，冲刺中按=扣篮</li>
+        <li><b>投篮</b>：按住起跳，绿条涨到绿区时松开=<b>必进</b>。绿区离篮筐越远越小，三分线外每退一步都明显变窄，后场几乎没有；它也跟着防守实时变：空位很宽，防守人贴上来或起跳封盖就当场变窄；没松在绿区按正常命中率算；轻点是假投。篮下按投篮自动上篮，冲刺中按=扣篮</li>
         <li><b>上篮/抛投</b>也有绿条：按住投篮键，出手瞬间松开，绿了必进</li>
         <li><b>花样看你怎么冲</b>：助跑长、身边没人贴，弹跳好的球员会战斧、大风车、反身扣；沿底线冲到篮下是反手上篮；正面有人封是拉杆；没人封是挑篮。上一个动作还没做完就按下一个键也算数</li>
         <li><b>右半屏滑动</b>=运球招式。防守人上当会失位，连招更容易把人晃倒：</li>
@@ -495,7 +495,7 @@ function solveShot(p0,T,angDeg,spin){
 
 function jumperSigma(rating,dist,timingErr,contest,win=PERFECT_WIN){
   const base=0.36-0.0026*rating;
-  const distF=0.45+dist/8+Math.max(0,dist-8.4)*.45;   // more than a metre behind the line it soon gets much harder
+  const distF=0.45+dist/8+Math.max(0,dist-8.4)*.45+Math.max(0,dist-10)*.5;   // more than a metre behind the line it soon gets much harder
   const ae=Math.abs(timingErr);
   const tf=ae<=win?0.62:0.85+5*ae;
   return base*distF*tf*contest;
@@ -872,10 +872,13 @@ function contestAt(p,x,z){ return contestInfo(p,x,z).cf; }
 // The zone is as wide as the room he has: wide open it is six times as wide as under a hand in his face, and it moves while the meter runs, as the defender comes up to him or is left behind.
 // GREEN: [contest score, seconds before and after the perfect moment]. A better shooter gets a little more, a long, fading or tired shot a little less.
 const GREEN=[[0,0.066],[0.15,0.056],[0.38,0.040],[0.62,0.026],[0.88,0.016],[1.3,0.010]];
+// RANGE: [metres to the rim, how much of the zone is left]. At the line it is the usual width; every metre further back takes a big bite out of it, and from his own half there is hardly anything to hit.
+const RANGE=[[2.6,1.25],[5,1.12],[7.3,.95],[8,.80],[9,.52],[10,.32],[11.5,.16],[14.3,.045],[18,.018],[28,.010]];
+function greenRange(d){ if(d<=RANGE[0][0]) return RANGE[0][1]; for(let i=1;i<RANGE.length;i++) if(d<=RANGE[i][0]){ const a=RANGE[i-1], b=RANGE[i]; return lerp(a[1],b[1],(d-a[0])/(b[0]-a[0])); } return RANGE[RANGE.length-1][1]; }
 function greenFor(p,score){
   let i=1; while(i<GREEN.length-1&&score>GREEN[i][0]) i++;
   const a=GREEN[i-1], b=GREEN[i], w=lerp(a[1],b[1],clamp((score-a[0])/(b[0]-a[0]),0,1)), d=distHoop(p), lay=p.state==='layup', r=lay?(p.floater?(p.a.inside+p.a.mid)/2:p.a.inside):isThree(p.x,p.z)?p.a.three:d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2;
-  return Math.max(0.009,w*lerp(0.84,1.14,clamp((r-50)/40,0,1))*(lay?1:clamp(1-0.045*(d-7.2),0.65,1.1))*(p.fade?0.85:1)*(1-0.25*tiredK(p,0.6))*[1.25,1,0.85][game.diff??1]);
+  return Math.max(0.009,w*lerp(0.84,1.14,clamp((r-50)/40,0,1))*(p.fade?0.85:1)*(1-0.25*tiredK(p,0.6))*[1.25,1,0.85][game.diff??1])*(lay?1:greenRange(d));
 }
 function greenLive(p,dt){   // the zone on the screen is the zone that counts
   const m=p.meter, ci=contestInfo(p,p.x,p.z), w=greenFor(p,ci.score); m.level=ci.level; m.win=m.win===undefined?w:m.win+(w-m.win)*(1-Math.exp(-dt*(w<m.win?20:11)));
