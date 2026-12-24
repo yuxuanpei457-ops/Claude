@@ -37,11 +37,11 @@ function camAim(A,C,aspect,dt,snap,fx,X){
 
 // ---------- blows ----------
 // The head of the camera on its stand: pitch, yaw, roll (rad) and the lens (share). Each is a weight on a spring: where it is, how fast it goes, the push still to come, swings a second, how soon they die away.
-const BUMP={p:[0,0,0,4.4,.25],y:[0,0,0,3.4,.38],r:[0,0,0,3.7,.32],l:[0,0,0,1.4,.75],on:false,push:.028,rim:0,dunk:null,at:-9,down:new Set()};   // push: s in which a blow gets through to the stand: two or three pictures, so that it is a push and not a jump. rim, dunk, at, down: what has been felt already
-// s: how hard, 1 is a slam through the ring. x, z: where on the floor (far from the ball nobody films it), dx, dz: which way the blow goes; without them it goes straight down
+const BUMP={p:[0,0,0,4.4,.25],y:[0,0,0,3.4,.38],r:[0,0,0,3.7,.32],l:[0,0,0,1.4,.75],on:false,push:.028,s:0,t:-9,dunk:null,at:-9,down:new Set()};   // push: s in which a blow gets through to the stand: two or three pictures, so that it is a push and not a jump. s, t: the last blow and when; dunk, at, down: what has been felt already
+// s: how hard, 1 is a slam through the ring (flowHit calls it; for a blow that should not hold up the game call it by itself). x, z: where on the floor (far from the ball nobody films it), dx, dz: which way the blow goes; without them it goes straight down
 function camBump(s,x,z,dx,dz){
-  const b=game.ball; if(OPR.calm||!b||game.mode!=='game'||INTRO.t<INTRO.T||!(s>0)) return; if(x!==undefined) s*=1-smooth((Math.hypot(x-b.x,z-b.z)-3)/4); if(s<.04) return;
-  const B=BUMP, f=game.flip?-1:1, R=camS.R, l=dx===undefined?0:Math.hypot(dx,dz)||0, side=l?f*(dx*R.x+dz*R.z)/Math.max(l,1e-3):0, k=camera3.fov*Math.PI/180;   // in shares of the height of the picture, so that it looks the same through a long lens
+  const b=game.ball; if(OPR.calm||!b||game.mode!=='game'&&game.mode!=='practice'||INTRO.t<INTRO.T||!(s>0)) return; if(x!==undefined) s*=1-smooth((Math.hypot(x-b.x,z-b.z)-3)/4); const B=BUMP; { const old=game.time-B.t<.09?B.s:0; if(s<old+.04) return; B.t=game.time; const n=s; s-=old; B.s=n; }   // the same blow told twice is one blow
+  const f=game.flip?-1:1, R=camS.R, l=dx===undefined?0:Math.hypot(dx,dz)||0, side=l?f*(dx*R.x+dz*R.z)/Math.max(l,1e-3):0, k=camera3.fov*Math.PI/180;   // in shares of the height of the picture, so that it looks the same through a long lens
   B.p[2]-=k*s*(l?.24:.66); B.y[2]-=k*s*side*.62; B.r[2]+=s*(l?-side*.05:.04*(b.x<0?-1:1)); B.l[2]-=s*.42; B.on=true;
 }
 function bumpStep(dt){   // the swing itself is worked out exactly, so it is the same at 30 and at 120 pictures a second
@@ -51,14 +51,13 @@ function bumpStep(dt){   // the swing itself is worked out exactly, so it is the
 }
 function bumpClear(){ for(const k of ['p','y','r','l']) BUMP[k][0]=BUMP[k][1]=BUMP[k][2]=0; BUMP.on=false; }
 
-// A man running at the basket: the camera comes a little nearer and lower (go: 0 to 1). A slam, a blocked shot, a man on his back: that is felt.
+// A man running at the basket: the camera comes a little nearer and lower (go: 0 to 1). The slam itself comes from flowHit; the landing after it, a blocked shot and a man on his back are noticed here.
 function camDrive(dt){
-  const B=BUMP, b=game.ball, h=b.holder, up=p=>p.state==='dunk'||p.state==='layup', run=game.mode==='game'&&b.state!=='dead'&&!INTRO.run?h?up(h)?1:(game.full?1:.7)*smooth((-h.vz-2.4)/2.2):0:0, s=game.rimShake||0;
-  if(camS.go===undefined||dt>=.5){ camS.go=0; camSpring('go',0,1,9); B.rim=s; B.dunk=null; B.at=game.time; B.down.clear(); bumpClear(); return; }
-  camSpring('go',run,run>camS.go?3.4:1.5,dt); if(game.paused) return; bumpStep(dt);
-  const dk=s>.9&&s>B.rim+.05&&game.players.find(p=>p.state==='dunk'||p.hang>0); B.rim=s; if(dk){ camBump(dk.dkOver?1.3:1); B.dunk=dk; }
+  const B=BUMP, b=game.ball, h=b.holder, up=p=>p.state==='dunk'||p.state==='layup', run=game.mode==='game'&&b.state!=='dead'&&!INTRO.run?h?up(h)?1:(game.full?1:.7)*smooth((-h.vz-2.4)/2.2):0:0;
+  if(camS.go===undefined||dt>=.5){ camS.go=0; camSpring('go',0,1,9); B.dunk=null; B.at=game.time; B.down.clear(); bumpClear(); return; }
+  camSpring('go',run,run>camS.go?3.4:1.5,dt); if(game.paused) return; bumpStep(dt/Math.max(.1,HIT.s));   // the stand swings on in real time while the blow holds up the game
   if(B.dunk&&B.dunk.landT>.2){ camBump(.36); B.dunk=null; }   // and down he comes
-  for(const p of game.players){ const k=p.bk; if(k&&k.at>B.at){ B.at=k.at; camBump(.42,b.x,b.z,k.dx||0,k.dz||0); }
+  for(const p of game.players){ if(p.state==='dunk'&&p.released) B.dunk=p; const k=p.bk; if(k&&k.at>B.at){ B.at=k.at; camBump(.42,b.x,b.z,k.dx||0,k.dz||0); }
     if(!(p.fall>0)) B.down.delete(p); else if(!B.down.has(p)&&(p.fall0||p.fall)-p.fall>.24){ B.down.add(p); camBump(.36,p.x,p.z); } }
 }
 function camShake(){ const B=BUMP; if(!B.on) return; camera3.rotateX(B.p[0]); camera3.rotateY(B.y[0]); camera3.rotateZ(B.r[0]); camera3.fov*=1+B.l[0]; camera3.updateProjectionMatrix(); camera3.updateMatrixWorld(); }

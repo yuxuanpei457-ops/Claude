@@ -355,35 +355,35 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=43"></script>
-<script src="folds.js?v=43"></script>
-<script src="human.js?v=43"></script>
-<script src="face.js?v=43"></script>
-<script src="gait.js?v=43"></script>
-<script src="motion.js?v=43"></script>
-<script src="handling.js?v=43"></script>
-<script src="touch.js?v=43"></script>
-<script src="block.js?v=43"></script>
-<script src="calm.js?v=43"></script>
-<script src="team.js?v=43"></script>
-<script src="coach.js?v=43"></script>
-<script src="crowd.js?v=43"></script>
-<script src="gfx.js?v=43"></script>
-<script src="flow.js?v=43"></script>
-<script src="hz.js?v=43"></script>
-<script src="look.js?v=43"></script>
-<script src="cam.js?v=43"></script>
-<script src="cut.js?v=43"></script>
-<script src="hoop.js?v=43"></script>
-<script src="courtside.js?v=43"></script>
-<script src="arena.js?v=43"></script>
-<script src="stage.js?v=43"></script>
-<script src="hud.js?v=43"></script>
-<script src="replay.js?v=43"></script>
-<script src="react.js?v=43"></script>
-<script src="life.js?v=43"></script>
-<script src="sound.js?v=43"></script>
-<script src="news.js?v=43"></script>
+<script src="type.js?v=44"></script>
+<script src="folds.js?v=44"></script>
+<script src="human.js?v=44"></script>
+<script src="face.js?v=44"></script>
+<script src="gait.js?v=44"></script>
+<script src="motion.js?v=44"></script>
+<script src="handling.js?v=44"></script>
+<script src="touch.js?v=44"></script>
+<script src="block.js?v=44"></script>
+<script src="calm.js?v=44"></script>
+<script src="team.js?v=44"></script>
+<script src="coach.js?v=44"></script>
+<script src="crowd.js?v=44"></script>
+<script src="gfx.js?v=44"></script>
+<script src="flow.js?v=44"></script>
+<script src="hz.js?v=44"></script>
+<script src="look.js?v=44"></script>
+<script src="cam.js?v=44"></script>
+<script src="cut.js?v=44"></script>
+<script src="hoop.js?v=44"></script>
+<script src="courtside.js?v=44"></script>
+<script src="arena.js?v=44"></script>
+<script src="stage.js?v=44"></script>
+<script src="hud.js?v=44"></script>
+<script src="replay.js?v=44"></script>
+<script src="react.js?v=44"></script>
+<script src="life.js?v=44"></script>
+<script src="sound.js?v=44"></script>
+<script src="news.js?v=44"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -1124,7 +1124,7 @@ function slam(p){
   else { b.x=RIM.x+ux*0.03; b.z=RIM.z+uz*0.03; }
   if(stop){ b.blkT=b.releaseT; b.blk=null; b.x=stop.bk.x; b.y=stop.bk.y; b.z=stop.bk.z; blkHit(b,stop,p,true); p.hang=.05; game.rimShake=.6; return; }
   const K=DUNKS[p.dk]||DUNKS.one; p.hang=fail?0.05:K.hang; game.rimShake=1; sSlam();
-  if(!fail){ const over=p.dkOver=dunkKnock(p); game.cheer=Math.max(game.cheer,over?2.6:p.team===0?1.4:.8); game.cheerT=p.team; if(over){ sCrowd(.5,1.8); floatText('隔扣!!',p.x,3.5,p.z,'#ffd34d',26); } rpNote('dunk',p,(p.dk==='one'||p.dk==='two'?3:3.6)+(over?1.4:0),{text:over?'隔扣 '+over.name:K.n,with:over}); }
+  flowHit(fail?.35:p.dkMeet?1:p.dk==='one'||p.dk==='two'?.70:.85); if(!fail){ const over=p.dkOver=dunkKnock(p); game.cheer=Math.max(game.cheer,over?2.6:p.team===0?1.4:.8); game.cheerT=p.team; if(over){ sCrowd(.5,1.8); floatText('隔扣!!',p.x,3.5,p.z,'#ffd34d',26); } rpNote('dunk',p,(p.dk==='one'||p.dk==='two'?3:3.6)+(over?1.4:0),{text:over?'隔扣 '+over.name:K.n,with:over}); }
 }
 function doJump(p,kind,lx=0,lz=0){
   if(p.state!=='idle'||p.y>0||p.stumbleT>0||p.fall>0) return; if(kind==='block'){ const j={x:lx,z:lz}; if(blkJump(p,j)) return; lx=j.x; lz=j.z; }   // to the ball, and not before he can get there (block.js)
@@ -2355,7 +2355,7 @@ function movePlayer(p,dt){
     if(F) moveHeavy(p,dvx,dvz,F[0],dt,F);
     else if(!acc&&p.team<2) moveHeavy(p,dvx,dvz,mx/dt,dt);
     else { p.pax=p.paz=0; if(dl>mx){p.vx+=dvx/dl*mx;p.vz+=dvz/dl*mx;}else{p.vx=tvx;p.vz=tvz;} }
-    if(dl>6.5&&Math.hypot(p.vx,p.vz)>2.5&&Math.random()<0.12&&!(p.sqT>game.time)){ p.sqT=game.time+0.35; sSqueak(Math.min(1,dl/12),{x:p.x,y:0,z:p.z}); }   // shoes bite on a hard cut or stop
+    if(dl>6.5&&!(p.rig&&p.rig.human)&&Math.hypot(p.vx,p.vz)>2.5&&Math.random()<0.12&&!(p.sqT>game.time)){ p.sqT=game.time+0.35; sSqueak(Math.min(1,dl/12),{x:p.x,y:0,z:p.z}); }   // shoes bite on a hard cut or stop (with a real body: when the foot comes down, sndFeet)
     p.x+=p.vx*dt; p.z+=p.vz*dt;
   }
   if(!p.inbounder){   // and whatever he had in mind, over the line he does not go
@@ -4261,9 +4261,10 @@ function frame(now){
 }
 function frameTry(now,mid){ try{ frameRun(now,mid); }catch(e){ if(!frame.bad||now-frame.bad>5000){ frame.bad=now; console.error(e); } } }
 function frameRun(now,mid){   // mid: a picture between two calls of the browser (hz.js). What lies over the game is not drawn again for it
-  const t0=performance.now(), dt=clamp(flowDt(now-last),0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
+  const t0=performance.now(); let dt=clamp(flowDt(now-last),0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
   if(has3D&&!RH.done&&game.mode==='menu') rhStep();   // behind the menu, before it is drawn
   const live=(game.mode==='game'||game.mode==='practice')&&!game.paused&&H<=W, playing=live&&RP.on<2;   // while a replay is shown the game stands still
+  if(playing) dt*=flowSlow(dt);   // a hard blow holds the game up for an instant
   if(playing){
     acc+=dt; const step=1/120; let n=0;
     while(acc>=step&&n<8){ snapPrev(); update(step); acc-=step; n++; }

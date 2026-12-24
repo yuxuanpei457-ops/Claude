@@ -20,6 +20,16 @@ function flowInfo(){
   const f=(o,t)=>o&&o.n>300?`${t}：平均每秒 ${Math.round(o.n*1000/o.ms)} 帧，晚到的画面 ${o.late} 次（每分钟 ${(o.late/(o.ms/60000)).toFixed(1)} 次，其中计算太慢 ${o.own} 次），最久的一次 ${Math.round(o.worst)} 毫秒`:''; return [f(FLOW,'这一场'),f(FLOW.last,'上一场')].filter(Boolean).join('。');
 }
 
+// ---------- a blow is felt ----------
+// A dunk, a ball swatted away, two bodies that crash: for the blink of an eye the game goes slower and the picture gives a start. So the eye has the time to see the blow, and the blow has its weight.
+// flowHit(k): k from 0 (nothing) to 1 (the hardest there is). slow: how fast the game still goes at the hardest one, hold and back: for how long, and how long it takes to pick up again (s, on your watch); rest: not again before (s); cam: how much of it the camera feels (camBump in cam.js), s: how fast the game goes just now. x, z: where it happens, dx, dz: which way the blow goes (without them straight down)
+const HIT={on:true,k:0,t:9,at:-9,slow:.22,hold:.050,back:.150,rest:.45,cam:1.15,s:1};
+function flowHit(k,x,z,dx,dz){
+  k=clamp(k||0,0,1); if(!HIT.on||k<.08||game.mode!=='game'&&game.mode!=='practice') return; camBump(k*HIT.cam,x,z,dx,dz); if(HIT.t<HIT.hold+HIT.back&&k<=HIT.k||HIT.t<HIT.rest&&k<HIT.k*1.3) return;
+  const u=game.auto?null:game.user; if(u&&(u.state==='shoot'||u.state==='layup')&&!u.released) return; HIT.k=k; HIT.t=0;   // while you time a shot of your own the clock is not touched
+}
+function flowSlow(dt){ const H=HIT; if(!(H.t<H.rest+1)) return H.s=1; const u=H.t; H.t+=dt; return H.s=u<H.hold?1-H.k*(1-H.slow):u<H.hold+H.back?1-H.k*(1-H.slow)*(1-smooth((u-H.hold)/H.back)):1; }   // dt: seconds on your watch since the last picture; gives back how fast the game goes on
+
 // ---------- when nobody would notice ----------
 // To know how long the graphics chip needs, the game has to wait for it, and a new size of the picture has to be made ready: both cost a picture. That is done while the ball is dead or in the first moments after a cut, never in the middle of an attack.
 function flowQuiet(){ return game.mode!=='game'&&game.mode!=='practice'||game.dead>.15||!!game.qBreak||PACE.view.n<3; }
@@ -104,7 +114,8 @@ function flowTrunk(p,m,Q,hip,px,pz,yaw,dt,put){
 const _fl4=new THREE.Quaternion();
 // The clock of the steps may hurry (a quick short step, a foot that has to come down now) or skip, and the legs change with every change of his speed and direction at once. Hips, trunk, head and arms are heavier: they have a clock, a speed and a direction of their own, which run after those of the legs, evenly
 function flowStride(G,dt,put){ if(!G||!G.on){ if(G) G.ub=undefined; return; } const u=G.ph-(G.dl||0);
-  if(G.ub===undefined||put||!(G.A>.02)||!FLT.on){ G.ub=G.uo=u; G.ur=G.mv?1/G.T:0; G.Db=G.D; G.vb=G.v; G.pb=G.psi; if(G.fv) G.fv.vb=G.fv.pb=G.fv.Db=0; return; } if(!(dt>0)) return;
+  if(G.ub===undefined||put||!(G.A>.02)||!FLT.on){ G.ub=G.uo=u; G.ur=G.mv?1/G.T:0; G.Db=G.Dd=G.D; G.vb=G.v; G.pb=G.psi; if(G.fv) G.fv.vb=G.fv.pb=G.fv.Db=G.fv.Dd=0; return; } if(!(dt>0)) return; motFollow(G,'Dd',G.D,24,dt);   // Dd: how long a foot stays down, as the legs are drawn: when he sets off all at once, the heel comes up in a tenth of a second, not from one picture to the next
+ 
   let d=u-G.uo, e=u-G.ub; d-=Math.round(d); e-=Math.round(e); G.uo=u; const w=FLT.step, n=1/gaitTab(GAIT_T[G.k],G.vb), a=w*w*e+2*w*(Math.min(d/dt,1.3*n)-G.ur); G.ur=clamp(G.ur+clamp(a,-FLT.beat,FLT.beat)*dt,0,Math.max(G.ur-FLT.beat*dt,1.45*n)); G.ub+=G.ur*dt; if(G.ub>1e3) G.ub-=1e3; motFollow(G,'Db',G.D,6,dt); motFollow(G,'vb',G.v,9,dt); motFollow(G,'pb',G.psi,8,dt); }
 function flowUp(p,m,q,py,need,soon,h,dt,put,hard){   // the same for their height: a crouch, a landing, the push off the floor. q: the place of the hips in the body's frame, py: how high he is in the air; need: how much lower they have to go for both feet to reach the floor, soon: and in a moment. Gives back how much lower they are now
   const S=m.fs, D=m.dn||(m.dn={u:0,d:0,f:0}), Y=py+q.y; need=Math.min(need,.12*h); soon=Math.min(soon,.12*h); if(put||S&&S.free===2){ D.f=soon; D.u=D.d=Math.max(need,soon); if(D.fv) D.fv.d=D.fv.f=0; }

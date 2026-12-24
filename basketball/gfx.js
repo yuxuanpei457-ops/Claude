@@ -281,8 +281,8 @@ function gfxTick(rn,dt,js){   // after every picture of the game: dt seconds sin
   if(s*fine(i)>P.s*fine(GFX.tier)*1.06||i<GFX.tier&&s>=1){ if(++P.up>=Math.min(40,5*2**Math.max(0,P.fell-1))) set(i,s); } else P.up=0;
 }
 function gfxInfo(){
-  const P=PACE, f=GFX.ms?Math.round(1000/GFX.ms):0, g=paceMid(), z=hzInfo(); if(!f) return '开始比赛后，这里会显示实际帧率'+(z?'。'+z:'');
-  return '现在：'+GFX.T.name+'画质，每秒 '+f+' 帧（'+(GFX.want<0&&P.s<.98?'清晰度 '+Math.round(P.s*100)+'%，':'')+'画面 '+Math.max(1,Math.round(g))+' 毫秒，计算 '+Math.max(1,Math.round(P.jsAt))+' 毫秒）'+(P.why==='system'?'。系统现在每秒只给网页 '+f+' 帧，和画质无关，常见原因是低电量模式或手机发热':P.why==='chip'&&GFX.want>=0?'。这一档画面太重，选低一档会更流畅':'')+(flowInfo()?'。'+flowInfo():'')+(z?'。'+z:'');
+  const P=PACE, f=GFX.ms?Math.round(1000/GFX.ms):0, g=paceMid(), z=hzInfo(); if(!f) return z||'开始比赛后，这里会显示实际帧率';
+  return (z&&(!!HZ.d.on!==HZ.on||HZ.d.fell)?z:'')+'现在：'+GFX.T.name+'画质，每秒 '+f+' 帧（'+(GFX.want<0&&P.s<.98?'清晰度 '+Math.round(P.s*100)+'%，':'')+'画面 '+Math.max(1,Math.round(g))+' 毫秒，计算 '+Math.max(1,Math.round(P.jsAt))+' 毫秒）'+(P.why==='system'?'。系统现在每秒只给网页 '+f+' 帧，和画质无关，常见原因是低电量模式或手机发热':P.why==='chip'&&GFX.want>=0?'。这一档画面太重，选低一档会更流畅':'')+(flowInfo()?'。'+flowInfo():'')+(z&&!(!!HZ.d.on!==HZ.on||HZ.d.fell)?'。'+z:'');   // what he has to do for the switch comes first: the end of a long line may be cut off
 }
 
 // ---------- a safety net ----------
