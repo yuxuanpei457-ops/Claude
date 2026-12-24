@@ -60,7 +60,7 @@ const FLR_GLOSS={
       gl_FragColor=vec4(sqrt(min((stands(P,R)*uStand*.74+vec3(1.,.95,.86)*lamps(P,R)*uLamp)*.25,vec3(1.))),sqrt(min(h*2.,1.))); }`};
 
 // ---------- the floor ----------
-const KEY_GLSL=`uniform sampler2D tShadow; uniform float uShN; float tap(vec2 u){ return step(vS.z,dot(texture2D(tShadow,u),vec4(5.93718141e-8,1.51991844e-5,3.89099121e-3,.99609375))); }   // three.js packs the depth into four bytes
+const KEY_GLSL=`uniform sampler2D tShadow; uniform float uShN; float tap(vec2 u){ return step(vS.z,dot(texture2D(tShadow,u).ba,vec2(3.89099121e-3,.99609375))); }   // three.js packs the depth into four bytes; the upper two are exact to half a millimetre
   float key(){   // the outline of the shadow, soft over four points of its map. Six of the sixteen are asked first; only where they differ, the rest
     vec2 u=vS.xy; if(vS.z>1.||max(abs(u.x-.5),abs(u.y-.5))>.5) return 1.; float d=1./uShN; vec2 f=fract(u*uShN+.5); u-=f*d;
     float A=tap(u+vec2(-d,-d)),B=tap(u+vec2(2.*d,-d)),C=tap(u+vec2(-d,2.*d)),D=tap(u+vec2(2.*d,2.*d)),E=tap(u),F=tap(u+vec2(d,d)),n=A+B+C+D+E+F; if(n<.5) return 0.; if(n>5.5) return 1.;

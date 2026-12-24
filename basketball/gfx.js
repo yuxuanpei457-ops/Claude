@@ -17,13 +17,13 @@ const L_BOTH=0, L_STANDS=1, L_MAIN=2, L_CAST=3;   // layers: seen in the floor t
 // ---------- film curve ----------
 // a small toe for deep blacks, straight in the middle so skin and jerseys keep their colour, a long shoulder: white cloth and the shine on a shoulder keep their shape under all these lamps
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 c ) {
-  c*=toneMappingExposure; c=c*c/(c+.020)*1.02; vec3 s=max(c-.5,0.); c=min(c,.5)+s*.5/(s+.5); float l=dot(c,vec3(.2126,.7152,.0722));
-  c=mix(vec3(l),c,1.12); c=mix(c,c*c*(3.-2.*c),.16); c*=mix(vec3(.88,.97,1.12),vec3(1.01,1.,.985),smoothstep(.0,.36,l)); return clamp(c,0.,1.); }`);
+  c*=toneMappingExposure; c=c*c*1.02/(c+.020); vec3 s=1.-.25/c; c=vec3(c.r<.5?c.r:s.r,c.g<.5?c.g:s.g,c.b<.5?c.b:s.b); float l=dot(c,vec3(.2126,.7152,.0722)), k=clamp(l*2.7777778,0.,1.);   // above a half: 1 - 1/(4c)
+  c=c*1.12-.12*l; c*=.84+c*(.48-.32*c); return clamp(c*(vec3(.88,.97,1.12)+vec3(.13,.03,-.135)*(k*k*(3.-2.*k))),0.,1.); }`);   // a little more colour, a little more contrast, cool shadows and warm lights, in as few steps as they can be worked out: nearly every point of the picture pays for them
 
 // Where something keeps the main light off a side that faces it (a raised arm over the chest, the chin over the neck, the jersey over the shorts), that thing also hides part of the hall: the other light gets weaker there too.
 THREE.ShaderChunk.lights_pars_begin='float gfxKey=1.;\n'+THREE.ShaderChunk.lights_pars_begin;
 // Soft shadows look at sixteen places of the shadow map for every point of the picture. Nearly everywhere all of them agree: six are asked first, corners and middle, and only where those differ, at the edge of a shadow, the rest.
-THREE.ShaderChunk.shadowmap_pars_fragment=THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \(\s*(texture2DCompare\( shadowMap, uv, shadowCoord\.z \)[\s\S]*?\* \( 1\.0 \/ 9\.0 \);)/,`
+THREE.ShaderChunk.shadowmap_pars_fragment=THREE.ShaderChunk.shadowmap_pars_fragment.replace('unpackRGBAToDepth( texture2D( depths, uv ) )','dot(texture2D(depths,uv).ba,vec2(3.89099121e-3,.99609375))'/* the upper two of the four bytes are exact to half a millimetre */).replace(/shadow = \(\s*(texture2DCompare\( shadowMap, uv, shadowCoord\.z \)[\s\S]*?\* \( 1\.0 \/ 9\.0 \);)/,`
         float sA=texture2DCompare(shadowMap,uv-texelSize,shadowCoord.z), sB=texture2DCompare(shadowMap,uv+vec2(2.*dx,-dy),shadowCoord.z), sC=texture2DCompare(shadowMap,uv+vec2(-dx,2.*dy),shadowCoord.z), sD=texture2DCompare(shadowMap,uv+2.*texelSize,shadowCoord.z), sE=texture2DCompare(shadowMap,uv,shadowCoord.z), sF=texture2DCompare(shadowMap,uv+texelSize,shadowCoord.z), sN=sA+sB+sC+sD+sE+sF;
         if(sN<.5||sN>5.5) shadow=step(3.,sN);
         else shadow=(sE+sF+texture2DCompare(shadowMap,uv+vec2(dx,0.),shadowCoord.z)+texture2DCompare(shadowMap,uv+vec2(0.,dy),shadowCoord.z)
@@ -200,7 +200,7 @@ function paceTurn(now,mid){   // is this call one of those we draw in? mid: not 
   const want=paceGoal(); if(want<P.screen*1.3){ P.shown=now; return true; } if(now-P.shown<want-P.screen*.5) return false; P.shown=now; return true;
 }
 function gfxWait(rn){ const gl=rn.getContext(); rn.setRenderTarget(null); gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PACE.px||(PACE.px=new Uint8Array(4))); }
-function gfxView(){ return !game.ball||game.mode==='menu'?'menu':RP.on>=2&&RP.takes[RP.k]?'r'+RP.takes[RP.k].kind:CUT.on?CUT.S&&CUT.S.hall?'hall':CUT.S&&CUT.S.who?'man':'side':INTRO.t<INTRO.T?INTRO.t<INTRO.mid?'open1':'open2':''; }   // which camera: '' is the game's own
+function gfxView(){ return !game.ball||game.mode==='menu'?'menu':RP.on>=2&&RP.takes[RP.k]?'r'+RP.takes[RP.k].kind:CUT.on?CUT.S&&CUT.S.hall?'hall':CUT.S&&CUT.S.who?'man':'side':INTRO.t<INTRO.T?INTRO.t<INTRO.mid?'open1':'open2':FTC.on?'ft':''; }   // which camera: '' is the game's own
 function gfxTimed(rn,on,draw){   // draws, and sometimes waits for the chip and takes the time
   const P=PACE, V=P.view, t=performance.now(), k=gfxView(), auto=GFX.want<0, c=GFX_TIERS[GFX.tier].cost; if(k!==V.k){ V.k=k; V.n=0; P.n=P.ms=P.js=0; P.skip=2; } V.n++;
   if(k){ const ms=V.ms[k]||P.base*1.7, goal=k==='menu'?Math.max(paceGoal(),HZ.beat):paceGoal(); GFX.scale=ms?clamp(paceScale(goal*.80-P.jsAt*.3,ms*c),auto?.6:.75,1):1;

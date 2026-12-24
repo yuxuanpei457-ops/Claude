@@ -37,7 +37,7 @@ function solidMat(){
     vertexShader:`attribute vec4 aC,aS; uniform mat4 uShM; uniform float uShN; varying vec3 vN,vC,vW,vS; varying vec4 vK; varying vec2 vU; varying float vF;
       void main(){ vec4 w=modelMatrix*vec4(position,1.); vN=mat3(modelMatrix)*normal; vW=w.xyz; vC=aC.rgb; vK=aS*vec4(1.,1.,4.25,1.); vK.w=5.*pow(max((vK.x-.05)/.95,0.),.7); vU=uv; vS=(uShM*vec4(w.xyz+vN*(38./uShN),1.)).xyz-vec3(0.,0.,1.3/uShN-2.*aS.w); w=viewMatrix*w; vF=-w.z; gl_Position=projectionMatrix*w; }`,
     fragmentShader:`varying vec3 vN,vC,vW,vS; varying vec4 vK; varying vec2 vU; varying float vF; uniform vec3 uLd[3],uLc[3],uSky,uGnd,uLed,uFog; uniform vec2 uFogD; uniform sampler2D tHall,tPad,tClock;
-      uniform sampler2D tShadow; uniform float uShN; float tap(vec2 u){ return step(vS.z,dot(texture2D(tShadow,u),vec4(5.93718141e-8,1.51991844e-5,3.89099121e-3,.99609375))); }
+      uniform sampler2D tShadow; uniform float uShN; float tap(vec2 u){ return step(vS.z,dot(texture2D(tShadow,u).ba,vec2(3.89099121e-3,.99609375))); }
       float key(){ if(vS.z>1.||max(abs(vS.x-.5),abs(vS.y-.5))>.5) return 1.; float d=1.5/uShN; vec2 u=vS.xy*uShN/1.5-.5,f=fract(u); u=(u-f+.5)*d; return mix(mix(tap(u),tap(u+vec2(d,0.)),f.x),mix(tap(u+vec2(0.,d)),tap(u+d),f.x),f.y); }   // four looks at the shadow map are enough here
       vec3 lin(vec3 c){ return c*(c*(c*.305306+.682171)+.012523); }
       vec3 hall(vec3 d,float r){ d/=abs(d.x)+abs(d.y)+abs(d.z); vec2 o=d.y>=0.?d.xz:(1.-abs(d.zx))*vec2(d.x>=0.?1.:-1.,d.z>=0.?1.:-1.); return textureLod(tHall,o*.5+.5,r).rgb; }
