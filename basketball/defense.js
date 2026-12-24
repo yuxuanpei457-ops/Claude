@@ -63,22 +63,31 @@ function dfPoke(d,h,pd,ex){   // the chance to knock the ball away. It has to be
   const m=h.state==='move'&&h.mv?h.mv.type:'', k=m==='btb'||m==='btl'||m==='spin'?.2:m?1.55:h.state==='idle'?1:.5;
   return (Math.max(0,.012+.15*ex*ex+(d.a.def-h.a.handle)*.002)*k+.05*tiredK(h,.5)-.04*tiredK(d,.5))*(1-.5*smooth((pd-1.0)/.45));
 }
+function dfAgain(d){ const now=game.time, dt=now-(d.rcT??-99), n=dt>=0&&dt<30?(d.rcN||0)*Math.exp(-dt/4.5):0; d.rcT=now; d.rcN=n+1; return n; }   // how often he has reached for it lately: the man with the ball sees it coming, and the referee does too
 function dfReach(p,h){ const g=dfOwn(p.team,h); return g!==p||Math.hypot(h.vx,h.vz)<2.2&&Math.hypot(p.vx,p.vz)<2.2; }   // who reaches for the ball stands still while he does it: the guard does not do that to a man who is running, or he is past him. Whoever he runs past may
 // ----- help -----
 // One plan for the five of a team, made twenty times a second: is the man with the ball past his guard, or about to be; who can be in front of him first and gives up least by leaving his own man. Once he stands there, the two change men.
-const DFT=[0,1].map(()=>({t:-9,h:null,q:null,keep:-9,peel:-9,say:null,lost:false,see:{ds:null,team:0,a:{def:80}}})), HELP={gap:.82, d:8.6, v:1.5, keep:.45, shooter:.024, near:.20, big:.004};
+const DFT=[0,1].map(team=>({t:-9,h:null,q:null,keep:-9,peel:-9,say:null,lost:false,see:{ds:null,team,a:{def:80}}})), HELP={gap:.82, d:8.6, v:1.5, keep:.45, shooter:.024, near:.20, big:.004};
 const dfUp=q=>q.state==='idle'&&q.y<.02&&!(q.fall>0)&&!(q.stumbleT>0)&&!(q.biteT>0)&&!(q.screenedT>0);
 function dfLost(g,h,d){   // the guard no longer stands between the man and the ring
   if(!g||g.fall>0||g.stumbleT>0||g.biteT>0||g.screenedT>0) return true; const ux=(RIM.x-h.x)/(d||1), uz=(RIM.z-h.z)/(d||1), dx=g.x-h.x, dz=g.z-h.z, al=dx*ux+dz*uz, lat=Math.abs(dx*uz-dz*ux); return al<.12||lat>Math.max(.62,al*1.05);
 }
-const dfOwn=(team,h)=>game.defScheme[team]==='zone'?nearestOpp(h).p:guardOf(h);   // who has the man with the ball
+const dfOwn=(team,h)=>game.size>1&&game.defScheme[team]==='zone'?dfZone(team,h):guardOf(h);   // who has the man with the ball
+// In a zone everybody has a place and not a man, but somebody has to have the ball. He keeps it as long as he stands in front of the man and is not drawn too far out of his place; if he is passed, whoever can be there first takes over
+const DFZ=[0,1].map(()=>({t:-9,h:null,on:null})), ZON={far:6.4, keep:.35, home:.10};
+function dfZone(team,h){
+  const Z=DFZ[team], now=game.time; if(Z.h===h&&now>=Z.t&&now-Z.t<.05) return Z.on; if(now<Z.t) Z.on=null; Z.t=now; Z.h=h; const H=game.size>=5?ZONE_HOME5:ZONE_HOME3, d=distHoop(h), S=dfSee(DFT[team].see,h), far=clamp(d/3,.5,1.5), off=q=>{ const o=H[q.idx]; return o?Math.hypot(h.x-o.x,h.z-o.z):9; };
+  const O=Z.on; if(O&&dfUp(O)&&Math.hypot(O.x-h.x,O.z-h.z)<3.4&&off(O)<ZON.far&&!dfLost(O,h,d)) return O; let best=null, bs=1e9;
+  for(const q of game.teams[team]){ if(!dfUp(q)||isUser(q)&&!game.autoDefOn&&(Math.hypot(q.x-h.x,q.z-h.z)>2||dfLost(q,h,d))) continue; const t=dfMeet(q,S,.9,far), v=(t<9?t:far+Math.hypot(q.x-h.x,q.z-h.z)*.18)+off(q)*ZON.home-(q===O?ZON.keep*.4:0); if(v<bs){ bs=v; best=q; } } return Z.on=best; }
+function dfZoneMan(p,h){   // the man he looks after in a zone: the one with the ball if it is his turn, otherwise whoever stands in his place
+  const H=game.size>=5?ZONE_HOME5:ZONE_HOME3, home=H[p.idx]; if(!home) return manOf(p); if(h&&dfZone(p.team,h)===p) return h; let best=null, bd=3.8; for(const o of game.teams[game.off]){ if(o===h) continue; const d=Math.hypot(o.x-home.x,o.z-home.z); if(d<bd&&!game.teams[p.team].some(q=>q!==p&&H[q.idx]&&Math.hypot(o.x-H[q.idx].x,o.z-H[q.idx].z)<d-.2)){ bd=d; best=o; } } return best; }
 function dfMeet(q,S,a,far){   // in how many seconds he can be in front of the man (9: not at all), counting from now
   const o=_dfm, run=5.3+q.a.speed*.016, px=q.x+q.vx*.1, pz=q.z+q.vz*.1; for(let t=.15;t<=far;t+=.1){ dfAt(S,t+.1,a,0,o); const dx=o.x-px, dz=o.z-pz, D=Math.hypot(dx,dz), u=D>.01?(q.vx*dx+q.vz*dz)/D:0; if(D/t<=Math.min(run,Math.max(0,u)+7*t*.5)+.35/t) return t; } return 9;
 }
 const _dfm={x:0,z:0};
 function dfPlan(team){
   const D=DFT[team], now=game.time; if(now-D.t<.05&&now>=D.t) return D; if(now<D.t) D.peel=D.keep=-9; D.t=now; const b=game.ball, h=b.state==='held'?b.holder:null; if(!h||h.team===team||h.team>1||game.inb||game.mode!=='game'||game.size<2||h.z>13){ D.q=null; D.h=null; D.lost=false; return D; }
-  if(D.h!==h){ D.h=h; D.q=null; } const s=D.see; s.team=team; const S=dfSee(s,h), d=distHoop(h), g=dfOwn(team,h), vr=((RIM.x-h.x)*S.vx+(RIM.z-h.z)*S.vz)/(d||1), lost=D.lost=dfLost(g,h,d);
+  if(D.h!==h){ D.h=h; D.q=null; } const S=dfSee(D.see,h), d=distHoop(h), g=dfOwn(team,h), vr=((RIM.x-h.x)*S.vx+(RIM.z-h.z)*S.vz)/(d||1), lost=D.lost=dfLost(g,h,d);
   const need=lost&&(d<3.3||vr>HELP.v&&d<HELP.d); if(!need){ if(D.q&&(now>D.keep||!dfUp(D.q))) D.q=null; return D; }
   const far=clamp(d/Math.max(vr,1.2),.35,1.5); let best=null, bs=1.9; for(const q of game.teams[team]){ if(q===g||!dfUp(q)||isUser(q)&&!game.autoDefOn||q.lane3D>2.2) continue; const m=manOf(q), md=m?distHoop(m):9, t=dfMeet(q,S,HELP.gap,far), away=Math.hypot(q.x-h.x,q.z-h.z);
     const v=(t<9?t:.9+Math.hypot(q.x-RIM.x,q.z-RIM.z-.9)*.16)+(m&&md>5.6&&!(d<3)?clamp(m.a.three-66,0,24)*HELP.shooter*.5:0)+(md<3.2?HELP.near:0)-(q.a.block-55)*HELP.big-(q===D.q?.3:0); if(away<7.5&&v<bs){ bs=v; best=q; } }

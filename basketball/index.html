@@ -1422,8 +1422,8 @@ function resolveSteal(d){
   if(h.state==='move'&&(h.mv.type==='btb'||h.mv.type==='btl'||h.mv.type==='spin')) pr*=0.2;
   pr*=bd>pd?0.6:1.2;                                  // ball shielded behind the body vs. exposed on the near side
   pr+=0.1*tiredK(h,0.5)-0.08*tiredK(d,0.5);
-  let ex=0; if(DF.on){ ex=dfOpenBall(d,h,pd,bd); pr=dfPoke(d,h,pd,ex); }   // the ball has to be on his side (defense.js)
-  const foul=Math.random()<(DF.on?0.025+0.055*(1-ex):0.035)+(pd<0.7?0.035:0);
+  let ex=0, again=0; if(DF.on){ ex=dfOpenBall(d,h,pd,bd); again=dfAgain(d); pr=dfPoke(d,h,pd,ex)*Math.pow(.58,again); }   // the ball has to be on his side, and whoever keeps on reaching gets less and less of it (defense.js)
+  const foul=Math.random()<(DF.on?0.022+0.05*(1-ex)+0.035*Math.min(3,again):0.035)+(pd<0.7?0.035:0);
   if(foul){ d.stealRes='foul'; commonFoul(d,h,'reach'); return; }
   if(Math.random()<clamp(pr,0.02,0.7)){ d.stealRes='hit'; pokeSteal(d,h); }
   else { sSwipe(0.5); }
@@ -2074,7 +2074,7 @@ function zoneMan(p,holder){
 function defenseAI(p,dt){
   const b=game.ball, off=game.off, dd=DIFF[game.diff], sch=game.size>1?game.defScheme[p.team]:'man';
   const holder=b.holder&&b.holder.team===off?b.holder:(DF.on||brTeam(p.team))&&b.state==='pass'&&b.passTo&&b.passTo.team===off?b.passTo:null;   // a good defender is on his way while the pass is
-  const man=sch==='zone'?zoneMan(p,holder):manOf(p);
+  const man=sch==='zone'?DF.on?dfZoneMan(p,holder):zoneMan(p,holder):manOf(p);
   const brain=brTeam(p.team), react=p.team===1?dd.react*(brain?.7:1):0.2;
   p.reactT-=dt;
   if(p.reactT<=0){
