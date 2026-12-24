@@ -267,21 +267,22 @@ function blkLegs(p,m,h,air,dt,Q,hip){   // the legs go with it, and in a dive th
 }
 
 // ---------- the ball while the shutter is open ----------
-// A ball that is smashed away flies further than its own width between two pictures, and the eye loses it. A television camera does not show a row of balls but a streak: a soft ribbon behind the ball, as dense as a
-// ball is that passes by while the shutter is open. sh: how long that is (s), max: the longest streak (m), off: for how long after the blow (s)
-const STK={m:null,sh:1/38,max:.46,off:[.75,1.05],h:[],t:0,U:{uL:{value:.1},uK:{value:0}},a:new THREE.Vector3(),b:new THREE.Vector3(),c:new THREE.Vector3(),d:new THREE.Vector3()};
+// A ball that is smashed away flies further than its own width between two pictures, and the eye loses it. A television camera does not show a row of balls but a streak: a soft ribbon behind the ball, dense where the
+// ball has just been and gone at its end. On a phone the men are two centimetres high: with the time a real shutter is open it was too short to be seen. sh: how far back it goes (s), max: the longest streak (m), off: for how long after the blow (s), fade: how strong it is
+const STK={m:null,sh:1/13,max:1.1,off:[.42,.80],fade:.92,h:[],t:0,U:{uL:{value:.1},uK:{value:0}},a:new THREE.Vector3(),b:new THREE.Vector3(),c:new THREE.Vector3(),d:new THREE.Vector3()};
 function blkStreakMake(){
-  const n=8, P=[], N=[], T=[], I=[]; for(let j=0;j<2;j++) for(let i=0;i<=n;i++){ const u=Math.sin((i/n*2-1)*Math.PI/2); P.push(u*BALL_R,j,0); N.push(u,0,Math.sqrt(Math.max(0,1-u*u))); T.push(u,j); if(j&&i){ const a=i-1, b=i, c=n+i, d=n+1+i; I.push(a,b,d,a,d,c); } }
+  const n=8, P=[], N=[], T=[], I=[]; for(let j=0;j<2;j++) for(let i=0;i<=n;i++){ const u=Math.sin((i/n*2-1)*Math.PI/2); P.push(u*BALL_R*(j?.55:.97),j,0); N.push(u,0,Math.sqrt(Math.max(0,1-u*u))); T.push(u,j); if(j&&i){ const a=i-1, b=i, c=n+i, d=n+1+i; I.push(a,b,d,a,d,c); } }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(T,2)); g.setIndex(I);
-  const m=new THREE.MeshStandardMaterial({color:new THREE.Color(.60,.262,.105).convertSRGBToLinear(),roughness:.62,envMapIntensity:.55,transparent:true,depthWrite:false,side:THREE.DoubleSide}), U=STK.U;
+  const m=new THREE.MeshStandardMaterial({color:new THREE.Color(.92,.74,.58).convertSRGBToLinear(),emissive:new THREE.Color(1,.84,.70).convertSRGBToLinear(),emissiveIntensity:.42,roughness:.62,envMapIntensity:.55,transparent:true,depthWrite:false,side:THREE.DoubleSide}), U=STK.U;
   m.onBeforeCompile=S=>{ Object.assign(S.uniforms,U); S.vertexShader='varying vec2 vStk;\n'+S.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvStk=uv;');
-    S.fragmentShader='varying vec2 vStk; uniform float uL,uK;\n'+S.fragmentShader.replace('#include <alphatest_fragment>',`{ float R=${BALL_R.toFixed(4)}, s=vStk.y*(uL+R), w=R*sqrt(max(0.,1.-vStk.x*vStk.x)); diffuseColor.a=uK*clamp((min(s+w,uL)-max(s-w,0.))/uL,0.,1.); }\n#include <alphatest_fragment>`); };
+    S.fragmentShader='varying vec2 vStk; uniform float uL,uK;\n'+S.fragmentShader.replace('#include <alphatest_fragment>',`{ float R=${BALL_R.toFixed(4)}, s=vStk.y*(uL+R), w=R*sqrt(max(0.,1.-vStk.x*vStk.x)); vec3 c=mix(vec3(.92,.44,.24),vec3(1.12),smoothstep(.05,.55,vStk.y)); diffuseColor.rgb*=c; totalEmissiveRadiance*=c; diffuseColor.a=uK*clamp((min(s+w,uL)-max(s-w,0.))/min(uL,R*1.7),0.,1.)*pow(1.-vStk.y,.75); }\n#include <alphatest_fragment>`); };
   const o=STK.m=new THREE.Mesh(g,m); o.name='streak'; o.matrixAutoUpdate=false; o.frustumCulled=false; o.visible=false; o.layers.set(L_MAIN); o.renderOrder=2; simRoot.add(o);
 }
 function blkStreak(dt){   // once a picture, when the ball has its place in it. dt: seconds of the game
   const S=STK, o=S.m; if(!o) return; const b=game.ball, q=ballMesh.position, H=S.h, u=game.time-(b.swT??-9), on=!b.holder&&b.state!=='dead'&&u>=0&&u<S.off[1]&&!OPR.calm; if(!on){ o.visible=false; H.length=0; return; }
-  if(dt>0){ S.t+=dt/Math.max(.1,HIT.s); H.unshift([q.x,q.y,q.z,S.t]); if(H.length>6) H.pop(); } if(H.length<2){ o.visible=false; return; }   // where it was drawn, by your watch
+  if(dt>0){ S.t+=dt/Math.max(.1,HIT.s); H.unshift([q.x,q.y,q.z,S.t]); if(H.length>14) H.pop(); } if(H.length<2){ o.visible=false; return; }   // where it was drawn, by your watch
+  { const a=H[0], c=H[1], x=a[0]-c[0], y=a[1]-c[1], z=a[2]-c[2], l=Math.hypot(x,y,z); if(l>.02) for(let i=2;i<H.length;i++){ const p=H[i-1], q=H[i], X=p[0]-q[0], Y=p[1]-q[1], Z=p[2]-q[2], m=Math.hypot(X,Y,Z); if(m>.02&&x*X+y*Y+z*Z<.88*l*m){ H.length=i; break; } } }   // it hit something on its way: the streak begins there
   let i=1; while(i<H.length-1&&H[0][3]-H[i][3]<S.sh) i++; const A=H[i-1], B=H[i], k=clamp((S.sh-(H[0][3]-A[3]))/Math.max(1e-4,A[3]-B[3]),0,1.6), d=S.a.set(lerp(A[0],B[0],k)-q.x,lerp(A[1],B[1],k)-q.y,lerp(A[2],B[2],k)-q.z), L=d.length(); if(L<.03){ o.visible=false; return; }
   d.multiplyScalar(1/L); const f=game.flip, C=camera3.position, c=S.b.set((f?-C.x:C.x)-q.x,C.y-q.y,(f?28-C.z:C.z)-q.z).normalize(), x=S.c.crossVectors(d,c), sn=x.length(), l=Math.min(L,S.max); if(sn<.05){ o.visible=false; return; }
-  x.multiplyScalar(1/sn); c.crossVectors(x,d); S.U.uL.value=l; S.U.uK.value=.96*smooth(sn/.35)*(1-smooth((u-S.off[0])/(S.off[1]-S.off[0]))); o.matrix.makeBasis(x,d.multiplyScalar(l+BALL_R),c).setPosition(q); o.matrixWorldNeedsUpdate=true; o.visible=true;
+  x.multiplyScalar(1/sn); c.crossVectors(x,d); S.U.uL.value=l; S.U.uK.value=S.fade*smooth(sn/.35)*(1-smooth((u-S.off[0])/(S.off[1]-S.off[0]))); o.matrix.makeBasis(x,d.multiplyScalar(l+BALL_R),c).setPosition(q); o.matrixWorldNeedsUpdate=true; o.visible=true;
 }
