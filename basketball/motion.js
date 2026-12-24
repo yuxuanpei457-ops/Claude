@@ -343,7 +343,14 @@ function motSilk(p,m,i,A,own,h,B,pos,Q,dt){   // own: 0 a free arm, 1 the dribbl
   if(K.w.distanceToSquared(W)<4e-6&&K.e.distanceToSquared(E)<4e-6) return false;
   { const S=pos[cl+1], L1=B.len[cl+2]*h, L2=B.len[cl+3]*h, d=_s1.subVectors(K.e,S), e=_s2, l=d.length(); if(l<1e-3) return false; K.e.copy(S).addScaledVector(d,L1/l); e.subVectors(K.w,K.e); const k=e.length(); if(k<1e-3) return false; K.w.copy(K.e).addScaledVector(e,L2/k);   // the upper arm first, then the forearm: both keep their length
     A.W.copy(K.w); A.pole.copy(S).add(K.w).multiplyScalar(-.5).add(K.e); if(A.pole.lengthSq()<1e-7) A.pole.copy(E).addScaledVector(S,-.5).addScaledVector(W,-.5); if(A.pole.lengthSq()<1e-9) return false; A.pole.normalize(); }
-  motArm(cl,sd,A,true,h,B,pos,Q); motPalm(A,cl,sd,h,B,pos,Q); K.e.copy(pos[cl+2]); K.w.copy(pos[cl+3]); return true;
+  const past=motStop(K,A,cl,sd,h,B,pos,Q); motArm(cl,sd,A,true,h,B,pos,Q); motPalm(A,cl,sd,h,B,pos,Q); if(!past){ K.e.copy(pos[cl+2]); K.w.copy(pos[cl+3]); } return true;
+}
+const _st=[0,1,2,3].map(()=>new THREE.Vector3()), _stq=new THREE.Quaternion(), STOP={a:.027,b:.005};   // a, b: how far the elbow stands off the line from shoulder to wrist (body heights) when the stop begins to be felt (22 degrees of bend) and when the arm is as straight as it gets (4)
+function motStop(K,A,cl,sd,h,B,pos,Q){   // an elbow opens until the arm is straight, and there it ends. An arm that is flung out (a shot, a layup, a pass) swings on past that: that is not drawn, it stays long until the elbow bends again to the side it can. K.e, K.w: elbow and wrist as they swing. True: the stop is felt
+  const S=pos[cl+1], c=_st[0].subVectors(K.w,S), n=c.length(), c0=_st[1].subVectors(pos[cl+3],S), n0=c0.length(); if(n<1e-3||n0<1e-3) return false; c.multiplyScalar(1/n); c0.multiplyScalar(1/n0);
+  const p=_st[2].set(0,-sd,0).applyQuaternion(Q[cl+1]).applyQuaternion(_stq.setFromUnitVectors(c0,c)), q=p.dot(c); p.addScaledVector(c,-q); if(p.lengthSq()<1e-4) return false; p.normalize(); const v=_st[3].copy(c).cross(p), o=_st[1].subVectors(K.e,S); o.addScaledVector(c,-o.dot(c));   // p: the hinge of the elbow, v: the side the elbow stands out to
+  const a=o.dot(v), a1=STOP.a*h, b=STOP.b*h; if(a>=a1) return false; const z=b+(a1-b)*Math.exp((a-a1)/(a1-b)); o.addScaledVector(v,z-a); const L1=B.len[cl+2]*h, L2=B.len[cl+3]*h, m=Math.min(o.length(),.9*L1,.9*L2);
+  A.W.copy(S).addScaledVector(c,Math.sqrt(L1*L1-m*m)+Math.sqrt(L2*L2-m*m)); A.pole.copy(o).normalize(); return true;
 }
 function motArm(cl,sd,A,Aq,h,B,pos,Q){   // shoulder is placed: put the wrist where it should be, elbow towards the pole. Aq: exactly there, it has been smoothed already
   const L1=B.len[cl+2]*h, L2=B.len[cl+3]*h, LL=L1+L2; if(!Aq){ const d=_c1.subVectors(A.W,pos[cl+1]), l=d.length(), da=.90*LL, ds=.085*LL; if(l>da) A.W.copy(pos[cl+1]).addScaledVector(d,(da+ds*(1-Math.exp(-(l-da)/ds)))/l); }   // an elbow straightens softly, it never snaps
@@ -537,7 +544,7 @@ function poseHuman(p,dt,tp,P){
   const kf=dt>0?ex(14):1; if(p.gs&&p.gs.hand&&!has) for(let i=0;i<2;i++) fg[i]=p.gs.hand[i]||fg[i]; if(p.rc&&!has) for(let i=0;i<2;i++) if(p.rc[i]&&p.rc[i].hand) fg[i]=p.rc[i].hand;
   // a hand turns fast, but it turns: what it has to do may ask for the other way round from one picture to the next
   for(let i=0;i<2;i++){ const cl=i?10:6, k=(m.hq||(m.hq=[0,1].map(()=>new THREE.Quaternion(0,0,0,0))))[i], r=_qa1.copy(Q[cl+2]).invert().multiply(Q[cl+3]); if(!put&&k.lengthSq()>.5){ const a=k.angleTo(r), mx=30*kd; if(a>mx+1e-4){ _qa2.copy(r); r.copy(k).slerp(_qa2,mx/a); Q[cl+3].copy(Q[cl+2]).multiply(r); } } k.copy(r); }
-  for(let i=0;i<2;i++) humFingers(R,i,fg[i],kf,hdOf(_arm[i].rel,i?-1:1,_hd).e,p.num); tcKeep(p,pos,Q,kd); humSolve(p,R,pos,Q); humCloth(p,R,kd); humFace(p,R,kd); { const y=pos[5].y+(1-B.rest[5].y)*h; p.hy=p.hy===undefined||kd>.2?y:p.hy+(y-p.hy)*ex(7); }   // hy: where the top of his head is, for what the display hangs over it
+  for(let i=0;i<2;i++) humFingers(R,i,fg[i],kf,hdOf(_arm[i].rel,i?-1:1,_hd).e,p.num); tcKeep(p,pos,Q,kd); humSolve(p,R,pos,Q,kd); humCloth(p,R,kd); humFace(p,R,kd); { const y=pos[5].y+(1-B.rest[5].y)*h; p.hy=p.hy===undefined||kd>.2?y:p.hy+(y-p.hy)*ex(7); }   // hy: where the top of his head is, for what the display hangs over it
 }
 const _ffree={st:false};   // a foot that has no plan: a sole that lay flat lets go of the floor bit by bit
 const _ex=new THREE.Vector3(), _en=new THREE.Vector3(), _pp=[new THREE.Vector3(),new THREE.Vector3()], _X=[{},{}], _dk=[0,1].map(()=>({palm:{x:0,y:0,z:0},pole:{x:0,y:0,z:0},n:{x:0,y:0,z:0}})); _dk.w=[0,0];
