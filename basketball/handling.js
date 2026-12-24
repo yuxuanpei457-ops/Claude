@@ -134,20 +134,55 @@ function hdShot(p,m,h,B,Q,pos,has,dt){
   return D;
 }
 function hdRnd(p,k){ const x=Math.sin((p.num||0)*7.1+(p.lay?p.lay.jt:p.dkT||0)*913.7+(game.score[0]+game.score[1])*3.3+k*12.9)*43758.5; return x-Math.floor(x); }   // 0..1, the same for one whole trip to the ring and without touching the dice of the game
+// How each man goes to the ring. w: how wide he swings the ball from one hip to the other, y: how much higher he carries it (a tall man keeps it away from the hands below), ln: how low he gets over it;
+// and which finishes he likes (against 1 for everybody: roll, clutch, rev, power, std; see pickLayup)
+const HD_OWN={30:{w:1.10,y:0,ln:.90,roll:2.4,rev:1.5,clutch:.6,power:.3},2:{w:1.30,y:-.01,ln:1.05,clutch:1.6,roll:1.2,power:.7},1:{w:.60,y:.12,ln:.55,roll:1.8,power:.8,clutch:.5},8:{w:1,y:0,ln:1,clutch:1.6},21:{w:.80,y:.05,ln:1.10,power:1.7,roll:.5},
+  7:{w:1.25,y:0,ln:1.10,roll:1.8,rev:1.4,power:.6},23:{w:1.15,y:0,ln:1,clutch:2.2,rev:1.4},50:{w:.50,y:.13,ln:.90,power:2.2,roll:.3,clutch:.4},12:{w:.90,y:.02,ln:.80,std:1.8},33:{w:.65,y:.09,ln:1,power:1.7,roll:.7},
+  5:{w:1.20,y:-.01,ln:1.15,roll:1.6,rev:1.6,power:.5},44:{w:.50,y:.12,ln:1.10,power:2,roll:.4},9:{w:1.10,y:0,ln:1,roll:1.4,clutch:1.4},42:{w:.55,y:.11,ln:1,power:1.9,roll:.5}}, HD_OWN0={w:1,y:0,ln:1}, hdOwn=p=>HD_OWN[p.num]||HD_OWN0;
 // The two steps before a lay-up or a dunk: he takes the ball in both hands, swings it low past the far hip, away from the man beside him, and brings it up on the side he finishes on. How far he swings it differs from one time to the next, and now and then he keeps it high, away from the hands below.
-const HD_GA=[[-.085,-.27,.165],[.105,-.255,.175],[.060,-.02,.205]];
+const HD_GA=[[-.085,-.27,.165],[.105,-.255,.175],[.060,-.02,.205]], HD_GL=[[-.130,-.280,.165],[.115,-.260,.165],[.080,-.110,.205]], HD_GO=4.4;   // GL: the same before a lay-up, wider from hip to hip; GO: how fast the ball already goes up when his foot leaves the floor (m/s)
 function hdGather(p,m,h,B,Q,pos,has,dt){
   const H=m.hg||(m.hg={w:0,on:false,b:new THREE.Vector3(),b1:new THREE.Vector3(),b0:[0,0,0],n:[new THREE.Vector3(),new THREE.Vector3()],e:null,D:_hdD()}), D=H.D, lay=p.state==='layup', jt=lay?(p.lay?p.lay.jt:.1):p.dkT||.08, live=(lay||p.state==='dunk')&&!p.jumped&&has&&!p.released&&m.ball.ph!==2;
   if(!D.w){ D.w=[0,0]; } D.two=D.lay=true; if(!live&&!(H.w>0)){ H.on=false; return null; } const C=hdMid(B,Q,pos,h,_hs1), o=_hsP;
-  if(live&&(H.on||jt-p.t>.13)){
+  if(live&&(H.on||jt-p.t>(lay?.07:.13))){
     const s=lay?(p.lay&&p.lay.hand>0?1:-1):p.dkHand===0?1:-1;
-    if(!H.on||p.t<H.t){ const q=m.ball; H.on=true; H.nb=true; H.t0=p.t; H.s=s; H.sw=lerp(.45,1.35,hdRnd(p,1)); H.up=hdRnd(p,2)>.70?.17:.05*hdRnd(p,3); H.b0[0]=clamp((q.x-C.x)*s/h,-.2,.2); H.b0[1]=clamp((q.y-C.y)/h,-.45,.1); H.b0[2]=clamp((q.z-C.z)/h,.10,.30); } H.t=p.t;
-    const T=Math.max(.08,jt-H.t0), G=smooth((T-.16)/.18), k=clamp((p.t-H.t0)/T,0,1), mid=lerp(HD_GA[1][0],HD_GA[0][0]*H.sw,G);   // with no time for it the ball goes up the short way
-    motPath([hdKey(0,0,H.b0,0,0,0,.60,-.45,-.50),hdKey(1,.36,[mid,HD_GA[0][1]+H.up,HD_GA[0][2]+H.up*.15],0,0,0,.65,-.40,-.50),hdKey(2,.70,[HD_GA[1][0],HD_GA[1][1]+H.up*.9,HD_GA[1][2]],0,0,0,.65,-.40,-.50),hdKey(3,1,HD_GA[2],0,0,0,.60,-.55,-.10)],null,k,o);
+    if(!H.on||p.t<H.t){ const q=m.ball; H.on=true; H.nb=true; H.t0=p.t; H.s=s; H.sw=lerp(.45,1.35,hdRnd(p,1)); H.up=hdRnd(p,2)>.70?.17:.05*hdRnd(p,3); H.b0[0]=clamp((q.x-C.x)*s/h,-.2,.2); H.b0[1]=clamp((q.y-C.y)/h,-.45,.1); H.b0[2]=clamp((q.z-C.z)/h,.10,.30); if(!H.tv) H.tv=new THREE.Vector3(); H.tv.set(q.vx||0,q.vy||0,q.vz||0); { const l=H.tv.length(); if(l>3.5) H.tv.multiplyScalar(3.5/l); } } H.t=p.t;
+    const T=Math.max(.08,jt-H.t0), k=clamp((p.t-H.t0)/T,0,1), E=lay?HD_GL:HD_GA, own=lay?hdOwn(p):HD_OWN0, up=Math.min(.17,H.up+own.y), G=smooth(lay?(T-.24)/.20:(T-.16)/.18), mid=lay?lerp((H.b0[0]+E[1][0])/2,clamp(E[0][0]*H.sw*own.w,-.17,0),G):lerp(E[1][0],E[0][0]*H.sw,G), K=[hdKey(0,0,H.b0,0,0,0,.60,-.45,-.50),hdKey(1,.36,[mid,E[0][1]+up,E[0][2]+up*.15],0,0,0,.65,-.40,-.50),hdKey(2,lay?.68:.70,[E[1][0]*lerp(1,own.w,.5),E[1][1]+up*.9,E[1][2]],0,0,0,.65,-.40,-.50),hdKey(3,1,lay?[E[2][0],Math.min(E[2][1],H.b0[1]+5*T/h),E[2][2]]:E[2],0,0,0,.60,-.55,-.10)];   // with no time for it the ball goes up the short way
+    if(lay){ K.t=1; K.v0=[H.tv.x*H.s*T/h,H.tv.y*T/h,H.tv.z*T/h]; K.v1=[0,HD_GO*T/h,0]; } motPath(K,null,k,o);
     H.b1.copy(H.b); H.b.set(C.x+H.s*o[0]*h,C.y+o[1]*h,C.z+o[2]*h); const tl=clamp(o[0]*3,-.4,.4)*H.s; H.w=dt>0?Math.min(1,H.w+dt/.10):1;
     for(let i=0;i<2;i++){ const d=D[i], sd=i?-1:1, n=H.n[i].set(-sd*.92,.30-sd*tl*.6,.26).normalize(); d.n.x=n.x; d.n.y=n.y; d.n.z=n.z; d.palm.x=H.b.x-n.x*BALL_R*.985; d.palm.y=H.b.y-n.y*BALL_R*.985; d.palm.z=H.b.z-n.z*BALL_R*.985; d.pole.x=sd*o[6]; d.pole.y=o[7]; d.pole.z=o[8]; D.w[i]=smooth(H.w); }
     H.e=[0,1].map(i=>[D[i].palm.x-C.x,D[i].palm.y-C.y,D[i].palm.z-C.z]); return D; }
   H.on=false; if(!H.e||!(H.w>0)){ H.w=0; return null; } H.w=Math.max(0,H.w-dt/.14); for(let i=0;i<2;i++){ const d=D[i], e=H.e[i]; e[1]+=dt*1.6*h/2; d.palm.x=C.x+e[0]; d.palm.y=C.y+e[1]; d.palm.z=C.z+e[2]; D.w[i]=smooth(H.w); } return D;   // the captured arms, or the ones of the finish, take over on the way up
+}
+// The finish. From the moment he leaves the floor the ball goes one way up, as in a jump shot: on from where it is and as fast as it moves, never standing still, and it leaves while the hand is still sending it. The hands go with the ball. Both are on it until LYP[k].two; then the one that finishes slides from beside it to under it and the other one comes away.
+// p.lay.k: LYP in motion.js, places in heights of the player seen from his feet. The end is never further than this arm reaches (HD_FI.end of its length), so that something is left to follow through with.
+const HD_FI={end:.925,max:.985,lift:.030,run:.065,roll:.040,slide:.30,v0:6.5,see:.022};   // see: an arm comes a little after what it is told, so it is told a little sooner
+function hdLayOut(p,L,Y,t,h,px,py,pz){   // looked at once, when he leaves the floor: how the ball will fly when he lets go of it, and from where. His hand ends there and moves like that, so that the ball goes on as it went. Seen from him: speed (m/s), how far that place is from where his hand would have ended (h)
+  const R=Math.max(0,L.rel-t), U=p.lv||{x:p.vx,z:p.vz}, R1=Math.min(R,.06), a=p.yaw+(L.turn||0)*(1-smooth(t/(L.rel*1.05))), c=Math.cos(a), s=Math.sin(a), e=Y.K[Y.K.length-1], x=e[1]*L.hand*h, z=e[3]*h, q={x:px+U.x*R+(p.vx-U.x)*R1+x*c+z*s,y:py+p.vy*R-4.905*R*R+Math.min(e[2],1.17)*h,z:pz+U.z*R+(p.vz-U.z)*R1-x*s+z*c}, o=p.floater?q:layPos(q), v=p.floater?solveShot(o,RIM,66,6):overIron(o,RIM,62), X=v.vx-U.x, Z=v.vz-U.z, dx=o.x-q.x, dz=o.z-q.z, l=Math.max(1,Math.hypot(dx,dz)/(.30*h))*h;
+  return {v:[clamp((X*c-Z*s)*L.hand,-2.4,2.4),clamp(v.vy-p.vy+9.81*R,.9,4.6),clamp(X*s+Z*c,-3,2.4)],d:[(dx*c-dz*s)*L.hand/l,0,(dx*s+dz*c)/l]};
+}
+function hdLay(p,m,h,B,Q,pos,has,dt,px,py,pz){
+  const L=p.lay, Y=p.state==='layup'&&p.jumped&&L&&LYP[L.k], H=m.fi||(m.fi={on:false,L:null,w:[0,0],b:new THREE.Vector3(),b1:new THREE.Vector3(),n:[new THREE.Vector3(),new THREE.Vector3()],n0:[new THREE.Vector3(),new THREE.Vector3()],tv:new THREE.Vector3(),no:-1,D:_hdD()}), D=H.D; if(!D.w){ D.w=[0,0]; D.two=D.lay=true; } if(!Y){ H.on=false; H.L=null; return null; }
+  const t=p.t-L.jt, s=L.hand, fin=(Y.sw?-s:s)>0?0:1, live=has&&!p.released, o=_hsP;
+  if(H.L!==L||t<H.t-1e-4){ const b=m.ball; if(!live){ H.on=false; return null; } H.L=L; H.on=true; H.nb=true; H.k=0; H.t=t-(dt>0?dt:0); H.tr=-1; H.b0=[clamp(b.x*s/h,-.30,.30),clamp(b.y/h,.36,1.10),clamp(b.z/h,.02,.38)]; const g=m.hg&&m.hg.w>.5; H.tv.set(b.vx||0,g?Math.min(b.vy||0,HD_GO):b.vy||0,b.vz||0); const l=H.tv.length(); if(l>HD_FI.v0) H.tv.multiplyScalar(HD_FI.v0/l); H.v0=[H.tv.x*s,H.tv.y,H.tv.z]; H.out=hdLayOut(p,L,Y,t,h,px,py,pz); for(let i=0;i<2;i++){ H.w[i]=g?1:0; const n=H.n0[i]; if(g) n.copy(m.hg.n[i]); else n.set((i?1:-1)*.92,.25,.25).normalize(); } }
+  // how far on the way he is. A thumb that is still down holds the ball back a little: the hand goes slower then instead of waiting at the top
+  if(H.tr<0){ const W=live&&p.meter&&p.meter.lay&&!p.meter.res&&p.layT==null?(p.meter.win+.02)*.75:0, T=L.rel+W, d=Math.max(0,t-H.t); H.k=T-H.t>.002?Math.min(1,H.k+d*(1-H.k)/(T-H.t)):1; } H.t=t; const T=L.rel, k=Math.min(1,H.k+HD_FI.see/T*smooth(H.k/.6)), sf=fin?-1:1, cl=fin?10:6; if(k<1) H.t1=t;
+  const S=_hs1.copy(B.off[cl+1]).multiplyScalar(h).applyQuaternion(Q[cl]).add(_hsS.copy(B.off[cl]).multiplyScalar(h).applyQuaternion(Q[3])).add(pos[3]); S.y+=HD_FI.lift*h*smooth(k/.5); const AL=(B.len[cl+2]+B.len[cl+3]+B.hand*.46)*h;
+  if(live){
+    const K=Y.K.map((q,i)=>{ const a=_hsK[i]; for(let j=0;j<10;j++) a[j]=q[j]; return a; }), e=K[K.length-1], r=1.7*Math.sin(Math.PI*k)*(1-k); for(let j=0;j<3;j++) K[0][j+1]=H.b0[j]; K.t=1; K.v0=[H.v0[0]*T/h,H.v0[1]*T/h,H.v0[2]*T/h]; const V=H.out.v; K.v1=[V[0]*T/h,V[1]*T/h,V[2]*T/h]; e[1]+=H.out.d[0]; e[3]+=H.out.d[2];
+    { const q=HD_FI.end*AL/h, x=s*e[1]-S.x/h, z=e[3]-e[6]*BALL_R/h-S.z/h, y=S.y/h+Math.sqrt(Math.max(.01,q*q-x*x-z*z))+e[5]*BALL_R/h; e[2]=Math.min(e[2],y); }
+    if(!Y.sw&&K.length===3){ const a=K[1][0], u=a, u2=u*u, u3=u2*u; K[1][2]=(2*u3-3*u2+1)*K[0][2]+(u3-2*u2+u)*K.v0[1]+(3*u2-2*u3)*e[2]+(u3-u2)*K.v1[1]; }   // one even way up, no stop in the middle
+    motPath(K,null,k,o); const x=o[0]+.055*(hdRnd(p,4)-.5)*r, y=o[1]+.05*(hdRnd(p,5)-.6)*r, z=o[2]+.03*(hdRnd(p,6)-.4)*r, up=k<1?0:HD_FI.run*(1-Math.exp(-(t-(H.t1||0))/HD_FI.run)); H.b1.copy(H.b); H.b.set(s*(x*h+V[0]*up),y*h+V[1]*up,z*h+V[2]*up);
+    const g=Y.two?smooth((k-Y.two+.16)/HD_FI.slide):1, off=Y.two&&k>=Y.two; H.no=off?1-fin:Y.two?-1:1-fin; const rl=smooth((k-.72)/.28)*HD_FI.roll*h*(Y.und?-1:1);
+    for(let i=0;i<2;i++){ const d=D[i], sd=i?-1:1, n=H.n[i], a=i===fin?g:0; n.set(lerp(-sd*.92,s*o[3],a),o[4]*lerp(.45,1,a),o[5]*lerp(.6,1,a)).normalize(); const u=smooth(k/.34); if(u<1) motSlerp(H.n0[i],_hs2.copy(n),u,n); d.n.x=n.x; d.n.y=n.y; d.n.z=n.z; d.pole.x=sd*o[6]; d.pole.y=o[7]; d.pole.z=o[8]; }
+    { const n=H.n[fin], P=_hs2.copy(H.b).addScaledVector(n,-BALL_R*.985).sub(S), l=P.length(), a=HD_FI.end*AL, c=(HD_FI.max-HD_FI.end)*AL; if(l>a) H.b.addScaledVector(P,(a+c*(1-Math.exp(-(l-a)/c)))/l-1); }   // no further than the arm is long
+    const O=H.of||(H.of=[new THREE.Vector3(),new THREE.Vector3()]); for(let i=0;i<2;i++){ const d=D[i], n=H.n[i]; O[i].set(0,0,0); if(i===fin) O[i].set(0,-n.z*rl,n.y*rl); d.palm.x=H.b.x-n.x*BALL_R*.985+O[i].x; d.palm.y=H.b.y-n.y*BALL_R*.985+O[i].y; d.palm.z=H.b.z-n.z*BALL_R*.985+O[i].z; H.w[i]=i===H.no?Math.max(0,H.w[i]-dt/.17):dt>0?Math.min(1,H.w[i]+dt/.09):1; D.w[i]=smooth(H.w[i]); }
+    const f=D[fin].palm, E=H.e, C=[(f.x-S.x)/h,(f.y-S.y)/h,(f.z-S.z)/h]; if(E&&dt>0&&!H.nb) H.ev=C.map((v,i)=>clamp((v-E[i])/dt,-3,3)); else H.ev=[0,0,0]; H.e=C; return D; }
+  H.on=false; if(!H.e){ return null; } if(H.tr<0) H.tr=0; H.tr+=dt;
+  // the ball is gone: the hand goes on after it, folds over and comes down
+  const fr=p.released&&!has, q=fr?smooth((H.tr-(Y.hold||.10))/.32):1, w=11, a=Math.exp(-w*H.tr), G=[sf*.02,Math.sqrt(Math.max(.02,(HD_FI.max*AL/h)**2-.17*.17)),.17-HD_FI.roll]; for(let i=0;i<2;i++){ const d=D[i]; H.w[i]=i===fin&&fr?Math.min(1,H.w[i]+dt/.09):Math.max(0,H.w[i]-dt/.17); D.w[i]=smooth(H.w[i])*(i===fin?1-q:1); }
+  { const d=D[fin], e=H.e, v=H.ev, y=[0,1,2].map(j=>G[j]+(e[j]-G[j]+(v[j]+w*(e[j]-G[j]))*H.tr)*a), n=H.n[fin], c=smooth(H.tr/.16); d.palm.x=S.x+y[0]*h; d.palm.y=S.y+(y[1]-.10*smooth((H.tr-.08)/.40))*h; d.palm.z=S.z+y[2]*h; const N=_hs2.set(n.x*.5,Y.und?.35:-.30,Y.und?-.93:.95).normalize(); motSlerp(n,N,c*.8,_hsV); d.n.x=_hsV.x; d.n.y=_hsV.y; d.n.z=_hsV.z; }
+  return D.w[0]>.002||D.w[1]>.002?D:null;
 }
 // ---------- the pass ----------
 // From the moment the ball is in his hands: drawn in to the chest when there is time for it, then pushed along the line of the pass with the hand behind the ball and the other one beside it.
@@ -205,11 +240,13 @@ function hdGuard(p,m,e,dt){
   if(st==='jump'&&p.jumpKind==='block'&&p.y>.02&&m.upS) return blkBody(p,m,e,dt);
   if(st==='idle'&&m.ct&&m.ct.s&&!(p.y>.02)){ e.on=true; e.tw=-m.ct.s*.30; e.r=-m.ct.s*.09; e.ln=-.10; }
 }
+const HD_LY={ln:.56,tw:.34,dip:.10,up:.17,open:-.18};   // a lay-up: how far the chest goes down over the ball, turns with it from one hip to the other and drops that shoulder; in the air: the finishing shoulder up and to the front
 const _szZ=new THREE.Vector3(0,0,1), _hclv=[[6,1],[10,-1]], HD_PUMP={ln:.040,r:.030,sh:.16};
 const hdLive=m=>!!(m.hs&&m.hs.on);   // the ball is on its way up in his hands
 function hdTrunk(p,m,Q,dt){   // the chest goes down with the ball and opens to the side of the other hand; each a little differently
   let ln=0, tw=0, rl=0, pt=0; if(p.state==='shoot'&&m.act==='shoot'){ const S=hdVar(p), g=p.gather||.3, u=clamp(p.t/g,0,1.6); if(p.pump) ln=.11*(1-hdFakeUp(p.pump.t)); else ln=p.released?-S.ln*.6:u<1?.13*Math.sin(Math.PI*clamp(u/.95,0,1)):-S.ln*smooth((u-1)/.5); tw=p.pump?S.tw*.4:S.tw*smooth(u); rl=(S.r||0)*smooth(u); }
   else if(p.passW||m.hp&&m.hp.tr<.20){ if(p.passW&&p.passDir) m.pt=p.passDir.sg*clamp((Math.abs(p.passDir.az)-.2)*.75,0,HD_PS.turn)*passTurn(p); ln=p.passW?.035:m.hp.ty==='lob'?-.03:.10; const a=m.ht?m.ht.b:0; rl=ln*Math.sin(a); ln*=Math.cos(a); pt=m.pt||0; }   // he steps into a pass, and his shoulders turn to the man it goes to
+  else if(p.state==='layup'&&p.lay&&!(p.fall>0)){ const L=p.lay, s=L.hand>0?1:-1, G=smooth((L.jt-.16)/.20), u=clamp(p.t/L.jt,0,1), a=p.t-L.jt; if(!p.jumped){ const w=smooth(u/.28)*(1-smooth((u-.66)/.30)); const own=hdOwn(p); ln=HD_LY.ln*own.ln*G*w; tw=s*HD_LY.tw*lerp(1,own.w,.6)*G*Math.sin(2*Math.PI*clamp((u-.12)/.88,0,1))*-1; rl=s*HD_LY.dip*G*w; } else { const k=smooth(a/(L.rel*.8))*(p.released?1-smooth((p.t-(p.relAtT||p.t)-.10)/.28):1); rl=-s*HD_LY.up*k; tw=s*HD_LY.open*k; } }   // two steps with the chest low over the ball, then everything goes up behind the hand that finishes: that shoulder is the highest point of him
   else if(p.catchT>0&&p.grab&&game.ball.holder===p&&!(p.y>.03)) ln=.07*Math.sin(Math.PI*clamp((game.time-p.grab.t)/.30,0,1));   // and gives with a catch
   else if(p.rc){ const b=rxTrunk(p); if(b){ ln=b[0]; tw=b[1]*(m.mir?-1:1); } }   // and a fist is pumped with the whole back
   const e=hdSell(p,m,dt); if(!e.on) hdGuard(p,m,e,dt||0); ln+=e.ln; const o=m.ht||(m.ht={a:0,b:0,c:0,h:0,p:0,d:0});
