@@ -487,7 +487,7 @@ function solveShot(p0,T,angDeg,spin){
   const dx=T.x-p0.x, dz=T.z-p0.z, D=Math.max(0.05,Math.hypot(dx,dz)), dy=T.y-p0.y;
   const ux=dx/D, uz=dz/D;
   let th=angDeg*Math.PI/180;
-  while(D*Math.tan(th)-dy<0.05 && th<1.45) th+=0.03;
+  while(D*Math.tan(th)-dy<0.05 && th<1.53) th+=0.03;   // from nearly under the ring it goes nearly straight up
   const c=Math.cos(th), s=Math.sin(th);
   let v=Math.sqrt(G*D*D/(2*c*c*(D*Math.tan(th)-dy)));
   const w={x:-uz*spin,y:0,z:ux*spin};
@@ -1087,7 +1087,7 @@ function overIron(pos,aim,a0){
     if(ok) break; }
   return v;
 }
-function layPos(q){ const d=Math.hypot(q.x-RIM.x,q.z-RIM.z)||1, r=Math.max(d,0.55); return {x:RIM.x+(q.x-RIM.x)/d*r,y:q.y,z:Math.max(BOARD.z+0.2,RIM.z+(q.z-RIM.z)/d*r)}; }   // where a lay-up can leave the hand: not from right under the ring and not from behind the board (the hand goes there, see hdLay)
+function layPos(q){ const d=Math.hypot(q.x-RIM.x,q.z-RIM.z)||1, r=Math.max(d,0.55), z=Math.max(BOARD.z+0.2,RIM.z+(q.z-RIM.z)/d*r), e=z-RIM.z, x=(q.x-RIM.x)/d*r; return {x:RIM.x+(x<0?-1:1)*Math.max(Math.abs(x),Math.sqrt(Math.max(0,.3025-e*e))),y:q.y,z}; }   // where a lay-up can leave the hand: not from right under the ring and not from behind the board (the hand goes there, see hdLay): who stands behind the board brings it out beside the ring
 function releaseLayup(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return; if(b.state==='dead'){ deadThrow(p); return; }
   const D=distHoop(p)||1; const ux=(p.x-RIM.x)/D; let uz=(p.z-RIM.z)/D;
