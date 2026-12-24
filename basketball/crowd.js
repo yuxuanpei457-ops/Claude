@@ -86,13 +86,13 @@ void main(){
   // the head follows the ball
   float hd=(aW.x==5.?aW.z/255.:0.)+(aW.y==5.?1.-aW.z/255.:0.)+((aW.x==4.?aW.z/255.:0.)+(aW.y==4.?1.-aW.z/255.:0.))*.5, m=iVar.y; q.x*=m; n.x*=m;
   if(hd>0.){ vec4 b=vec4(uHead,1.); vec3 c=vec3(dot(r0,b)*m,0.,dot(r2,b)); float a=atan(uBall.x-iPos.x,uBall.z-iPos.z)-iPos.w; a=mod(a+PI,PI2)-PI; a=clamp(a,-.95,.95)*hd*iMisc.w; float s=sin(a),o=cos(a); vec3 d=q-c; q=c+vec3(d.x*o+d.z*s,d.y,d.z*o-d.x*s); n=vec3(n.x*o+n.z*s,n.y,n.z*o-n.x*s); }
-  q*=iVar.x; float s=sin(iPos.w),c=cos(iPos.w); vec3 w=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s)+iPos.xyz; vN=vec3(n.x*c+n.z*s,n.y,n.z*c-n.x*s); vP=w; vAo=aN.w; vFlag=aW.w;
+  q*=iVar.x; float s=sin(iPos.w),c=cos(iPos.w); vec3 w=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s)+iPos.xyz; w.x=min(w.x,iPos.x<-12.3&&iPos.y<1.6&&w.y<1.93?-11.93:1e3); vN=vec3(n.x*c+n.z*s,n.y,n.z*c-n.x*s); vP=w; vAo=aN.w; vFlag=aW.w;   // shoes of the row above the wall stay behind it
 #ifdef VCOL
   vC=aC;
 #else
   vUv=uv;
 #endif
-  vTint=aW.w<.5?vec3(1.):aW.w<1.5?iTint.rgb:aW.w<2.5?iLow.rgb:aW.w<3.5?hair(iTint.a):vec3(iMisc.x);
+  vTint=aW.w<.5?vec3(1.):aW.w<1.5?iTint.rgb:aW.w<2.5?iLow.rgb:aW.w<3.5?hair(iTint.a):aW.w<4.5?vec3(iMisc.x):vec3(.15,.40,.40);
   vAo=iMisc.z*(iPos.y>.2?mix(uRow.x,uRow.y,smoothstep(.5,6.,iPos.y))*mix(.5,1.,smoothstep(.15,.85,w.y-iPos.y)):1.);   // the lamps are aimed at the court: the rows sink into the dark
 #ifdef BAKE
   { vec3 e=w-iPos.xyz; vCell=vec2(e.x,dot(e,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]))); vBox=vec4(iMisc.xyz,iLow.x); vCut=vec2(iLow.w,(aW.x==5.?aW.z/255.:0.)+(aW.y==5.?1.-aW.z/255.:0.)); }   // where he is in his picture: see arena.js
@@ -100,6 +100,8 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
 }`;
 // White shirts in the stands must not outshine the game: what is very bright there comes down, and behind a close picture of the players the rows lie a little darker.
+// The armchairs at the court are in its light: there is hardly any air (gfxAir in gfx.js) before them, and their people keep their colours. 0 there, 1 from the third row on. o: how far behind the edge of the court (m)
+const CROWD_AIR='float crowdAir(float o){ return smoothstep(1.3,2.,o); }';
 const CROWD_SOFT='vec3 crowdSoft(vec3 f,float d){ f*=mix(.72,1.,smoothstep(9.,30.,d)); return f/(1.+1.2*max(0.,dot(f,vec3(.3,.6,.1))-.20)); }';
 // The light on people: warm from the lamps over the court, cooler where they turn away from them, and a thin cold edge from the lamps behind. l: towards the lamps, f: how much one looks at the front of the body, c: 1 at the court, where the light is as hard as on the players (LIGHT in gfx.js), 0 in the seats
 const CROWD_LIGHT='vec3 folk(vec3 n,vec3 l,float f,float c){ float k=clamp(dot(n,l)*.80+.20,0.,1.); return mix(vec3(.50,.54,.66)*(1.-.19*c),vec3(1.32,1.25,1.12)*(1.+.10*c),k*k)+vec3(.42,.55,.78)*(1.+.45*c)*pow(1.-max(f,0.),3.)*smoothstep(-.1,.7,n.y); }';
@@ -107,6 +109,7 @@ const CROWD_FRAG=`
 #include <common>
 #include <dithering_pars_fragment>
 ${CROWD_SOFT}
+${CROWD_AIR}
 ${CROWD_LIGHT}
 uniform sampler2D map; uniform vec3 uFolk,fogColor; uniform float fogNear,fogFar;
 varying vec3 vN,vP,vTint; varying vec2 vUv; varying vec4 vC; varying float vAo,vFlag;
@@ -117,8 +120,8 @@ void main(){
   vec4 t=texture2D(map,vUv,-.5); vec3 a=t.rgb; a=a*(a*(a*.305306011+.682171111)+.012522878); a*=mix(vec3(1.),vTint,clamp(2.-t.a*2.,0.,1.));   // the soft shadows are in the picture, only the turn of the body towards the lamps is left to do
 #endif
   if(vFlag>2.5) a=a*vec3(1.20,1.02,.90)+step(vFlag,3.5)*vec3(.016,.012,.010);   // the lamps are warm on a face, and black hair still shows its shape
-  vec3 l=vec3(0.,13.,clamp(vP.z,3.,25.))-vP; float d=dot(l,l), far=distance(cameraPosition,vP); float seat=step(0.,max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3)); a*=uFolk*folk(normalize(vN),l*inversesqrt(d),dot(normalize(vN),(cameraPosition-vP)/far),1.-seat)*((230./(100.+d))*vAo*(1.25+2.2*smoothstep(6.,15.,vP.y)));   // the upper tiers have lamps of their own
-  if(seat>.5) a=crowdSoft(mix(vec3(dot(a,vec3(.25,.62,.13))),a,.78),far); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),1.);
+  vec3 l=vec3(0.,13.,clamp(vP.z,3.,25.))-vP; float d=dot(l,l), far=distance(cameraPosition,vP); float off=max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3),seat=step(0.,off); a*=uFolk*folk(normalize(vN),l*inversesqrt(d),dot(normalize(vN),(cameraPosition-vP)/far),1.-seat)*((230./(100.+d))*vAo*(1.25+2.2*smoothstep(6.,15.,vP.y)));   // the upper tiers have lamps of their own
+  if(seat>.5) a=crowdSoft(mix(vec3(dot(a,vec3(.25,.62,.13))),a,mix(.90,.78,crowdAir(off))),far); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*crowdAir(off));
   #include <tonemapping_fragment>
   #include <encodings_fragment>
   #include <dithering_fragment>
@@ -127,7 +130,8 @@ void main(){
 const STAND_VERT=`
 #include <common>
 ${CROWD_SOFT}
-uniform vec3 uSky,uGround,uKey,uGlow,fogColor; uniform float fogNear,fogFar; varying vec3 vC;
+${CROWD_AIR}
+uniform vec3 uSky,uGround,uKey,uGlow,fogColor; uniform float fogNear,fogFar; varying vec4 vC;
 #ifdef VCOL
 attribute vec4 aC;
 #else
@@ -149,12 +153,12 @@ void main(){ vec4 p=vec4(position,1.); vec3 n=normal;
   // lamps hang over the court, the floor glows back, the ceiling is dark blue
   vec3 c=vec3(0.,0.,clamp(P.z,3.,25.)), l=c+vec3(0.,13.,0.)-P, b=c-P; float d=dot(l,l), g=dot(b,b), k=clamp(dot(n,l)*inversesqrt(d)*.62+.38,0.,1.); b.y+=.4; k*=k;
   vec3 L=mix(uGround,uSky,n.y*.5+.5)*ao+uKey*k*(190./(60.+d))*mix(ao,1.,.3)+uGlow*max(dot(n,normalize(b))*.6+.4,0.)*ao*(170./(60.+g))+uSky*pow(1.-dot(n,e),3.)*.5*ao;
-  a*=L*(1.25+2.2*smoothstep(6.,15.,P.y)); if(max(abs(P.x)-10.3,abs(P.z-14.)-17.3)>0.) a=crowdSoft(a,far); vC=mix(a,fogColor,smoothstep(fogNear,fogFar,far)); gl_Position=projectionMatrix*viewMatrix*p; }`;
+  a*=L*(1.25+2.2*smoothstep(6.,15.,P.y)); float off=max(abs(P.x)-10.3,abs(P.z-14.)-17.3); if(off>0.) a=crowdSoft(a,far); vC=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*crowdAir(off)); gl_Position=projectionMatrix*viewMatrix*p; }`;
 const STAND_FRAG=`
 #include <common>
 #include <dithering_pars_fragment>
-varying vec3 vC;
-void main(){ gl_FragColor=vec4(vC,1.);
+varying vec4 vC;
+void main(){ gl_FragColor=vC;
   #include <tonemapping_fragment>
   #include <encodings_fragment>
   #include <dithering_fragment>
@@ -178,9 +182,11 @@ function crowdClips(F,more){   // captured frames -> matrices relative to the po
   } }
   CROWD.take={q,h,hl,bq:null}; const T=new THREE.DataTexture(D,66,N+more.length,THREE.RGBAFormat,THREE.FloatType); T.needsUpdate=true; return T;
 }
+// In the middle mesh of these people the eyeballs are gone and one looks into the red sockets behind them: the corners of those faces (each as its distance from the one before, in base 36). They are drawn dark, like an eye seen from afar
+const CROWD_SOCKET={1:'zh 1 1 1 1 1 1 1 1 1a 1 1 1 1 1 3e 1 1 1 1 1 1 1 1 1 1f 1 1 1 1 1m 1 1 x 1',4:'z6 1 1 4f 1 1 1 1 1 s 1 1 6 1 1 17 1 2 1 1 1 1 1 1 1 1 1 1 7 v 1 5 4',6:'18y 1 1 3 1 1 1 1 1v 1 1 1 30 1 1 1 1 1 1 1 1 1 1 1 1 1 2f 19 2 1',7:'149 1 1 1 1 1 1 1 1 1 1a 1 1 1 32 1 1 z 1 1 1r 1 1 y 1 1 1 1 e 2 1 1',8:'mi 1 1 12 3o 1 1 2 1 1 a 1 1',10:'nt 1 1 2o 1 1 1 1 1 1d 1 1 1 2 k 1 1 8',11:'ua 1 1 j 1 1',12:'q6 1 1 2i 1 1 1 1 1 1h 1 1 1 1 1 w 1 1 5',13:'qa 1 1 1 1 1 47 v 1 1',14:'r4 1 k 1 1 1 1 1 31 1 1 2 1 1 27',16:'re 1 1 2b 1 1 1 1 1 1y 1 1 1 1 1 u 1 1 1 1 1',17:'uj 1 1 1o 1 1 1 1 1 1g 1 1 1 1 1 1 1 j 1 1 a',18:'pa 1 1 1 1v 1 1 1 1 2v 1 1 1h 1 1 1 1 1 1 1',19:'rk 1p 1 1 1 1 1 1 1 1 1 2s 1 1 1 1 1 m 4 g d 1 1 1 1 6 1 1 i 6 1 1',21:'wa 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 17 1 30 1 1 1 1 1 1 1 1 3 1 23 1 8 11 1 1 1 7 1',24:'mk 1 1 w 1 1 20 1 1 n r i 1 1',26:'o1 1 1 1 1 q 1 1 1q 1 1 1 1 1 1 1 1 u 1 1 g l 1 1 7',27:'pk 1 1 2y 1 1 v 1 1 q 1 1 1 6 e 1 1 1 1 1 8',28:'ps 1 1 1 1 1 2u 1 1 l 1 1 1p 1 1 1 9',29:'om 1 1 1 1 1 2z 1 1 1 1 1 1 12 1 1 1 1 1 o 1 1 3',30:'oj 1 1 39 1 1 2 1 1 1 1o 1 1 1 1 1 a h a',32:'r9 1 1 1l 1 1 4 d 1 1 1 1',33:'qa 1 1 1s 1 1 1 1 1 1y b 1 1 k',34:'mo 8 1 1 2j 1c 1 1 1 1 1 1 1 1 g n k 1 1 1 1 1 1 b 1 1 s 1 1 1',35:'o8 1b 1 1 3 1 1 1 1 1 1 1 1 10 3 1w 1 1 1 1 1 1 1 1 j 1 1 n o i'};
 const CROWD_IN=['iPos','iClip','iCheer','iVar','iTint','iMisc','iLow'];
 function crowdSet(F,who,lod,floor){
-  const n=who+'_'+lod+'_', g=new THREE.InstancedBufferGeometry(), M=F.meta;
+  const n=who+'_'+lod+'_', g=new THREE.InstancedBufferGeometry(), M=F.meta; if(lod===1&&CROWD_SOCKET[who]){ const W=F.raw(n+'w'); let i=0; for(const d of CROWD_SOCKET[who].split(' ')) W[(i+=parseInt(d,36))*4+3]=5; }
   g.setAttribute('position',new THREE.BufferAttribute(F.num(n+'p'),3)); g.setAttribute('aN',new THREE.BufferAttribute(F.raw(n+'n'),4,true)); g.setAttribute('aW',new THREE.BufferAttribute(F.raw(n+'w'),4,false)); if(F.has(n+'uv')) g.setAttribute('uv',new THREE.BufferAttribute(F.raw(n+'uv'),2,true)); if(F.has(n+'c')) g.setAttribute('aC',new THREE.BufferAttribute(F.raw(n+'c'),4,true));
   { const a=F.raw(n+'i'), t=new Uint16Array(a.length); for(let i=0,hi=0;i<a.length;i++){ t[i]=hi-a[i]; if(!a[i]) hi++; } g.setIndex(new THREE.BufferAttribute(t,1)); } const cap=64, S={g,cap,n:0,who,lod,floor}; crowdRoom(S,cap); S.mesh=new THREE.Mesh(g,lod===2?CROWD.matFar:lod?CROWD.mat:CROWD.mat); S.mesh.frustumCulled=false; S.mesh.visible=false; S.mesh.name=floor?'staff':'fans'; S.mesh.layers.set(floor?L_MAIN:L_STANDS); CROWD.root.add(S.mesh); return S;
 }
@@ -332,7 +338,7 @@ function courtShade(list){   // what stands on the floor darkens it: [x, z, size
 const _crowdF={m:null,f:null};
 function crowdUpdate(dt,cam,ball,cheer){
   if(!CROWD.ready||!CROWD.on) return; const U=CROWD.U; CROWD.t+=dt; CROWD.cheer+=clamp(cheer-CROWD.cheer,-dt*.9,dt*2.4); U.uTime.value=CROWD.t; U.uBall.value.copy(ball); fanMood(dt,ball);
-  if(!_crowdF.m){ _crowdF.m=new THREE.Matrix4(); _crowdF.f=new THREE.Frustum(); } cam.updateMatrixWorld(); _crowdF.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); _crowdF.f.setFromProjectionMatrix(_crowdF.m); standsSee(_crowdF.f);
+  if(!_crowdF.m){ _crowdF.m=new THREE.Matrix4(); _crowdF.f=new THREE.Frustum(); } cam.updateMatrixWorld(); _crowdF.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); _crowdF.f.setFromProjectionMatrix(_crowdF.m); standsSee(_crowdF.f); stairStep(dt);
   const pl=_crowdF.f.planes, e=cam.position, k=1.3/(2*Math.tan(cam.fov*Math.PI/360))*(.5+.5*CROWD.bias), S=CROWD.sets; for(const s of S) s.n=0; const side=typeof game==='undefined'?0:game.cheerT||0;
   for(const p of CROWD.all){
     if(p.tc<9){ const h=p.team<0?CROWD.cheer:p.team===side?CROWD.cheer*1.25:0; p.c=clamp(p.c+(h>p.tc?dt*3.4:-dt*1.7),0,1); p.u=clamp(p.u+(h>p.tu?dt*p.ru:-dt*p.ru*.55),0,1); const u=p.u*p.u*(3-2*p.u); p.v[10]=p.c*(1-u); p.v[11]=u; if(p.team>=0){ p.v[0]=p.x+Math.sin(p.v[3])*.26*u; p.v[2]=p.z+Math.cos(p.v[3])*.26*u; } }   // a bench only gets up for its own team, and steps forward
