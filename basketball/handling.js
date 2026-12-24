@@ -193,9 +193,9 @@ function lgSeg(q,ax,ay,az,bx,by,bz,ra,rb,bias,bz0){   // moves q sideways out of
   const ux=bx-ax, uy=by-ay, uz=bz-az, t=clamp(((q.x-ax)*ux+(q.y-ay)*uy+(q.z-az)*uz)/(ux*ux+uy*uy+uz*uz||1e-9),0,1), dx=q.x-ax-ux*t, dy=q.y-ay-uy*t, dz=q.z-az-uz*t, r=ra+(rb-ra)*t, d2=dx*dx+dy*dy+dz*dz; if(d2>=r*r) return;
   const u=1-Math.sqrt(d2)/r; let nx=dx/r+bias*u, nz=dz/r+bz0*u; const l=Math.hypot(nx,nz)||1; nx/=l; nz/=l; const b=dx*nx+dz*nz, g=-b+Math.sqrt(Math.max(0,b*b+r*r-d2)); q.x+=nx*g; q.z+=nz*g;
 }
-function lgOut(x,y,z,h,R,bias,bz0,S=_lg){   // how far a ball (or a hand) of radius R at this place has to go to be clear of every leg around it
+function lgOut(x,y,z,h,R,bias,bz0,S=_lg,own=false){   // how far a ball (or a hand) of radius R at this place has to go to be clear of every leg around it
   const q=_lgQ.set(x,y,z); for(let n=0;n<2;n++){ for(const P of S) for(let k=0;k<3;k++) lgSeg(q,P[k].x,P[k].y,P[k].z,P[k+1].x,P[k+1].y,P[k+1].z,LG_R[k][0]*h+R,LG_R[k][1]*h+R,bias,bz0);
-    for(let j=0;j<_tcn;j++){ const N=_tcN[j], F=N.l; if(N.d>1.3) continue; const X=S===_lgN?-N.vx*LG_T:0, Z=S===_lgN?-N.vz*LG_T:0, A=N.s; lgSeg(q,A[0]+X,A[1],A[2]+Z,A[10]+X,A[11],A[12]+Z,.060*N.h+R,.054*N.h+R,bias*.5,-.3); if(N.o.ta&&N.o.state!=='steal'){ const G=N.a; for(let e=0;e<18;e+=9) for(let k=0;k<6;k+=3) lgSeg(q,G[e+k]+X,G[e+k+1],G[e+k+2]+Z,G[e+k+3]+X,G[e+k+4],G[e+k+5]+Z,.021*N.h+R,.016*N.h+R,bias*.5,-.3); } if(!N.o.tg) continue; for(let e=0;e<18;e+=9) for(let k=0;k<2;k++){ const a=e+k*3, T=LG_R[k]; lgSeg(q,F[a]+X,F[a+1],F[a+2]+Z,F[a+3]+X,F[a+4],F[a+5]+Z,T[0]*N.h+R,T[1]*N.h+R,bias*.5,-.3); } } }
+    for(let j=0;j<_tcn;j++){ const N=_tcN[j], F=N.l; if(own||N.d>1.3) continue; const X=S===_lgN?-N.vx*LG_T:0, Z=S===_lgN?-N.vz*LG_T:0, A=N.s; lgSeg(q,A[0]+X,A[1],A[2]+Z,A[10]+X,A[11],A[12]+Z,.060*N.h+R,.054*N.h+R,bias*.5,-.3); if(N.o.ta&&N.o.state!=='steal'){ const G=N.a; for(let e=0;e<18;e+=9) for(let k=0;k<6;k+=3) lgSeg(q,G[e+k]+X,G[e+k+1],G[e+k+2]+Z,G[e+k+3]+X,G[e+k+4],G[e+k+5]+Z,.021*N.h+R,.016*N.h+R,bias*.5,-.3); } if(!N.o.tg) continue; for(let e=0;e<18;e+=9) for(let k=0;k<2;k++){ const a=e+k*3, T=LG_R[k]; lgSeg(q,F[a]+X,F[a+1],F[a+2]+Z,F[a+3]+X,F[a+4],F[a+5]+Z,T[0]*N.h+R,T[1]*N.h+R,bias*.5,-.3); } } }
   let dx=q.x-x, dz=q.z-z; const l=Math.hypot(dx,dz), mx=.16*h; if(l>mx){ dx*=mx/l; dz*=mx/l; } _lgO.x=dx; _lgO.z=dz; return _lgO;
 }
 function lgHard(x,y,z,h,W,mx){   // when giving way softly is not enough: no deeper than the cloth of the shorts gives; result in _lgO
@@ -204,7 +204,7 @@ function lgHard(x,y,z,h,W,mx){   // when giving way softly is not enough: no dee
 const LG_A=[.55,.8,1,1.3];   // where along the forearm and the hand it is looked at: 1 is the wrist
 function lgArm(p,m,i,A,ball,h,B,pos,Q,dt){   // an arm that is drawn through a thigh goes round it: forearm, wrist and fingers. ball: this hand has the ball and stays on it
   const cl=i?10:6, sd=i?-1:1, Z=(m.lga||(m.lga=[{x:0,z:0},{x:0,z:0}]))[i], E=pos[cl+2], W=pos[cl+3]; let x=0, z=0;
-  if(!ball&&Math.min(E.y,W.y)<Math.max(_lg[0][0].y,_lg[0][1].y,_lg[1][0].y,_lg[1][1].y)+.12*h) for(const u of LG_A){ const a=lgOut(E.x+(W.x-E.x)*u,E.y+(W.y-E.y)*u,E.z+(W.z-E.z)*u,h,(u>1?.012:.018)*h,sd*.9,.3), f=1/Math.max(.7,u); if(Math.hypot(a.x,a.z)*f>Math.hypot(x,z)){ x=a.x*f; z=a.z*f; } }
+  if(!ball&&Math.min(E.y,W.y)<Math.max(_lg[0][0].y,_lg[0][1].y,_lg[1][0].y,_lg[1][1].y)+.12*h) for(const u of LG_A){ const a=lgOut(E.x+(W.x-E.x)*u,E.y+(W.y-E.y)*u,E.z+(W.z-E.z)*u,h,(u>1?.012:.018)*h,sd*.9,.3,_lg,true), f=1/Math.max(.7,u); if(Math.hypot(a.x,a.z)*f>Math.hypot(x,z)){ x=a.x*f; z=a.z*f; } }
   motFollow(Z,'x',x,16,dt); motFollow(Z,'z',z,16,dt); { const a=x-Z.x, b=z-Z.z, l=Math.hypot(a,b), d=l-.008*h; if(d>0&&x*a+z*b>0){ const f=Math.min(d,6*dt)/l; Z.x+=a*f; Z.z+=b*f; } }
   if(Math.abs(Z.x)+Math.abs(Z.z)<2e-3) return; A.W.copy(W); A.W.x+=Z.x; A.W.z+=Z.z; motArm(cl,sd,A,null,h,B,pos,Q); motPalm(A,cl,sd,h,B,pos,Q);
 }
