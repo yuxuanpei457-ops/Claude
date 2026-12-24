@@ -4166,7 +4166,7 @@ function placeBall(dt){   // held: exactly in the drawn hand; let go: it carries
 function syncScene(dt){
   touchStep(dt);
   for(const p of game.players) poseRig(p,dt);
-  for(const r of game.refs||[]) poseRig(r,dt);
+  (game.refs||[]).forEach((r,i)=>refPose(r,dt,i));
   const b=game.ball;
   placeBall(dt); blkStreak(dt);
   let wx=b.wx,wy=b.wy,wz=b.wz;
