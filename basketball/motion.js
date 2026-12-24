@@ -864,7 +864,7 @@ function motBall(p,m,dt,h,HL,B,pos,Q,c,s,px,py,pz,has){
     o.x=K.sp.x+G.x; o.y=Math.max(BALL_R-py,K.sp.y+G.y); o.z=K.sp.z+G.z; }
   if(dt>0){ o.vx=(o.x-qx)*inv; o.vy=(o.y-qy)*inv; o.vz=(o.z-qz)*inv; }
   if(!has) return fg;
-  if(o.hit){ o.hit=false; if(py<.05&&dt>0) sBounce(.18); } if(mode===5){ const dn=o.y<qy-1e-4; if(m.fell&&!dn&&o.y<BALL_R+.12*h&&py<.05&&dt>0) sBounce(.18); m.fell=dn; } else m.fell=false;
+  if(dt>0) o.fv0=Math.max((o.fv0||0)*Math.exp(-dt*3),-o.vy); if(o.hit){ o.hit=false; if(py<.05&&dt>0) sDribble(o.fv0); o.fv0=0; } if(mode===5){ const dn=o.y<qy-1e-4; if(m.fell&&!dn&&o.y<BALL_R+.12*h&&py<.05&&dt>0){ sDribble(o.fv0); o.fv0=0; } m.fell=dn; } else m.fell=false;   // fv0: how fast it came down, for the sound
   p.vb=p.vb||{}; p.vb.x=o.x; p.vb.y=o.y; p.vb.z=o.z; p.vbT=game.time; return fg;
 }
 function motHand(cl,sd,A,P,n,turn,h,B,pos,Q){   // bring the palm to P; the hand turns until it looks along n, as far as forearm and wrist let it
