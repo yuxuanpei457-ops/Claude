@@ -105,13 +105,13 @@ function gaitSoon(p,G,W,t,S){
     if(u+d*.5<t){ _gs.x+=vx*d; _gs.z+=vz*d; _gs.vx=vx; _gs.vz=vz; } else { sx+=ax; sz+=az; k++; } }
   _gs.ax=k?sx/k:0; _gs.az=k?sz/k:0; return _gs;
 }
-const FIX=[.13,.16];
+const FIX=[.16,.19];
 const WALK=1;   // walking, his foot reaches as far ahead as the time asks for that it carries him; (less, and he walks along in front of his feet, always about to fall)
 const XOV={n:.080,g:.120,r:.13};
 const TGT=30, PUSH={h:.051,fw:.24,out:.18,inn:.06,st:1,T:.62,D:.42,sg:.11,dr:.12,D1:.62};   // h: height of his centre of mass over 9.81 (body heights); how far that may shift a step: forwards and back, outwards, inwards
 // How quick his steps are. Real people who walk, set off easily or come to a stop do it with one or two whole steps (captured: one to two and a half a second below 2 m/s); only who throws himself forward or
 // stops dead takes quick short ones. side: seconds for two steps to the side of a man who does not guard (the captured slide is that of a guard in his stance); soon: how far ahead he looks for the speed of his next step (s); br: from which braking on (m/s2), and how much of it when he is slow; lag: how far the body may be ahead of the foot it stands on (body heights); bad: how badly he may stand; hu: how much quicker the steps get when he has to hurry; off: how much the steps of a man who sets off are already those of the speed he is about to have
-const CAD={side:[[0,1.2],[1,1.0],[1.6,.82],[2.4,.62],[3,.5],[4.5,.38]], soon:.25, br:[1.8,5.2], brs:.3, lag:[.07,.15], bad:[.13,.17,.7], hu:1.1, off:.5};
+const CAD={side:[[0,1.2],[1,1.0],[1.6,.82],[2.4,.62],[3,.5],[4.5,.38]], soon:.25, br:[1.8,5.2], brs:.3, lag:[.11,.18], bad:[.17,.20,.6], hu:1.1, off:.5};
 function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R without
   const h=p.h, HLm=p.rig.B.rest[14].y*h, R=p.gr, px=p.rx??p.x, pz=p.rz??p.z, yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw), vx=R?R.vx:p.vx, vz=R?R.vz:p.vz, sp=Math.hypot(vx,vz), W=motWant(p), ws=Math.hypot(W.x,W.z);
   const G=m.ga||(m.ga={on:false,mv:false,ph:0,T:1,D:.65,v:0,A:0,psi:0,k:'F',m:'N',w:{F:1,B:0,SL:0,SR:0},f:[0,1].map(()=>({st:true,x:0,z:0,yaw:0,lx:0,lz:0,lyaw:0,tx:0,tz:0,w:0,up:0})),t:0,land:0,dl:0,hu:0,sT:0});
