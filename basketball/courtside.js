@@ -35,13 +35,13 @@ function mediaStaff(add){
   const shirt=['#23262d','#3b4048','#1c2a44','#4b4f3e','#17181c','#59606b','#2b2e36'], low=['#23262e','#2b3a52','#6a6458','#1b1c21','#3a3f4a','#23262e','#4d4a40'], vest=['#1d2026','#20242c','#3a3d33'];
   [[-6.3,0],[-4.6,0],[4.7,0],[6.3,0],[-5.2,1],[-6.6,1],[5.6,1]].forEach(([x,end],i)=>{ const k=[0,1,2,0,2,0,1][i], p=crowdPerson({x,y:0,z:end?29.42:-1.42,ry:Math.atan2(-x*.45,6)*(end?-1:1)+(end?Math.PI:0),who:MEDIA.who[k],clip:'cam'+(k*3+[0,1,2,2,0,1,0][i]),stay:1,tint:shirt[i],low:low[i],mirror:1,head:0,near:1.6,dim:1.42,scale:1}); p.v[15]=.17+r()*.05; p.vest=vest[i%3]; A.push(p); P.push(p); });
   for(const [x,z] of [[-9.55,-1.95],[-9.55,29.95]]){ const p=crowdPerson({x,y:0,z,ry:Math.atan2(-x,14-z)+(x>0?.3:-.3),who:z<0?25:28,clip:'guard',stay:1,tint:'#1d2536',low:'#1b1c21',mirror:1,head:.4,near:1.6,dim:1.42}); p.v[15]=.12; A.push(p); }   // stewards in the far corners
-  cheerStaff();
+  cheerStaff(); stairStaff();
   MEDIA.list=P; mediaGear(P); for(const who of MEDIA.who) mediaVest(who,P.filter(p=>p.who===who));
 }
 const mediaLin=(h,k=1)=>new THREE.Color(h).convertSRGBToLinear().multiplyScalar(k);
-function mediaDraw(g,P,tint){   // one draw for a thing that moves with the skeleton of these people. tint: its own colour, where it takes one
+function mediaDraw(g,P,tint,layer=L_MAIN){   // one draw for a thing that moves with the skeleton of these people. tint: its own colour, where it takes one
   const b=new THREE.InstancedInterleavedBuffer(new Float32Array(P.length*28),28,1); b.setUsage(THREE.DynamicDrawUsage); CROWD_IN.forEach((a,i)=>g.setAttribute(a,new THREE.InterleavedBufferAttribute(b,4,i*4))); g.instanceCount=P.length;
-  const m=new THREE.Mesh(g,MEDIA.mat||(MEDIA.mat=crowdMaterial({VCOL:1}))); m.frustumCulled=false; m.userData.person=true; m.name='media'; m.layers.set(L_MAIN); CROWD.root.add(m); MEDIA.gear.push({b,P,m,g,tint:tint&&P.map(tint)}); return m;
+  const m=new THREE.Mesh(g,MEDIA.mat||(MEDIA.mat=crowdMaterial({VCOL:1}))); m.frustumCulled=false; m.userData.person=true; m.name=layer===L_MAIN?'media':'fans'; m.layers.set(layer); CROWD.root.add(m); MEDIA.gear.push({b,P,m,g,tint:tint&&P.map(tint)}); return m;
 }
 function mediaStep(){   // from crowdUpdate: what they hold goes where they go, and only those the camera sees
   for(const {b,P,m,g,tint} of MEDIA.gear){ let n=0; P.forEach((p,i)=>{ if(p.out) return; b.array.set(p.v,n*28); if(tint){ const c=tint[i]; b.array[n*28+16]=c.r; b.array[n*28+17]=c.g; b.array[n*28+18]=c.b; } n++; }); m.visible=n>0; g.instanceCount=n; b.needsUpdate=true; }
@@ -77,7 +77,7 @@ function mediaVest(who,P){   // a waistcoat, cut out of what the person wears: t
 // ---------- the dancers of the home side, its mascot, the ball kids, the television camera on the floor ----------
 // Nobody was filmed doing these things either: every way to stand or move is a loop of 24 pictures, made from the skeleton at rest. The dancers have three of them, one for the game, one for applause and one for
 // a basket, and go from one into the other like everybody at the court (crowdUpdate). What they hold and what the mascot wears over his body is hung on their bones.
-const CHEER={kinds:['groove','groove2','shake','pom','kid','tv','fox','foxup'],rows:{}};
+const CHEER={kinds:['groove','groove2','shake','pom','kid','tv','fox','foxup','stairUp','stairDown','stair','trayUp','trayDown','tray'],rows:{}};
 function cheerPoses(){ const L=[]; for(const kind of CHEER.kinds) for(let f=0;f<MEDIA.N;f++){ const o={kind,f,from:0,make:cheerPose}; if(!f) CHEER.rows[kind]=o; L.push(o); } return L; }
 function cheerPose(o,Q,P,chain){
   const V=(x,y,z)=>new THREE.Vector3(x,y,z), q=new THREE.Quaternion(), e=new THREE.Euler(), k=o.kind, t=o.f/MEDIA.N*Math.PI*2, S=Math.sin, C=Math.cos, set=(j,x,y,z)=>Q[j].setFromEuler(e.set(x,y,z,'YXZ')), foot=(s,x,y,z,turn,pole)=>{ const b=s>0?14:18; skelReach(Q,P,chain,b,V(s*x,y,z),pole,b+3); for(const j of [b+2,b+3]) set(j,0,s*turn,0); chain(); }, hand=(s,x,y,z,pole)=>skelReach(Q,P,chain,s>0?7:11,V(s*x,y,z),pole,s>0?9:13), spine=(x,y,z)=>{ for(const [j,a] of [[1,.4],[2,.75],[3,1],[4,.8]]) set(j,x*a,y*a,z*a); for(let j=6;j<14;j++) Q[j].copy(Q[3]); chain(); }, head=(x,y,z)=>{ set(5,x,y,z); chain(); };
@@ -91,6 +91,10 @@ function cheerPose(o,Q,P,chain){
     else if(k==='pom') for(const s of [1,-1]) hand(s,.27+.05*S(2*t+s)+s*x,1.78+hop+.05*S(4*t+(s>0?0:Math.PI)),.06,V(s,-.3,-.3));
     else if(k==='fox') for(const s of [1,-1]){ const a=.5+.5*S(t+(s>0?0:Math.PI)); hand(s,.36+.10*a+s*x,1.10+.52*a,.20,V(s,-.6,-.3)); }   // the arms go up and down in turn
     else for(const s of [1,-1]) hand(s,.34+.06*S(2*t)+s*x,1.70+hop+.06*S(4*t),.08,V(s,-.2,-.3)); return; }
+  if(k[0]==='s'||k.startsWith('tray')){   // on the stairs: a loop is two steps up or down, .85 m forwards and half a metre in height; the left foot stands under the body at the start. Or he just stands there
+    const up=k.endsWith('Up'), go=up||k.endsWith('Down'), m=up?.588:-.588, u=o.f/MEDIA.N; P[0].set(go?.014*S(t):0,go?(up?.850:.815)+.012*C(2*t):.915,up?.05:go?-.02:0); chain(); spine(go?(up?.17:.02):.03,go?-.08*S(t):.10*S(t),0); head(go?(up?-.10:.22):.06,go?.05*S(t):.45*S(t),0);
+    for(const s of [1,-1]){ if(!go){ foot(s,.115,.075,s*.02,.25,V(s*.2,0,1)); continue; } const w=(u+(s>0?0:.5)+.5)%1-.5, q=((w+1)%1-.3)/.4, step=Math.abs(w)>=.3, z=step?-.255+.51*smooth(q):-w*.85, heel=(up?.10:.13)*smooth(clamp((-z-.05)/.2,0,1)); foot(s,.105,.075+m*z+heel+(step?.13*S(Math.PI*q):0),z+P[0].z*.3,.12,V(s*.12,0,1)); }
+    const on=(j,s,x,y,z,pole)=>skelReach(Q,P,chain,s>0?7:11,V(s*x,y,z).applyQuaternion(Q[j]).add(P[j]),pole,s>0?9:13); if(k[0]==='t') for(const s of [1,-1]) on(1,s,.262,.030,.330,V(s,-.7,-.35)); else { on(3,1,.150,.020,.265,V(1,-.9,-.1)); hand(-1,.24,.86,go?.06+.17*S(t):.02,V(-1,-.1,-.7)); } return; }
   const pan=.30*S(t)+.10*S(2*t+1);
   if(k==='kid'){   // cross-legged, the arms on the knees
     P[0].set(0,.135,0); chain(); spine(.30,pan*.35,0); head(-.02,pan*1.2,0); foot(1,-.07,.055,.30,.9,V(1,.55,.35)); foot(-1,-.05,.055,.36,.9,V(-1,.55,.35)); const K=[P[15],P[19]]; for(const s of [1,-1]){ const n=K[s>0?0:1]; hand(s,Math.abs(n.x)*.72,n.y+.075,n.z+.10,V(s*.7,-1,-.2)); } return; }
@@ -164,6 +168,30 @@ function cheerStaff(){
   const gear=mediaDraw; gear(skelGear([[0,skirtKit()],[16,shoeKit()],[20,shoeKit()],[9,pomKit(1,['#ffcf4a','#f7f3ea','#c4202f'])],[13,pomKit(-1,['#ffcf4a','#f7f3ea','#c4202f'])]]),D); gear(skelGear(foxKits()),[fox]); gear(skelGear([[5,tvKit()]]),T);
   { const k=courtKit(); k.at(.04,-.035,.02); const g=hoopPad(.20,.34,.030,.03,0,0,0,.012,2,3); g.rotateX(.25); g.translate(0,-.12,.02); k.put(g,'#f2efe8'); gear(skelGear([[9,k]]),K); }   // a towel for the floor
   courtShade([...D,fox].map(p=>[p.x,p.z,.75,.65,.62])); courtShade([...K,...T].map(p=>[p.x,p.z,.95,.95]));
+}
+
+// ---------- on the stairs of the stands ----------
+// Stewards stand at the foot of the stairs; sellers with a tray and people with a cup go up and down. Every place on a flight is a row and a part of a row (u): at a whole number both feet stand on the same step, and the
+// picture of the walk follows from the way that was gone, so no foot slides.
+const STAIR={list:[],up:.85,side:.29};   // how fast they climb (rows a second), and how far from the rail in the middle
+function stairPlace(w,u){ const [x,z,ry]=bowlSegs(u*BOWL.d-.22)[w.s][1](w.t+(w.side||0)); w.ry=ry; return [x,bowlHeight(u),z]; }
+function stairStaff(){
+  const A=CROWD.all, C=CROWD.C, N=MEDIA.N, r=Math.random, S=bowlSegs(0), put=(s,i,u,o)=>{ const [len,,kind,side]=S[s], c=kind==='side'?5.4:4.4, w={s,t:[0,len/2-c,len/2+c,len][i],u,low:kind==='side'&&side<0?2:0}; w.u=Math.max(w.low,u); const [x,y,z]=stairPlace(w,w.u), p=crowdPerson(Object.assign({x,y,z,ry:w.ry,near:1,dim:2,stay:1,mirror:1,team:-1,scale:1},o)); p.twin=0; p.v[15]=0; w.p=p; A.push(p); return w; };
+  // which side (0 near, 2 and 6 the ends, 4 far), which of its four flights
+  for(const [s,i] of [[4,0],[4,1],[4,2],[4,3],[2,1],[2,2],[6,1],[6,2]]){ const w=put(s,i,0,{who:27,clip:'guard',tint:'#1d2536',low:'#1b1c21',head:.5}); w.p.v[14]=r()*N; w.p.v[15]=.10+r()*.04; w.p.v[3]+=(r()-.5)*.5; }
+  const go=(s,i,u,sell,o)=>{ const w=put(s,i,u,Object.assign({clip:sell?'tray':'stair',head:0},o)), v=w.p.v, a=C[sell?'trayUp':'stairUp'], b=C[sell?'trayDown':'stairDown']; v[6]=a[2]; v[8]=b[2]; v[7]=v[9]=N; Object.assign(w,{sell,side:sell?STAIR.side:-STAIR.side,low:w.low+1,dir:r()<.5?-1:1,to:w.u,wait:r()*5,v:0,turn:0,yaw:0,f:r()*N}); STAIR.list.push(w); return w.p; };
+  const sellers=[[4,1,5],[4,2,8],[2,2,4],[6,1,6],[0,1,4]].map(([s,i,u])=>go(s,i,u,1,{who:24,tint:'#f4b81f',low:'#1b1c21'})), red=['#a3182a','#e9e6e0','#22304e','#b01e30','#4a6fa0','#17181c'];
+  [[4,2,4],[4,1,9],[4,3,6],[2,1,7],[2,2,9],[6,2,5],[6,1,3],[0,2,6]].forEach(([s,i,u],k)=>go(s,i,u,0,{who:k%2?30:26,tint:red[k%6]}));
+  { const c=courtKit(); c.at(.075,.045,.335); c.put(new THREE.CylinderGeometry(.043,.031,.14,10,1,true),'#c4202f').put(hoopTube([0,.055,0],[0,.075,0],.046,10),'#f4f5f8').put(hoopTube([.008,.07,0],[.022,.16,.01],.005,4),'#e8e9ee'); mediaDraw(skelGear([[3,c]]),STAIR.list.filter(w=>!w.sell).map(w=>w.p),null,L_STANDS); }   // a cup
+  // the tray hangs from the neck: popcorn, cups with a straw, a napkin holder
+  const K=courtKit(), B=courtKit(); K.at(0,.045,.315); K.put(hoopBox(.54,.018,.30,0,-.045,0),'#8c1424').put(hoopBox(.54,.085,.014,0,-.010,.150),'#c4202f').put(hoopBox(.54,.085,.014,0,-.010,-.150),'#8c1424'); for(const s of [-1,1]) K.put(hoopBox(.014,.085,.30,s*.270,-.010,0),'#a81a2b'); for(let i=0;i<5;i++) for(const z of [-.07,.06]){ const x=(i-2)*.100; if((i+(z>0?1:0))%3){ K.put(hoopBox(.075,.13,.075,x,.025,z),i%2?'#d2202f':'#f6f1e6').put(hoopBox(.080,.032,.080,x,.105,z),'#f8dd8c'); } else K.put(hoopTube([x,-.035,z],[x,.095,z],.030,8,.038),'#f2f4f7').put(hoopTube([x,.09,z],[x+.01,.17,z],.006,4),'#e02a3a'); }
+  for(const s of [-1,1]) B.at(0,0,0).put(hoopTube([s*.25,-.135,.32],[s*.105,.31,.075],.010,5),'#17181c'); mediaDraw(skelGear([[1,K],[3,B]]),sellers,null,L_STANDS);
+}
+function stairStep(dt){   // from crowdUpdate, before the people are drawn
+  const N=MEDIA.N, top=BOWL.rows-1; for(const w of STAIR.list){ const p=w.p, v=p.v, left=w.to-w.u; let go=0;
+    if(w.wait>0){ w.wait-=dt; w.f=(w.f+dt*2.2)%N; v[14]=w.f; if(w.wait<=0){ w.v=0; if(w.u<=w.low) w.dir=1; else if(w.u>=top) w.dir=-1; const n=w.sell?2+Math.floor(Math.random()*3):4+Math.floor(Math.random()*6); w.to=clamp(w.u+w.dir*n,w.low,top); w.turn=0; } }
+    else { const l=Math.abs(left); w.v=Math.min(STAIR.up,w.v+dt*1.6,Math.sqrt(2*1.1*l)+.05); const d=Math.min(l,w.v*dt); w.u+=Math.sign(left)*d; if(l-d<1e-4){ w.u=w.to; w.wait=w.sell?3.5+Math.random()*6:w.u>=top?6+Math.random()*8:1.5+Math.random()*3; w.turn=w.sell?(Math.random()<.5?-1:1)*1.25:(w.u>=top?0:(Math.random()-.5)*1.2); if(w.u>=top||w.u<=w.low) w.dir=-w.dir; w.f=0; } else go=1; const q=w.dir>0?w.u:-w.u; v[14]=(q-Math.floor(q))*N; }
+    const k=1-Math.exp(-dt*7), way=w.wait>0?w.turn:w.dir>0?Math.PI:0; w.yaw+=(way-w.yaw)*k; const A=go&&w.dir>0?1:0, B=go&&w.dir<0?1:0; v[10]+=(A-v[10])*k; v[11]+=(B-v[11])*k; const [x,y,z]=stairPlace(w,w.u); v[0]=p.x=x; v[1]=y; p.y=y+.7; v[2]=p.z=z; v[3]=w.ry+w.yaw; }
 }
 
 // ---------- what the substitutes have with them ----------
