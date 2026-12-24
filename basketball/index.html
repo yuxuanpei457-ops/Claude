@@ -648,7 +648,7 @@ function resetP(p,x,z){
     jumped:false,released:false,meter:null,decT:0.6,holdT:0,mv:null,biteT:0,fall:0,down:0,screenSet:false,screenedT:0,
     euro:null,firstStep:0,combo:0,isoSpot:null,inbounder:false,lane3:0,lane3D:0,ftShot:false,jw:0,jw0:0});
   p.yaw=p.team===game.off?Math.atan2(RIM.x-x,RIM.z-z):Math.atan2(x-RIM.x,z-RIM.z);
-  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.ldT=0; p.kb=p.cj=p.clft=p.stg=p.clw=null; p.bsw=p.bkD=null; p.clP=p.clS=p.clD=p.clL=p.clQ=p.clLt=0; p.pb=null; p.pbT=0; p.clashT=p.clW=-9; p.clO=null; if(p.mo) p.mo.cl=null; p.fc=p.fb=null; rxClear(p);
+  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.ldT=0; p.kb=p.cj=p.clft=p.stg=p.clw=null; p.bsw=p.bkD=null; p.clP=p.clS=p.clD=p.clL=p.clQ=p.clLt=0; p.pb=null; p.pbT=0; p.dkHit=p.dkBy=null; p.clashT=p.clW=-9; p.clO=null; if(p.mo) p.mo.cl=null; p.fc=p.fb=null; rxClear(p);
 }
 function giveBall(p){ const b=game.ball; b.holder=p; b.state='held'; b.fromShot=false; b.scored=false; b.touched=false; b.passTo=null; b.lastTeam=p.team; p.holdT=0; }
 function resetAssign(){ for(const t of [0,1]) game.assign[t]=game.teams[t].map((p,i)=>game.teams[1-t][i]); brMatch(); }
@@ -1111,11 +1111,11 @@ function pickDunk(p,v){   // the man, his run-up and the room he has decide
 // A dunk over a man who stood in the way: he is knocked back a step or two, or sits down as soon as he is on the floor. The ball is dead by then, so it changes nothing in the game.
 function dunkMeets(p,d,v){ if(p.released||d.fall>0||d.screenSet) return; const K=p.dkMeet; if(!K||v>K.v||K.d!==d&&game.time-K.t>.4) p.dkMeet={d,v:Math.max(v,K&&K.d===d?K.v:0),t:game.time}; else if(K.d===d) K.t=game.time; }
 function dunkKnock(p){
-  const K=p.dkMeet; p.dkMeet=null; if(!K||game.time-K.t>.45) return null; const d=K.d, x=d.x-p.x, z=d.z-p.z, l=Math.hypot(x,z)||1; if(d.fall>0||l>1.45||!['idle','jump','steal'].includes(d.state)) return null;
+  const K=p.dkMeet, H=p.dkHit; p.dkMeet=p.dkHit=null; if(H&&game.time-H.t<.8&&game.time>=H.t) return H.v>1.7?H.d:null; if(!K||game.time-K.t>.45) return null; const d=K.d, x=d.x-p.x, z=d.z-p.z, l=Math.hypot(x,z)||1; if(d.fall>0||l>1.45||!['idle','jump','steal'].includes(d.state)) return null;
   let ux=.65*x/l+.35*(p.dunkUx||0), uz=.65*z/l+.35*(p.dunkUz||0); const n=Math.hypot(ux,uz)||1; ux/=n; uz/=n; const hard=K.v*Math.sqrt(massOf(p)/massOf(d))*(d.y>.05?1.2:1); if(hard<1.8) return null;
   knockBack(d,ux,uz,clamp(.8+.30*hard,1.4,2.7),Math.random()<clamp((hard-2.2)/4,0,.6)); return d;
 }
-function knockBack(d,ux,uz,v,sit){ if(d.state==='steal') d.state='idle'; d.kb={x:(ux*v-d.vx)/.12,z:(uz*v-d.vz)/.12,t:.12}; d.pax=d.paz=d.ldT=0; const J=d.tj||(d.tj={x:0,z:0,w:0}); J.x+=ux*1.1; J.z+=uz*1.1; d.jvT=0; d.contestT=-1; d.handUpT=0; if(!sit) d.stumbleT=.5; else if(d.y>0) d.down=1.85; else d.fall=1.85; }   // u: the way he is pushed
+function knockBack(d,ux,uz,v,sit){ if(d.state==='steal') d.state='idle'; v=Math.max(v,d.vx*ux+d.vz*uz); d.kb={x:(ux*v-d.vx)/.12,z:(uz*v-d.vz)/.12,t:.12}; d.pax=d.paz=d.ldT=0; const J=d.tj||(d.tj={x:0,z:0,w:0}); J.x+=ux*1.1; J.z+=uz*1.1; d.jvT=0; d.contestT=-1; d.handUpT=0; if(!sit) d.stumbleT=.5; else if(d.y>0) d.down=1.85; else d.fall=1.85; }   // u: the way he is pushed
 function startDunk(p,kind){
   Object.assign(p,{state:'dunk',t:0,jumped:false,released:false,lvA:null,dkMeet:null,dkOver:null,dkOop:false});
   const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, v=clamp(Math.hypot(p.vx,p.vz),2.4,5.6), c=Math.cos(p.yaw), s=Math.sin(p.yaw), rx=(RIM.x-p.x)*c-(RIM.z-p.z)*s;
@@ -2297,7 +2297,7 @@ function updateYaw(p,dt){
     t=Math.atan2(tgt.x-p.x,tgt.z-p.z); p.runD=sp>(p.runD?3.7:4.4); if(p.runD) t=Math.atan2(p.vx,p.vz);
   } else { t=Math.atan2(b.x-p.x,b.z-p.z); if(sp>.8){ const mv=Math.atan2(p.vx,p.vz); const a=angDiff(t,mv), back=smooth((Math.abs(a)-2)/.5)*(1-smooth((sp-1.6)/1)); t+=a*smooth((sp-.8)/.9)*(1-back); } }
   { const f=blkFace(p,sp); t=f!==null?f:calmYaw(p,t,sp,dt); }
-  const air=p.y>.02&&(p.state==='jump'||p.state==='idle'); if(air){ if(p.jy===undefined) p.jy=p.yaw; t=p.jy+clamp(angDiff(p.jy,t),-.5,.5); } else p.jy=undefined;   // nobody can start to turn in the air: he comes down facing much the same way as he went up
+  const air=p.y>.02&&(p.state==='jump'||p.state==='idle'); if(air){ if(p.jy===undefined) p.jy=p.yaw; t=p.jy+(claThrown(p)&&p.thA||clamp(angDiff(p.jy,t),-.5,.5)); } else p.jy=undefined;   // nobody can start to turn in the air: he comes down facing much the same way as he went up
   // spring-driven turning (smooth start and stop, no snapping)
   p.yawT=t;
   const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=air?9:p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=air?4:p.state==='steal'?9:p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):isUser(p)?sp<1.5?9:11:8;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
