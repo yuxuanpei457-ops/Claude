@@ -1221,7 +1221,7 @@ function fireMove(p){
       const ankle=pr>0.5&&(p.a.handle-d.a.def)>-6&&Math.random()<(DF.on?0.10:0.12)+Math.min(3,p.combo-1)*(DF.on?0.07:0.09);
       if(ankle){ d.fall=2.1; d.biteT=0; d.vx=bx*0.5; d.vz=bz*0.5; floatText('晃倒!!',d.x,2.5,d.z,'#ffd34d',24); game.cheer=Math.max(game.cheer,2.4); game.cheerT=p.team; sCrowd(0.5,1.8); banner(p.name+' 晃倒了 '+d.name,1.5); rpNote('ankle',p,3.3,{with:d}); }
       else floatText(p.combo>1?'连招晃开':'晃开',d.x,2.3,d.z,'#7dffb0',16);
-    } else if(dist<0.95&&M.steal>0&&Math.random()<M.steal*(1+(d.a.def-p.a.handle)*0.03)){ pokeSteal(d,p); return; }
+    } else if(dist<0.95&&M.steal>0&&Math.random()<M.steal*(DF.on?.55:1)*(1+(d.a.def-p.a.handle)*0.03)){ pokeSteal(d,p); return; }   // (guards are near far more often now)
   }
   if(isUser(p)) floatText(M.name+(p.combo>1?' ×'+p.combo:''),p.x,p.h+0.75,p.z,any?'#ffffff':'#aab2c0',14);
 }

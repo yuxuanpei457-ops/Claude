@@ -126,7 +126,7 @@ function brPlay(){ const P=BR.plan, L=P&&P.off.plays; if(!L||!L.length) return p
 function brScheme(){ const P=BR.plan; return game.size===1?'man':P?P.def.scheme:pickCpuScheme0(); }
 function brStart(type){   // the right man should have the ball when a play begins. true: he does not have it yet, the ball goes to him first
   const h=game.ball.holder, S=BR.due||BR.next; if(BR.due){ BR.due=null; BR.spec=S; return false; } BR.next=null; BR.spec=null; if(!S||S.play!==type||type==='motion') return false; BR.spec=S;
-  let q=brNum(1,S.ball); const hunt=BR.plan&&brNum(0,BR.plan.off.hunt); if(!q&&type==='iso'&&hunt){ const m=manOf(hunt); if(m&&m.team===1) q=m; }
+  let q=brNum(1,S.ball); const hunt=BR.plan&&brNum(0,BR.plan.off.hunt); if(!q&&type==='iso'&&hunt){ const m=manOf(hunt); if(m&&m.team===1) q=m; } if(!q&&DF.on&&h&&h.a.handle<70&&type!=='offscreen'){ const g=brFive(1).filter(o=>o!==h&&o.state==='idle'&&!(o.fall>0)).sort((a,c)=>c.a.handle-a.a.handle)[0]; if(g&&g.a.handle>h.a.handle+8) q=g; }   // a big man does not run the play himself: he gives the ball to somebody who can dribble
   if(!q||q===h||game.needClear||game.shotClock<13) return false; BR.feed={p:q,S,t:game.time+3.2}; endPlay(); return true;
 }
 function brPartner(h,type,def){   // who sets the screen (or, off the ball, who shoots)
@@ -173,8 +173,8 @@ function brDecide(p,dh,pl){   // the man with the ball weighs a shot, every pass
   if(c<6.5&&dh<10){ p.mode='drive'; return true; }
   p.mode='probe'; const a=clamp(Math.atan2(p.x-RIM.x,Math.max(p.z-RIM.z,1))+rand(-.55,.55),-1.15,1.15), r=rand(7.1,8.4); p.tx=RIM.x+Math.sin(a)*r; p.tz=clamp(RIM.z+Math.cos(a)*r,2.5,11); p.decT=rand(.3,.5); return true;
 }
-function brShield(p){   // while he waits he does not dribble under the nose of his guard: a step away from him, along the line
-  const n=nearestOpp(p); if(!n.p||n.d>1.55||p.z>11.6) return false; let x=(p.x-n.p.x)/(n.d||1), z=(p.z-n.p.z)/(n.d||1); if(p.z>10.4&&z>0) z*=.2; if(Math.abs(p.x)>6.2&&x*p.x>0) x*=.1; const l=Math.hypot(x,z)||1, s=p.driveSide*.55; setDesire(p,p.x+(x/l-z/l*s)*1.5,Math.min(p.z+(z/l+x/l*s)*1.5,11.6),false); p.desire.mag=Math.min(p.desire.mag,.8); return true; }
+function brShield(p){   // while he waits he does not dribble under the nose of his guard: a step away from him, along the line. But he does not let himself be pushed out to half court: a metre behind the line he stays where he is
+  const n=nearestOpp(p); if(!n.p||n.d>1.55||p.z>11.6||DF.on&&distHoop(p)>8.1) return false; let x=(p.x-n.p.x)/(n.d||1), z=(p.z-n.p.z)/(n.d||1); if(p.z>10.4&&z>0) z*=.2; if(Math.abs(p.x)>6.2&&x*p.x>0) x*=.1; const l=Math.hypot(x,z)||1, s=p.driveSide*.55; setDesire(p,p.x+(x/l-z/l*s)*1.5,Math.min(p.z+(z/l+x/l*s)*1.5,11.6),false); p.desire.mag=Math.min(p.desire.mag,.8); return true; }
 function brBest(p,pl,c){   // the best pass there is: what the other man's shot is worth when the ball gets there, less what it costs if it is picked off
   let best=null; for(const t of teammates(p)){ if(t.state!=='idle'||t.inbounder||t.fall>0) continue; const d=Math.hypot(t.x-p.x,t.z-p.z), clear=laneClear(p,t); if(!clear&&(d<7.5||tmFaced(p,t))||d>13) continue; if(c<d/15+.5) continue;
     let near=9; for(const o of opponents(p)){ const k=distToSeg(o,p,t); if(k<near) near=k; } const risk=(near<.75?.2:near<1?.11:near<1.35?.05:.02)+(d>8?.04:0)+(clear?0:.1), oop=oopOK(p,t)&&t.a.dunk>=70;
