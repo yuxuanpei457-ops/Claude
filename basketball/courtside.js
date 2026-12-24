@@ -98,10 +98,10 @@ function cheerPose(o,Q,P,chain){
   P[0].set(0,.505,0); chain(); { const b=18; skelReach(Q,P,chain,b,V(-.115,.10,-.36),V(-.12,-.25,1),b+3); set(20,1.0,0,0); set(21,1.35,0,0); chain(); } foot(1,.16,.075,.36,.25,V(.25,.35,1)); spine(.10,pan,.02); head(.03,pan,.03);
   const at=(x,y,z)=>V(x,y,z).applyQuaternion(Q[5]).add(P[5]), h=(s,w,pole)=>skelReach(Q,P,chain,s>0?7:11,w,pole,s>0?9:13); h(-1,at(-.215,-.125,.235),V(-.6,-1,-.1)); h(1,at(-.085,-.060,.315),V(.5,-1,.1));
 }
-function skelGear(parts){   // things that hang on bones: [bone, courtKit]. They are built round the joint as the skeleton stands at rest
+function skelGear(parts){   // things that hang on bones: [bone, courtKit]. They are built round the joint as the skeleton stands at rest. What was put with light 3 takes the colour of the person (mediaDraw)
   const M=CROWD.F, bq=M.raw('bq'), bp=M.raw('bp'), q=new THREE.Quaternion(), v=new THREE.Vector3(), pos=[], nor=[], col=[], w=[], idx=[];
   for(const [b,K] of parts){ const s=K.make(), p=s.attributes.position, m=s.attributes.normal, a=s.attributes.aC, o=pos.length/3; q.set(bq[b*4],bq[b*4+1],bq[b*4+2],bq[b*4+3]).normalize();
-    for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i).applyQuaternion(q); pos.push(v.x+bp[b*3],v.y+bp[b*3+1],v.z+bp[b*3+2]); v.fromBufferAttribute(m,i).applyQuaternion(q); nor.push(v.x,v.y,v.z,a.getW(i)); col.push(Math.sqrt(a.getX(i)),Math.sqrt(a.getY(i)),Math.sqrt(a.getZ(i)),1); w.push(b,b,255,0); } for(const i of s.index.array) idx.push(o+i); }
+    for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i).applyQuaternion(q); pos.push(v.x+bp[b*3],v.y+bp[b*3+1],v.z+bp[b*3+2]); v.fromBufferAttribute(m,i).applyQuaternion(q); nor.push(v.x,v.y,v.z,a.getW(i)); const f=a.getW(i)>2, d=f?1:a.getW(i); col.push(Math.sqrt(a.getX(i)*d),Math.sqrt(a.getY(i)*d),Math.sqrt(a.getZ(i)*d),f?0:1); w.push(b,b,255,f?1:0); } for(const i of s.index.array) idx.push(o+i); }
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('aN',new THREE.Float32BufferAttribute(nor,4)); g.setAttribute('aC',new THREE.Float32BufferAttribute(col,4)); g.setAttribute('aW',new THREE.BufferAttribute(new Uint8Array(w),4,false)); g.setIndex(idx); return g;
 }
 // The people of the stands wear loose shirts and wide trousers. For the dancers the same meshes are taken in: they are put on their feet, everything that hangs is brought close to the body, and they go back into the pose they are stored in
@@ -164,6 +164,18 @@ function cheerStaff(){
   const gear=mediaDraw; gear(skelGear([[0,skirtKit()],[16,shoeKit()],[20,shoeKit()],[9,pomKit(1,['#ffcf4a','#f7f3ea','#c4202f'])],[13,pomKit(-1,['#ffcf4a','#f7f3ea','#c4202f'])]]),D); gear(skelGear(foxKits()),[fox]); gear(skelGear([[5,tvKit()]]),T);
   { const k=courtKit(); k.at(.04,-.035,.02); const g=hoopPad(.20,.34,.030,.03,0,0,0,.012,2,3); g.rotateX(.25); g.translate(0,-.12,.02); k.put(g,'#f2efe8'); gear(skelGear([[9,k]]),K); }   // a towel for the floor
   courtShade([...D,fox].map(p=>[p.x,p.z,.75,.65,.62])); courtShade([...K,...T].map(p=>[p.x,p.z,.95,.95]));
+}
+
+// ---------- what the substitutes have with them ----------
+function benchGear([towels,boards]){
+  const F=[[-1,-.3],[-.72,.9],[-.42,.35],[-.12,1.1],[.2,.45],[.5,1.15],[.78,.5],[1,-.3]], n=F.length, strip=(L,c,lift=0,ao)=>{ const p=[], x=[]; for(const [a,w,m] of L) for(const [k,h] of F) for(let i=0;i<3;i++) p.push(a[i]+w[i]*k+m[i]*(h*.0125+lift)); for(let i=0;i<L.length-1;i++) for(let k=0;k<n-1;k++){ const o=i*n+k; x.push(o,o+1,o+n+1,o,o+n+1,o+n); } const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setIndex(x); g.computeVertexNormals(); return [g,c,ao||((y,i)=>.62+.38*clamp((F[i%n][1]+.3)/1.3,0,1))]; };
+  // a towel: round the back of the neck, over both shoulders and down the chest, in soft folds; the stripes near its ends take the colour of the team
+  const K=courtKit(); K.at(0,-1.148,.029); for(const s of [1,-1]){ const P=[[0,1.512,-.104],[.064,1.505,-.086],[.104,1.488,-.026],[.112,1.455,.064],[.110,1.372,.138],[.112,1.255,.172],[.118,1.120,.186],[.122,1.010,.184]], W=[[0,.045,.012],[.012,.045,.010],[.040,.022,-.012],[.054,.006,-.014],[.056,0,-.010],[.058,0,-.010],[.060,0,-.010],[.061,0,-.010]], N=[[0,.3,-1],[.55,.5,-.7],[.7,.75,-.1],[.45,.75,.5],[.2,.35,.9],[.12,.1,1],[.1,0,1],[.1,0,1]], at=i=>[P[i].map((v,k)=>k?v:v*s),W[i].map((v,k)=>k?v*s:v),N[i].map((v,k)=>k?v:v*s)], mid=f=>{ const a=at(6), b=at(7); return [0,1,2].map(q=>a[q].map((v,k)=>v+(b[q][k]-v)*f)); };
+    K.put(...strip(P.map((_,i)=>at(i)),'#e4e1da')); for(const f of [.30,.56]) K.put(...strip([mid(f),mid(f+.13)],'#ffffff',.003,3)); }
+  mediaDraw(skelGear([[3,K]]),towels,p=>mediaLin(BENCH.cols[p.team][0],1.5));
+  // a white board with half a court on it, on the left thigh of an assistant
+  const B=courtKit(); B.at(-.055,-.27,.105); B.put(hoopPad(.235,.33,.010,.012,0,0,0,.003,1,2),'#23262d').put(hoopBox(.212,.300,.002,0,-.004,.006),'#f6f7f8').put(hoopPad(.10,.022,.012,.006,0,.152,.008,.003,1,2),'#aab0ba'); for(const [w,h,x,y] of [[.19,.004,0,-.145],[.19,.004,0,.125],[.004,.27,-.095,-.01],[.004,.27,.095,-.01],[.004,.10,-.034,-.095],[.004,.10,.034,-.095],[.072,.004,0,-.045]]) B.put(hoopBox(w,h,.002,x,y,.0075),'#3b4a66'); for(const [x,y,c] of [[.05,.02,'#c4202f'],[-.06,.05,'#c4202f'],[.0,-.02,'#1f4fa8']]){ const g=new THREE.TorusGeometry(.011,.0028,4,10); g.translate(x,y,.0078); B.put(g,c); }
+  mediaDraw(skelGear([[14,B]]),boards);
 }
 
 // ---------- the armchairs behind the benches ----------

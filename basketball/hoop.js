@@ -9,6 +9,11 @@ function hoopMerge(list){   // several geometries with one material become one d
   for(const [g,i] of L){ P.set(g.attributes.position.array,a*3); N.set(g.attributes.normal.array,a*3); if(g.attributes.uv) U.set(g.attributes.uv.array,a*2); for(const k of i) I[b++]=k+a; a+=g.attributes.position.count; g.dispose(); }
   const o=new THREE.BufferGeometry(); o.setAttribute('position',new THREE.BufferAttribute(P,3)); o.setAttribute('normal',new THREE.BufferAttribute(N,3)); o.setAttribute('uv',new THREE.BufferAttribute(U,2)); o.setIndex(new THREE.BufferAttribute(I,1)); return o;
 }
+function hoopWeld(g){   // points that agree in everything become one: shapes that are drawn out or cut out come as loose triangles, and every point is worked out by the graphics chip once for each
+  const A=Object.values(g.attributes), n=A[0].count, I=g.index.array, to=new Uint32Array(n), keep=[], M=new Int32Array(2**Math.ceil(Math.log2(n*2+2))).fill(-1), k=M.length-1, q=A.map(a=>Int32Array.from(a.array,v=>Math.round(v*4096)));
+  for(let i=0;i<n;i++){ let h=-2128831035; for(let a=0;a<A.length;a++) for(let s=A[a].itemSize,c=i*s,e=c+s;c<e;c++) h=Math.imul(h^q[a][c],16777619); h^=h>>>15; for(let p=h&k;;p=p+1&k){ const j=M[p]; if(j<0){ M[p]=i; to[i]=keep.length; keep.push(i); break; } let same=true; for(let a=0;same&&a<A.length;a++) for(let s=A[a].itemSize,c=0;c<s;c++) if(q[a][i*s+c]!==q[a][j*s+c]){ same=false; break; } if(same){ to[i]=to[j]; break; } } }
+  for(const a of A){ const s=a.itemSize, b=new Float32Array(keep.length*s); keep.forEach((i,o)=>{ for(let c=0;c<s;c++) b[o*s+c]=a.array[i*s+c]; }); a.array=b; a.count=keep.length; } g.setIndex(new THREE.BufferAttribute((keep.length>65535?Uint32Array:Uint16Array).from(I,i=>to[i]),1)); return g;
+}
 function hoopSoft(g,deg=48){   // rounded edges shade smoothly, flat faces stay flat
   const P=g.attributes.position.array, N=g.attributes.normal.array, M=new Map(), c=Math.cos(deg*Math.PI/180), O=new Float32Array(N.length);
   for(let i=0;i<P.length;i+=3){ const k=Math.round(P[i]*2e3)+','+Math.round(P[i+1]*2e3)+','+Math.round(P[i+2]*2e3); (M.get(k)||M.set(k,[]).get(k)).push(i); }

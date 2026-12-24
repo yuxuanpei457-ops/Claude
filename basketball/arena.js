@@ -235,17 +235,24 @@ function wolfSign(g,x,y,h,a='#ffffff',b='#0d3a85'){   // a wolf's head from the 
   P([[0,-48],[24,-58],[62,-100],[74,-30],[92,18],[60,34],[44,66],[18,98],[0,100]],a); P([[0,-34],[22,-44],[54,-76],[60,-26],[70,10],[44,22],[30,58],[12,84],[0,86]],b);
   for(const s of [-1,1]){ g.beginPath(); g.moveTo(s*14,2); g.lineTo(s*48,-14); g.lineTo(s*40,6); g.lineTo(s*20,12); g.closePath(); g.fillStyle=a; g.fill(); } P([[0,58],[14,58],[8,72],[0,76]],a); g.restore();
 }
-function boardArt(){   // 14.4 m of the boards round the court
+function boardArt(){   // 14.4 m of the boards round the court: two pictures of the same length, one after the other
   const W=2048, H=128, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), skew=22;
   const panel=(x,w,a,b,f)=>{ g.save(); g.beginPath(); g.moveTo(x+skew,0); g.lineTo(x+w+skew,0); g.lineTo(x+w-skew,H); g.lineTo(x-skew,H); g.closePath(); g.clip(); const q=g.createLinearGradient(x,0,x+w,0); q.addColorStop(0,a); q.addColorStop(1,b); g.fillStyle=q; g.fillRect(x-40,0,w+80,H); f(x,w); g.restore(); };
   const rays=(x,w,col,n=9)=>{ g.fillStyle=col; for(let i=0;i<n;i++){ const p=x+w*(i/n), t=w/n*(.15+.55*i/n); g.beginPath(); g.moveTo(p+skew,0); g.lineTo(p+t+skew,0); g.lineTo(p+t-skew,H); g.lineTo(p-skew,H); g.fill(); } }, edge=x=>{ g.fillStyle='#e8b54a'; g.beginPath(); g.moveTo(x+skew-4,0); g.lineTo(x+skew+4,0); g.lineTo(x-skew+4,H); g.lineTo(x-skew-4,H); g.fill(); };
   const all=o=>{ g.save(); g.translate(o,0);
     panel(0,620,'#5c0d18','#a81a2b',(x,w)=>{ rays(x,w,'rgba(255,90,60,.16)'); flameSign(g,x+78,62,104); fitText(g,'BLAZE',x+150,24,270,80,{slant:.18}); fitText(g,'赤焰',x+444,28,130,72,{han:1,col:'#f0c062'}); });
-    panel(620,400,'#0b0c11','#1b1d27',(x,w)=>{ rays(x,w,'rgba(255,255,255,.035)',6); fitText(g,'COURTSIDE',x+36,26,330,50,{wide:1.5}); fitText(g,'3 V 3   LEAGUE',x+36,88,330,18,{col:'#e8923a',wide:2}); });
-    panel(1020,560,'#0a2458','#1c55b8',(x,w)=>{ rays(x,w,'rgba(120,180,255,.13)'); wolfSign(g,x+74,64,96); fitText(g,'WOLVES',x+144,24,270,80,{slant:.18}); fitText(g,'苍狼',x+430,30,104,68,{han:1,col:'#bcd3ff'}); });
+    panel(620,404,'#0b0c11','#1b1d27',(x,w)=>{ rays(x,w,'rgba(255,255,255,.035)',6); fitText(g,'COURTSIDE',x+36,26,330,50,{wide:1.5}); fitText(g,'3 V 3   LEAGUE',x+36,88,330,18,{col:'#e8923a',wide:2}); });
+    panel(1024,556,'#0a2458','#1c55b8',(x,w)=>{ rays(x,w,'rgba(120,180,255,.13)'); wolfSign(g,x+74,64,96); fitText(g,'WOLVES',x+144,24,270,80,{slant:.18}); fitText(g,'苍狼',x+430,30,104,68,{han:1,col:'#bcd3ff'}); });
     panel(1580,468,'#10110f','#2a2113',(x,w)=>{ for(let i=0;i<24;i++){ const h=14+60*Math.abs(Math.sin(i*1.7)*Math.cos(i*.6)); g.fillStyle=`rgba(232,160,60,${.12+.012*i})`; g.fillRect(x+24+i*18,H-h,11,h); } fitText(g,'MAKE SOME NOISE',x+34,38,400,48,{wide:1.4,col:'#f6e7c8'}); });
-    for(const x of [620,1020,1580,2048]) edge(x); g.restore(); };
+    for(const x of [620,1024,1580,2048]) edge(x); g.restore(); };
   all(0); all(-W); g.fillStyle='rgba(0,0,0,.16)'; for(let y=0;y<H;y+=4) g.fillRect(0,y,W,1); return c;
+}
+function tableArt(){   // the whole front of the scorer's table: guests, league, home side, each next to their own bench
+  const W=2048, H=180, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), k=30, part=(x,X,a,b)=>{ const q=g.createLinearGradient(x,0,X,0); q.addColorStop(0,a); q.addColorStop(1,b); g.fillStyle=q; g.beginPath(); g.moveTo(x+k,0); g.lineTo(X+k,0); g.lineTo(X-k,H); g.lineTo(x-k,H); g.fill(); }, A=690, B=1358;
+  part(-60,A,'#1c55b8','#081c46'); part(A,B,'#0b0c11','#191b24'); part(B,W+60,'#4e0a14','#a81a2b'); for(let i=0;i<22;i++){ const x=i*100-40, r=x<A?'120,180,255':x<B?'255,255,255':'255,90,60'; g.fillStyle=`rgba(${r},${x<A||x>=B?.13:.03})`; g.beginPath(); g.moveTo(x+k,0); g.lineTo(x+k+34,0); g.lineTo(x-k+34,H); g.lineTo(x-k,H); g.fill(); }
+  for(const x of [A,B]){ g.fillStyle='#e8b54a'; g.beginPath(); g.moveTo(x+k-6,0); g.lineTo(x+k+6,0); g.lineTo(x-k+6,H); g.lineTo(x-k-6,H); g.fill(); }
+  wolfSign(g,88,90,136); fitText(g,'WOLVES',168,34,310,112,{slant:.18}); fitText(g,'苍狼',498,42,150,94,{han:1,col:'#bcd3ff'}); fitText(g,'COURTSIDE',752,34,540,74,{wide:1.6}); fitText(g,'3 V 3   LEAGUE',792,124,460,28,{col:'#e8923a',wide:2});
+  fitText(g,'赤焰',1404,40,170,98,{han:1,col:'#f0c062'}); fitText(g,'BLAZE',1586,34,300,112,{slant:.18}); flameSign(g,1966,88,146); g.fillStyle='rgba(0,0,0,.16)'; for(let y=0;y<H;y+=4) g.fillRect(0,y,W,1); return c;
 }
 function ribbonArt(){   // the narrow bands: along the front of the stands and under the upper tier
   const W=2048, H=64, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), q=g.createLinearGradient(0,0,W,0); [['#3d0a12',0],['#7a1420',.25],['#1a1016',.5],['#0c2450',.75],['#3d0a12',1]].forEach(([k,t])=>q.addColorStop(t,k)); g.fillStyle=q; g.fillRect(0,0,W,H);
@@ -259,12 +266,13 @@ const SHOW={uShow:{value:new THREE.Vector4(.86,.035,.05,0)},uShowT:{value:0},uWa
 function showMat(o,k,reps=2){   // reps: how often the words stand on one length of the picture
   const m=glowMat(o,k); GFX.leds.push(m); m.onBeforeCompile=s=>{ s.uniforms.uShow=SHOW.uShow; s.uniforms.uShowT=SHOW.uShowT; s.uniforms.uWord=WORD_U.uWord; s.uniforms.tWord=wordTex(); s.uniforms.uReps={value:reps}; s.fragmentShader='uniform sampler2D tWord; uniform vec3 uWord; uniform float uReps; uniform vec4 uShow; uniform float uShowT;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   { float b=fract(vUv.x*6.-vUv.y*.35-uShowT*1.3), e=smoothstep(.0,.05,b)*smoothstep(.62,.30,b), w=smoothstep(.02,.06,b)*smoothstep(.12,.08,b); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.40,.40)+uShow.rgb*(.12+.80*e)+vec3(1.,.62,.26)*w*.8,uShow.a);
-    if(uWord.y>.003){ vec2 q=vec2(vUv.x*uReps,1.-(uWord.x+1.-clamp(vUv.y,.02,.98))*.125); float m=texture2D(tWord,q).r; vec3 c=uShow.rgb*(.16+.50*e)+mix(uShow.rgb,vec3(1.,.96,.88),.88)*m*uWord.z; diffuseColor.rgb=mix(diffuseColor.rgb,c,min(1.,uWord.y)*min(1.,uShow.a*1.1)); } }`); }; return m;
+    if(uWord.y>.003){ vec2 q=vec2(vUv.x*uReps,1.-(uWord.x+1.-clamp(vUv.y,.02,.98))*.125); float m=texture2D(tWord,q).r; vec3 c=uShow.rgb*(.16+.50*e)+mix(uShow.rgb,vec3(1.,.96,.88),.88)*m*uWord.z; diffuseColor.rgb=mix(diffuseColor.rgb,c,min(1.,uWord.y*1.15)*min(1.,uShow.a*1.25)); } }`); }; return m;
 }
 function showUpdate(){   // from cubeUpdate, once a picture. A basket of the home side: red, fast, with a wave over the seats; a free throw: a slow gold; a timeout or the end of a quarter: blue
   const S=SHOW_AT, on=game.mode==='game', t=performance.now()/1000, d=clamp(t-(S.at||t),0,.1); S.at=t; const left=on&&game.timeouts?game.timeouts[0]+game.timeouts[1]:0; if(!on) S.to=0; else if(left<S.left&&!game.qBreak&&!game.over) S.to=3.2; S.left=left; S.to=Math.max(0,S.to-d);
   stageUpdate(); const W=STAGE.word, home=on&&(game.cheerT||0)===0?clamp(((game.cheer||0)-.9)/.35,0,1):0, k=!on?(W===7?1:0):home>0||W>0&&W<4?1:game.qBreak||S.to>0?2:game.ft?3:W===7?1:W===0?4:W===4?3:0, v=SHOW.uShow.value, to=k===1?Math.max(home,W===7||W>0&&W<4?1:0):k===2?.95:k===3?.85:k===4?.92:0, U=WORD_U.uWord.value;
   if(k&&k!==S.k&&(v.w<.04||k===1)){ S.k=k; const c=[[.86,.035,.05],[.03,.20,.85],[.62,.30,.03],[.80,.05,.06]][k-1]; v.x=c[0]; v.y=c[1]; v.z=c[2]; } v.w=clamp(k&&k!==S.k?0:to,v.w-d*2.5,v.w+d*(k===1?7:2.5)); if(!k&&v.w<=0) S.k=0; if(W>=0&&(v.w<.05||U.y<.01)) U.x=W; if(W>=0&&U.x!==W) U.y=Math.max(0,U.y-d*6); else { const beat=W===0?(game.chant?game.chant.beat%1:t*2.1%1):0; U.y=W<0?Math.max(0,U.y-d*4):Math.min(1,v.w*1.08); U.z=1-.6*beat; }
+  if(S.tex){ const q=(S.roll=(S.roll||0)+d)/9, n=Math.floor(q); S.tex[0].offset.x=(n+smooth(clamp((q-n)*9/.9,0,1)))*.5%1; S.tex[1].offset.x=0; }   // the boards round the court hold a picture for nine seconds, then the next one slides in; the table keeps its own (the others run on: syncScene)
   SHOW.uShowT.value=(SHOW.uShowT.value+d*[1,1,.6,.3,.8][S.k||0])%1000; SHOW.uWave.value=S.k===1?v.w:0;
   if(FANS.U){ const B=FANS.U.uBeat.value, C=game.chant; if(C) B.x=C.beat%16; B.y=clamp(B.y+(C?d*1.2:-d*2),0,.72); }   // the seats clap on the beat of the chant, more of them with every second
 }
@@ -333,15 +341,15 @@ function arenaBuild(scene){
   for(const s of [-1,1]) for(let j=0;j<9;j++){ lamp(.55,1.1,s*17.5,12.6,j*4.6-4.4); lamp(.4,.8,s*20.4,14.4,j*4.6-2.1); }
   for(const z of [-10.6,38.6]) for(let i=-3;i<=3;i++) lamp(1.1,.55,i*4.4,12.6,z);
   scene.add(new THREE.Mesh(hoopMerge(L),lm));
-  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=showMat({map:t1},1.2,1), body=solidMat(), dark=l=>solidGeo(l.map(g=>[g,'#0d0e13',.62,.1])), F=[], S=[];
-  // a display w long and h high on a dark case, face towards ry; k: how much of the picture one metre holds
-  const board=(w,h,x,y,z,ry,at)=>{ const p=new THREE.PlaneGeometry(w-.10,h-.13), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,at+u.getX(i)*(w-.1)/14.4*(.77/(h-.13))); p.translate(0,y+.01,.095); const c=hoopBox(w,h,.15,0,y,0), r=hoopPad(w+.02,.07,.19,.03,0,y+h/2,0,.022,1,2); const J=[]; for(let q=-Math.floor(w/2/1.6);q<=w/2/1.6;q++){ const X=q*1.6; if(Math.abs(X)>w/2-.12) continue; J.push([hoopPad(.05,.082,.202,.012,X,y+h/2,0,.008,1,2),F],[hoopBox(.012,.06,.012,X,y-h/2+.032,.077),F]); }   // clips over the rail, one for each cabinet of the display
+  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), t3=movingTex(tableArt), m1=showMat({map:t1},1.2,2), body=solidMat(), dark=l=>solidGeo(l.map(g=>[g,'#0d0e13',.62,.1])), F=[], S=[];
+  // a display w long and h high on a dark case, face towards ry; which part of the picture it shows
+  const board=(w,h,x,y,z,ry,at,len=(w-.1)/14.4*(.77/(h-.13)))=>{ const p=new THREE.PlaneGeometry(w-.10,h-.13), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,at+u.getX(i)*len); p.translate(0,y+.01,.095); const c=hoopBox(w,h,.15,0,y,0), r=hoopPad(w+.02,.07,.19,.03,0,y+h/2,0,.022,1,2); const J=[]; for(let q=-Math.floor(w/2/1.6);q<=w/2/1.6;q++){ const X=q*1.6; if(Math.abs(X)>w/2-.12) continue; J.push([hoopPad(.05,.082,.202,.012,X,y+h/2,0,.008,1,2),F],[hoopBox(.012,.06,.012,X,y-h/2+.032,.077),F]); }   // clips over the rail, one for each cabinet of the display
     for(const [g,l] of [[p,S],[c,F],[r,F],...J]){ g.rotateY(ry); g.translate(x,0,z); l.push(g); } };
-  for(const [z,ry] of [[-2.75,0],[30.75,Math.PI]]) for(const x of [-4.92,4.92]) board(8.15,.9,x,.45,z,ry,(x<0)===(z<14)?0:.5);   // left and right of the stand
+  for(const [z,ry] of [[-2.75,0],[30.75,Math.PI]]) for(const x of [-4.92,4.92]) board(8.15,.9,x,.45,z,ry,((x<0)===(z<14)?0:.5)+.0115,.477);   // left and right of the stand: one of the two pictures of boardArt
   const s0=S.length, f0=F.length; board(26,.9,9.6,.45,14,-Math.PI/2,0); const nearS=S.splice(s0), nearF=F.splice(f0);   // in front of the near seats: left out when the camera looks over it from behind, or its back would cover the feet at the near line (gfxRender)
   const add=(g,m)=>{ const o=new THREE.Mesh(g,m); o.name='boards'; scene.add(o); GFX.mid.push(o); return o; }; add(hoopMerge(S),m1); add(dark(F),body); GFX.nearBoard=[add(hoopMerge(nearS),m1),add(dark(nearF),body)];
   vipBuild(CROWD.root,showMat({map:t2,fog:false},1.40));   // armchairs, the wall behind them and its band of light (courtside.js)
-  stageBuild(scene); hallBuild(CROWD.root,glow,t2); const tb=new THREE.Mesh(solidGeo([[hoopBox(.6,.68,6.9,-8.98,.36,14),'#0b0c10',.9]]),body); tb.castShadow=true; scene.add(tb); courtBuild(showMat({map:t1},1.1,1));   // scorer's table and benches (crowd.js)
+  stageBuild(scene); hallBuild(CROWD.root,glow,t2); const tb=new THREE.Mesh(solidGeo([[hoopBox(.6,.68,6.9,-8.98,.36,14),'#0b0c10',.9]]),body); tb.castShadow=true; scene.add(tb); courtBuild(showMat({map:t3},1.1,1)); SHOW_AT.tex=[t1,t3];   // scorer's table and benches (crowd.js)
   renderer.domElement.addEventListener('webglcontextrestored',()=>setTimeout(fanAgain,50));
 }
 
