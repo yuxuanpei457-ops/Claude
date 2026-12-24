@@ -218,6 +218,14 @@ function blkHero(){   // the ball is in the seats and the whistle has gone: he l
   if(!g) rxHand(d,1,{loc:true,ch:1,firm:true,path:'wag',nx:0,ny:.05,nz:1,pole:[.6,-.8,-.1],w:1,up:.26,dn:.42,hand:'point',t1:game.time+1.75});   // no, no, no: not in here
   for(const m of M) m.re={k:m===M[0]?'mate':'glad',r:Math.random(),w:rand(.1,.45)};
 }
+// The ball stays in and one of his own has it: he may show it while they walk away with it. p: how often, k: what (up to which share)
+const BRG={p:.72, k:[['wag',.42],['pump',.72],['chest',.88],['crowd',1]]};
+function blkBrag(){   // once a picture
+  const b=game.ball, d=b.swD, u=game.time-(b.swB??-9); if(!d||d.brag===b.swB||!(u>.7)) return; const h=b.holder; if(u>4.5||game.mode!=='game'||b.state==='dead'){ d.brag=b.swB; return; }
+  if(!h||h.team!==d.team||h===d||b.state!=='held') return; if(d.state!=='idle'||d.y>.02||d.fall>0||d.stumbleT>0||d.rc||d.gs||Math.hypot(h.x-d.x,h.z-d.z)<1.6) return;
+  d.brag=b.swB; if(!(Math.random()<BRG.p)) return; const r=Math.random(); let g=BRG.k.find(q=>r<q[1])[0]; if(g==='crowd'&&d.team!==0) g='pump';
+  if(g==='wag') rxHand(d,1,{loc:true,ch:1,firm:true,path:'wag',nx:0,ny:.05,nz:1,pole:[.6,-.8,-.1],w:1,up:.26,dn:.42,hand:'point',t1:game.time+1.55}); else rxShow(d,g); d.bkP2={t:game.time-.1,kind:'brag'}; if(g==='crowd'){ game.cheer=Math.max(game.cheer,1.7); game.cheerT=d.team; }
+}
 function blkKnock(p,A,i,S,h,c,s){   // the blow goes through the ball into the hand that was just letting go of it: it is thrown back, and the arm with it. Then both arms come down: there is no shot left to look after
   const H=p.bkH; if(!H) return; const now=blkNow(), u=now-H.t, sd=i?-1:1; if(u>1.6||u<-.1||p.fall>0){ p.bkH=null; return; }
   const k=smooth(u/.07)*(1-smooth((u-.11)/.42))*Math.min(1.1,H.v)*smooth((A.W.y-S.y+.06*h)/(.16*h))*h; if(k>.002){ A.W.x+=(H.x*c-H.z*s)*.27*k; A.W.z+=(H.x*s+H.z*c)*.27*k; A.W.y-=(.07+.14*Math.max(0,-H.y))*k; }
@@ -303,7 +311,7 @@ function blkStreakMake(){
   const o=STK.m=new THREE.Mesh(g,m); o.name='streak'; o.matrixAutoUpdate=false; o.frustumCulled=false; o.visible=false; o.layers.set(L_MAIN); o.renderOrder=2; simRoot.add(o);
 }
 function blkStreak(dt){   // once a picture, when the ball has its place in it. dt: seconds of the game
-  blkKeep(); const S=STK, o=S.m; if(!o) return; const b=game.ball, q=ballMesh.position, H=S.h, u=game.time-(b.swT??-9), on=!b.holder&&b.state!=='dead'&&u>=0&&u<S.off[1]&&!OPR.calm; if(!on){ o.visible=false; H.length=0; return; }
+  blkKeep(); blkBrag(); const S=STK, o=S.m; if(!o) return; const b=game.ball, q=ballMesh.position, H=S.h, u=game.time-(b.swT??-9), on=!b.holder&&b.state!=='dead'&&u>=0&&u<S.off[1]&&!OPR.calm; if(!on){ o.visible=false; H.length=0; return; }
   if(dt>0){ S.t+=dt/Math.max(.1,HIT.s); H.unshift([q.x,q.y,q.z,S.t]); if(H.length>14) H.pop(); } if(H.length<2){ o.visible=false; return; }   // where it was drawn, by your watch
   { const a=H[0], c=H[1], x=a[0]-c[0], y=a[1]-c[1], z=a[2]-c[2], l=Math.hypot(x,y,z); if(l>.02) for(let i=2;i<H.length;i++){ const p=H[i-1], q=H[i], X=p[0]-q[0], Y=p[1]-q[1], Z=p[2]-q[2], m=Math.hypot(X,Y,Z); if(m>.02&&x*X+y*Y+z*Z<.88*l*m){ H.length=i; break; } } }   // it hit something on its way: the streak begins there
   let i=1; while(i<H.length-1&&H[0][3]-H[i][3]<S.sh) i++; const A=H[i-1], B=H[i], k=clamp((S.sh-(H[0][3]-A[3]))/Math.max(1e-4,A[3]-B[3]),0,1.6), d=S.a.set(lerp(A[0],B[0],k)-q.x,lerp(A[1],B[1],k)-q.y,lerp(A[2],B[2],k)-q.z), L=d.length(); if(L<.03){ o.visible=false; return; }
