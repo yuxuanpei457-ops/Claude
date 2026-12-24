@@ -20,6 +20,16 @@ function flowInfo(){
   const f=(o,t)=>o&&o.n>300?`${t}：平均每秒 ${Math.round(o.n*1000/o.ms)} 帧，晚到的画面 ${o.late} 次（每分钟 ${(o.late/(o.ms/60000)).toFixed(1)} 次，其中计算太慢 ${o.own} 次），最久的一次 ${Math.round(o.worst)} 毫秒`:''; return [f(FLOW,'这一场'),f(FLOW.last,'上一场')].filter(Boolean).join('。');
 }
 
+// ---------- a blow is felt ----------
+// A dunk, a ball swatted away, two bodies that crash: for the blink of an eye the game goes slower and the picture gives a start. So the eye has the time to see the blow, and the blow has its weight.
+// flowHit(k): k from 0 (nothing) to 1 (the hardest there is). slow: how fast the game still goes at the hardest one, hold and back: for how long, and how long it takes to pick up again (s, on your watch); rest: not again before (s); cam: how much of it the camera feels (camBump in cam.js), s: how fast the game goes just now. x, z: where it happens, dx, dz: which way the blow goes (without them straight down)
+const HIT={on:true,k:0,t:9,at:-9,slow:.22,hold:.050,back:.150,rest:.45,cam:1.15,s:1};
+function flowHit(k,x,z,dx,dz){
+  k=clamp(k||0,0,1); if(!HIT.on||k<.08||game.mode!=='game'&&game.mode!=='practice') return; camBump(k*HIT.cam,x,z,dx,dz); if(HIT.t<HIT.hold+HIT.back&&k<=HIT.k||HIT.t<HIT.rest&&k<HIT.k*1.3) return;
+  const u=game.auto?null:game.user; if(u&&(u.state==='shoot'||u.state==='layup')&&!u.released) return; HIT.k=k; HIT.t=0;   // while you time a shot of your own the clock is not touched
+}
+function flowSlow(dt){ const H=HIT; if(!(H.t<H.rest+1)) return H.s=1; const u=H.t; H.t+=dt; return H.s=u<H.hold?1-H.k*(1-H.slow):u<H.hold+H.back?1-H.k*(1-H.slow)*(1-smooth((u-H.hold)/H.back)):1; }   // dt: seconds on your watch since the last picture; gives back how fast the game goes on
+
 // ---------- when nobody would notice ----------
 // To know how long the graphics chip needs, the game has to wait for it, and a new size of the picture has to be made ready: both cost a picture. That is done while the ball is dead or in the first moments after a cut, never in the middle of an attack.
 function flowQuiet(){ return game.mode!=='game'&&game.mode!=='practice'||game.dead>.15||!!game.qBreak||PACE.view.n<3; }
@@ -91,7 +101,7 @@ function flowTurn(K,R,A,dt,free,far){   // R: where it wants to be, in the world
 }
 function flowTrunk(p,m,Q,hip,px,pz,yaw,dt,put){
   if(!FLT.on) return; const S=m.fs||(m.fs={k:Array.from({length:6},()=>({})),x:0,z:0,vx:0,vz:0,tx:0,tz:0,t:-9,flip:!!game.flip}), late=!(game.time-S.t<.12)||game.time<S.t; S.t=game.time;
-  if(S.flip!==!!game.flip){ S.flip=!!game.flip; S.off=true; } const free=put||late||S.off?2:p.fall>0||p.hang>0?1:0; if(dt>0) S.off=false; S.free=free; _flY.setFromAxisAngle(_flUp,yaw); const c=Math.cos(yaw), s=Math.sin(yaw);
+  if(S.flip!==!!game.flip){ S.flip=!!game.flip; S.off=true; } const free=put||late||S.off?2:p.fall>0||p.hang>0||blkSwing(p)?1:0; if(dt>0) S.off=false; S.free=free; _flY.setFromAxisAngle(_flUp,yaw); const c=Math.cos(yaw), s=Math.sin(yaw);
   for(let j=0;j<4;j++){ const R=_flA.copy(_flY).multiply(Q[j]); if(j===3) _fl4.copy(Q[3]).invert(); flowTurn(S.k[j],R,FLT.turn,dt,free,FLT.far[j]); Q[j].copy(_flI.copy(_flY).invert()).multiply(R); }
   _fl4.premultiply(Q[3]); for(let j=6;j<14;j++) Q[j].premultiply(_fl4);   // the arms hang on the chest
   // where the hips are over the floor
@@ -110,12 +120,15 @@ function flowStride(G,dt,put){ if(!G||!G.on){ if(G) G.ub=undefined; return; } co
 function flowUp(p,m,q,py,need,soon,h,dt,put,hard){   // the same for their height: a crouch, a landing, the push off the floor. q: the place of the hips in the body's frame, py: how high he is in the air; need: how much lower they have to go for both feet to reach the floor, soon: and in a moment. Gives back how much lower they are now
   const S=m.fs, D=m.dn||(m.dn={u:0,d:0,f:0}), Y=py+q.y; need=Math.min(need,.12*h); soon=Math.min(soon,.12*h); if(put||S&&S.free===2){ D.f=soon; D.u=D.d=Math.max(need,soon); if(D.fv) D.fv.d=D.fv.f=0; }
   let d=0; if(FLT.on&&S){ if(S.free===2||S.ty===undefined){ S.y=S.ty=Y; S.vy=S.ay=0; S.oy=null; }
-    else if(dt>0){ if(S.free){ const y0=S.y; if(!S.oy){ S.oy={x:0,y:S.y-S.ty,z:0}; S.ov={x:0,y:clamp(S.vy-(Y-S.ty)/dt,-3,3),z:0}; } flowFade(S.oy,S.ov,dt); S.y=Y+S.oy.y; S.vy=(S.y-y0)/dt; S.ay=0; S.ty=Y; } else { S.oy=null; if(py>.02) S.dn=0; else if(S.dn===0) S.dn=Math.max(0,-S.vy); else if(S.dn>0) S.dn=Math.max(0,S.dn-dt*14); const hd=smooth(((S.dn||0)-3.7)/1.5), W=lerp(FLT.rise,25,hd), vt=clamp((Y-S.ty)/dt,-9,FLT.leap), e=S.y-S.ty, k=Math.exp(-W*dt), j=S.vy-vt+W*e, a=(vt+k*(S.vy-vt-j*W*dt)-S.vy)/dt-(py>.02?9.81:0), A=lerp(FLT.up,78,hd); S.ay+=(clamp(a,-A,A)-S.ay)*(1-Math.exp(-dt/lerp(FLT.jerk,.012,hd))); S.vy+=S.ay*dt; S.y+=S.vy*dt;
+    else if(dt>0){ const gd=S.gd; S.gd=py>.02?1:gd===1?2:0; if(S.free){ const y0=S.y;   // gd: he touches down in this picture (1) or did in the last one (2): the floor stops the man, not the hips, and those come down on his knees even when he goes on to fall
+      if(!S.oy||gd===2||gd===1&&!(py>.02)){ S.oy={x:0,y:S.y-S.ty,z:0}; S.ov={x:0,y:clamp(S.vy-(Y-S.ty)/dt,-3,3),z:0}; } flowFade(S.oy,S.ov,dt); S.y=Y+S.oy.y; S.vy=(S.y-y0)/dt; S.ay=0; S.ty=Y; } else { S.oy=null; if(py>.02) S.dn=0; else if(S.dn===0) S.dn=Math.max(0,-S.vy); else if(S.dn>0) S.dn=Math.max(0,S.dn-dt*14); const hd=smooth(((S.dn||0)-3.7)/1.5), W=lerp(FLT.rise,25,hd), vt=clamp((Y-S.ty)/dt,-9,FLT.leap), e=S.y-S.ty, k=Math.exp(-W*dt), j=S.vy-vt+W*e, a=(vt+k*(S.vy-vt-j*W*dt)-S.vy)/dt-(py>.02?9.81:0), A=lerp(FLT.up,78,hd); S.ay+=(clamp(a,-A,A)-S.ay)*(1-Math.exp(-dt/lerp(FLT.jerk,.012,hd))); S.vy+=S.ay*dt; S.y+=S.vy*dt;
         const d=S.y-Y, M=(d>0?.04:m.act&&m.act!=='load'?.20:.08)*h; if(Math.abs(d)>M){ const y=S.y-S.vy*dt; S.y=Y+Math.sign(d)*M; S.vy=(S.y-y)/dt; } } S.ty=Y; }
     d=S.y-Y; }
   // down for a foot that is far away, in good time and without a bump; what is still missing the heel makes up for
   if(dt>0) motFollow(D,'f',soon,22,dt); const to=clamp(Math.max(need,D.f)+d,0,.15*h); if(dt>0){ const up=to<D.u; D.u+=(to-D.u)*(1-Math.exp(-dt*(up?FLT.sink[2]:FLT.sink[0]))); motFollow(D,'d',D.u,to>D.d?FLT.sink[1]:FLT.sink[3],dt); const lo=Math.min(hard??need,.12*h)+d-.034*h; if(D.d<lo){ D.d+=(lo-D.d)*(1-Math.exp(-70*dt)); if(D.u<lo) D.u=lo; } if(D.d<0) D.d=0; }
-  m.drop=D.d-d; q.y+=d-D.d; if(S) S.h=py+q.y; return d;
+  m.drop=D.d-d; q.y+=d-D.d;
+  if(p.fall>0){ const c=.060*h, w=.022*h, u=(py+q.y-c)/w; if(u<4){ const e=w*(Math.log(1+Math.exp(u))-u); q.y+=e; d+=e; } }   // the captured man fell onto something soft. On this floor he sits on it, not in it
+  if(S) S.h=py+q.y; return d;
 }
 function flowReach(m,i,dx,dz,left,yaw,fy,h){   // a step goes no further out than his leg reaches from the height the hips can be at when the foot comes down: he takes a shorter one, instead of dropping onto it. dx, dz: from the hips to the ball of the foot; gives back by how much that is too far
   const o=_fl3.set(0,0,0), J=m.hj, D=m.dn; if(!FLT.on||!J||!D||!(J.L>0)) return o; const x=dx-Math.sin(fy)*J.l-(i?-J.x:J.x)*Math.cos(yaw), z=dz-Math.cos(fy)*J.l+(i?-J.x:J.x)*Math.sin(yaw), n=Math.hypot(x,z), dn=Math.min(FLT.deep*h,Math.max(D.d,0)+FLT.sit*left*left), H=J.y[i]-dn-J.a, R=Math.sqrt(Math.max(.01,J.L*J.L-H*H)); if(n>R) o.set(x*(1-R/n),0,z*(1-R/n)); return o;
@@ -123,5 +136,12 @@ function flowReach(m,i,dx,dz,left,yaw,fy,h){   // a step goes no further out tha
 function flowHeel(L,o,H,mx,h){   // a foot that carries him and is just out of reach: he goes up on the ball of it
   const far=()=>L.an.distanceToSquared(H)>mx*mx; if(!far()) return; _flB.copy(L.q); _fl1.set(1,0,0).applyQuaternion(L.q); const ball=_fl2.copy(o).multiplyScalar(h).applyQuaternion(L.q).add(L.an), set=a=>{ L.q.copy(_flB).premultiply(_flI.setFromAxisAngle(_fl1,a)); L.an.copy(o).multiplyScalar(-h).applyQuaternion(L.q).add(ball); return far(); };
   let lo=0, hi=.45; if(set(hi)) return; for(let n=0;n<6;n++){ const c=(lo+hi)/2; if(set(c)) lo=c; else hi=c; } set(hi);
+}
+const PUSHL={a:.68,top:.985,up:.98,d:.05,off:.09,go:.965};   // a: from which stretch of the leg on the heel begins to come up; top: the longest a leg gets; up: how far a foot points down at most (rad); d: how far the hips have to be behind the captured jump for all of this to count; off: how high the foot is when it is the captured one again; go: how straight the leg is when the foot lets go of the floor
+function flowPush(L,o,H,len,h,w,py,rt){   // he pushes himself off the floor: the knee opens first, and the straighter the leg gets the more of the way the heel makes, until he leaves the floor from his toes. By the clock alone the heel was up at once, the knee still bent, and the leg snapped straight in the air
+  const f=_fl1.set(0,0,1).applyQuaternion(L.q), ball=_fl2.copy(o).multiplyScalar(h).applyQuaternion(L.q).add(L.an); w*=smooth((Math.hypot(f.x,f.z)-.10)/.35)*(1-smooth((ball.y+py-rt)/(PUSHL.off*h))); if(!(w>.01)) return; const yaw=Math.atan2(f.x,f.z), top=len*PUSHL.top; _flB.setFromAxisAngle(_flUp,yaw); _fl1.set(Math.cos(yaw),0,-Math.sin(yaw));
+  const far=a=>{ _flI.setFromAxisAngle(_fl1,a).multiply(_flB); return _fl3.copy(o).multiplyScalar(-h).applyQuaternion(_flI).add(ball).distanceTo(H); }, u=far(0), x=(u/top-PUSHL.a)/(1-PUSHL.a); let a=0;
+  if(x>0){ const g=top*(PUSHL.a+(1-PUSHL.a)*x/(1+x*x*x*x)**.25); if(far(PUSHL.up)>g) a=PUSHL.up; else { let lo=0, hi=PUSHL.up; for(let n=0;n<8;n++){ const c=(lo+hi)/2; if(far(c)>g) lo=c; else hi=c; } a=hi; } }
+  _flI.setFromAxisAngle(_fl1,a).multiply(_flB); L.q.slerp(_flI,w); L.qt.slerp(_flB,w); L.an.copy(o).multiplyScalar(-h).applyQuaternion(L.q).add(ball);
 }
 function flowHead(p,m,Q,yaw,dt,put){ const S=m.fs; if(!FLT.on||!S) return; _flY.setFromAxisAngle(_flUp,yaw); for(let j=4;j<6;j++){ const R=_flA.copy(_flY).multiply(Q[j]); flowTurn(S.k[j],R,FLT.head,dt,S.free,FLT.far[j]); Q[j].copy(_flI.copy(_flY).invert()).multiply(R); } }

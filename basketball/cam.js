@@ -1,0 +1,63 @@
+// The operator of the game camera. camFrame (index.html) says what has to be in the picture; here it is decided how the picture gets there, and what a blow on the floor does to it.
+// A good operator is not noticed: he leaves the lens alone while everybody who matters is in the picture, he opens it early and closes it slowly, and no move starts or stops with a jerk.
+// Then a blow is felt: a slam, two bodies meeting, a heavy landing. The stand gives way once and swings back. It starts from rest, so nothing jumps.
+'use strict';
+const OPR={
+  pan:[3.3,2.5],          // how fast he follows, on the whole floor and on half of it (rad/s)
+  open:2.8,close:1.6,     // the lens: when somebody would be cut off, and back in
+  wait:1.1,slack:[.07,.14],rate:.11,more:.10,go:.42,   // s that he waits before he closes it again, and only if the picture is at least this share too wide (while the man with the ball moves, while he stands); how much of it a second he closes it, opens it for a man who is not in the play, closes it when the ball goes to the basket
+  play:[.40,.90],         // how much of the room round the men he lets them use up before he pans (the same two): 0 always in the middle, 1 only when somebody touches the edge. When the man with the ball stands still, the picture does too
+  zone:[.50,.36],         // but the ball stays in the middle of the picture, never further out to the left and to the right than this: there are the thumbs
+  wide:.98,               // a little less room at the edges than CAMFIT asks for: he is late less often now
+  calm:false};            // the phone asks for less motion: no blows
+try{ OPR.calm=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){}
+
+// Three times the same lag in a row: place, speed and acceleration all go on where they were, whatever happens to the target. to: the target, w: how fast (as quick as a critically damped spring of that w)
+function camSpring(k,to,w,dt){
+  const V=camS.v||(camS.v={}), S=V[k]||(V[k]=[0,0]); if(!(dt<.5)){ camS[k]=to; S[0]=S[1]=0; return; } w*=1.5;
+  const a=camS[k]-to, b=S[0]+w*a, c=(S[1]+2*w*b-w*w*a)/2, e=Math.exp(-w*dt), p=a+dt*(b+dt*c), q=b+2*dt*c; camS[k]=to+e*p; S[0]=e*(q-w*p); S[1]=e*(2*c-2*w*q+w*w*p);
+}
+function camSpring2(k,to,w,dt){   // twice only: the camera behind the attack is so close to its man that it must not fall back
+  const V=camS.v||(camS.v={}), S=V[k]||(V[k]=[0,0]); S[1]=0; if(!(dt<.5)){ camS[k]=to; S[0]=0; return; } const q=camS[k]-to, j=S[0]+q*w, e=Math.exp(-w*dt); S[0]=e*(S[0]-j*w*dt); camS[k]=to+e*(q+j*dt);
+}
+
+// A: what camFrame wants. k: the edges (left, right, bottom, top) round those without whom there is no picture, the ball, the man who has it, yours, the basket; zk: the lens they need. e, z: the same with everybody else who fits.
+// X: play is stopped, he goes for one man
+function camAim(A,C,aspect,dt,snap,fx,X){
+  const O=OPR, D=C.dist, T=Math.tan(C.hfov*Math.PI/360), Tv=T/aspect, S=camS, lens=z=>clamp(z*O.wide,C.zoom,C.zmaxout||1.22), must=X?A.z:lens(A.zk), need=X?A.z:Math.max(must,lens(A.z)), go=X?0:S.go||0, h=game.ball.holder, st=S.st=snap||S.st===undefined?0:lerp(S.st,h&&Math.hypot(h.vx,h.vz)<.8?1:0,1-Math.exp(-dt*3)), play=lerp(...O.play,st), slack=lerp(...O.slack,st);
+  if(snap||X||S.zw===undefined){ S.zw=need; S.zt=0; S.zc=false; }
+  else if(must>=S.zw){ S.zw=must; S.zt=0; S.zc=false; }   // open at once for those who have to be seen, in his own time for the others
+  else if(need>S.zw){ S.zw=Math.min(need,S.zw*(1+O.more*dt)); S.zt=0; S.zc=false; }
+  else { S.zt+=dt; const k=smooth(go*1.4); if(need<S.zw*(1-slack*(1-k))) S.zc=true; else if(need>=S.zw*.999) S.zc=false; if(S.zc&&S.zt>O.wait*(1-k)) S.zw=Math.max(need,S.zw*(1-lerp(O.rate,O.go,k)*dt)); }   // close late and slowly; but on the way to the basket he goes in with the man
+  const aim=(i,l,r,t,p)=>{ const a=A.e[i], b=A.e[i+1], c=(a+b)/2+(l-r)/2*t, free=Math.max(0,(l+r)*t-(b-a))/2*play; let x=Math.sign(c)*Math.max(0,Math.abs(c)-free); if(p!==undefined&&Math.abs(p)<9) x=clamp(x,p-O.zone[1]*t,p+O.zone[0]*t); const lo=A.k[i+1]-r*t, hi=A.k[i]+l*t; return lo<hi?clamp(x,lo,hi):(lo+hi)/2; };
+  const x=X?A.x:aim(0,CAMFIT.l,CAMFIT.r,T*S.zw,A.at), y=X?A.y:aim(2,CAMFIT.b,CAMFIT.t,Tv*S.zw);
+  const q=snap?1:S.hurry=lerp(S.hurry||1,1+2.2*clamp((A.out||0)*5,0,1),1-Math.exp(-dt*6)), w=(X?2.7:O.pan[game.full?0:1])*q;
+  camSpring('fz',clamp(S.fz-x*D,1.5,26.5),w,dt); camSpring('fx',clamp(fx*.22,-1.6,1.6),w,dt); camSpring('ty',clamp(S.ty+y*D,-2.4,3.4),w,dt); camSpring('zm',S.zw,S.zw>S.zm?O.open*q:X?3:O.close,dt);
+}
+
+// ---------- blows ----------
+// The head of the camera on its stand: pitch, yaw, roll (rad) and the lens (share). Each is a weight on a spring: where it is, how fast it goes, the push still to come, swings a second, how soon they die away.
+const BUMP={p:[0,0,0,4.4,.25],y:[0,0,0,3.4,.38],r:[0,0,0,3.7,.32],l:[0,0,0,1.4,.75],on:false,push:.028,s:0,t:-9,dunk:null,at:-9,down:new Set()};   // push: s in which a blow gets through to the stand: two or three pictures, so that it is a push and not a jump. s, t: the last blow and when; dunk, at, down: what has been felt already
+// s: how hard, 1 is a slam through the ring (flowHit calls it; for a blow that should not hold up the game call it by itself). x, z: where on the floor (far from the ball nobody films it), dx, dz: which way the blow goes; without them it goes straight down
+function camBump(s,x,z,dx,dz){
+  const b=game.ball; if(OPR.calm||!b||game.mode!=='game'&&game.mode!=='practice'||INTRO.t<INTRO.T||!(s>0)) return; if(x!==undefined) s*=1-smooth((Math.hypot(x-b.x,z-b.z)-3)/4); const B=BUMP; { const old=game.time-B.t<.09?B.s:0; if(s<old+.04) return; B.t=game.time; const n=s; s-=old; B.s=n; }   // the same blow told twice is one blow
+  const f=game.flip?-1:1, R=camS.R, l=dx===undefined?0:Math.hypot(dx,dz)||0, side=l?f*(dx*R.x+dz*R.z)/Math.max(l,1e-3):0, k=camera3.fov*Math.PI/180;   // in shares of the height of the picture, so that it looks the same through a long lens
+  B.p[2]-=k*s*(l?.24:.66); B.y[2]-=k*s*side*.62; B.r[2]+=s*(l?-side*.05:.04*(b.x<0?-1:1)); B.l[2]-=s*.42; B.on=true;
+}
+function bumpStep(dt){   // the swing itself is worked out exactly, so it is the same at 30 and at 120 pictures a second
+  const B=BUMP; if(!B.on) return; let go=false; const h=1-Math.exp(-dt/B.push);
+  for(const k of ['p','y','r','l']){ const S=B[k], w=S[3]*2*Math.PI, d=S[4]*w, u=w*Math.sqrt(1-S[4]*S[4]), e=Math.exp(-d*dt), c=Math.cos(u*dt), n=Math.sin(u*dt), x=S[0], v=S[1]+S[2]*h; S[2]*=1-h; S[0]=e*(x*c+(v+d*x)/u*n); S[1]=e*(v*c-(d*v+w*w*x)/u*n); if(Math.abs(S[0])+(Math.abs(S[1])+Math.abs(S[2]))/w>2e-5) go=true; }
+  if(!go) bumpClear();
+}
+function bumpClear(){ for(const k of ['p','y','r','l']) BUMP[k][0]=BUMP[k][1]=BUMP[k][2]=0; BUMP.on=false; }
+
+// A man running at the basket: the camera comes a little nearer and lower (go: 0 to 1). The slam itself comes from flowHit; the landing after it, a blocked shot and a man on his back are noticed here.
+function camDrive(dt){
+  const B=BUMP, b=game.ball, h=b.holder, up=p=>p.state==='dunk'||p.state==='layup', run=game.mode==='game'&&b.state!=='dead'&&!INTRO.run?h?up(h)?1:(game.full?1:.7)*smooth((-h.vz-2.4)/2.2):0:0;
+  if(camS.go===undefined||dt>=.5){ camS.go=0; camSpring('go',0,1,9); B.dunk=null; B.at=game.time; B.down.clear(); bumpClear(); return; }
+  camSpring('go',run,run>camS.go?3.4:1.5,dt); if(game.paused) return; bumpStep(dt/Math.max(.1,HIT.s));   // the stand swings on in real time while the blow holds up the game
+  if(B.dunk&&B.dunk.landT>.2){ camBump(.36); B.dunk=null; }   // and down he comes
+  for(const p of game.players){ if(p.state==='dunk'&&p.released) B.dunk=p; const k=p.bk; if(k&&k.at>B.at){ B.at=k.at; camBump(.42,b.x,b.z,k.dx||0,k.dz||0); }
+    if(!(p.fall>0)) B.down.delete(p); else if(!B.down.has(p)&&(p.fall0||p.fall)-p.fall>.24){ B.down.add(p); camBump(.36,p.x,p.z); } }
+}
+function camShake(){ const B=BUMP; if(!B.on) return; camera3.rotateX(B.p[0]); camera3.rotateY(B.y[0]); camera3.rotateZ(B.r[0]); camera3.fov*=1+B.l[0]; camera3.updateProjectionMatrix(); camera3.updateMatrixWorld(); }
