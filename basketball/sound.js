@@ -1,7 +1,7 @@
 // The sound of the hall: the ball, the rim and the shoes where they happen on the picture, a crowd that follows the game, chants on the beat, and the music of the house.
 // The recordings come in one file (tools/sound/pack.py). Until they are here, or where a browser cannot read them, the ball and the whistle are made on the spot and the crowd is silent.
 'use strict';
-const AC={ctx:null,master:null,noise:null,verb:null,fx:null,crowd:null,music:null};
+const AC={ctx:null,master:null,noise:null,verb:null,fx:null,crowd:null,music:null,hit:null};
 const SND={file:'assets/sound/arena_21.json',on:true,tune:true,loud:false,state:0,at:null,bank:{},tick:{},last:{},loops:{},t:0,hot:0,ten:0,w:null,ch:null,beat0:0,cue:null,log:null};   // state: 0 not asked for, 1 on its way, 2 here, 3 cannot be had
 
 // ---------- the device ----------
@@ -10,7 +10,7 @@ function audioInit(){
   try{
     const C=window.AudioContext||window.webkitAudioContext, c=AC.ctx=new C(), gain=(v,to)=>{ const g=c.createGain(); g.gain.value=v; g.connect(to); return g; };
     const comp=c.createDynamicsCompressor(); comp.threshold.value=-12; comp.knee.value=14; comp.ratio.value=4.5; comp.attack.value=.004; comp.release.value=.22; comp.connect(c.destination);
-    AC.master=gain(1.25,comp); AC.fx=gain(1,AC.master); AC.crowd=gain(1,AC.master); AC.music=gain(1,AC.master);
+    AC.master=gain(1.25,comp); AC.fx=gain(1,AC.master); AC.crowd=gain(1,AC.master); AC.music=gain(1,AC.master); { const w=c.createWaveShaper(), q=new Float32Array(1025); for(let i=0;i<1025;i++) q[i]=.93*Math.tanh((i-512)/512*3.1); w.curve=q; w.oversample='2x'; w.connect(c.destination); AC.hit=gain(1,w); }   // hit: past the compressor, which makes everything about as loud as everything else. What is too much for it is pressed flat, as in the microphone at the ring
     const n=c.sampleRate*2, b=AC.noise=c.createBuffer(1,n,c.sampleRate), d=b.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
     AC.verb=c.createConvolver(); AC.verb.connect(gain(.55,AC.master)); verbSet();
     if(SND.loud&&navigator.audioSession) navigator.audioSession.type='playback';
@@ -68,11 +68,11 @@ function sndStop(name,sec){ const L=SND.loops[name]; if(L){ sndEnd(L,sec); delet
 
 // ---------- made on the spot: used until the recordings are here, and for the clock ----------
 function env(g,t0,a,peak,dec){ g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(peak,t0+a); g.gain.setTargetAtTime(0,t0+a,Math.max(.004,dec/4)); }
-function tone(type,f0,f1,dur,vol,delay=0,pos=null,wet=.25,attack=.003){
-  if(!AC.ctx||!SND.on||vol<=.001) return; const t=AC.ctx.currentTime+delay, o=AC.ctx.createOscillator(), g=AC.ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f0,t); if(f1&&f1!==f0) o.frequency.exponentialRampToValueAtTime(f1,t+dur); env(g,t,attack,vol,dur); o.connect(g); sndRoute(g,pos,wet); o.start(t); o.stop(t+dur+attack+.05);
+function tone(type,f0,f1,dur,vol,delay=0,pos=null,wet=.25,attack=.003,bus='fx'){
+  if(!AC.ctx||!SND.on||vol<=.001) return; const t=AC.ctx.currentTime+delay, o=AC.ctx.createOscillator(), g=AC.ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f0,t); if(f1&&f1!==f0) o.frequency.exponentialRampToValueAtTime(f1,t+dur); env(g,t,attack,vol,dur); o.connect(g); sndRoute(g,pos,wet,bus); o.start(t); o.stop(t+dur+attack+.05);
 }
-function noise(type,freq,q,dur,vol,attack=.005,delay=0,pos=null,wet=.25){
-  if(!AC.ctx||!SND.on||vol<=.001) return; const t=AC.ctx.currentTime+delay, s=AC.ctx.createBufferSource(), f=AC.ctx.createBiquadFilter(), g=AC.ctx.createGain(); s.buffer=AC.noise; f.type=type; f.frequency.value=freq; f.Q.value=q; env(g,t,attack,vol,dur); s.connect(f); f.connect(g); sndRoute(g,pos,wet); s.start(t,Math.random()*1.5); s.stop(t+dur+attack+.05);
+function noise(type,freq,q,dur,vol,attack=.005,delay=0,pos=null,wet=.25,bus='fx'){
+  if(!AC.ctx||!SND.on||vol<=.001) return; const t=AC.ctx.currentTime+delay, s=AC.ctx.createBufferSource(), f=AC.ctx.createBiquadFilter(), g=AC.ctx.createGain(); s.buffer=AC.noise; f.type=type; f.frequency.value=freq; f.Q.value=q; env(g,t,attack,vol,dur); s.connect(f); f.connect(g); sndRoute(g,pos,wet,bus); s.start(t,Math.random()*1.5); s.stop(t+dur+attack+.05);
 }
 
 // ---------- the sounds of the game ----------
@@ -88,7 +88,12 @@ function sSlam(pos){ pos=pos||ballPos(); if(sndHere()) return void sndOne('slam'
 function sWhoosh(){ if(sndHere()) return void sndPlay('whoosh',.42,{wet:.1}); noise('bandpass',420,.8,.34,.20,.12,0,null,.2); noise('bandpass',1500,.9,.26,.10,.16,.05,null,.2); }   // the wipe before and after a replay
 function sSwipe(v=1,pos){ noise('bandpass',1700,1.4,.1,.05*v,.01,0,pos,.15); }
 function sPoke(pos){ pos=pos||ballPos(); if(sndHere()) return void sndOne('hands',3,.60,{pos,wet:.10}); noise('lowpass',1500,.7,.05,.38,.001,0,pos,.3); }
-function sBlock(pos){ pos=pos||ballPos(); if(sndHere()) return void sndOne('block',2,.95,{pos,wet:.18}); tone('sine',240,90,.12,.45,0,pos,.4); noise('lowpass',1800,.6,.08,.4,.001,0,pos,.4); }
+// A flat hand on the ball. pow: 0 a finger tip, 1 the whole arm behind it: then it is the loudest thing in the hall, and the hall is quiet for that moment
+function sBlock(pos,pow=.75){ pos=pos||ballPos(); const k=clamp(pow,0,1.2), big=clamp((k-.35)/.4,0,1), hard=big>.02, to=hard?'hit':'fx', g=hard?.12+.62*k:1; if(hard&&AC.ctx) SND.duck=AC.ctx.currentTime+.06+.12*k;
+  if(sndHere()){ sndOne('block',2,(.60+.75*k)*g,{pos,wet:.10+.16*k,rate:1.08-.16*k,bus:to}); if(hard){ sndOne('hands',3,1.05*big*g,{pos,wet:.18,rate:.66,bus:to}); sndOne('body',2,.60*big*g,{pos,wet:.10,rate:.80,bus:to}); } }
+  noise('highpass',2100,.7,.014,(.14+.46*k)*g,.0006,0,pos,.3,to); noise('bandpass',950,.9,.05,(.16+.62*k)*g,.0008,0,pos,.4,to); tone('triangle',310,120,.07,(.10+.34*k)*g,0,pos,.3,.001,to); if(hard) tone('sine',128,44,.20,.60*big*g,0,pos,.25,.002,to); }
+function sHoard(v,pos){ if(sndHere()){ sndOne('board',2,.25+.70*v,{pos,wet:.16,rate:.74}); sndOne('body',2,.20+.45*v,{pos,wet:.10,rate:.9}); } else noise('lowpass',900,.7,.10,.12+.3*v,.001,0,pos,.3); tone('sine',150,58,.14,.10+.34*v,0,pos,.25,.002); }   // into the boards round the floor
+function sThud(v,pos){ if(sndHere()) sndOne('body',2,.20+.5*v,{pos,wet:.10,rate:.85}); tone('sine',96,42,.17,.10+.48*v,0,pos,.2,.002); }
 function sSlap(pos){ if(sndHere()) return void sndOne('hands',3,.42,{pos,wet:.12,rate:1.25}); noise('bandpass',1500,.8,.045,.55,.001,0,pos,.3); }   // two hands meet
 function sPass(pos){ noise('bandpass',900,1,.16,.07,.03,0,pos||ballPos(),.15); }
 function sCatch(pos){ pos=pos||ballPos(); if(sndHere()) return void sndOne('hands',3,.40,{pos,wet:.08}); noise('bandpass',1900,.9,.03,.6,.001,0,pos,.3); }
@@ -155,5 +160,5 @@ function audioTick(){   // once a picture
   // the house: a beat for each side of the ball, silent while a shot is in the air; a tune for the breaks and for the menu
   const M=SND.tune?1:0, busy=!!SND.cue, m=still?.4:1; L('offence',M*m*(set&&g.off===0&&!busy?SND.ch?.12:.21:0),b&&b.state==='shot'?.3:.8,'music',bar); L('defence',M*m*(set&&g.off===1&&!busy?SND.ch?.15:.19:0),b&&b.state==='shot'?.3:.8,'music',bar);
   L('pause',M*m*(on&&(g.qBreak||SHOW_AT.to>0)&&!busy?.34:end&&!busy?.24:0),.7,'music',t+.02); L('menu',M*(g.mode==='menu'&&!busy?.30:pit?.16*m:0),1.2,'music',t+.02);
-  AC.crowd.gain.setTargetAtTime(RP.on>1?.75:1,t,.3);
+  { const q=SND.duck>t; AC.crowd.gain.setTargetAtTime(q?.30:RP.on>1?.75:1,t,q?.012:.16); AC.music.gain.setTargetAtTime(q?.45:1,t,q?.012:.16); }   // for a tenth of a second there is only the hand on the ball (sBlock)
 }

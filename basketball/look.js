@@ -60,22 +60,25 @@ function lookPost(rn){
     P=LOOK.post={key:'',scene:new THREE.Scene(),cam:new THREE.OrthographicCamera(-1,1,1,-1,0,1),mesh:new THREE.Mesh(g),
       pick:m(`varying vec2 vU; uniform sampler2D t; uniform vec2 d,k; vec3 s(vec2 o){ vec3 c=texture2D(t,min(vU*k+o*d,k-.5*d)).rgb; c*=c; float l=mix(max(c.r,max(c.g,c.b)),min(c.r,min(c.g,c.b)),.35); return c*smoothstep(.62,.95,l); } void main(){ gl_FragColor=vec4((s(vec2(-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.)))*.25,1.); }`,{t:t(),d:d(),k:K}),
       blur:m('varying vec2 vU; uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=texture2D(t,vU).rgb*.227; c+=(texture2D(t,vU+d*1.385).rgb+texture2D(t,vU-d*1.385).rgb)*.316; c+=(texture2D(t,vU+d*3.23).rgb+texture2D(t,vU-d*3.23).rgb)*.0703; gl_FragColor=vec4(c,1.); }',{t:t(),d:d()}),
-      fin:m(`varying vec2 vU; uniform sampler2D t,b0,b1; uniform vec2 d,k; uniform float uBloom,uVig,uSharp; vec3 p(vec2 o){ return texture2D(t,min(vU*k+o,k-.5*d)).rgb; }
-        void main(){ vec3 c=p(vec2(0.)), n=p(vec2(d.x,0.))+p(vec2(-d.x,0.))+p(vec2(0.,d.y))+p(vec2(0.,-d.y)); c=max(c+clamp(c-n*.25,-.06,.06)*uSharp,0.); c*=c;
-          vec3 g=texture2D(b0,vU).rgb*.50+texture2D(b1,vU).rgb*.45; c=c+g*uBloom*(1.-c*.6); vec2 q=(vU-vec2(.5,.47))*vec2(1.,.92); c*=1.-uVig*smoothstep(.30,.78,length(q));
-          c=sqrt(max(c,0.)); c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/255.; gl_FragColor=vec4(c,1.); }`,{t:t(),b0:t(),b1:t(),d:d(),uBloom:{value:.55},uVig:{value:.17},uSharp:{value:.55},k:K})}; P.k=K.value; P.mesh.frustumCulled=false; P.scene.add(P.mesh); }
+      mix:m('varying vec2 vU; uniform sampler2D t,b1; uniform vec2 d; void main(){ gl_FragColor=vec4(sqrt(texture2D(t,vU).rgb*d.x+texture2D(b1,vU).rgb*d.y),1.); }',{t:t(),b1:t(),d:d()}),
+      fin:m(`varying vec2 vU,vC; varying float vG; uniform sampler2D t,b0; uniform vec2 d,k; uniform float uBloom,uSharp;
+        void main(){ vec2 e=k-.5*d,a=min(vC,e),b=min(vC+d,e),l=vC-d; vec3 c=texture2D(t,a).rgb,n=texture2D(t,vec2(b.x,a.y)).rgb+texture2D(t,vec2(l.x,a.y)).rgb+texture2D(t,vec2(a.x,b.y)).rgb+texture2D(t,vec2(a.x,l.y)).rgb; c=clamp(c+clamp(c-n*.25,-.06,.06)*uSharp,0.,1.);
+          if(uBloom>0.){ vec3 g=texture2D(b0,vU).rgb; g*=g; c=sqrt(c*c*(1.-.6*g)+g); }
+          gl_FragColor=vec4(c*vG+(fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.00392157-.00196078),1.); }`,{t:t(),b0:t(),d:d(),uBloom:{value:.55},uVig:{value:.17},uSharp:{value:.55},k:K})};
+    // the shade towards the corners changes so slowly that the corners of a coarse net know enough of it: every point of the screen saves the trouble
+    P.fin.vertexShader='uniform vec2 k; uniform float uVig; varying vec2 vU,vC; varying float vG; void main(){ vU=position.xy*.5+.5; vC=vU*k; vG=sqrt(1.-uVig*smoothstep(.30,.78,length((vU-vec2(.5,.47))*vec2(1.,.92)))); gl_Position=vec4(position.xy,0.,1.); }'; P.net=new THREE.PlaneGeometry(2,2,40,20); P.one=g; P.k=K.value; P.mesh.frustumCulled=false; P.scene.add(P.mesh); }
   if(P.key!==key){ P.key=key; for(const k of ['main','a','a2','b','b2']) if(P[k]) P[k].dispose(); const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,stencilBuffer:false}, small=k=>{ const r=new THREE.WebGLRenderTarget(Math.max(4,mw>>k),Math.max(4,mh>>k),Object.assign({depthBuffer:false},o)); r.texture.generateMipmaps=false; return r; };
     P.main=new THREE.WebGLMultisampleRenderTarget(mw,mh,o); P.main.samples=4; P.main.texture.generateMipmaps=false; P.main.texture.encoding=THREE.sRGBEncoding; gfxDepth(rn,P.main); P.a=small(2); P.a2=small(2); P.b=small(4); P.b2=small(4); }
   { const s=GFX.scale, w=Math.round(mw*s), h=Math.round(mh*s); P.main.viewport.set(0,0,w,h); P.k.set(w/mw,h/mh); }   // a chip that is short of time draws a little coarser (gfxTimed): only into a corner of the same picture, so that nothing has to be made anew
   return P;
 }
 GFX.post={target:rn=>lookPost(rn).main,finish:rn=>lookFinish(rn)};
-function lookPass(rn,m,to){ const P=LOOK.post; P.mesh.material=m; rn.setRenderTarget(to); rn.render(P.scene,P.cam); }
+function lookPass(rn,m,to){ const P=LOOK.post; P.mesh.material=m; P.mesh.geometry=to?P.one:P.net; rn.setRenderTarget(to); rn.render(P.scene,P.cam); }
 function lookFinish(rn){
   const P=LOOK.post; P.main.depthBuffer=false;   // from now on only the colours are brought from the four samples to one
   const B=P.blur.uniforms, go=(src,m,to,x,y)=>{ m.uniforms.t.value=src.texture; m.uniforms.d.value.set(x/src.width,y/src.height); lookPass(rn,m,to); };
-  if(GFX.T.post){ go(P.main,P.pick,P.a,1,1); go(P.a,P.blur,P.a2,1,0); go(P.a2,P.blur,P.a,0,1); go(P.a,P.blur,P.b,1.5,1.5); go(P.b,P.blur,P.b2,1.2,0); go(P.b2,P.blur,P.b,0,1.2); }
-  const F=P.fin.uniforms; F.uBloom.value=GFX.T.post?.55:0; F.uSharp.value=.55+1.4*(1-GFX.scale); F.t.value=P.main.texture; F.b0.value=P.a.texture; F.b1.value=P.b.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
+  if(GFX.T.post){ go(P.main,P.pick,P.a,1,1); go(P.a,P.blur,P.a2,1,0); go(P.a2,P.blur,P.a,0,1); go(P.a,P.blur,P.b,1.5,1.5); go(P.b,P.blur,P.b2,1.2,0); go(P.b2,P.blur,P.b,0,1.2); const M=P.mix.uniforms; M.t.value=P.a.texture; M.b1.value=P.b.texture; M.d.value.set(.50*.55,.45*.55); lookPass(rn,P.mix,P.a2); }
+  const F=P.fin.uniforms; F.uBloom.value=GFX.T.post?.55:0; F.uSharp.value=.55+1.4*(1-GFX.scale); F.t.value=P.main.texture; F.b0.value=P.a2.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
 }
 
 // ---------- shafts of light under the lamps ----------
