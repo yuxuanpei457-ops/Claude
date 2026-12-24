@@ -270,7 +270,7 @@ const hbVy=p=>(HD_RB.v0+p.a.reb*HD_RB.v1)*(1-.12*tiredK(p,.55)), _hbP={t:-9,n:0,
 function hbPath(){   // where the ball will be, every 1/60 s from _hbP.t on: until it is low, or until it hits the ring once more (what comes after that nobody can know)
   const b=game.ball, P=_hbP, k=(game.time-P.t)*60; if(P.n>1&&P.r===b.releaseT&&k>=0&&k<P.n-1){ const i=k|0, f=k-i; if(Math.abs(lerp(P.x[i],P.x[i+1],f)-b.x)+Math.abs(lerp(P.y[i],P.y[i+1],f)-b.y)+Math.abs(lerp(P.z[i],P.z[i+1],f)-b.z)<.05) return P; }
   const s={x:b.x,y:b.y,z:b.z,vx:b.vx,vy:b.vy,vz:b.vz,wx:b.wx||0,wy:b.wy||0,wz:b.wz||0}, ev={}; P.t=game.time; P.r=b.releaseT; P.n=0; while(P.n<140){ P.x[P.n]=s.x; P.y[P.n]=s.y; P.z[P.n]=s.z; P.n++; if(s.y<.9&&s.vy<0||ev.rim||ev.board) break; ballStep(s,1/120,ev); ballStep(s,1/120,ev); } return P; }
-const hbHigh=(p,t)=>p.h*(1.02+.31*smooth((t-.08)/.24));   // how high the ball can be over his feet for his hands to have it, t seconds after he has begun to jump
+const hbHigh=(p,t)=>p.h*(1.02+.31*smooth((t-.04)/.16));   // how high the ball can be over his feet for his hands to have it, t seconds after he has begun to jump
 function hbPlan(p){   // the first place where he can have the ball if he goes up for it: when that is (t, seconds from now), how long he can still wait (wait), and how fast he has to fly there. null: there is nothing to jump for
   const b=game.ball, P=hbPath(), o=_hbO, k0=(game.time-P.t)*60, dx0=b.x-p.x, dz0=b.z-p.z; if(dx0*dx0+dz0*dz0>9) return null;
   for(let q=0;q<2;q++){ const w=q?HD_RB.wind2:HD_RB.wind, v=hbVy(p)*(q?HD_RB.v2:1), up=v/G, apex=v*v/(2*G);   // no time to get down into his knees any more: a quick hop

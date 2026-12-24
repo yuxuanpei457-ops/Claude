@@ -64,12 +64,12 @@ function tmOff(p,dt){   // a man without the ball while his team attacks (nobody
 // Rebounds: in the attack the big man and one more go in, the others get back in time; in defence whoever has nobody to hold off goes for the ball, one waits outside for the first pass.
 function tmBoards(p){   // where he goes while a shot is up, or null: he goes for the ball
   const b=game.ball, LD=dfLand(p), lx=LD.x, lz=LD.z, att=p.team===(b.shooter?b.shooter.team:game.off), d=Math.hypot(p.x-lx,p.z-lz); if(d<2.2||!b.fromShot||b.state==='loose'&&b.y<1.6&&d<4) return null;
-  const val=q=>Math.hypot(q.x-lx,q.z-lz)-(q.a.reb-60)*.05+(q===b.shooter&&distHoop(q)>4?2.5:0), L=game.teams[p.team].filter(tmFree).sort((q,r)=>val(q)-val(r)), i=L.indexOf(p); if(i<(DF.on&&BRD.on?att?tmCrash(p,i,d):2:game.size>=5?2:1)) return null;
+  const val=q=>Math.hypot(q.x-lx,q.z-lz)-(q.a.reb-60)*.05+(q===b.shooter&&distHoop(q)>4?2.5:0), L=game.teams[p.team].filter(tmFree).sort((q,r)=>val(q)-val(r)), i=L.indexOf(p); if(i<(DF.on&&BRD.on?att?tmCrash(p,i,d):game.size>=5?3:2:game.size>=5?2:1)) return null;
   const s=Math.sign(p.x)||(p.idx%2?1:-1), last=i===L.length-1; if(att) return game.full?{x:s*(last?1.2:3.4),z:last?13:10.6}:{x:s*2.6,z:8.8};
   return last&&!(DF.on&&BRD.on&&d<4.5)?{x:s*5.4,z:game.full?9.2:7.6}:DF.on&&BRD.on?{x:clamp(p.x,-2.5,2.5),z:clamp(p.z,2.7,4.3)}:{x:clamp(p.x,-3.4,3.4),z:clamp(p.z,3.4,5.6)};
 }
-function tmCrash(p,i,d){   // the attack sends in the man who stands best for it, and one more only if he is near anyway. Whoever would have to run in from far outside does it only now and then (he makes up his mind once for every shot), the others get back
-  if(p.crR!==game.ball.releaseT){ p.crR=game.ball.releaseT; p.crG=Math.random()<1-smooth((d-2.6)/3.6)*(.95-(p.a.reb-60)*.012); } return p.crG&&(i===0||i===1&&game.size>=5&&d<3.4+(p.a.reb-60)*.04)?9:0; }
+function tmCrash(p,i,d){   // the attack sends in the man who stands best for it, one more only if he is near anyway, and those who have started when the shooter went up (rbSent in rebound.js). Whoever would have to run in from far outside does it only now and then (he makes up his mind once for every shot), the others get back
+  if(p.crR!==game.ball.releaseT){ p.crR=game.ball.releaseT; p.crG=Math.random()<1-smooth((d-2.6)/3.6)*(.95-(p.a.reb-60)*.012); } return p.crG&&(i===0||i===1&&game.size>=5&&d<3.4+(p.a.reb-60)*.04)||rbSent(p)?9:0; }
 // What a shot from here is worth once the guards have closed out: they will be nearer when the ball leaves his hand than they are when he makes up his mind. His own guard comes round to the front and goes up with him, unless he has been fooled just now.
 function tmEP(p,lead=.55){
   const d=distHoop(p); if(d<2.6) return shotEP(p,p.x,p.z); const ux=(RIM.x-p.x)/d, uz=(RIM.z-p.z)/d; let best=0, sum=0;
