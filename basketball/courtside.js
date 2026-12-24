@@ -87,12 +87,13 @@ function vipBuild(root,led){   // led: the material of the band of moving pictur
 }
 
 // ---------- the front rows from close by ----------
-// Up to the third row people are drawn as bodies as soon as they fill more than a sixth of the height of the picture. Their pictures leave the seat at the same distance (uNearD).
-const FRONT={list:[],on:.17,D:{value:0},props:null,n:0};
+// Up to the third row people are drawn as bodies as soon as they fill more than a sixth of the height of the picture, those in the armchairs, next to the benches, already at half of that: during
+// the game they are bodies like the substitutes in front of them. Their pictures leave the seat at the same distance (uNearD).
+const FRONT={list:[],on:[.17,.085],D:{value:new THREE.Vector2()},props:null,n:0};
 function frontAdd(l,o,ups){ FRONT.list.push({l,o}); }
 function frontMake(){   // once everybody has a seat
   const C=CROWD.C, P=CROWD.F.meta.people, UP=['arms_up','joy','stand_clap','fists'], L=FRONT.list; for(const f of L){ const [x,y,z,ry,w,ph,s,dim,a,b,c,hair,d,e,g]=f.l, who=FANS.who[w], p=P[who], way=f.o.way, own=way>1?FANS.poses.find(q=>q.who===who&&q.way===FAN_WAYS[way-2]):null, fit=(LADY[who]?p[8].filter(n=>CALM_SIT.includes(n)):p[8]).filter(n=>n!==p[6]), sit=own?['',0,own.row,1]:C[way?fit[w%fit.length]||p[6]:p[6]], cl=C[w%2?'clap1':'clap0'], up=C[UP[w%4]];
-    f.who=who; f.twin=p[7]; f.ph=ph; f.hold=own&&own.hold; f.x=x; f.y=y+.7; f.z=z; f.lod=1; f.c=f.u=0; f.v=new Float32Array([x,y,z,ry, sit[2],sit[3],cl[2],cl[3], up[2],up[3],0,0, s,f.l[15]<0?-1:1,ph*sit[3]*5,.9+ph*.2, a,b,c,hair, hair,0,dim*1.12,own?(way===2?.5:0):.7, d,e,g,1]); }
+    f.who=who; f.vip=Math.abs(f.l[15])>64?1:0; f.twin=p[7]; f.ph=ph; f.hold=own&&own.hold; f.x=x; f.y=y+.7; f.z=z; f.lod=1; f.c=f.u=0; f.v=new Float32Array([x,y,z,ry, sit[2],sit[3],cl[2],cl[3], up[2],up[3],0,0, s,f.l[15]<0?-1:1,ph*sit[3]*5,.9+ph*.2, a,b,c,hair, hair,0,dim*2,own?(way===2?.5:0):.7, d,e,g,1]); }
   for(const f of L) for(const l of [0,1]) for(const w of [f.who,f.twin]) crowdPick(w,l,false);   // unpacked now, not in the middle of a replay
   // phones, cups and popcorn as three small things that can be drawn many times
   FRONT.props={}; const mk=(k,f)=>{ const K=courtKit(); K.at(0,0,0); f(K); const m=new THREE.InstancedMesh(K.make(),standMaterial('#ffffff',{VCOL:1}),48); m.count=0; m.visible=false; m.frustumCulled=false; m.name='fans'; m.layers.set(L_STANDS); CROWD.root.add(m); FRONT.props[k]=m; };
@@ -102,8 +103,8 @@ function frontMake(){   // once everybody has a seat
 }
 const _fr={m:new THREE.Matrix4(),q:new THREE.Quaternion(),p:new THREE.Vector3(),s:new THREE.Vector3(),y:new THREE.Vector3(0,1,0)};
 function frontStep(pl,e,k,dt){   // from crowdUpdate, after the people at the court
-  const R=FRONT, O=R.props; if(!O) return; const D=k/R.on, bt=FANS.U.uBeat.value.y, lv=CROWD.cheer; R.D.value=D; for(const n in O) O[n].count=0; R.n=0;
-  for(const f of R.list){ if(e.x>BOWL.X-.3&&f.x>BOWL.X-.6) continue; const d=Math.hypot(f.x-e.x,f.y-e.y,f.z-e.z); if(d>=D||d<.9) continue;   // the near side is cut away when the camera hangs over it
+  const R=FRONT, O=R.props; if(!O) return; const N=R.D.value.set(k/R.on[0],k/R.on[1]), bt=FANS.U.uBeat.value.y, lv=CROWD.cheer; for(const n in O) O[n].count=0; R.n=0;
+  for(const f of R.list){ if(e.x>BOWL.X-.3&&f.x>BOWL.X-.6) continue; const d=Math.hypot(f.x-e.x,f.y-e.y,f.z-e.z); if(d>=(f.vip?N.y:N.x)||d<.9) continue;   // the near side is cut away when the camera hangs over it
     let out=false; for(let i=0;i<6;i++){ const q=pl[i]; if(q.normal.x*f.x+q.normal.y*f.y+q.normal.z*f.z+q.constant<-1.1){ out=true; break; } } if(out) continue;
     const h=(f.ph*7.3)%1, u=smooth(clamp((lv-(.45+f.ph*1.25))/.30,0,1)), c=(lv>=.10+h*.55&&!(f.hold&&f.hold.kind==='phone'))||bt>.02&&h<=bt?1:0, g=1-Math.exp(-dt*6); f.c+=(c-f.c)*g; f.u+=(u-f.u)*g; const v=f.v; v[11]=f.u; v[10]=f.c*(1-f.u); const H=k/d; f.lod=H>(f.lod?.34:.30)?0:1;
     const s=crowdPick(f.u>.5&&f.twin?f.twin:f.who,f.lod,false); if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(v,s.n*28); s.n++; R.n++;
