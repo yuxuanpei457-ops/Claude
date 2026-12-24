@@ -47,7 +47,7 @@ function mediaStep(){   // from crowdUpdate: what they hold goes where they go, 
   for(const {b,P,m,g,tint,own} of MEDIA.gear){ let n=0; P.forEach((p,i)=>{ if(p.out||own&&p.sits) return; b.array.set(p.v,n*28); if(tint){ const c=tint[i]; b.array[n*28+16]=c.r; b.array[n*28+17]=c.g; b.array[n*28+18]=c.b; } n++; }); m.visible=n>0; g.instanceCount=n; b.needsUpdate=true; }
 }
 function mediaGear(P){
-  const K=courtKit(), [cx,cy,cz]=MEDIA_CAM, B='#15161a', T=(z0,z1,r,c,r2=r)=>K.put(hoopTube([0,0,z0],[0,0,z1],r,18,r2),c), W='#d9d8d2'; K.at(cx,cy,cz);
+  const K=courtKit(), [cx,cy,cz]=MEDIA_CAM, B='#15161a', T=(z0,z1,r,c,r2=r)=>K.put(hoopTube([0,0,z0],[0,0,z1],r,18,r2),c), W='#c4c2bb'; K.at(cx,cy,cz);
   K.put(hoopPad(.148,.088,.062,.018,0,0,0,.012,2,3),B).put(hoopPad(.148,.052,.056,.014,0,-.062,0,.010,2,3),'#1b1c21').put(hoopPad(.062,.040,.060,.014,0,.056,.002,.012,2,3),B).put(hoopPad(.030,.125,.034,.012,-.062,-.028,.030,.010,2,3),'#22242a').put(hoopBox(.036,.026,.018,0,.050,-.036),'#0b0b0d').put(hoopBox(.090,.056,.003,0,-.004,-.0325),'#28405e').put(hoopTube([-.050,.044,.010],[-.050,.054,.010],.011,12),'#3a3d44');
   T(.030,.052,.034,'#0f1013'); T(.052,.118,.036,W,.040); T(.118,.150,.0425,'#1b1c20'); T(.150,.205,.041,W,.046); T(.205,.212,.0475,'#b3202c'); T(.212,.300,.047,W,.058); T(.300,.318,.0600,'#1b1c20'); T(.318,.400,.0615,'#141519',.066); K.put(hoopTube([0,0,.392],[0,0,.4005],.058,18),'#0a1220'); K.put(hoopTube([0,0,.4005],[0,0,.4012],.030,14),'#24406a'); K.put(hoopBox(.026,.034,.050,0,-.058,.178),'#26282e');   // body, prism, grip, display; a long white lens with its rings, hood, glass and foot
   const s=K.make(), M=CROWD.F, bq=M.raw('bq'), bp=M.raw('bp'), q=new THREE.Quaternion(bq[20],bq[21],bq[22],bq[23]).normalize(), v=new THREE.Vector3(), p=s.attributes.position, m=s.attributes.normal, a=s.attributes.aC, n=p.count, pos=new Float32Array(n*3), nor=new Float32Array(n*4), col=new Float32Array(n*4), w=new Uint8Array(n*4);
@@ -133,8 +133,8 @@ function sneakKit(){   // a basketball shoe for the substitutes and for everybod
   const K=courtKit(); K.at(0,-.068,.052); const Z=[-.128,-.112,-.060,-.005,.050,.100,.142,.166], X=[.030,.040,.043,.045,.052,.053,.043,.016], Y=[.108,.150,.162,.140,.098,.076,.066,.040], n=8, P=[], I=[];
   Z.forEach((z,i)=>{ for(let k=0;k<=n;k++){ const a=k/n*Math.PI, c=Math.cos(a), s=Math.sin(a); P.push(X[i]*Math.sign(c)*Math.pow(Math.abs(c),.62)*(1-.16*s*(i<4?1:0)),.020+(Y[i]-.020)*Math.pow(s,.70),z); } }); for(let i=0;i<Z.length-1;i++) for(let k=0;k<n;k++){ const o=i*(n+1)+k; I.push(o,o+n+1,o+1,o+1,o+n+1,o+n+2); }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setIndex(I); g.computeVertexNormals(); K.put(g,'#ffffff',3);
-  const S=hoopPad(.112,.312,.034,.050,0,0,0,.010,1,4); S.rotateX(-Math.PI/2); S.translate(0,.016,.018); K.put(S,'#efece4'); K.put(hoopTube([0,.128,-.050],[0,.166,-.052],.043,10,.046),'#15161a',.7);
-  for(const [y,z] of [[.150,.004],[.126,.030],[.104,.056]]){ const b=hoopBox(.050,.007,.010,0,0,0); b.rotateX(.75); b.translate(0,y,z); K.put(b,'#f4f2ec'); } for(const s of [-1,1]){ const b=hoopBox(.006,.018,.105,0,0,0); b.rotateX(.42); b.translate(s*.0485,.070,-.010); K.put(b,'#f4f2ec'); } return K;
+  const S=hoopPad(.112,.312,.034,.050,0,0,0,.010,1,4); S.rotateX(-Math.PI/2); S.translate(0,.016,.018); K.put(S,'#c3c0b8'); K.put(hoopTube([0,.128,-.050],[0,.166,-.052],.043,10,.046),'#15161a',.7);
+  for(const [y,z] of [[.150,.004],[.126,.030],[.104,.056]]){ const b=hoopBox(.050,.007,.010,0,0,0); b.rotateX(.75); b.translate(0,y,z); K.put(b,'#b4b2ac'); } for(const s of [-1,1]){ const b=hoopBox(.006,.022,.105,0,0,0); b.rotateX(.42); b.translate(s*.0485,.070,-.010); K.put(b,'#a3a29e'); } return K;
 }
 function pomKit(s,cols){   // a ball of shiny ribbons beyond the hand
   const K=courtKit(), n=84, P=[], N=[], g=(c,L)=>{ const b=new THREE.BufferGeometry(), p=[], m=[]; for(const [d,a,r] of L){ const x=s*.085; for(const [k,u] of [[.02,1],[.02,-1],[r,.55],[r,-.55]]){ p.push(x+d[0]*k+a[0]*u*.021,d[1]*k+a[1]*u*.021,d[2]*k+a[2]*u*.021); m.push(...d); } } b.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); b.setAttribute('normal',new THREE.Float32BufferAttribute(m,3)); b.setIndex(L.flatMap((_,i)=>[0,1,2,2,1,3].map(k=>k+i*4))); K.put(b,c); };
@@ -260,6 +260,21 @@ function towelGeo(C,col){   // everything in heights of a person
   g.setAttribute('aAO',new THREE.Uint8BufferAttribute(ao,1,true)); g.setAttribute('aCol',new THREE.Uint8BufferAttribute(colr,4,true)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setAttribute('skinIndex',new THREE.Uint8BufferAttribute(si,4)); g.setAttribute('skinWeight',new THREE.Uint8BufferAttribute(sw,4,true)); return g;
 }
 
+// ---------- slim mouldings and lines of light ----------
+// Thinner than two points of the picture from most places. As boxes they jumped from one row of points to the next while the camera moves; here every line knows how wide a point is and never gets narrower or harder than that.
+// L: [x, y, z0, z1, half the height of a brass moulding (0: none), how far above its middle a line of light runs, how strong that is]. All of them look towards the court from the far side
+function railMake(L){
+  const pos=[], r=[], idx=[]; for(const [x,y,z0,z1,h,g,k] of L){ const H=Math.max(h,Math.abs(g))+.075, o=pos.length/3; for(const [z,v] of [[z1,-H],[z0,-H],[z0,H],[z1,H]]){ pos.push(x,y+v,z); r.push(v,h,g,k); } idx.push(o,o+1,o+2,o,o+2,o+3); }
+  const b=new THREE.BufferGeometry(); b.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); b.setAttribute('r',new THREE.Float32BufferAttribute(r,4)); b.setIndex(idx);
+  const m=new THREE.Mesh(b,new THREE.ShaderMaterial({uniforms:{uKey:CROWD.U.uKey},side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,extensions:{derivatives:true},
+    vertexShader:'attribute vec4 r; varying vec4 vR; void main(){ vR=r; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader:`varying vec4 vR; uniform vec3 uKey; void main(){ float y=vR.x,h=vR.y,p=fwidth(y),t=clamp((h+p-abs(y))/(2.*p),0.,1.),a=h>0.?t*t*(3.-2.*t):0.,b=y/max(h,1e-4),e=b-.40;
+      float s=mix(.50+.32*b+1.15*exp(-e*e*20.)-.30*exp(-(b+.62)*(b+.62)*26.),.68,clamp(p/max(h,1e-4)*1.7-.35,0.,1.)), d=y-vR.z, w=max(.010,p*.85);   // polished brass, half round; from far away its mean
+      vec3 c=vec3(.84,.47,.105)*s*(.12+.90*uKey.r)*a+vec3(1.10,.80,.44)*vR.w*(exp(-d*d/(2.*w*w))*(.0145/w)*(1.-.6*a)+.10*exp(-abs(d)*26.));
+      gl_FragColor=vec4(sqrt(min(c,vec3(1.))),a); }`}));
+  return m;
+}
+
 // ---------- the armchairs behind the benches ----------
 function vipChair(){   // sand leather on a dark foot: a deep seat, a back that leans, two arms, a gold line round the back
   const K=courtKit(), C='#2b2024', sh=y=>.45+.75*smooth(clamp((y-.12)/.72,0,1)), pad=(w,h,d,r,b,y,z,rx,c=C)=>{ const g=hoopPad(w,h,d,r,0,0,0,b,1,1); g.rotateX(rx); g.translate(0,y,z); K.put(g,c,sh); };
@@ -270,10 +285,9 @@ function vipBuild(root,led){   // led: the material of the band of moving pictur
   const X=-BOWL.X-1.27, z0=BOWL.cz-(BOWL.Z-BOWL.R), L=2*(BOWL.Z-BOWL.R), put=(g,m,n)=>{ const o=new THREE.Mesh(g,m); o.layers.set(L_STANDS); if(n) o.name=n; root.add(o); return o; }, K=courtKit(), [y0,y1]=VIP.led, W=VIP.wall, zc=BOWL.cz;
   // the wall: panels of dark red cloth between slim gold posts, lighter towards the band above them; a dark rail on top
   const warm=y=>.30+.95*smooth(clamp((y-VIP.y)/(y0-VIP.y),0,1)); K.at(0,0,0); K.put(hoopBox(.06,W-VIP.y,L,X,(W+VIP.y)/2,zc),'#1a1c24',.8); const n=24; for(let i=0;i<n;i++){ const g=hoopPad(L/n-.05,y0-VIP.y-.06,.05,.03,0,0,0,.018,1,2), s=g.attributes.position; g.rotateY(Math.PI/2); g.translate(X+.05,(y0+VIP.y)/2,z0+L/n*(i+.5)); K.put(g,'#6d1826',warm); }
-  K.put(hoopBox(.02,.04,L,X+.075,y0-.026,zc),'#caa35a',1.35); K.put(hoopBox(.02,.04,L,X+.075,y1+.026,zc),'#caa35a',1.35); K.put(hoopBox(.13,.045,L,X+.01,W+.022,zc),'#33272b',1.1); put(K.make(),standMaterial('#ffffff',{VCOL:1}));
-  { const p=new THREE.PlaneGeometry(L,y1-y0), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,u.getX(i)*L/19.2); p.rotateY(Math.PI/2); p.translate(X+.072,(y0+y1)/2,zc); put(p,led); }
-  // light: a line on the edge of the step and one under the rail
-  const e=glowMat({fog:false}); e.color.setRGB(1.05,.80,.46); put(hoopMerge([hoopBox(.012,.026,L,X+.853,VIP.y-.018,zc),hoopBox(.012,.030,L,X+.078,W-.018,zc)]),e);
+  K.put(hoopBox(.13,.045,L,X+.01,W+.022,zc),'#33272b',1.1); put(K.make(),standMaterial('#ffffff',{VCOL:1}));
+  { const p=new THREE.PlaneGeometry(L,y1-y0), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setXY(i,u.getX(i)*L/19.2,.055+.89*u.getY(i)); p.rotateY(Math.PI/2); p.translate(X+.072,(y0+y1)/2,zc); put(p,led); }   // without the gold lines of the picture: the mouldings take their place
+  const m=railMake([[X+.080,y0-.012,z0,z0+L,.026,0,0],[X+.080,y1+.012,z0,z0+L,.026,.040,1],[X+.860,VIP.y-.018,z0,z0+L,0,0,1]]); m.layers.set(L_STANDS); root.add(m);   // light: above the upper moulding, and along the edge of the step
 }
 
 // ---------- the front rows from close by ----------

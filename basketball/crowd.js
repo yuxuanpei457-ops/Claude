@@ -239,7 +239,7 @@ function crowdPerson(o){
 }
 // The benches: eleven chairs each. Every place from the scorer's table outwards: who sits there, how, how tall he is, what he has with him (1 a towel round his neck, 2 a board on his knees), what he wears if not the colour
 // of the team. The first chair is the head coach's, the other empty one belongs to somebody who plays. seat: where the men sit who really are out of the game (benchStep)
-const BENCH={n:11,w:.76,z:[9.93,17.99],dir:[-1,1],seat:[4,8],gear:[[],[]],cols:[['#7c0f20','#1c080c','#b58d49'],['#153c84','#081027','#8697b8']],who:[
+const BENCH={n:11,w:.76,z:[9.93,17.99],dir:[-1,1],seat:[4,8],gear:[[],[]],cols:[['#7c0f20','#1c080c','#8c6a32'],['#153c84','#081027','#66779a']],who:[
   [0,[5,'sit5',1,2],[6,'sit0',1],[0,'sit12',1.08],[1,'sit3',1.13],[2,'sit9',1.05],0,[3,'sit6',1.15,1],[0,'sit8',1.10,0,'#8f939d'],[1,'sit5',1.09,1],[2,'sit11',1.06,0,'#24272f']],
   [0,[5,'sit5',1,2],[6,'sit0',1],[3,'sit8',1.10,1],[0,'sit5',1.06],[1,'sit3',1.13],0,[2,'sit2',1.07],[0,'sit12',1.12,0,'#99a1b0'],[1,'sit6',1.05,1],[2,'sit11',1.09,0,'#1b202c']]]};
 const benchAt=(t,i)=>BENCH.z[t]+BENCH.dir[t]*i*BENCH.w;
@@ -348,8 +348,8 @@ function signShapes(draw){   // a sign that is painted with flat colours (flameS
 const benchSign=(t,h)=>signShapes(g=>t?wolfSign(g,0,0,h*.86,'#f4f7fc','#1a4a9e'):flameSign(g,0,0,h,'#fff6ea','#ffb93e','#c01c2c'));
 function benchChair(t){   // a wide soft seat and a back up to the shoulders: the colour of the team between dark bolsters, piping along every edge, the emblem on both sides, a black frame
   const K=courtKit(), [C,D,P]=BENCH.cols[t], sh=y=>.42+.58*smooth(clamp((y-.28)/.62,0,1)), bar=(a,b,w=.030,h=.026)=>K.put(hoopBeam(a,b,w,h),'#24272e',lowDim), pad=(w,h,d,r,b,y,z,rx,c,up=0,bs=1)=>{ const g=hoopPad(w,h,d,r,0,0,up,b,bs,5); g.rotateX(rx); g.translate(0,y,z); K.put(g,c,sh); };
-  pad(.67,.56,.130,.10,.045,.390,.020,-Math.PI/2,C,0,2); pad(.683,.573,.012,.106,.004,.398,.020,-Math.PI/2,P); K.put(hoopBox(.54,.05,.44,0,.310,.01),'#101116',.5);
-  const B=[.785,-.392,-.10]; pad(.67,.64,.085,.12,.034,...B,D,0,2); pad(.684,.654,.012,.127,.004,...B,P); pad(.43,.57,.030,.08,.012,...B,C,.042); pad(.50,.50,.014,.08,.006,...B,C,-.040);
+  pad(.67,.56,.130,.10,.045,.390,.020,-Math.PI/2,C,0,2); pad(.690,.580,.014,.109,.004,.398,.020,-Math.PI/2,P); K.put(hoopBox(.54,.05,.44,0,.310,.01),'#101116',.5);
+  const B=[.785,-.392,-.10]; pad(.67,.64,.085,.12,.034,...B,D,0,2); pad(.692,.662,.014,.131,.004,...B,P); pad(.43,.57,.030,.08,.012,...B,C,.042); pad(.50,.50,.014,.08,.006,...B,C,-.040);
   for(const [s,h,y] of [[1,.150,.145],[-1,.30,.02]]) for(const [g,c] of benchSign(t,h)){ if(s<0) g.rotateY(Math.PI); g.translate(0,y,s>0?.0585:-.0485); g.rotateX(B[2]); g.translate(0,B[0],B[1]); K.put(g,c); }
   for(const s of [-1,1]){ bar([s*.27,.31,.20],[s*.285,.02,.245]); bar([s*.27,.31,-.20],[s*.285,.02,-.36]); bar([s*.285,.013,.262],[s*.285,.013,-.378]); bar([s*.24,.32,-.22],[s*.24,.62,-.425]); } bar([-.27,.12,.232],[.27,.12,.232],.020,.020); return K.make();
 }
@@ -364,8 +364,8 @@ function courtBuild(led){   // led: material of the display along the front of t
   const K=courtKit(), root=CROWD.root, X=-BOWL.X+.35, r=Math.random, B='#101116', T0=.765, box=(w,h,d,x,y,z,c,ao)=>K.put(hoopBox(w,h,d,x,y,z),c,ao);
   // the table: a black body, the display between dark rails, a padded edge
   K.at(-8.95,0,14); box(.66,.03,7.04,-.02,T0,0,'#191b21'); for(const s of [-1,1]) box(.70,.75,.04,0,.375,s*3.52,B,lowDim); box(.05,.07,7.04,.355,.035,0,B,.5); box(.05,.035,7.04,.355,.735,0,B); for(const e of [-1,1]) box(.012,.64,.04,.386,.40,e*3.5,B,.8); { const g=hoopPad(.075,.055,7.06,.026,.375,.768,0,.018); K.put(g,'#2b2e37'); }
-  const F=[], face=(l,h,y,u0,u1,v0,v1)=>{ const p=new THREE.PlaneGeometry(l,h), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setXY(i,u0+u.getX(i)*(u1-u0),v0+u.getY(i)*(v1-v0)); p.rotateY(Math.PI/2); p.translate(.0255,y,0); F.push(p); }; face(7,.62,0,0,1,0,1); for(const y of [-.303,.303]) face(7.02,.014,y,.337,.337,.5,.5); for(const f of F.slice(1)) f.translate(.002,0,0);   // the display, a line of gold light above and below it
-  const o=new THREE.Mesh(hoopMerge(F),led); o.position.set(-8.585,.40,14); root.add(o); for(const t of [0,1]) for(const [h,c] of benchSign(t,.40)){ if(!t) h.rotateY(Math.PI); h.translate(-.03,.39,(t?1:-1)*3.5405); K.at(-8.95,0,14).put(h,c); }   // the emblem on either end
+  const F=[], face=(l,h,y,u0,u1,v0,v1)=>{ const p=new THREE.PlaneGeometry(l,h), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setXY(i,u0+u.getX(i)*(u1-u0),v0+u.getY(i)*(v1-v0)); p.rotateY(Math.PI/2); p.translate(.0255,y,0); F.push(p); }; face(7,.62,0,0,1,0,1);   // the display, a slim moulding above and below it
+  const o=new THREE.Mesh(hoopMerge(F),led); o.position.set(-8.585,.40,14); root.add(o); { const m=railMake([-1,1].map(s=>[-8.556,.40+s*.312,10.49,17.51,.013,0,0])); m.name='rail'; m.layers.set(L_MAIN); root.add(m); } for(const t of [0,1]) for(const [h,c] of benchSign(t,.40)){ if(!t) h.rotateY(Math.PI); h.translate(-.03,.39,(t?1:-1)*3.5405); K.at(-8.95,0,14).put(h,c); }   // the emblem on either end
   // what the people behind it work with
   const top=T0+.015, laptop=(z,ry,c)=>{ K.at(-9.02,top,z,ry); box(.23,.016,.33,0,.008,0,c); box(.18,.004,.28,-.02,.018,0,'#24262b'); const g=hoopBox(.010,.215,.33,0,.1075,0), s=hoopBox(.002,.19,.30,-.006,.110,0), l=new THREE.CylinderGeometry(.020,.020,.002,18); l.rotateZ(Math.PI/2); l.translate(.006,.115,0); for(const [h,k] of [[g,c],[s,'#86a5cb'],[l,'#e9eef4']]){ h.rotateZ(-.30); h.translate(.115,.012,0); K.put(h,k,1); } },
     paper=(z,x=-9.10)=>{ for(let i=0;i<2;i++){ K.at(x+(r()-.5)*.05,top+.002+i*.003,z+(r()-.5)*.08,(r()-.5)*.7); box(.21,.002,.297,0,0,0,i?'#bfbeba':'#a9a8a4'); } }, cup=(z,x,c)=>K.at(x,top,z).put(hoopTube([0,0,0],[0,.105,0],.030,14,.040),c).put(hoopTube([0,.103,0],[0,.106,0],.037,14),'#3a2417'),

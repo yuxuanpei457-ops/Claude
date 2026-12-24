@@ -31,8 +31,8 @@ function woodTex(){   // 40 strips of maple, 5.76 cm wide, 4.6 m long; alpha: a 
 }
 
 // ---------- lines and paint ----------
-function floorLines(){   // one quarter of the court, the others are its mirror images. R: the white lines, G: lane and centre circle, B: inside the three-point line, A: the thin gold line in the lane. Dark: inside
-  const W=FLR_W, H=FLR_H, d=new Uint8Array(W*H*4), LW=.0254, h=(a,b)=>Math.sqrt(a*a+b*b), abs=Math.abs, min=Math.min, max=Math.max, put=v=>v<=-FLR_R/2?0:v>=FLR_R/2?255:(v/FLR_R+.5)*255+.5|0;
+function floorLines(){   // one quarter of the court, the others are its mirror images. R: the white lines, G: lane and centre circle, B: inside the three-point line (dark: inside), A: which way the nearest white line looks, 0 along the court, 1 across it
+  const W=FLR_W, H=FLR_H, d=new Uint8Array(W*H*4), N=new Float32Array(W*H), LW=.0254, h=(a,b)=>Math.sqrt(a*a+b*b), abs=Math.abs, min=Math.min, max=Math.max, put=v=>v<=-FLR_R/2?0:v>=FLR_R/2?255:(v/FLR_R+.5)*255+.5|0;
   const bar=(x,y,x0,x1,y0,y1)=>max(max(x0-x,x-x1),max(y0-y,y-y1)), P=.41888, rz=RIM.z;   // a rectangle with square ends
   for(let j=0;j<H;j++) for(let i=0;i<W;i++){ const x=i/FLR_M, y=j/FLR_M-.16, rim=h(x,y-rz), mid=h(x,14-y), fy=y-5.79, f=h(x,fy), ring=(r,k)=>abs(r-k)-LW; let l;
     l=min(bar(x,y,-1,7.5,0,2*LW),bar(x,y,7.5-2*LW,7.5,0,15),max(bar(x,y,-1,7.5,14-LW,15),1.83-mid),ring(mid,1.83),bar(x,y,2.44-LW,2.44+LW,0,5.79+LW),bar(x,y,-1,2.44+LW,5.79-LW,5.79+LW),bar(x,y,1.22-LW,1.22+LW,1.22,rz),bar(x,y,6.6,7.5,8.53-LW,8.53+LW));
@@ -40,7 +40,8 @@ function floorLines(){   // one quarter of the court, the others are its mirror 
     if(fy>=0) l=min(l,ring(f,1.83)); else { const a=Math.atan2(x,-fy), k=Math.round(a/P); if(k<4) l=min(l,max(ring(f,1.83),(abs(a-k*P)-P/4)*1.83)); else l=min(l,max(ring(f,1.83),(2.75-a/P+.5)*P*1.83)); }   // broken in the half towards the basket
     if(y>=rz) l=min(l,ring(rim,1.22)); const three=y<CORNER_Z?x-CORNER_X:rim-THREE_R; l=min(l,max(abs(three)-LW,-y));   // it ends at the end line
     const box=(w,a,b)=>{ const u=x-w, v=abs(y-(a+b)/2)-(b-a)/2; return h(max(u,0),max(v,0))+min(max(u,v),0); }, o=(j*W+i)*4;
-    d[o]=put(l); d[o+1]=put(min(box(2.44,0,5.79),mid-1.83)); d[o+2]=put(three); d[o+3]=put(abs(box(2.30,.14,5.65))-.011); }
+    N[j*W+i]=l; d[o]=put(l); d[o+1]=put(min(box(2.44,0,5.79),mid-1.83)); d[o+2]=put(three); }
+  for(let j=0,o=0;j<H;j++) for(let i=0;i<W;i++,o++){ const l=N[o], a=max(i?abs(N[o-1]-l):0,i<W-1?abs(N[o+1]-l):0), b=max(j?abs(N[o-W]-l):0,j<H-1?abs(N[o+W]-l):0); d[o*4+3]=a/max(1e-6,h(a,b))*255+.5|0; }
   const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat); t.magFilter=t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.needsUpdate=true; return t;
 }
 
@@ -75,21 +76,21 @@ const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; unifor
   ${KEY_GLSL}
   void main(){ vec2 p=vP,gx=dFdx(p),gy=dFdy(p),fp=max(abs(gx)+abs(gy),1e-4),m=vec2(p.x,p.y-14.),b=abs(m); float qy=14.-b.y;
     vec4 wd=texture2D(tWood,p*vec2(.43402778,.21701389)); float tilt=wd.a-.5,sm=textureLod(tWoodS,p*vec2(.18867925,.10309278)+.13,1.).g-.5; vec3 al=wd.rgb*wd.rgb; float grain=dot(al,vec3(.758,.781,.963))+.1215,g1=.70+.32*grain; al*=(1.01+.34*sm)*(1.+.12*tilt);   // no two boards alike
-    vec4 D=texture2D(tLine,(vec2(b.x,qy+.16)*${FLR_M}.+.5)*vec2(${(1/FLR_W).toFixed(9)},${(1/FLR_H).toFixed(9)})),f=max(fwidth(D),1e-4),c=clamp(.5-(D-.5)/f,0.,1.); al*=mix(vec3(.80,.70,.61),vec3(1.),c.z);
+    vec4 D=texture2D(tLine,(vec2(b.x,qy+.16)*${FLR_M}.+.5)*vec2(${(1/FLR_W).toFixed(9)},${(1/FLR_H).toFixed(9)})); vec3 f=vec3((D.a*fp.x+sqrt(1.-D.a*D.a)*fp.y)*${(1/FLR_R).toFixed(5)},max(fwidth(D.yz),1e-4)),c=clamp(.5-(D.xyz-.5)/(f*2.),0.,1.); c*=c*(3.-2.*c); al*=mix(vec3(.80,.70,.61),vec3(1.),c.z);
     // words and emblems: all from one picture, each place with its own turn and size
     vec4 L=vec4(0.); vec2 o=vec2(0.),s=vec2(m.x<0.?-1.:1.,m.y<0.?-1.:1.); float mm=dot(m,m),big=0.; vec2 e=b-vec2(7.5,14.);
     if(mm<3.24){ L=vec4(0.,-.12568306,-.25136612,0.); o=vec2(.25,.5); }
     else if(max(e.x,e.y)<0.){ if(c.z<1.&&max(b.x,b.y)<4.65){ L=vec4(0.,-.02217742,-.04435484,0.); o=vec2(.60546875,.1572); big=1.-c.z; } }   // a very large emblem, stained into the wood round mid-court
     else if(e.y>0.){ if(b.x<4.2&&abs(qy+1.1)<1.) { L=vec4(-s.y*.05952381,0.,0.,s.y*.19); o=vec2(.75,-2.059); } }
     else if(b.y<2.85&&abs(b.x-8.06)<.5){ L=vec4(0.,-.08680556,-.25,0.); o=vec2(.75,s.x>0.?2.475:-1.555); }   // both to be read from the side of the cameras
-    vec2 lg=vec2(0.); if(o.x>0.) lg=smoothstep(.3,.7,textureGrad(tMark,vec2(dot(L.xy,m),dot(L.zw,m))+o,vec2(dot(L.xy,gx),dot(L.zw,gx)),vec2(dot(L.xy,gy),dot(L.zw,gy))).rg);
+    vec2 lg=vec2(0.); if(o.x>0.) lg=smoothstep(.15,.85,textureGrad(tMark,vec2(dot(L.xy,m),dot(L.zw,m))+o,vec2(dot(L.xy,gx),dot(L.zw,gx)),vec2(dot(L.xy,gy),dot(L.zw,gy))).rg);
     if(big>0.){ al*=1.-vec3(.30,.40,.47)*(max(lg.r*.55,lg.g)*big); lg=vec2(0.); }
     // paint: the lane grows darker towards the free-throw line and carries slanted bands
-    if(c.y>0.){ float in1=step(qy,6.5),band=smoothstep(.0,.06,abs(fract((p.x+qy)*.55)-.5)-.25); al=mix(al,cLane*(g1*mix(1.12,.74,smoothstep(0.,5.8,qy))*(1.-.14*band*in1*c.y)),c.y*.95); al=mix(al,vec3(.60,.40,.13),.8*c.y*in1*c.w*min(1.,.0859375/f.w+.15)); }
+    if(c.y>0.){ float in1=step(qy,6.5),band=smoothstep(.0,.06,abs(fract((p.x+qy)*.55)-.5)-.25); al=mix(al,cLane*(g1*mix(1.12,.74,smoothstep(0.,5.8,qy))*(1.-.14*band*in1*c.y)),c.y*.95); vec2 gd=vec2(b.x-2.30,abs(qy-2.895)-2.755); float gf=gd.x>gd.y?fp.x:fp.y,ga=clamp(.5+(.011-abs(max(gd.x,gd.y)))/(gf*1.7),0.,1.); al=mix(al,vec3(.60,.40,.13),.8*c.y*in1*ga*ga*(3.-2.*ga)*min(1.,.022/gf+.15)); }
     float outer=0.,fall=1.,apron=clamp(.5+(e.x>e.y?e.x/fp.x:e.y/fp.y),0.,1.); vec2 r=b-vec2(9.,16.2); float rail=max(r.x,r.y); vec3 em=vec3(0.);
     if(apron>0.){ al=mix(al,cApron*g1,apron*.96); outer=clamp(.5+(r.x>r.y?r.x/fp.x:r.y/fp.y),0.,1.); al=mix(al,vec3(.052,.050,.064)*(.7+.6*grain),outer); fall=1.-.45*smoothstep(7.4,11.,max(b.x,b.y-6.6));
       if(abs(rail)<1.2){ float q=abs(rail),run=p.x*s.y-p.y*s.x,pu=pow(.5+.5*sin(run*.28+uFloorT*1.6),6.),fr=r.x>r.y?fp.x:fp.y; em=vec3(.36,.62,1.)*(clamp((.035-q)/fr+.5,0.,1.)*min(1.,.07/fr+.15)*(.75+.8*pu)+.075*exp(-q*4.5)*(.7+.9*pu)); } }   // a line of light let into the floor all round the court, with a brighter pulse that runs along it
-    al=mix(al,vec3(.72,.42,.03),lg.g); al=mix(al,vec3(.80),lg.r); float w=c.x*min(1.,.1984375/f.x+.15)*step(b.x,7.51); al=mix(al,vec3(.86,.86,.84),w*.96); al*=uFloor*fall;
+    al=mix(al,vec3(.72,.42,.03),lg.g); al=mix(al,vec3(.80),lg.r); float w=c.x*min(1.,.1984375/f.x+.15)*step(b.x,7.51); al=mix(al,vec3(.86,.86,.84),w*mix(w,1.,min(al.g*2.,1.))*.96); al*=uFloor*fall;
     vec3 v=uEye-vec3(p.x,0.,p.y); vec2 ru=vR.xy/vR.z,g=v.xz/v.y; g=(vec2(.182,.286)+g*dot(g,vec2(.182,.286)))*.5; vec3 q=vR+tilt*(uGx*g.x+uGz*g.y);   // every board lies a little differently and shows another part of the lamps
     vec4 G=texture2D(tGlo,q.xy/q.z); vec3 C=al*(uKey*mix(.42,1.,key())+uRest)*(1.-.30*outer)+em+G.a*G.a*(.5-.38*outer);
     #ifdef SHOW
