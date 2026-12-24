@@ -23,7 +23,7 @@ function calmGo(p,d,dx,dz,tv,sprint){   // null: he follows his place as before;
   return C.go;
 }
 function moveBand(p){   // how quickly the push of his legs builds up: [per second, how suddenly]. A man who only shifts his place does it in two quick steps
-  const n=isUser(p)?0:p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.holder===p?1:2, C=p.calm; const o=_clB; if(n===2&&C&&C.on&&p.state==='idle'&&game.ball.state!=='dead'){ o[0]=CLM.w; o[1]=CLM.J; } else { o[0]=MOVE.w[n]; o[1]=MOVE.J[n]; } return o;
+  const n=isUser(p)?0:p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.holder===p?1:2, C=p.calm; const o=_clB; if(n&&dfHot(p)){ o[0]=DF.w; o[1]=DF.J; } else if(n===2&&C&&C.on&&p.state==='idle'&&game.ball.state!=='dead'){ o[0]=CLM.w; o[1]=CLM.J; } else { o[0]=MOVE.w[n]; o[1]=MOVE.J[n]; } return o;
 }
 const _clB=[0,0];
 function calmPush(p,A){   // how hard a man off the ball pushes himself off and stops himself: a walk to a better place is no sprint. Who cuts, closes out or has lost his man gives all he has

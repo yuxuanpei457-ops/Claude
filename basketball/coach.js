@@ -192,7 +192,7 @@ function brGuard(p,man,holder,tx,tz){   // the place that defenseAI has found, m
   if(on){ if(P.def.shade!=='none'&&hd>3){ const s=P.def.shade==='right'?1:-1; x+=s*Math.abs(hz)/hd*.24; }
     if(hd<4.2){ const k=clamp((4.2-hd)/2,0,1)*.35; x+=(RIM.x+hx/hd*-.9-x)*k*.4; z+=(RIM.z-hz/hd*.9-z)*k*.4; } }
   else if(holder){ const D=brNum(0,P.def.double); if(D===holder&&distHoop(holder)<8.8&&holder.z<11&&!game.needClear&&game.defScheme[1]!=='trap'&&brDoubler(holder)===p){ const own=guardOf(holder), ox=own?own.x-holder.x:0, oz=own?own.z-holder.z:1, l=Math.hypot(ox,oz)||1, s=(p.x-holder.x)*-oz+(p.z-holder.z)*ox>=0?1:-1; return {x:holder.x-oz/l*.95*s,z:holder.z+ox/l*.95*s,role:'ball'}; } }
-  if(!on&&holder){ const g=brGap(man), sh=(man.a.three>=74||g<.6)&&hd>4.6, mx=(sh?1.7:3.3)*g, dx=x-man.x, dz=z-man.z, l=Math.hypot(dx,dz); if(l>mx){ x=man.x+dx/l*mx; z=man.z+dz/l*mx; } }   // a shooter is not left alone for help that others can give
+  if(!on&&holder&&!DF.on){ const g=brGap(man), sh=(man.a.three>=74||g<.6)&&hd>4.6, mx=(sh?1.7:3.3)*g, dx=x-man.x, dz=z-man.z, l=Math.hypot(dx,dz); if(l>mx){ x=man.x+dx/l*mx; z=man.z+dz/l*mx; } }   // a shooter is not left alone for help that others can give
   return {x,z};
 }
 function brHelp(p,h){   // the ring needs somebody: the one who gives up least by leaving his man
