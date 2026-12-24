@@ -325,11 +325,11 @@ function crowdUpdate(dt,cam,ball,cheer){
     if(p.coach){ const o=p.coach, a=Math.atan2(ball.x-p.x,ball.z-p.z)-o.ry, w=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-.75,.75); if(Math.abs(w-o.a)>.35) o.go=1; else if(Math.abs(w-o.a)<.06) o.go=0; if(o.go) o.a+=clamp(w-o.a,-dt*.8,dt*.8); p.v[3]=o.ry+o.a;   // he turns with the play, now with his hands on his hips, now with his arms down, and claps for his team
       if((o.at-=dt)<0){ o.at=4+Math.random()*9; o.to=o.to?0:1; } o.w+=clamp(o.to-o.w,-dt*1.2,dt*1.2); const h=CROWD.cheer>.35&&p.team===side?1:0; p.u=clamp(p.u+(h?dt*1.6:-dt*1.1),0,1); const u=p.u*p.u*(3-2*p.u), q=o.w*o.w*(3-2*o.w); p.v[11]=u; p.v[10]=q*(1-u); }
     if(p.coach&&coachStep(p,dt,ball)||p.seat>=0&&benchStep(p,dt,ball,cam)) continue;
-    let out=false; for(let i=0;i<6;i++){ const q=pl[i]; if(q.normal.x*p.x+q.normal.y*p.y+q.normal.z*p.z+q.constant<-1.0){ out=true; break; } } if(out) continue;
-    const d=Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z); if(d<1.6) continue; const h=k/d, a=p.lod===0?.24:.28, b=p.lod>=0&&p.lod<2?.062:.072; p.lod=h>a?0:h>b?1:2;
+    p.out=true; let out=false; for(let i=0;i<6;i++){ const q=pl[i]; if(q.normal.x*p.x+q.normal.y*p.y+q.normal.z*p.z+q.constant<-1.0){ out=true; break; } } if(out) continue;
+    const d=Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z); if(d<1.6) continue; p.out=false; const h=k/d, a=p.lod===0?.24:.28, b=p.lod>=0&&p.lod<2?.062:.072; p.lod=h>a?0:h>b?1:2;
     const s=crowdPick(p.u>.5&&p.twin?p.twin:p.who,p.lod,p.near>1); if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(p.v,s.n*28); s.n++;   // the twin wears clothes that were draped on somebody who stands
   }
-  frontStep(pl,e,k,dt); for(const s of S){ s.mesh.visible=s.n>0; s.g.instanceCount=s.n; if(s.n){ s.b.updateRange.offset=0; s.b.updateRange.count=s.n*28; s.b.needsUpdate=true; } }
+  mediaStep(); frontStep(pl,e,k,dt); for(const s of S){ s.mesh.visible=s.n>0; s.g.instanceCount=s.n; if(s.n){ s.b.updateRange.offset=0; s.b.updateRange.count=s.n*28; s.b.needsUpdate=true; } }
 }
 function crowdShow(on){ CROWD.on=on; for(const p of CROWD.all) if(p.coach&&p.man) p.man.rig.g.visible=on&&p.man.rig.g.visible; if(CROWD.root) CROWD.root.traverse(o=>{ if(o.userData.person) o.visible=on; }); for(const s of CROWD.sets) if(!on) s.mesh.visible=false; for(const m of FANS.mesh) m.visible=on; }
 function crowdInit(scene){
