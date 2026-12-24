@@ -100,15 +100,18 @@ function netBuild(scene){
   const N={n,P,O:Float32Array.from(P),R:Float32Array.from(P),E,H,A,B,g,mat,sleep:0,acc:0,fly:0}; netDraw(N); return N;
 }
 function netDraw(N){ const {P,E,A,B}=N; for(let e=0;e<E.length;e++){ const a=E[e][0]*3, b=E[e][1]*3; for(let v=0;v<4;v++){ const o=e*12+v*3; A[o]=P[a]; A[o+1]=P[a+1]; A[o+2]=P[a+2]; B[o]=P[b]; B[o+1]=P[b+1]; B[o+2]=P[b+2]; } } N.g.attributes.position.needsUpdate=true; N.g.attributes.aB.needsUpdate=true; }
-function netStep(N,ball,bv,dt,rimDy,cam,px){   // ball {x,y,z} in the frame of this basket, bv its speed
+function hoopBend(H,a,y){   // the ring turns down on its hinge at the board by a (radians), and shakes by y
+  const m=H.rimMesh, l=RIM.z-BOARD.z; m.position.y=RIM.y+y-Math.sin(a)*l; m.position.z=BOARD.z+Math.cos(a)*l; m.rotation.x=a;
+}
+function netStep(N,ball,bv,dt,rimDy,cam,px,bend=0){   // ball {x,y,z} in the frame of this basket, bv its speed; bend: how far the ring is bent down
   N.mat.uniforms.uPx.value=2*Math.tan(cam.fov*Math.PI/360)/px*1.15;
-  const near=Math.hypot(ball.x-RIM.x,ball.y-(RIM.y-.2),ball.z-RIM.z)<.75||Math.abs(rimDy)>5e-4; if(near) N.sleep=0; else if(N.sleep>40) return; if(!(dt>0)) return;
+  const near=Math.hypot(ball.x-RIM.x,ball.y-(RIM.y-.2),ball.z-RIM.z)<.75||Math.abs(rimDy)+Math.abs(bend)>5e-4; if(near) N.sleep=0; else if(N.sleep>40) return; if(!(dt>0)) return;
   const {P,O,R,E,H,n}=N, h=1/120, r=BALL_R+.007; N.acc=Math.min(.05,N.acc+dt); let mv=0;
   while(N.acc>=h){ N.acc-=h; const drag=.992, inn=Math.hypot(ball.x-RIM.x,ball.z-RIM.z)<.2;
     // the ball has just left through the bottom: the cords spring back up
     if(N.by!==undefined&&N.by>RIM.y-.50&&ball.y<=RIM.y-.50&&inn&&bv.y<-1.2) for(let k=2;k<NET_K;k++) for(let i=0;i<NET_N;i++){ const o=(k*NET_N+i)*3, f=Math.pow((k-1)/(NET_K-2),1.4)*Math.min(4.6,-bv.y*.75)*h*(.8+.4*Math.abs(Math.sin(i*2.3+k))); O[o+1]=P[o+1]-f; O[o]=P[o]-(P[o]-RIM.x)*.10*(k/NET_K); O[o+2]=P[o+2]-(P[o+2]-RIM.z)*.10*(k/NET_K); }
     N.by=ball.y;
-    for(let q=0;q<NET_N;q++) P[q*3+1]=R[q*3+1]+rimDy;
+    for(let q=0;q<NET_N;q++) P[q*3+1]=R[q*3+1]+rimDy-Math.sin(bend)*(R[q*3+2]-BOARD.z);
     for(let q=NET_N;q<n;q++){ const o=q*3; for(let c=0;c<3;c++){ const v=(P[o+c]-O[o+c])*drag; O[o+c]=P[o+c]; P[o+c]+=v+(R[o+c]-P[o+c])*.0045; } P[o+1]-=4.2*h*h; }
     for(let it=0;it<5;it++){
       for(const L of [E,H]) for(const e of L){ const a=e[0]*3, b=e[1]*3, dx=P[b]-P[a], dy=P[b+1]-P[a+1], dz=P[b+2]-P[a+2], l=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6; let s=(l-e[2])/l*(e[3]||1); if(L===E&&l<e[2]) s*=.12; const fa=e[0]<NET_N?0:e[1]<NET_N?1:.5, fb=e[0]<NET_N?1:e[1]<NET_N?0:.5; P[a]+=dx*s*fa; P[a+1]+=dy*s*fa; P[a+2]+=dz*s*fa; P[b]-=dx*s*fb; P[b+1]-=dy*s*fb; P[b+2]-=dz*s*fb; }

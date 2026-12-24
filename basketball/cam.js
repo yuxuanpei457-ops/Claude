@@ -37,12 +37,14 @@ function camAim(A,C,aspect,dt,snap,fx,X){
 
 // ---------- blows ----------
 // The head of the camera on its stand: pitch, yaw, roll (rad) and the lens (share). Each is a weight on a spring: where it is, how fast it goes, the push still to come, swings a second, how soon they die away.
-const BUMP={p:[0,0,0,4.4,.25],y:[0,0,0,3.4,.38],r:[0,0,0,3.7,.32],l:[0,0,0,1.4,.75],on:false,push:.028,s:0,t:-9,dunk:null,at:-9,down:new Set()};   // push: s in which a blow gets through to the stand: two or three pictures, so that it is a push and not a jump. s, t: the last blow and when; dunk, at, down: what has been felt already
+const BUMP={p:[0,0,0,4.4,.25],y:[0,0,0,3.4,.38],r:[0,0,0,3.7,.32],l:[0,0,0,1.4,.75],on:false,push:.028,s:0,z:0,t:-9,dunk:null,at:-9,down:new Set()};   // push: s in which a blow gets through to the stand: two or three pictures, so that it is a push and not a jump. s, z, t: the last blow, its zoom and when; dunk, at, down: what has been felt already
 // s: how hard, 1 is a slam through the ring (flowHit calls it; for a blow that should not hold up the game call it by itself). x, z: where on the floor (far from the ball nobody films it), dx, dz: which way the blow goes; without them it goes straight down
-function camBump(s,x,z,dx,dz){
-  const b=game.ball; if(OPR.calm||!b||game.mode!=='game'&&game.mode!=='practice'||INTRO.t<INTRO.T||!(s>0)) return; if(x!==undefined) s*=1-smooth((Math.hypot(x-b.x,z-b.z)-3)/4); const B=BUMP; { const old=game.time-B.t<.09?B.s:0; if(s<old+.04) return; B.t=game.time; const n=s; s-=old; B.s=n; }   // the same blow told twice is one blow
+// zoom: for the few blows that are worth it the picture also jumps nearer, by this share (.08: eight hundredths), there after an eighth of a second and back within .6 s
+function camBump(s,x,z,dx,dz,zoom=0){
+  const b=game.ball; if(OPR.calm||!b||game.mode!=='game'&&game.mode!=='practice'||INTRO.t<INTRO.T||!(s>0)) return; if(x!==undefined){ const n=1-smooth((Math.hypot(x-b.x,z-b.z)-3)/4); s*=n; zoom*=n; } const B=BUMP, same=game.time-B.t<.09, os=same?B.s:0, oz=same?B.z:0;
+  if(s<os+.04&&zoom<=oz) return; B.t=game.time; B.s=Math.max(s,os); B.z=Math.max(zoom,oz); s=B.s-os; zoom=B.z-oz;   // the same blow told twice is one blow
   const f=game.flip?-1:1, R=camS.R, l=dx===undefined?0:Math.hypot(dx,dz)||0, side=l?f*(dx*R.x+dz*R.z)/Math.max(l,1e-3):0, k=camera3.fov*Math.PI/180;   // in shares of the height of the picture, so that it looks the same through a long lens
-  B.p[2]-=k*s*(l?.24:.66); B.y[2]-=k*s*side*.62; B.r[2]+=s*(l?-side*.05:.04*(b.x<0?-1:1)); B.l[2]-=s*.42; B.on=true;
+  B.p[2]-=k*s*(l?.24:.66); B.y[2]-=k*s*side*.62; B.r[2]+=s*(l?-side*.05:.04*(b.x<0?-1:1)); B.l[2]-=s*.42+zoom*21; B.on=true;
 }
 function bumpStep(dt){   // the swing itself is worked out exactly, so it is the same at 30 and at 120 pictures a second
   const B=BUMP; if(!B.on) return; let go=false; const h=1-Math.exp(-dt/B.push);
