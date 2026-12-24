@@ -323,9 +323,9 @@ function gaitMass(p,m,py,hip,dt){
 // ---------- he comes down with his whole weight: the knees take the speed out of him, the chest goes down with them, and he pushes himself up again ----------
 function gaitLand(p,m,y,air,dt,Q,hip){
   if(!(dt>0)){ hip.y-=m.ld||0; return; } const L=m.la||(m.la={y:0,v:0,u:0,air:false,a:0}); m.ld=m.ld||0;
-  if(air){ if(L.air) L.v+=((y-L.y)/dt-L.v)*(1-Math.exp(-dt*40)); else L.v=0; L.a+=dt; } else if(L.air){ if(L.a>.12&&!(p.fall>0)) L.u+=clamp(-L.v,.8,3.4)*(m.act==='jump'?.30:m.act==='dunk'?.25:m.act==='shoot'?.45:m.act==='layup'?.30:m.act?.50:.80); L.a=0; } L.air=air; L.y=y;
+  if(air){ if(L.air) L.v+=((y-L.y)/dt-L.v)*(1-Math.exp(-dt*40)); else L.v=0; L.a+=dt; } else if(L.air){ if(L.a>.12) L.u+=clamp(-L.v,.8,3.4)*(p.fall>0?.85:m.act==='jump'?.30:m.act==='dunk'?.25:m.act==='shoot'?.45:m.act==='layup'?.30:m.act?.50:.80); L.a=0; } L.air=air; L.y=y;
   if(p.state==='jump'&&m.act==='jump'&&!air&&m.jt<m.jp) hip.y-=(p.jw0>.1?.050:.040)*p.h*(1-smooth(((m.jD||0)-.12)/.12))*Math.sin(Math.PI*clamp(m.jt/m.jp,0,1)**.8)**2;   // down first, then up; who is low already pushes at once
-  const w=air?16:6.8, e=Math.exp(-w*dt), j=L.u+w*m.ld; m.ld=clamp(e*(m.ld+j*dt),0,.17*p.h); L.u=e*(L.u-j*w*dt); hip.y-=m.ld;   // captured men land with the chest upright: the knees and the hips give, 15 to 25 cm in a tenth of a second
+  const w=air?16:p.fall>0?9:6.8, e=Math.exp(-w*dt), j=L.u+w*m.ld; m.ld=clamp(e*(m.ld+j*dt),0,.17*p.h); L.u=e*(L.u-j*w*dt); hip.y-=m.ld;   // captured men land with the chest upright: the knees and the hips give, 15 to 25 cm in a tenth of a second
   if(L.c===undefined) L.c=1; motFollow(L,'c',m.act==='shoot'?.6:1.2,10,dt); const a=m.ld*L.c; if(a>.004){ hip.z-=m.ld*.35; for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_gq.setFromAxisAngle(SK.X,a*f)); }
 }
 function gaitAir(p,m,i,L,h,F,dt){   // nobody hangs in the air like a board: the shins fold back on the way up and reach for the floor on the way down
