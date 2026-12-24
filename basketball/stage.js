@@ -33,12 +33,12 @@ function stageBuild(scene){
 }
 function stageFire(end,D=.8,H=3.0){ const F=STAGE.U&&STAGE.U.uFire.value; if(!F) return; if(end!==1) F.x=0; if(end!==0) F.y=0; if(end===2) STAGE.U.uMid.value=0; F.z=D; F.w=H; }
 
-// ---------- what the bands of light say: eight lines of words in one picture ----------
-const WORD_ROWS=['DE-FENSE','SLAM DUNK','三分命中','LET\'S GO BLAZE','LAST MINUTE','TIMEOUT','FREE THROW','BLAZE WIN'], WORD_HAN=['防守','暴扣','THREE','加油 赤焰','最后一分钟','暂停','罚球','赤焰 获胜'];
+// ---------- what the bands of light say: ten lines of words in one picture ----------
+const WORD_ROWS=['DE-FENSE','SLAM DUNK','三分命中','LET\'S GO BLAZE','LAST MINUTE','TIMEOUT','FREE THROW','BLAZE WIN','END OF QUARTER','HALFTIME'], WORD_HAN=['防守','暴扣','THREE','加油 赤焰','最后一分钟','暂停','罚球','赤焰 获胜','本节结束','中场休息'];
 const WORD_U={uWord:{value:new THREE.Vector3(0,0,1)},tWord:{value:null}};
 function wordArt(){
-  const W=1024, H=512, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); g.fillStyle='#000'; g.fillRect(0,0,W,H);
-  for(let i=0;i<8;i++){ const y=i*64, han=/[^\x00-\x7f]/; flameSign(g,38,y+32,46,'#fff','#999','#222'); fitText(g,WORD_ROWS[i],88,y+13,500,38,{han:han.test(WORD_ROWS[i]),slant:.16,wide:1.5}); g.fillStyle='#fff'; for(let j=0;j<3;j++){ g.beginPath(); g.moveTo(622+j*22,y+12); g.lineTo(632+j*22,y+12); g.lineTo(648+j*22,y+32); g.lineTo(632+j*22,y+52); g.lineTo(622+j*22,y+52); g.lineTo(638+j*22,y+32); g.fill(); } fitText(g,WORD_HAN[i],716,y+13,280,38,{han:han.test(WORD_HAN[i]),wide:1.4}); }
+  const W=1024, H=640, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); g.fillStyle='#000'; g.fillRect(0,0,W,H);
+  for(let i=0;i<10;i++){ const y=i*64, han=/[^\x00-\x7f]/; flameSign(g,38,y+32,46,'#fff','#999','#222'); fitText(g,WORD_ROWS[i],88,y+13,500,38,{han:han.test(WORD_ROWS[i]),slant:.16,wide:1.5}); g.fillStyle='#fff'; for(let j=0;j<3;j++){ g.beginPath(); g.moveTo(622+j*22,y+12); g.lineTo(632+j*22,y+12); g.lineTo(648+j*22,y+32); g.lineTo(632+j*22,y+52); g.lineTo(622+j*22,y+52); g.lineTo(638+j*22,y+32); g.fill(); } fitText(g,WORD_HAN[i],716,y+13,280,38,{han:han.test(WORD_HAN[i]),wide:1.4}); }
   return c;
 }
 function wordTex(){ if(!WORD_U.tWord.value){ const t=WORD_U.tWord.value=new THREE.CanvasTexture(wordArt()); t.wrapS=THREE.RepeatWrapping; t.anisotropy=8; WORDS.push(()=>{ t.image=wordArt(); t.needsUpdate=true; }); } return WORD_U.tWord; }
@@ -57,7 +57,7 @@ function stageUpdate(){
   if(S.card&&S.clock-S.card.at>4.5){ S.card=null; S.cardN++; } if(S.ev&&S.clock-S.ev.at>2.6) S.ev=null;
   if(game.over&&!S.won&&s[0]>s[1]){ S.won=true; stageFire(2,1.6,3.8); if(S.U) S.U.uPaper.value=0; }
   const b=game.ball, live=!(game.dead>0)&&!game.ft&&!game.jb&&!game.inb, last=game.full&&game.quarter>=4&&game.gameClock<=60&&game.gameClock>0;
-  S.word=S.won?7:S.ev?S.ev.row:game.qBreak||SHOW_AT.to>0?5:game.ft?6:game.chant&&game.chant.kind==='defense'||live&&game.off===1&&!game.needClear&&game.shotClock<=11&&b.holder?0:game.chant&&game.chant.kind==='letsgo'?3:last?4:-1;
+  S.word=S.won?7:S.ev?S.ev.row:game.qBreak?(game.quarter===3?9:8):SHOW_AT.to>0?5:game.ft?6:game.chant&&game.chant.kind==='defense'||live&&game.off===1&&!game.needClear&&game.shotClock<=11&&b.holder?0:game.chant&&game.chant.kind==='letsgo'?3:last?4:-1;
 }
 
 // ---------- the replay on the big screen ----------
