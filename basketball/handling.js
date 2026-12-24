@@ -184,7 +184,7 @@ function hdAiFake(p){   // a computer player with a hand in his face: now and th
 // ---------- the ball and the legs ----------
 // The ball and the dribbling hand go past his own legs and the legs of the men beside him, not through them. The legs are taken as they are about to be drawn: hip, knee, ankle, toes.
 const _lgS=()=>[0,1].map(()=>[0,1,2,3].map(()=>new THREE.Vector3())), _lg=_lgS(), _lgN=_lgS(),   // where they are now, and where they will be in LG_T seconds
-  LG_T=.04, _lgO={x:0,z:0}, _lgQ=new THREE.Vector3(), LG_R=[[.0505,.0375],[.029,.0205],[.024,.021]];   // how thick, in body heights: thigh with the shorts over it, shin, foot
+  LG_T=.06, _lgO={x:0,z:0}, _lgQ=new THREE.Vector3(), LG_R=[[.0505,.0375],[.029,.0205],[.024,.021]];   // how thick, in body heights: thigh with the shorts over it, shin, foot
 function lgLegs(m,pos,Q,off,par,B,h,dt){   // before the arms are drawn: where the knees will be
   for(let i=0;i<2;i++){ const th=i?18:14, L=_f[i], P=_lg[i]; P[0].copy(off[th]).multiplyScalar(h).applyQuaternion(Q[par[th]]).add(pos[par[th]]); const k=ik(P[0],L.an,B.len[th+1]*h,B.len[th+2]*h,L.pole); P[1].set(k.B.x,k.B.y,k.B.z); P[2].set(k.C.x,k.C.y,k.C.z); P[3].copy(off[th+3]).multiplyScalar(h).applyQuaternion(L.q).add(P[2]);
     const W=(m.lgp||(m.lgp=_lgS()))[i], N=_lgN[i]; for(let k=0;k<4;k++){ N[k].subVectors(P[k],W[k]); const l=N[k].length(), v=dt>0?l/dt:99; N[k].multiplyScalar(v>14?0:LG_T/dt).add(P[k]); W[k].copy(P[k]); } }
@@ -195,7 +195,11 @@ function lgSeg(q,ax,ay,az,bx,by,bz,ra,rb,bias,bz0){   // moves q sideways out of
 }
 function lgOut(x,y,z,h,R,bias,bz0,S=_lg){   // how far a ball (or a hand) of radius R at this place has to go to be clear of every leg around it
   const q=_lgQ.set(x,y,z); for(let n=0;n<2;n++){ for(const P of S) for(let k=0;k<3;k++) lgSeg(q,P[k].x,P[k].y,P[k].z,P[k+1].x,P[k+1].y,P[k+1].z,LG_R[k][0]*h+R,LG_R[k][1]*h+R,bias,bz0);
-    for(let j=0;j<_tcn;j++){ const N=_tcN[j], F=N.l; if(!N.o.tg||N.d>1.3) continue; for(let e=0;e<18;e+=9) for(let k=0;k<2;k++){ const a=e+k*3, T=LG_R[k]; lgSeg(q,F[a],F[a+1],F[a+2],F[a+3],F[a+4],F[a+5],T[0]*N.h+R,T[1]*N.h+R,bias*.5,-.3); } } }
+    for(let j=0;j<_tcn;j++){ const N=_tcN[j], F=N.l; if(N.d>1.3) continue; const X=S===_lgN?-N.vx*LG_T:0, Z=S===_lgN?-N.vz*LG_T:0, A=N.s; lgSeg(q,A[0]+X,A[1],A[2]+Z,A[10]+X,A[11],A[12]+Z,.060*N.h+R,.054*N.h+R,bias*.5,-.3); if(N.o.ta&&N.o.state!=='steal'){ const G=N.a; for(let e=0;e<18;e+=9) for(let k=0;k<6;k+=3) lgSeg(q,G[e+k]+X,G[e+k+1],G[e+k+2]+Z,G[e+k+3]+X,G[e+k+4],G[e+k+5]+Z,.021*N.h+R,.016*N.h+R,bias*.5,-.3); } if(!N.o.tg) continue; for(let e=0;e<18;e+=9) for(let k=0;k<2;k++){ const a=e+k*3, T=LG_R[k]; lgSeg(q,F[a]+X,F[a+1],F[a+2]+Z,F[a+3]+X,F[a+4],F[a+5]+Z,T[0]*N.h+R,T[1]*N.h+R,bias*.5,-.3); } } }
   let dx=q.x-x, dz=q.z-z; const l=Math.hypot(dx,dz), mx=.16*h; if(l>mx){ dx*=mx/l; dz*=mx/l; } _lgO.x=dx; _lgO.z=dz; return _lgO;
 }
-function lgWay(o,i){ return o.via===2?[0,0]:o.via===1?[0,-.9]:o.c1!==o.hd&&o.ph===2?[0,.9]:[(i?-1:1)*.9,.35]; }
+function lgHard(x,y,z,h,W,mx){   // when giving way softly is not enough: no deeper than the cloth of the shorts gives; result in _lgO
+  const a=lgOut(x,y,z,h,BALL_R-.012*h,W[0],W[1]), l=Math.hypot(a.x,a.z); if(l>mx){ a.x*=mx/l; a.z*=mx/l; }
+}
+function lgGap(i){ return _lgN[i][2].z>_lgN[1-i][2].z?-1:1; }   // on which side of that leg there is room for a ball between his feet to come out
+function lgWay(o,i){ return o.via===2?(o.ph===2&&o.up?[(i?-1:1)*.4,lgGap(i)*.9]:[0,0]):o.via===1?(o.z>-.06?[(o.hd?-1:1)*.9,-.3]:o.z>-.2?[0,-.9]:[(o.hd?1:-1)*.5,0]):o.c1!==o.hd&&o.ph===2?[0,.9]:[(i?-1:1)*.9,.35]; }
