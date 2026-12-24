@@ -1,7 +1,7 @@
 // Everything that lies over the picture: score board, line-up of the opening, call line, energy of the players, messages, hints, shot meter, stick and the look of the buttons.
 // One family of shapes: dark glass plates with slanted ends, team colours, gold for what counts right now. What seldom changes is painted once and copied.
 'use strict';
-const HUD={row:[],B:{c:null,key:''},sc:[0,0],pop:[null,null],strip:{key:'',t:-99},in:1,used:{move:0,gest:0},ink:'9,11,17',ivory:'#f4f1ea',gold:'#e8b54a',hot:'#ff4b32',
+const HUD={row:[],rowA:1,gh:{a:0,t:0},B:{c:null,key:''},sc:[0,0],pop:[null,null],strip:{key:'',t:-99},in:1,used:{move:0,gest:0},ink:'9,11,17',ivory:'#f4f1ea',gold:'#e8b54a',hot:'#ff4b32',
   num:'"C3 Cond","Avenir Next Condensed","HelveticaNeue-CondensedBold","Arial Narrow",sans-serif'};
 try{ Object.assign(HUD.used,JSON.parse(localStorage.getItem('cs3_used')||'{}')); }catch(_){}
 function hudUsed(k,n){ const U=HUD.used; if(U[k]>=n) return; U[k]=(U[k]||0)+1; try{ localStorage.setItem('cs3_used',JSON.stringify(U)); }catch(_){} }   // a hint goes once he has done it a few times
@@ -91,8 +91,9 @@ function drawStamina(){
   const mp=project3(u.rx??u.x,0,u.rz??u.z); if(mp){ const f=staF(u), mx=u.staMax/100, w=44, x=mp.x-w/2, y=mp.y+11; hudClip(g,x-2.5,y-1.7,w+5,6.4,1.7); g.fillStyle=`rgba(${HUD.ink},.70)`; g.fill(); hudClip(g,x,y,w*mx,3,.8); g.fillStyle='rgba(255,255,255,.18)'; g.fill(); if(f>.02){ hudClip(g,x,y,w*Math.min(1,f),3,.8); g.fillStyle=blink(u)?'#fff':staColor(f); g.fill(); } }
   // the list: everybody while the game stands, else only who is tired or close to fouling out
   const T=game.teams[0], x0=SAFE.l+13, y0=SAFE.t+(game.size>1?78:56), rh=16.5, now=performance.now(), dt=Math.min(.1,(now-(HUD.lt||now))/1000), all=game.dead||game.ft||game.inb||game.jb||game.time<5, k=1-Math.exp(-dt*7); HUD.lt=now; let y=y0+2.5, sum=0; g.save(); g.textBaseline='middle';
-  T.forEach((p,i)=>{ const v=HUD.row[i]=(HUD.row[i]||0)+((all||staF(p)<.42||p.pf>=4&&game.full?1:0)-(HUD.row[i]||0))*k; sum+=v; }); if(sum>.05){ const q=g.createLinearGradient(x0,0,x0+142,0); q.addColorStop(0,`rgba(${HUD.ink},.70)`); q.addColorStop(.70,`rgba(${HUD.ink},.46)`); q.addColorStop(1,`rgba(${HUD.ink},0)`); g.fillStyle=q; g.globalAlpha=Math.min(1,sum); g.fillRect(x0-3,y0,145,sum*rh+5); }
-  T.forEach((p,i)=>{ const v=HUD.row[i]; if(v<.03) return; const me=p===u; y+=rh*v; const Y=y-rh/2; g.globalAlpha=v*v; if(me){ g.fillStyle=HUD.gold; g.fillRect(x0-3,Y-rh/2+1.5,2.6,rh-3); } g.fillStyle=me?HUD.gold:'rgba(244,241,234,.74)'; hudDigits(g,String(p.num),x0+17,Y+4.9,14,1); g.textBaseline='middle'; g.textAlign='left'; g.font=`${me?700:600} 11px ${FONT}`; g.fillStyle=me?'#fff':'rgba(244,241,234,.90)'; g.fillText(p.name,x0+23,Y+.5);
+  const bh=game.inb?game.inb.p:game.ball.holder, bp=bh?project3(bh.rx??bh.x,bh.h*.6+(bh.y||0),bh.rz??bh.z):null; HUD.rowA+=((bp&&bp.x>x0-26&&bp.x<x0+158&&bp.y>y0-30&&bp.y<y0+T.length*rh+34?0:1)-HUD.rowA)*k;   // nobody may have the ball behind the list
+  T.forEach((p,i)=>{ const v=HUD.row[i]=(HUD.row[i]||0)+((all||staF(p)<.42||p.pf>=4&&game.full?1:0)-(HUD.row[i]||0))*k; sum+=v; }); if(sum>.05){ const q=g.createLinearGradient(x0,0,x0+142,0); q.addColorStop(0,`rgba(${HUD.ink},.70)`); q.addColorStop(.70,`rgba(${HUD.ink},.46)`); q.addColorStop(1,`rgba(${HUD.ink},0)`); g.fillStyle=q; g.globalAlpha=Math.min(1,sum)*HUD.rowA; g.fillRect(x0-3,y0,145,sum*rh+5); }
+  T.forEach((p,i)=>{ const v=HUD.row[i]; if(v<.03) return; const me=p===u; y+=rh*v; const Y=y-rh/2; g.globalAlpha=v*v*HUD.rowA; if(me){ g.fillStyle=HUD.gold; g.fillRect(x0-3,Y-rh/2+1.5,2.6,rh-3); } g.fillStyle=me?HUD.gold:'rgba(244,241,234,.74)'; hudDigits(g,String(p.num),x0+17,Y+4.9,14,1); g.textBaseline='middle'; g.textAlign='left'; g.font=`${me?700:600} 11px ${FONT}`; g.fillStyle=me?'#fff':'rgba(244,241,234,.90)'; g.fillText(p.name,x0+23,Y+.5);
     if(p.pf>=3){ g.font=`700 9px ${FONT}`; g.fillStyle=p.pf>=5?HUD.hot:HUD.gold; g.fillText('犯'+p.pf,x0+120,Y+.5); }
     const f=staF(p), bx=x0+74, w=40; g.fillStyle='rgba(255,255,255,.18)'; g.fillRect(bx,Y-1.3,w*p.staMax/100,2.8); g.fillStyle=blink(p)?'#fff':staColor(f); g.fillRect(bx,Y-1.3,w*Math.max(.02,f),2.8); });
   g.restore(); brHUD(x0-3,y0+sum*rh+(sum>.05?10:0));
@@ -130,6 +131,17 @@ function drawContestPill(){
   if(own){ g.textAlign='left'; g.textBaseline='middle'; g.fillStyle=ci.level?'#fff':C.color; g.fillText(C.name,x+33,y+9.5); } g.restore();
 }
 
+// ---------- team-mates outside the picture ----------
+// The lens stays close to the ball. For a team-mate it leaves out, a small plate with his number stands at the edge of the picture and points to him; the blue one would get the pass.
+function drawOut(){
+  const u=game.user, h=game.ball.holder, g=ctx, on=u&&!game.auto&&game.mode==='game'&&game.size>1&&h&&h.team===u.team&&game.ball.state!=='dead', to=on&&h===u?pickPassTarget(u):null, L=SAFE.l+24, R=W-SAFE.r-24, T0=SAFE.t+HUD_H+HUD_TAB+30, B0=H-SAFE.b-20, now=performance.now(), k=1-Math.exp(-Math.min(.1,(now-(HUD.ot||now))/1000)*9), S=[]; HUD.ot=now;
+  for(const p of to?[to,...game.teams[0].filter(q=>q!==to)]:game.teams[0]){ const M=p.hudOut||(p.hudOut={a:0,x:0,y:0}), q=on&&p!==h&&p.onCourt!==false?project3(p.rx??p.x,p.h*.62+(p.y||0),p.rz??p.z):null, out=q&&(q.x<SAFE.l||q.x>W-SAFE.r||q.y<0||q.y>H-6); M.a+=((out?1:0)-M.a)*k; if(M.a<.04) continue;
+    if(q&&(out||M.a>.3)){ let x=clamp(q.x,L,R), y=clamp(q.y,T0,B0); if(x<W*.27) y=Math.min(y,H*.46); else if(x>W*.80) y=Math.min(y,H*.54); for(const s of S) if(Math.hypot(s.x-x,s.y-y)<27) y=s.y+(s.y<H*.4?27:-27);
+      M.x=x; M.y=y; M.d=Math.atan2(q.y-y,q.x-x); } S.push(M);   // not under the thumbs, and not one over the other
+    const c=p===to?'#4da3ff':'rgba(244,241,234,.85)', r=11.5; g.save(); g.globalAlpha*=M.a*(p===to?1:.82); g.translate(M.x,M.y); g.beginPath(); g.moveTo(Math.cos(M.d)*(r+8.5),Math.sin(M.d)*(r+8.5)); g.lineTo(Math.cos(M.d+.55)*(r+1),Math.sin(M.d+.55)*(r+1)); g.lineTo(Math.cos(M.d-.55)*(r+1),Math.sin(M.d-.55)*(r+1)); g.closePath(); g.fillStyle=c; g.fill();
+    g.beginPath(); g.arc(0,0,r,0,7); g.fillStyle=`rgba(${HUD.ink},.84)`; g.fill(); g.lineWidth=2; g.strokeStyle=c; g.stroke(); g.fillStyle='#fff'; hudDigits(g,String(p.num),0,5.3,15,.5); g.restore(); }
+}
+
 // ---------- the shot meter ----------
 // A slim glass tube beside the shooter. The green part is as wide as the defence leaves it right now; what the defender has taken from it glows in the colour of the contest.
 function drawMeter(u){
@@ -155,8 +167,9 @@ function drawFloat(f){   // words that rise where something happened: they jump 
   g.save(); g.globalAlpha*=Math.min(smooth(f.t/.07),f.t<1?1:Math.max(0,1-(f.t-1)/.4)); g.translate(p.x,p.y); g.transform(s,0,-.17*s,s,0,0); g.font=`800 ${f.size}px ${FONT}`; g.textAlign='center'; g.textBaseline='middle'; g.lineJoin='round'; g.lineWidth=Math.max(2.6,f.size*.17); g.strokeStyle='rgba(9,11,17,.70)'; g.strokeText(f.text,0,1); g.fillStyle=f.color; g.fillText(f.text,0,0); g.restore();
 }
 function hudGlyph(g,x,y,a,r=6){ g.save(); g.translate(x,y); g.rotate(a*Math.PI/180); g.beginPath(); g.moveTo(0,-r); g.lineTo(r*.78,r*.15); g.lineTo(r*.27,r*.15); g.lineTo(r*.27,r); g.lineTo(-r*.27,r); g.lineTo(-r*.27,r*.15); g.lineTo(-r*.78,r*.15); g.closePath(); g.fill(); g.restore(); }
-function drawGestureHint(){   // which way to swipe for which move: one line at the lower edge, out of the way of the players
-  const L=[['迟疑',0],['胯下',45],['变向',90],['背后',135],['后撤',180],['转身',-1],['试探',-2]], g=ctx, cw=48, w=L.length*cw+18, x=clamp(W*.50-w/2,W*.27,W-SAFE.r-212-w), y=H-SAFE.b-32; g.save(); g.globalAlpha*=.92; hudClip(g,x,y,w,24,6.5); g.fillStyle=`rgba(${HUD.ink},.66)`; g.fill(); g.textAlign='left'; g.textBaseline='middle';
+function drawGestureHint(on){   // which way to swipe for which move: one line at the lower edge. In a game it goes after half a minute with the ball, it lies over the feet of those who stand in front
+  const G=HUD.gh, now=performance.now(), dt=Math.min(.1,(now-(G.at||0))/1000); G.at=now; if(game.time<G.gt) G.t=0; G.gt=game.time; if(on) G.t+=dt; G.a+=((on&&(game.mode==='practice'||G.t<30)?1:0)-G.a)*(1-Math.exp(-dt*(on?9:14))); if(G.a<.02) return;
+  const L=[['迟疑',0],['胯下',45],['变向',90],['背后',135],['后撤',180],['转身',-1],['试探',-2]], g=ctx, cw=48, w=L.length*cw+18, x=clamp(W*.50-w/2,W*.27,W-SAFE.r-212-w), y=H-SAFE.b-32; g.save(); g.globalAlpha*=.92*G.a; hudClip(g,x,y,w,24,6.5); g.fillStyle=`rgba(${HUD.ink},.66)`; g.fill(); g.textAlign='left'; g.textBaseline='middle';
   L.forEach(([t,a],i)=>{ const X=x+16+i*cw, Y=y+12; g.fillStyle=HUD.gold; g.strokeStyle=HUD.gold; g.lineWidth=1.7; if(a>=0) hudGlyph(g,X,Y,a,5.6); else if(a===-1){ g.beginPath(); g.arc(X,Y,4.5,-.4,4.9); g.stroke(); hudGlyph(g,X+1.4,Y-4.7,95,2.7); } else { g.beginPath(); g.arc(X,Y,2.4,0,7); g.fill(); g.lineWidth=1; g.beginPath(); g.arc(X,Y,4.9,0,7); g.stroke(); } g.font=`700 11px ${FONT}`; g.fillStyle=HUD.ivory; g.fillText(t,X+9,Y+.5); }); g.restore();
 }
 

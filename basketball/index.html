@@ -354,30 +354,30 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=38"></script>
-<script src="folds.js?v=38"></script>
-<script src="human.js?v=38"></script>
-<script src="face.js?v=38"></script>
-<script src="gait.js?v=38"></script>
-<script src="motion.js?v=38"></script>
-<script src="handling.js?v=38"></script>
-<script src="touch.js?v=38"></script>
-<script src="team.js?v=38"></script>
-<script src="coach.js?v=38"></script>
-<script src="crowd.js?v=38"></script>
-<script src="gfx.js?v=38"></script>
-<script src="look.js?v=38"></script>
-<script src="cut.js?v=38"></script>
-<script src="hoop.js?v=38"></script>
-<script src="courtside.js?v=38"></script>
-<script src="arena.js?v=38"></script>
-<script src="stage.js?v=38"></script>
-<script src="hud.js?v=38"></script>
-<script src="replay.js?v=38"></script>
-<script src="react.js?v=38"></script>
-<script src="life.js?v=38"></script>
-<script src="sound.js?v=38"></script>
-<script src="news.js?v=38"></script>
+<script src="type.js?v=39"></script>
+<script src="folds.js?v=39"></script>
+<script src="human.js?v=39"></script>
+<script src="face.js?v=39"></script>
+<script src="gait.js?v=39"></script>
+<script src="motion.js?v=39"></script>
+<script src="handling.js?v=39"></script>
+<script src="touch.js?v=39"></script>
+<script src="team.js?v=39"></script>
+<script src="coach.js?v=39"></script>
+<script src="crowd.js?v=39"></script>
+<script src="gfx.js?v=39"></script>
+<script src="look.js?v=39"></script>
+<script src="cut.js?v=39"></script>
+<script src="hoop.js?v=39"></script>
+<script src="courtside.js?v=39"></script>
+<script src="arena.js?v=39"></script>
+<script src="stage.js?v=39"></script>
+<script src="hud.js?v=39"></script>
+<script src="replay.js?v=39"></script>
+<script src="react.js?v=39"></script>
+<script src="life.js?v=39"></script>
+<script src="sound.js?v=39"></script>
+<script src="news.js?v=39"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -633,7 +633,7 @@ function newGame(mode){
 }
 function resetP(p,x,z){
   Object.assign(p,{x,z,vx:0,vz:0,y:0,vy:0,state:'idle',t:0,stumbleT:0,hang:0,contestT:-1,mode:null,spot:null,spotT:0,
-    jumped:false,released:false,meter:null,decT:0.6,holdT:0,mv:null,biteT:0,fall:0,screenSet:false,screenedT:0,
+    jumped:false,released:false,meter:null,decT:0.6,holdT:0,mv:null,biteT:0,fall:0,down:0,screenSet:false,screenedT:0,
     euro:null,firstStep:0,combo:0,isoSpot:null,inbounder:false,lane3:0,lane3D:0,ftShot:false,jw:0,jw0:0});
   p.yaw=p.team===game.off?Math.atan2(RIM.x-x,RIM.z-z):Math.atan2(x-RIM.x,z-RIM.z);
   p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; rxClear(p);
@@ -652,7 +652,7 @@ function flipWorld(){
   const L=28, fx=o=>{ for(const k of ['x','sx','rx','tx']) if(o[k]!==undefined) o[k]=-o[k]; for(const k of ['z','sz','rz','tz']) if(o[k]!==undefined) o[k]=L-o[k]; };
   for(const p of game.players.concat(game.refs||[])){
     fx(p); p.vx=-p.vx; p.vz=-p.vz; p.pvx=-(p.pvx||0); p.pvz=-(p.pvz||0); p.accX=-(p.accX||0); p.accZ=-(p.accZ||0);
-    p.yaw+=Math.PI; if(p.syaw!==undefined) p.syaw+=Math.PI; if(p.ryaw!==undefined) p.ryaw+=Math.PI;
+    p.yaw+=Math.PI; if(p.syaw!==undefined) p.syaw+=Math.PI; if(p.ryaw!==undefined) p.ryaw+=Math.PI; if(p.jy!==undefined) p.jy+=Math.PI; if(p.tj){ p.tj.x=-p.tj.x; p.tj.z=-p.tj.z; }
     for(const v of [p.lv,p.lvF,p.biteV,p.euro,p.stealV]) if(v){ v.x=-v.x; v.z=-v.z; } if(p.stealPt){ p.stealPt.x=-p.stealPt.x; p.stealPt.z=L-p.stealPt.z; }
     if(p.mv){ const m=p.mv; m.fx=-m.fx; m.fz=-m.fz; m.lx=-m.lx; m.lz=-m.lz; m.vx=-m.vx; m.vz=-m.vz; m.yaw0+=Math.PI; }
     if(p.feet) for(const f of p.feet){ f.px=-f.px; f.pz=L-f.pz; if(f.sw){ const w=f.sw; w.fx=-w.fx; w.fz=L-w.fz; w.tx=-w.tx; w.tz=L-w.tz; w.rx0=-w.rx0; w.rz0=-w.rz0; if(w.ox!==undefined){ w.ox=-w.ox; w.oz=L-w.oz; } } }   // a foot in mid-swing keeps swinging through the change of ends
@@ -1087,8 +1087,16 @@ function pickDunk(p,v){   // the man, his run-up and the room he has decide
   if(near<1.5){ if(d>=80) W.push(['toma',4]); } else if(v>2.8){ if(d>=74) W.push(['toma',5]); if(d>=76) W.push(['pump',4]); if(d>=84) W.push(['wind',5],['rev',4]); }   // with somebody at his side he takes the short way
   let r=Math.random()*W.reduce((a,w)=>a+w[1],0); for(const w of W) if((r-=w[1])<=0) return w[0]; return 'one';
 }
+// A dunk over a man who stood in the way: he is knocked back a step or two, or sits down as soon as he is on the floor. The ball is dead by then, so it changes nothing in the game.
+function dunkMeets(p,d,v){ if(p.released||d.fall>0||d.screenSet) return; const K=p.dkMeet; if(!K||v>K.v||K.d!==d&&game.time-K.t>.4) p.dkMeet={d,v:Math.max(v,K&&K.d===d?K.v:0),t:game.time}; else if(K.d===d) K.t=game.time; }
+function dunkKnock(p){
+  const K=p.dkMeet; p.dkMeet=null; if(!K||game.time-K.t>.45) return null; const d=K.d, x=d.x-p.x, z=d.z-p.z, l=Math.hypot(x,z)||1; if(d.fall>0||l>1.45||!['idle','jump','steal'].includes(d.state)) return null;
+  let ux=.65*x/l+.35*(p.dunkUx||0), uz=.65*z/l+.35*(p.dunkUz||0); const n=Math.hypot(ux,uz)||1; ux/=n; uz/=n; const hard=K.v*Math.sqrt(massOf(p)/massOf(d))*(d.y>.05?1.2:1); if(hard<1.8) return null;
+  knockBack(d,ux,uz,clamp(.8+.30*hard,1.4,2.7),Math.random()<clamp((hard-2.2)/4,0,.6)); return d;
+}
+function knockBack(d,ux,uz,v,sit){ if(d.state==='steal') d.state='idle'; d.vx=ux*v; d.vz=uz*v; const J=d.tj||(d.tj={x:0,z:0,w:0}); J.x+=ux*1.1; J.z+=uz*1.1; d.jvT=0; d.contestT=-1; d.handUpT=0; if(!sit) d.stumbleT=.5; else if(d.y>0) d.down=1.85; else d.fall=1.85; }   // u: the way he is pushed
 function startDunk(p,kind){
-  Object.assign(p,{state:'dunk',t:0,jumped:false,released:false,lvA:null});
+  Object.assign(p,{state:'dunk',t:0,jumped:false,released:false,lvA:null,dkMeet:null,dkOver:null});
   const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, v=clamp(Math.hypot(p.vx,p.vz),2.4,5.6), c=Math.cos(p.yaw), s=Math.sin(p.yaw), rx=(RIM.x-p.x)*c-(RIM.z-p.z)*s;
   const D=DUNKS[p.dk=DUNKS[kind]?kind:pickDunk(p,v)]; p.dkF=D.tf; p.dkTwo=!!D.two; p.dkHand=D.two||!(rx>.3&&p.x<RIM.x-.9)?1:0; p.dkTurn=D.turn?(p.x>RIM.x?1:-1)*D.turn:0;
   // he gathers and takes one or two steps to the take-off spot: the longer the flight, the further out it is
@@ -1104,7 +1112,7 @@ function slam(p){
   b.slam=true; if(fail){ b.x=RIM.x+ux*(RIM.r+0.04); b.z=RIM.z+uz*(RIM.r+0.04); b.y=RIM.y+0.22; b.vx=-ux*0.6; b.vz=-uz*0.6; b.vy=-3.2; }
   else { b.x=RIM.x+ux*0.03; b.z=RIM.z+uz*0.03; }
   const K=DUNKS[p.dk]||DUNKS.one; p.hang=fail?0.05:K.hang; game.rimShake=1; sSlam();
-  if(!fail){ game.cheer=Math.max(game.cheer,p.team===0?1.4:.8); game.cheerT=p.team; rpNote('dunk',p,p.dk==='one'||p.dk==='two'?3:3.6,{text:K.n}); }
+  if(!fail){ const over=p.dkOver=dunkKnock(p); game.cheer=Math.max(game.cheer,over?2.6:p.team===0?1.4:.8); game.cheerT=p.team; if(over){ sCrowd(.5,1.8); floatText('隔扣!!',p.x,3.5,p.z,'#ffd34d',26); } rpNote('dunk',p,(p.dk==='one'||p.dk==='two'?3:3.6)+(over?1.4:0),{text:over?'隔扣 '+over.name:K.n,with:over}); }
 }
 function doJump(p,kind,lx=0,lz=0){
   if(p.state!=='idle'||p.y>0||p.stumbleT>0||p.fall>0) return;
@@ -1464,6 +1472,7 @@ function scoreFG(s,pts,text){
   if(game.clockOut){ game.clockOut=false; game.gameClock=0; game.pendEnd=true; }
   banner(text||(s.name+(b.three?' 三分命中':' 得分')),1.6);
   if(game.shotFoul&&game.shotFoul.o===s){ game.pendingFT=shotFoulFTs(game.shotFoul,true); rpNote('andone',s,3.2,{with:game.shotFoul.d,rel:b.releaseT}); game.shotFoul=null; big=2; banner('打进 + 加罚!',1.5); }
+  if(s.dkOver&&slam_){ if(!text&&!game.pendingFT) banner(s.name+' 隔扣 '+s.dkOver.name+'!',1.7); s.dkOver=null; big=3; }
   if(big>1) game.dead=2.75;   // a big play gets its moment
   game.runDead=game.full&&!game.pendingFT;   // the game clock keeps running after a basket, except late in a period
   checkWin(s.team); rxScore(s,slam_?(b.assistFrom&&b.passType==='oop'?'oop':'dunk'):b.three?'three':inside?'layup':'shot',big,as); if(and1&&and1.re) and1.re={k:'fouler',g:Math.random()<.5?'damn':'what',r:Math.random(),w:.15};
@@ -1549,7 +1558,7 @@ function clearPath(d,o){
 function commonFoul(d,o,kind){   // fouls away from a shot
   const cp=kind!=='charge'&&clearPath(d,o); RX.foul={d,q:o,charge:kind==='charge'};
   registerFoul(d,kind);
-  if(kind==='charge'){ turnover(1-d.team,'进攻犯规 · '+d.name,1.4,{x:d.x,z:d.z},{ftLine:true}); return; }
+  if(kind==='charge'){ const x=o.x-d.x, z=o.z-d.z, l=Math.hypot(x,z)||1; if(o.state==='idle'&&o.y<.02) knockBack(o,x/l,z/l,clamp(1.1+.35*Math.hypot(d.vx,d.vz),1.7,2.5),true); d.vx*=.3; d.vz*=.3; d.jam=game.time+.35; turnover(1-d.team,'进攻犯规 · '+d.name,2.1,{x:d.x,z:d.z},{ftLine:true}); return; }   // he has taken it on the chest and goes down
   if(cp){ const spot=toPhys({x:o.x>=0?7.9:-7.9,z:o.z}); stopBall(); game.dead=1.3; game.pendingFT={o,n:2,keep:true,spot,label:'进攻通畅犯规罚球'}; banner('进攻通畅犯规 · '+d.name+' · 两罚一掷',1.3); rxWhistle('foul',{d,q:o}); return; }
   if(inBonus(d.team)){ stopBall(); game.dead=1.5; game.pendingFT={o,n:2,label:'犯规满罚球'}; banner(FOUL_TAG[kind]+' · '+d.name+' · 罚球',1.5); rxWhistle('foul',{d,q:o}); return; }
   turnover(o.team,FOUL_TAG[kind]+' · '+d.name+(game.full?' · 边线发球':' · 重新发球'),1.2,{x:o.x,z:o.z},{sc:'min14',ftLine:true});
@@ -2179,7 +2188,7 @@ function updatePlayer(p,dt){
   if(p.biteT>0) p.biteT-=dt;
   if(p.handUpT>0) p.handUpT-=dt;
   if(p.screenedT>0) p.screenedT-=dt;
-  if(p.fall>0){ p.fall-=dt; if(p.state!=='idle'&&p.state!=='jump'){p.state='idle';p.mv=null;} }
+  if(p.fall>0){ if(!(p.fall0>=p.fall)) p.fall0=p.fall; p.fall-=dt; if(!(p.fall>0)) p.fall0=0; if(p.state!=='idle'&&p.state!=='jump'){p.state='idle';p.mv=null;} }
   if(p.meter&&p.meter.res){ p.meter.t+=dt; if(p.meter.t>0.8) p.meter=null; }
   const b=game.ball;
   if(p.pump&&hdFakeTick(p,dt)){} else if(p.state==='shoot'){
@@ -2246,9 +2255,10 @@ function updateYaw(p,dt){
     const m=manOf(p); const tgt=m&&Math.hypot(m.x-p.x,m.z-p.z)<4?m:(b.holder||b);
     t=Math.atan2(tgt.x-p.x,tgt.z-p.z); p.runD=sp>(p.runD?3.7:4.4); if(p.runD) t=Math.atan2(p.vx,p.vz);
   } else { t=Math.atan2(b.x-p.x,b.z-p.z); if(sp>.8){ const mv=Math.atan2(p.vx,p.vz); const a=angDiff(t,mv), back=smooth((Math.abs(a)-2)/.5)*(1-smooth((sp-1.6)/1)); t+=a*smooth((sp-.8)/.9)*(1-back); } }
+  const air=p.y>.02&&(p.state==='jump'||p.state==='idle'); if(air){ if(p.jy===undefined) p.jy=p.yaw; t=p.jy+clamp(angDiff(p.jy,t),-.5,.5); } else p.jy=undefined;   // nobody can start to turn in the air: he comes down facing much the same way as he went up
   // spring-driven turning (smooth start and stop, no snapping)
   p.yawT=t;
-  const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):sp<1.5?9:13;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
+  const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=air?9:p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=air?4:p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):sp<1.5?9:13;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
   p.yawV=clamp((p.yawV||0)+(w*w*d-2*w*(p.yawV||0))*dt,-Math.max(V,Math.abs(p.yawV||0)-60*dt),Math.max(V,Math.abs(p.yawV||0)-60*dt));
   p.yaw+=p.yawV*dt;
 }
@@ -2285,7 +2295,7 @@ function movePlayer(p,dt){
     else if(p.state==='jump'&&p.jvT>0){ p.jvT-=dt; const k=1-Math.exp(-dt*22); p.vx+=(p.jv.x-p.vx)*k; p.vz+=(p.jv.z-p.vz)*k; }
     p.x+=p.vx*dt; p.z+=p.vz*dt;
     hoopCollide(p);
-    if(p.y<=0){ p.y=0; if(p.vy<-1.5) p.landT=0.26; p.vy=0; if(p.state==='shoot'&&p.ftShot&&!p.released&&game.ball.holder===p) releaseShot(p); if(p.state==='shoot'&&p.ftHold&&p.released&&p.t-p.relAtT<.75){} else if(p.state==='shoot'||p.state==='layup'||p.state==='dunk'||p.state==='jump'||p.state==='oop'){ p.state='idle'; p.oop=null; p.vx*=0.5; p.vz*=0.5; if(p.meter&&!p.meter.res)p.meter=null; } }
+    if(p.y<=0){ p.y=0; if(p.vy<-1.5) p.landT=0.26; p.vy=0; if(p.state==='shoot'&&p.ftShot&&!p.released&&game.ball.holder===p) releaseShot(p); if(p.state==='shoot'&&p.ftHold&&p.released&&p.t-p.relAtT<.75){} else if(p.state==='shoot'||p.state==='layup'||p.state==='dunk'||p.state==='jump'||p.state==='oop'){ p.state='idle'; p.oop=null; p.vx*=0.5; p.vz*=0.5; if(p.meter&&!p.meter.res)p.meter=null; } if(p.down>0){ p.fall=p.down; p.down=0; p.vx*=1.6; p.vz*=1.6; } }
   } else {
     if(p.state==='jump'&&p.jw>0&&(p.jw-=dt)<=0){ p.jw=0; p.vy=p.jvy; }
     if(p.exh) p.desire.sprint=false;                                     // gassed: no sprint
@@ -2328,13 +2338,19 @@ function movePlayer(p,dt){
 }
 function massOf(p){ return p.mass||(p.mass=Math.pow(p.h/1.98,2.4)*(0.72+p.a.inside/290)); }   // a big man moves a small one, not the other way round
 const TCH={}, TCV={};   // when two bodies last touched, how fast they were closing when they came near
+// A man on the floor reaches from his shoulders to his feet, the way he faces: the others stop in front of him and go round him, nobody walks over his legs.
+function layClear(f,o,dt){
+  if(o.y>.5||o.hang>0) return; const w=smooth(((f.fall0||f.fall)-f.fall-.08)/.32)*smooth((f.fall-.05)/.5), fx=Math.sin(f.yaw), fz=Math.cos(f.yaw), x=o.x-f.x, z=o.z-f.z, s=clamp(x*fx+z*fz,-.45*w,.78*w), qx=x-fx*s, qz=z-fz*s, d=Math.hypot(qx,qz)||1e-3, R=.40, S=R+.18; if(d>=S) return;
+  const nx=qx/d, nz=qz/d, u=(S-d)/.18, v=o.vx*nx+o.vz*nz, a=Math.min(44,16*u*u+(v<0?-v*22*Math.min(1,u):0))*dt; o.vx+=nx*a; o.vz+=nz*a; if(d<R){ const k=Math.min(R-d,1.7*dt); o.x+=nx*k; o.z+=nz*k; }
+}
 function resolveCollisions(dt){   // bodies give: they press harder the closer they get, so two players who meet slow each other down within a step instead of stopping dead
   const P=game.players, now=game.time; for(const p of P) bodyFront(p,dt);
   for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
-    const a=P[i],c=P[j], dx=c.x-a.x,dz=c.z-a.z,d=Math.hypot(dx,dz), key=i*16+j; if(d>1.0||d<1e-6||Math.abs(a.y-c.y)>1.0){ TCV[key]=0; continue; }
+    const a=P[i],c=P[j], dx=c.x-a.x,dz=c.z-a.z,d=Math.hypot(dx,dz), key=i*16+j; if((a.fall>0)!==(c.fall>0)){ TCV[key]=0; if(d<1.5) layClear(a.fall>0?a:c,a.fall>0?c:a,dt); continue; } if(d>1.0||d<1e-6||Math.abs(a.y-c.y)>1.0){ TCV[key]=0; continue; }
     const nx=dx/d,nz=dz/d, dn=a.fall>0||c.fall>0, H=dn?0.40:bodyGirth(a,nx,nz)+bodyGirth(c,-nx,-nz), R=H+(dn?0.18:0.26), X=dn?0:faceRoom(a,c,nx,nz);
     if(X>0&&d<R+X){ const s=(R+X-d)/(R+X-H), rv=(c.vx-a.vx)*nx+(c.vz-a.vz)*nz, f=Math.min(18,13*s*s+(rv<0?-rv*9*Math.min(1,s):0))*dt, ma=massOf(a), mc=massOf(c), wa=a.screenSet?0.1:c.screenSet?1.9:2*mc/(ma+mc), wc=2-wa; a.vx-=nx*f*wa; a.vz-=nz*f*wa; c.vx+=nx*f*wc; c.vz+=nz*f*wc; }   // two who look each other in the face slow down earlier: there are two heads between them
     if(d>=R){ TCV[key]=Math.max(0,(a.vx-c.vx)*nx+(a.vz-c.vz)*nz); continue; }   // shoulders are wide, a chest or a back is not: chest to back they stand closer than side by side
+    if(a.team!==c.team&&(a.state==='dunk'||c.state==='dunk')){ const v=(a.vx-c.vx)*nx+(a.vz-c.vz)*nz; if(a.state==='dunk') dunkMeets(a,c,v); else dunkMeets(c,a,v); }
     const ma=massOf(a), mc=massOf(c); let wa=a.hang>0?0:2*mc/(ma+mc), wc=c.hang>0?0:2*ma/(ma+mc); const u=(R-d)/(R-H);
     if(u>0.53){
       if(!(now-TCH[key]<0.45&&now>=TCH[key])&&!dn) tcHit(a,c,nx,nz,Math.max((TCV[key]||0)*0.85,(a.vx-c.vx)*nx+(a.vz-c.vz)*nz)); TCH[key]=now;
@@ -4025,14 +4041,16 @@ function poseRig(p,dt){
   }
 }
 
-const CAMCFG={broadcast:{dist:20,h:6.6,hfov:42,zoom:.56,w:0.55,zmin:3.0,zmax:9.2,zoff:0.3},close:{dist:13,h:4.3,hfov:40,zoom:.95,zmaxout:1.42,w:0.6,zmin:3.0,zmax:10,zoff:0.3},behind:{h:4.4,back:11.2,zmin:3.4,zmax:12.5,vmin:.40,vmax:.66,foot:.085}};
+const CAMCFG={broadcast:{dist:20,h:6.6,hfov:42,zoom:.56,all:.66,mate:.70,to:.72,aside:.84,w:0.55,zmin:3.0,zmax:9.2,zoff:0.3},close:{dist:13,h:4.3,hfov:40,zoom:.95,zmaxout:1.42,all:.80,mate:.88,to:1,aside:1.36,w:0.6,zmin:3.0,zmax:10,zoff:0.3},behind:{h:4.4,back:11.2,zmin:3.4,zmax:12.5,vmin:.40,vmax:.66,foot:.085}};
 // The side cameras work like the operator of a television camera: they pan, tilt and zoom so that everybody who matters fills the picture. That is the ball (with the top of its
 // flight), the player you control and the basket under attack; then the others, nearest to the ball first, as long as they fit.
-const CAMFIT={l:.90,r:.86,t:.84,b:.80,all:.80,mate:.88,fly:1.1,see:.55,run:.07};   // all: how wide the lens gets for the men who are not in the play (the closer, the better one sees how everybody moves); mate: for those you could pass to (both wider on the way up the floor); fly: for the top of a shot; see: from which part of the wind-up on he knows that it comes; run: how much faster he is then
+const CAMFIT={l:.90,r:.86,t:.84,b:.80,fly:1.1,see:.55,run:.07,thumb:.25,btn:.79};   // CAMCFG all: how wide the lens gets for the men who are not in the play (the closer, the better one sees how everybody moves); mate: for those you could pass to; to: for the one who would get the pass (all wider on the way up the floor; who is outside has a plate at the edge of the picture); fly: for the top of a shot; see: from which part of the wind-up on he knows that it comes; run: how much faster he is then; thumb, btn: a man you look at should not stand under your thumbs, that is left of the one and right of the other part of the screen, if he is in its lower half (aside: how wide the lens gets for that)
 function camFrame(C,aspect){   // how far the picture has to move (side, up; in tangents of the lens) and the zoom that is needed
   const b=game.ball, u=game.user, T=Math.tan(C.hfov*Math.PI/360), Tv=T/aspect, cam=camera3.position, F=camera3.getWorldDirection(_v), rl=Math.hypot(F.x,F.z), rx=-F.z/rl, rz=F.x/rl, ux=-rz*F.y, uy=rz*F.x-rx*F.z, uz=rx*F.y, e=[1e9,-1e9,1e9,-1e9];
   const see=(o,x,y,z)=>{ if(game.flip){ x=-x; z=28-z; } const dx=x-cam.x, dy=y-cam.y, dz=z-cam.z, d=dx*F.x+dy*F.y+dz*F.z; if(d<1.5) return; const a=(dx*rx+dz*rz)/d, c=(dx*ux+dy*uy+dz*uz)/d; o[0]=Math.min(o[0],a); o[1]=Math.max(o[1],a); o[2]=Math.min(o[2],c); o[3]=Math.max(o[3],c); };
   const lead=game.full?.42:.25, man=(o,p)=>{ const m=.45*(game.flip?-1:1), x=p.x+p.vx*lead*.6, z=p.z+p.vz*lead; see(o,x,-.05,z-m); see(o,x,p.h+(p.y||0)+.42,z+m); }, wide=o=>Math.max((o[1]-o[0])/(T*(CAMFIT.l+CAMFIT.r)),(o[3]-o[2])/(Tv*(CAMFIT.t+CAMFIT.b)));
+  const zm=camS.zm, aside=(o,p)=>{ const q=[1e9,-1e9,1e9,-1e9], room=C.aside*T*(CAMFIT.l+CAMFIT.r); see(q,p.x+p.vx*lead*.6,.05,p.z+p.vz*lead); const K=camS.ak||(camS.ak=new Map()), k1=smooth((.14-q[2]/(Tv*zm))/.26), k0=K.get(p)??k1, k=k0+(k1-k0)*.045; K.set(p,k); if(!(k>.004)) return;   // slowly, so that the picture does not follow every step
+    o[0]=Math.min(o[0],Math.max(q[0]-k*(CAMFIT.l-1+2*CAMFIT.thumb)*T*zm,o[1]-room)); o[1]=Math.max(o[1],Math.min(q[1]+k*(CAMFIT.r+1-2*CAMFIT.btn)*T*zm,o[0]+room)); };
   const X=rxFocus(); if(X){   // play has stopped: closer to the man it is about, and to those around him as long as they fit
     const near=X.near, who=(o,p,k=.62)=>{ const y=p.ry??p.y??0, x=p.x+(p.vx||0)*k, z=p.z+(p.vz||0)*k; see(o,x-.62,y-.08,z); see(o,x+.62,y+p.h+.34,z); see(o,x,y+.5,z-.62); see(o,x,y+.5,z+.62); }, m0=[1e9,-1e9,1e9,-1e9]; who(m0,X.cam[0],0); who(e,X.cam[0]); for(const p of X.cam.slice(1)){ const o=[...e]; who(o,p); if(wide(o)<=near*1.45) for(let i=0;i<4;i++) e[i]=o[i]; }   // he is on the move: the picture goes where he will be
     const now=Math.max(-m0[0]/(T*CAMFIT.l),m0[1]/(T*CAMFIT.r),-m0[2]/(Tv*CAMFIT.b),m0[3]/(Tv*CAMFIT.t)), z=clamp(Math.max(wide(e),now),near,1.05); return {x:(e[0]+e[1])/2,y:(e[2]+e[3])/2,z}; }   // and it closes in only as far as he is in it already
@@ -4040,12 +4058,13 @@ function camFrame(C,aspect){   // how far the picture has to move (side, up; in 
   // Only while your own bar runs the picture keeps still.
   const pad=Tv*camS.zm*Math.max(0,CAMFIT.t-1+2*(SAFE.t+HUD_H+16)/H), high=(o,x,y,z)=>{ const c=o[3]; o[3]=-1e9; see(o,x,y,z); o[3]=Math.max(c,o[3]+pad); };
   let must=null; const h=b.holder, up=h&&h.state==='shoot'&&!h.released&&!h.ftShot&&!h.pump&&h.t>h.gather*CAMFIT.see&&!(isUser(h)&&h.userShot)&&(!game.full||h.z<13)?h:null, bz=b.z+(h?0:clamp(b.vz*lead*.7,-3,3)), t=b.state==='shot'&&b.vy>0?b.vy/9.81:0, D=up?Math.hypot(up.x-RIM.x,up.z-RIM.z)*1.15:0;
-  const A=t?{x:b.x+b.vx*t,y:b.y+b.vy*t/2,z:b.z+b.vz*t}:up?{x:(up.x+RIM.x)/2,y:up.h*1.36+D*D/(4*Math.max(1,D-.4)),z:(up.z+RIM.z)/2}:null, sh=up||(b.state==='shot'&&!b.touched&&b.shooter&&!b.ftShot&&(!game.full||b.shooter.z<13)?b.shooter:null), ring=o=>{ see(o,0,3.95,RIM.z-1.1); see(o,0,2.4,RIM.z+.4); };
+  const A=t?{x:b.x+b.vx*t,y:b.y+b.vy*t/2,z:b.z+b.vz*t}:up?{x:(up.x+RIM.x)/2,y:up.h*1.36+D*D/(4*Math.max(1,D-.4)),z:(up.z+RIM.z)/2}:null, sh=up||(b.state==='shot'&&!b.touched&&b.shooter&&!b.ftShot&&(!game.full||b.shooter.z<13)?b.shooter:null), ring=o=>{ const q=[1e9,-1e9,1e9,-1e9], up=lerp(3.95,3.30,smooth((b.z-10)/2.5)), off=.5*clamp(b.z-10.3,0,3.7); see(q,0,up,RIM.z-.64+off); see(q,0,2.4,RIM.z+.4+off); o[0]=Math.min(o[0],q[0]+(1-2*(SAFE.l+30)/W-CAMFIT.l)*T*zm); o[1]=Math.max(o[1],q[1]-(1-2*(SAFE.r+30)/W-CAMFIT.r)*T*zm); o[2]=Math.min(o[2],q[2]); o[3]=Math.max(o[3],q[3]); };   // the basket may stand close to the side of the picture
   if(sh){ man(e,sh); ring(e); for(const [q,m] of [[null,1.06],[A,CAMFIT.fly]]){ if(m!==1.06&&!q) continue; const o=[...e]; high(o,b.x,b.y+.3,bz); see(o,b.x,b.y-.3,b.z); if(q) high(o,q.x,q.y+.3,q.z); if(wide(o)<=m) for(let i=0;i<4;i++) e[i]=o[i]; else if(q) e[3]=Math.max(e[3],Math.min(o[3],e[2]+m*Tv*(CAMFIT.t+CAMFIT.b))); } }   // a shot: the shooter and the ring come first, then the ball and the top of its flight as far as there is room
   else { const tip=b.state==='jb'&&game.jb, y=tip?Math.min(b.y,3.4):b.y; high(e,b.x,y+.3,bz); if(A) high(e,A.x,A.y+.3,A.z); see(e,b.x,y-.3,b.z); if(h) man(e,h); if(tip) for(const q of tip.jumpers) man(e,q); must=[...e]; if(!game.full||b.z<11.5) ring(e); }
   if(u&&!game.auto){ const o=[...e]; man(o,u); if(wide(o)<1.25) for(let i=0;i<4;i++) e[i]=o[i]; }
-  const own=h&&h===u&&!game.auto&&game.size>1, to=own?pickPassTarget(u):null, far=game.full?smooth((b.z-10)/3):0; if(to){ const o=[...e]; man(o,to); if(wide(o)<=1) for(let i=0;i<4;i++) e[i]=o[i]; }   // the man who would get your pass
-  for(const p of game.players.slice().sort((p,q)=>Math.hypot(p.x-b.x,p.z-b.z)-Math.hypot(q.x-b.x,q.z-b.z))){ if(p===u||p===to||p.onCourt===false) continue; const o=[...e]; man(o,p); if(wide(o)<=(own&&p.team===u.team?game.ipOpen>0?1:lerp(CAMFIT.mate,.98,far):lerp(CAMFIT.all,.90,far))) for(let i=0;i<4;i++) e[i]=o[i]; }
+  if(!game.auto){ if(u) aside(e,u); if(h&&h!==u) aside(e,h); }
+  const lim=wide(e), I=camS.inn||(camS.inn=new Set()), fits=(o,p,m)=>{ const y=wide(o)<=Math.max(lim,m)*(I.has(p)?1.06:1); if(y) I.add(p); else I.delete(p); return y; },   /* who is in the picture stays in it a little longer */ own=h&&h===u&&!game.auto&&game.size>1, to=own?pickPassTarget(u):null, far=game.full?smooth((b.z-10)/3):0; if(to){ const o=[...e]; man(o,to); if(fits(o,to,game.ipOpen>0?1:lerp(C.to,1,far))) for(let i=0;i<4;i++) e[i]=o[i]; }   // the man who would get your pass
+  for(const p of game.players.slice().sort((p,q)=>Math.hypot(p.x-b.x,p.z-b.z)-Math.hypot(q.x-b.x,q.z-b.z))){ if(p===u||p===to||p.onCourt===false) continue; const o=[...e]; man(o,p); if(fits(o,p,own&&p.team===u.team?game.ipOpen>0?1:lerp(C.mate,.98,far):lerp(C.all,.90,far))) for(let i=0;i<4;i++) e[i]=o[i]; }
   const z=clamp(wide(e),C.zoom,C.zmaxout||1.22); return {x:(e[0]+e[1])/2+(CAMFIT.l-CAMFIT.r)/2*T*z, y:(e[2]+e[3])/2+(CAMFIT.b-CAMFIT.t)/2*Tv*z, z, out:must?Math.max(0,-must[0]/(T*camS.zm)-.88,must[1]/(T*camS.zm)-.84,-must[2]/(Tv*camS.zm)-.84,must[3]/(Tv*camS.zm)-.88):A?clamp(e[3]/(Tv*camS.zm)-CAMFIT.t,0,t&&isUser(b.shooter)?.12:CAMFIT.run):0};
 }
 function camSpring(k,to,w,dt){ const V=camS.v||(camS.v={}); if(!(dt<.5)){ camS[k]=to; V[k]=0; return; } const v=V[k]||0, q=camS[k]-to, j=v+q*w, e=Math.exp(-w*dt); V[k]=e*(v-j*w*dt); camS[k]=to+e*(q+j*dt); }
@@ -4064,7 +4083,7 @@ function updateCamera(dt){
   if(game.camMode==='broadcast'||game.camMode==='close'){
     const C=game.camMode==='close'?CAMCFG.close:CAMCFG.broadcast, snap=dt>=.5; if(camS.ty===undefined||camS.zm===undefined){ camS.ty=1.45; camS.zm=1; }
     const place=()=>{ camera3.position.set(camS.fx+C.dist*(1-.07*camS.go),C.h*(1-.15*camS.go),camS.fz+C.zoff); camera3.lookAt(camS.fx-0.5,camS.ty,camS.fz); camera3.updateMatrixWorld(); };
-    if(snap){ camS.fz=clamp(f.z*C.w+hz*(1-C.w),3,25); camS.fx=0; camS.ty=1.45; }
+    if(snap){ camS.fz=clamp(f.z*C.w+hz*(1-C.w),3,25); camS.fx=0; camS.ty=1.45; camS.ak=camS.inn=null; }
     const X=!!rxFocus(); for(let i=snap?6:1;i>0;i--){ place(); const A=camFrame(C,aspect), D=C.dist, q=snap?1:camS.hurry=lerp(camS.hurry||1,1+2.2*clamp((A.out||0)*5,0,1),1-Math.exp(-dt*6)), w=(X?2.7:game.full?3.3:2.2)*q;   // one step per picture; after a cut straight to the right place
       camSpring('fz',clamp(camS.fz-A.x*D,1.5,26.5),w,dt); camSpring('fx',clamp(f.x*0.22,-1.6,1.6),w,dt); camSpring('ty',clamp(camS.ty+A.y*D,-2.4,3.4),w,dt); camSpring('zm',A.z,A.z>camS.zm?2.6*q:X?3.0:1.25,dt); }
     place(); camera3.fov=2*Math.atan(Math.tan(C.hfov*Math.PI/360)*camS.zm*(1-.05*camS.go)/aspect)*180/Math.PI;
@@ -4164,14 +4183,14 @@ function drawHUD(){
   for(const f of floats) drawFloat(f);
   const u=game.user;
   if(u&&u.meter) drawMeter(u);
-  drawContestPill();
+  drawOut(); drawContestPill();
   drawStamina(); drawLane3();
   if(u&&!game.auto&&!(Math.max(u.lane3||0,u.lane3D||0)>.7)){ const mp=project3(u.rx??u.x,headY(u)+0.10,u.rz??u.z); if(mp){ ctx.beginPath(); ctx.moveTo(mp.x-8,mp.y-11.5); ctx.lineTo(mp.x,mp.y-8); ctx.lineTo(mp.x+8,mp.y-11.5); ctx.lineTo(mp.x,mp.y); ctx.closePath(); ctx.lineJoin='round'; ctx.lineWidth=3; ctx.strokeStyle='rgba(9,11,17,.62)'; ctx.stroke(); ctx.fillStyle=HUD.gold; ctx.fill(); } }
   drawBanner(); drawStick();
   const now=performance.now();
   gest.trail=gest.trail.filter(q=>now-q[2]<260);
   if(gest.trail.length>1){ ctx.strokeStyle='rgba(232,181,74,.80)'; ctx.lineWidth=5; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.beginPath(); gest.trail.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])); ctx.stroke(); }
-  if(u&&game.ball.holder===u&&(game.mode==='practice'||HUD.used.gest<6&&game.mode==='game'&&!game.auto)) drawGestureHint();
+  drawGestureHint(!!u&&game.ball.holder===u&&(game.mode==='practice'||HUD.used.gest<6&&game.mode==='game'&&!game.auto));
 }
 const LANE3_COL=['#ff3b3b','#ff9a2e','#ffd34d'];
 function drawLane3(){   // how long a player may stay in the lane: large over the one you control, small over the others when it gets close
