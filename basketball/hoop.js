@@ -89,7 +89,7 @@ function hoopParts(){   // both baskets are drawn from the same three shapes: wh
     ...red([hoopPad(bw+.07,.075,.10,.03,0,BOARD.y0-.012,zb-.028,.02),hoopPad(.07,.40,.10,.03,BOARD.x0-.012,BOARD.y0+.17,zb-.028,.02),hoopPad(.07,.40,.10,.03,BOARD.x1+.012,BOARD.y0+.17,zb-.028,.02)]),
     ...cover([hoopBox(.68,.50,.50,0,yc,zc),hoopBox(.05,.16,.05,-.2,BOARD.y1+.02,zc+.18),hoopBox(.05,.16,.05,.2,BOARD.y1+.02,zc+.18)]),   // clock on top: shot clock and game clock on four sides
     ...[F(.62,0,zc+.2515,0),F(.62,0,zc-.2515,Math.PI),F(.46,.3415,zc,Math.PI/2),F(.46,-.3415,zc,-Math.PI/2)].map(g=>[g,'#000000',1,0,SOLID_CLOCK]),
-    ...[hoopBox(bw+.02,.022,.04,0,BOARD.y1+.005,zb-.015),hoopBox(.022,bh,.04,BOARD.x0-.005,by,zb-.015),hoopBox(.022,bh,.04,BOARD.x1+.005,by,zb-.015)].map(g=>[g,'#000000',1,0,SOLID_LED])]);   // the strip round the glass: red when the shot clock is out
+    ...[hoopBox(bw+.02,.022,.04,0,BOARD.y1+.005,zb-.015),hoopBox(.022,bh,.04,BOARD.x0-.005,by,zb-.015),hoopBox(.022,bh,.04,BOARD.x1+.005,by,zb-.015)].map(g=>[g,'#000000',1,0,SOLID_LED])],1);   // the strip round the glass: red when the shot clock is out. The frame is narrower than the shadows are fine: without them, its sides stay clean
   // ring, mount, hooks for the net
   const R=[], rg=new THREE.TorusGeometry(RIM.r+RIM.tube*.5,RIM.tube,12,56); rg.rotateX(Math.PI/2); R.push(rg);
   { const zp=zb+.012, z0=RIM.z, r=RIM.r+RIM.tube; const P=(dx,dy,dz,x,yy,zz)=>hoopBox(dx,dy,dz,x,yy,zz-z0); R.push(P(.20,.155,.018,0,-.045,zp),P(.15,.012,z0-r-zp+.03,0,-.006,(zp+z0-r)/2+.01),P(.13,.07,.06,0,-.045,zp+.035));

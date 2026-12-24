@@ -86,13 +86,13 @@ void main(){
   // the head follows the ball
   float hd=(aW.x==5.?aW.z/255.:0.)+(aW.y==5.?1.-aW.z/255.:0.)+((aW.x==4.?aW.z/255.:0.)+(aW.y==4.?1.-aW.z/255.:0.))*.5, m=iVar.y; q.x*=m; n.x*=m;
   if(hd>0.){ vec4 b=vec4(uHead,1.); vec3 c=vec3(dot(r0,b)*m,0.,dot(r2,b)); float a=atan(uBall.x-iPos.x,uBall.z-iPos.z)-iPos.w; a=mod(a+PI,PI2)-PI; a=clamp(a,-.95,.95)*hd*iMisc.w; float s=sin(a),o=cos(a); vec3 d=q-c; q=c+vec3(d.x*o+d.z*s,d.y,d.z*o-d.x*s); n=vec3(n.x*o+n.z*s,n.y,n.z*o-n.x*s); }
-  q*=iVar.x; float s=sin(iPos.w),c=cos(iPos.w); vec3 w=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s)+iPos.xyz; vN=vec3(n.x*c+n.z*s,n.y,n.z*c-n.x*s); vP=w; vAo=aN.w; vFlag=aW.w;
+  q*=iVar.x; float s=sin(iPos.w),c=cos(iPos.w); vec3 w=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s)+iPos.xyz; w.x=min(w.x,iPos.x<-12.3&&iPos.y<1.6&&w.y<1.93?-11.93:1e3); vN=vec3(n.x*c+n.z*s,n.y,n.z*c-n.x*s); vP=w; vAo=aN.w; vFlag=aW.w;   // shoes of the row above the wall stay behind it
 #ifdef VCOL
   vC=aC;
 #else
   vUv=uv;
 #endif
-  vTint=aW.w<.5?vec3(1.):aW.w<1.5?iTint.rgb:aW.w<2.5?iLow.rgb:aW.w<3.5?hair(iTint.a):vec3(iMisc.x);
+  vTint=aW.w<.5?vec3(1.):aW.w<1.5?iTint.rgb:aW.w<2.5?iLow.rgb:aW.w<3.5?hair(iTint.a):aW.w<4.5?vec3(iMisc.x):vec3(.15,.40,.40);
   vAo=iMisc.z*(iPos.y>.2?mix(uRow.x,uRow.y,smoothstep(.5,6.,iPos.y))*mix(.5,1.,smoothstep(.15,.85,w.y-iPos.y)):1.);   // the lamps are aimed at the court: the rows sink into the dark
 #ifdef BAKE
   { vec3 e=w-iPos.xyz; vCell=vec2(e.x,dot(e,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]))); vBox=vec4(iMisc.xyz,iLow.x); vCut=vec2(iLow.w,(aW.x==5.?aW.z/255.:0.)+(aW.y==5.?1.-aW.z/255.:0.)); }   // where he is in his picture: see arena.js
@@ -182,9 +182,11 @@ function crowdClips(F,more){   // captured frames -> matrices relative to the po
   } }
   CROWD.take={q,h,hl,bq:null}; const T=new THREE.DataTexture(D,66,N+more.length,THREE.RGBAFormat,THREE.FloatType); T.needsUpdate=true; return T;
 }
+// In the middle mesh of these people the eyeballs are gone and one looks into the red sockets behind them: the corners of those faces (each as its distance from the one before, in base 36). They are drawn dark, like an eye seen from afar
+const CROWD_SOCKET={1:'zh 1 1 1 1 1 1 1 1 1a 1 1 1 1 1 3e 1 1 1 1 1 1 1 1 1 1f 1 1 1 1 1m 1 1 x 1',4:'z6 1 1 4f 1 1 1 1 1 s 1 1 6 1 1 17 1 2 1 1 1 1 1 1 1 1 1 1 7 v 1 5 4',6:'18y 1 1 3 1 1 1 1 1v 1 1 1 30 1 1 1 1 1 1 1 1 1 1 1 1 1 2f 19 2 1',7:'149 1 1 1 1 1 1 1 1 1 1a 1 1 1 32 1 1 z 1 1 1r 1 1 y 1 1 1 1 e 2 1 1',8:'mi 1 1 12 3o 1 1 2 1 1 a 1 1',10:'nt 1 1 2o 1 1 1 1 1 1d 1 1 1 2 k 1 1 8',11:'ua 1 1 j 1 1',12:'q6 1 1 2i 1 1 1 1 1 1h 1 1 1 1 1 w 1 1 5',13:'qa 1 1 1 1 1 47 v 1 1',14:'r4 1 k 1 1 1 1 1 31 1 1 2 1 1 27',16:'re 1 1 2b 1 1 1 1 1 1y 1 1 1 1 1 u 1 1 1 1 1',17:'uj 1 1 1o 1 1 1 1 1 1g 1 1 1 1 1 1 1 j 1 1 a',18:'pa 1 1 1 1v 1 1 1 1 2v 1 1 1h 1 1 1 1 1 1 1',19:'rk 1p 1 1 1 1 1 1 1 1 1 2s 1 1 1 1 1 m 4 g d 1 1 1 1 6 1 1 i 6 1 1',21:'wa 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 17 1 30 1 1 1 1 1 1 1 1 3 1 23 1 8 11 1 1 1 7 1',24:'mk 1 1 w 1 1 20 1 1 n r i 1 1',26:'o1 1 1 1 1 q 1 1 1q 1 1 1 1 1 1 1 1 u 1 1 g l 1 1 7',27:'pk 1 1 2y 1 1 v 1 1 q 1 1 1 6 e 1 1 1 1 1 8',28:'ps 1 1 1 1 1 2u 1 1 l 1 1 1p 1 1 1 9',29:'om 1 1 1 1 1 2z 1 1 1 1 1 1 12 1 1 1 1 1 o 1 1 3',30:'oj 1 1 39 1 1 2 1 1 1 1o 1 1 1 1 1 a h a',32:'r9 1 1 1l 1 1 4 d 1 1 1 1',33:'qa 1 1 1s 1 1 1 1 1 1y b 1 1 k',34:'mo 8 1 1 2j 1c 1 1 1 1 1 1 1 1 g n k 1 1 1 1 1 1 b 1 1 s 1 1 1',35:'o8 1b 1 1 3 1 1 1 1 1 1 1 1 10 3 1w 1 1 1 1 1 1 1 1 j 1 1 n o i'};
 const CROWD_IN=['iPos','iClip','iCheer','iVar','iTint','iMisc','iLow'];
 function crowdSet(F,who,lod,floor){
-  const n=who+'_'+lod+'_', g=new THREE.InstancedBufferGeometry(), M=F.meta;
+  const n=who+'_'+lod+'_', g=new THREE.InstancedBufferGeometry(), M=F.meta; if(lod===1&&CROWD_SOCKET[who]){ const W=F.raw(n+'w'); let i=0; for(const d of CROWD_SOCKET[who].split(' ')) W[(i+=parseInt(d,36))*4+3]=5; }
   g.setAttribute('position',new THREE.BufferAttribute(F.num(n+'p'),3)); g.setAttribute('aN',new THREE.BufferAttribute(F.raw(n+'n'),4,true)); g.setAttribute('aW',new THREE.BufferAttribute(F.raw(n+'w'),4,false)); if(F.has(n+'uv')) g.setAttribute('uv',new THREE.BufferAttribute(F.raw(n+'uv'),2,true)); if(F.has(n+'c')) g.setAttribute('aC',new THREE.BufferAttribute(F.raw(n+'c'),4,true));
   { const a=F.raw(n+'i'), t=new Uint16Array(a.length); for(let i=0,hi=0;i<a.length;i++){ t[i]=hi-a[i]; if(!a[i]) hi++; } g.setIndex(new THREE.BufferAttribute(t,1)); } const cap=64, S={g,cap,n:0,who,lod,floor}; crowdRoom(S,cap); S.mesh=new THREE.Mesh(g,lod===2?CROWD.matFar:lod?CROWD.mat:CROWD.mat); S.mesh.frustumCulled=false; S.mesh.visible=false; S.mesh.name=floor?'staff':'fans'; S.mesh.layers.set(floor?L_MAIN:L_STANDS); CROWD.root.add(S.mesh); return S;
 }

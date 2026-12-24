@@ -152,7 +152,7 @@ const FAN_FRAG=`
 uniform sampler2D tA,tB; uniform vec3 uFolk,fogColor; uniform float fogNear,fogFar,uSat; varying vec2 vUv; varying vec3 vT,vB,vH; varying float vS,vL,vD;
 ${CROWD_SOFT}
 void main(){
-  vec2 e=fwidth(vUv)*vec2(float(SIZE),float(TALL)); float l=max(1.,log2(max(e.x,e.y))-.6); vec4 c=texture2D(tA,vUv,-.6), k=textureLod(tB,vUv,l-1.)/max(textureLod(tA,vUv,l).a,.03); float v=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.); if(v<.12) discard; vec3 a=c.rgb/c.a; k=min(k,1.); a*=a; a*=mix(vec3(1.),vT,k.r)*mix(vec3(1.),vB,k.g)*mix(vec3(1.),vec3(1.06,.97,.90)*vS,k.b)*mix(vec3(1.),vH,k.a);
+  vec2 e=fwidth(vUv)*vec2(float(SIZE),float(TALL)); float l=max(1.,log2(max(e.x,e.y))-.6); vec4 c=texture2D(tA,vUv,-.6), k=textureLod(tB,vUv,l-1.)/max(textureLod(tA,vUv,l).a,.03); float v=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.); if(v<.12) discard; vec3 a=c.rgb/c.a; k=clamp(k*1.7-.12,0.,1.); a*=a; a*=mix(vec3(1.),vT,k.r)*mix(vec3(1.),vB,k.g)*mix(vec3(1.),vec3(1.06,.97,.90)*vS,k.b)*mix(vec3(1.),vH,k.a);
   a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,uSat); gl_FragColor=vec4(crowdSoft(a*uFolk*vL,vD),v); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar,vD));
   #include <tonemapping_fragment>
   #include <encodings_fragment>
