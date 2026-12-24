@@ -481,7 +481,7 @@ function poseHuman(p,dt,tp,P){
   motGesture(p,m,Q,kd); motAirBend(p,m,Q,kd); hdTrunk(p,m,Q,kd);
   // ---- other people are solid: he leans on them, gives way, never goes through them
   const look=()=>{ Q[5].slerp(qH,Math.max(G.w,wp)); const a=Q[3].angleTo(Q[5]); if(a>NECK_MAX) Q[5].copy(_qa1.copy(Q[3]).slerp(Q[5],NECK_MAX/a)); Q[4].copy(Q[3]).slerp(Q[5],.5); };
-  _qh5.copy(Q[3]).invert().multiply(Q[5]); look(); tcAround(p,c,s,px,py,pz); touchUp(p,m,Q,kd,hip,off,h); touchTrunk(p,m,Q,hip,B,h,kd); flowTrunk(p,m,Q,hip,px,pz,yaw,kd,put);
+  _qh5.copy(Q[3]).invert().multiply(Q[5]); look(); tcAround(p,c,s,px,py,pz); claLean(p,m,Q,h,kd); touchUp(p,m,Q,kd,hip,off,h); touchTrunk(p,m,Q,hip,B,h,kd); claTakeUp(p,m,yaw); hip.y-=m.cl.d; flowTrunk(p,m,Q,hip,px,pz,yaw,kd,put); claBend(p,m,Q,hip,h,kd); claRoll(p,m,Q,hip,h,air,kd);
   // ---- hips low enough for both feet to reach the floor
   pos[0].copy(_c3.addVectors(off[14],off[18]).multiplyScalar(-.5*h).applyQuaternion(Q[0])).add(hip);
   for(let i=0;i<2;i++){ const L=_f[i], th=i?18:14, mx=(B.len[th+1]+B.len[th+2])*h*.972; _c1.copy(off[th]).multiplyScalar(h).applyQuaternion(Q[0]).add(pos[0]); const gf=gaitFeet(m), g=gf&&!air&&wp<.5?gf[i]:null; if(g) gaitHeel(g,L,off[th+3],_c1.x,_c1.y,_c1.z,mx,h,m.feet[i],kd,v); const on=m.feet[i].lock||wp>.5, lt=on||!g||!m.ga||!m.ga.on?0:g.left||0, dh2=(_c1.x+lvx*lt-L.an.x)**2+(_c1.z+lvz*lt-L.an.z)**2, lim=L.an.y+Math.sqrt(Math.max(.01,mx*mx-dh2)), o=Math.max(0,_c1.y-lim); { const J=m.hj||(m.hj={y:[0,0],L:0,l:0,a:0,x:0}); J.y[i]=_c1.y; J.L=mx; J.l=off[th+3].z*h; J.a=rest[th+2].y*h; J.x=Math.abs(off[th].x)*h; } (m.nd||(m.nd=[0,0]))[i]=on?Math.max(o,_c1.y-L.an.y-Math.sqrt(Math.max(.01,mx*mx-(_c1.x+lvx*SEE-L.an.x)**2-(_c1.z+lvz*SEE-L.an.z)**2))):0; if(g&&!g.st&&g.rx!==undefined&&g.w>PRE){ const dx=g.rx, dz=g.rz, b=g.yaw-yaw, l=off[th+3].z*h, tx=dx*c-dz*s-Math.sin(b)*l-_c1.x, tz=dx*s+dz*c-Math.cos(b)*l-_c1.z; n2=Math.max(n2,Math.max(0,_c1.y-rest[th+2].y*h-Math.sqrt(Math.max(.01,mx*mx-tx*tx-tz*tz)))*smooth((g.w-PRE)/(POST-PRE))); }
@@ -493,7 +493,7 @@ function poseHuman(p,dt,tp,P){
   const fk=i=>pos[i].copy(off[i]).multiplyScalar(h).applyQuaternion(Q[par[i]]).add(pos[par[i]]);
   fk(1); fk(2); fk(3); fk(4);
   // ---- head: the captured movement, with the eyes on the play
-  { Q[5].copy(Q[3]).multiply(_qh5); look(); touchNeck(m,Q,h,kd); flowHead(p,m,Q,yaw,kd,put); fk(5); if(window.__audit) p.audN=Q[3].angleTo(Q[5]); }
+  { Q[5].copy(Q[3]).multiply(_qh5); look(); touchNeck(m,Q,h,kd); flowHead(p,m,Q,yaw,kd,put); claHead(m,Q); fk(5); if(window.__audit) p.audN=Q[3].angleTo(Q[5]); }
   // ---- arms
   { const gf=!air&&wp<.5?gaitFeet(m):null; if(gf) for(let i=0;i<2;i++) if(!gf[i].st) gaitTuck(_f[i],_c1.copy(off[i?18:14]).multiplyScalar(h).applyQuaternion(Q[0]).add(pos[0]),B.len[i?19:15]*h,B.len[i?20:16]*h); }
   { const gf=!air&&wp<.5?gaitFeet(m):null; for(let i=0;i<2;i++){ const t=i?21:17; gaitCalm(m,i,_f[i],off[t],h,rest[t].y*h,m.feet[i].lock&&!air,gf&&!gf[i].st?smooth((gf[i].w-.5)/.38):0,put,kd,px,py,pz,c,s); } }
