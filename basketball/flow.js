@@ -20,6 +20,16 @@ function flowInfo(){
   const f=(o,t)=>o&&o.n>300?`${t}：平均每秒 ${Math.round(o.n*1000/o.ms)} 帧，晚到的画面 ${o.late} 次（每分钟 ${(o.late/(o.ms/60000)).toFixed(1)} 次，其中计算太慢 ${o.own} 次），最久的一次 ${Math.round(o.worst)} 毫秒`:''; return [f(FLOW,'这一场'),f(FLOW.last,'上一场')].filter(Boolean).join('。');
 }
 
+// ---------- a blow is felt ----------
+// A dunk, a ball swatted away, two bodies that crash: for the blink of an eye the game goes slower and the picture gives a start. So the eye has the time to see the blow, and the blow has its weight.
+// flowHit(k): k from 0 (nothing) to 1 (the hardest there is). slow: how fast the game still goes at the hardest one, hold and back: for how long, and how long it takes to pick up again (s, on your watch); rest: not again before (s); cam: the start of the camera
+const HIT={on:true,k:0,t:9,at:-9,slow:.22,hold:.050,back:.150,rest:.45,cam:.9};
+function flowHit(k){
+  k=clamp(k||0,0,1); if(!HIT.on||k<.08||game.mode!=='game'&&game.mode!=='practice') return; if(camS.hit===undefined||camS.hit<k*HIT.cam) camS.hit=k*HIT.cam; if(HIT.t<HIT.hold+HIT.back&&k<=HIT.k||HIT.t<HIT.rest&&k<HIT.k*1.3) return;
+  const u=game.auto?null:game.user; if(u&&(u.state==='shoot'||u.state==='layup')&&!u.released) return; HIT.k=k; HIT.t=0;   // while you time a shot of your own the clock is not touched
+}
+function flowSlow(dt){ const H=HIT; if(!(H.t<H.rest+1)) return 1; const u=H.t; H.t+=dt; return u<H.hold?1-H.k*(1-H.slow):u<H.hold+H.back?1-H.k*(1-H.slow)*(1-smooth((u-H.hold)/H.back)):1; }   // dt: seconds on your watch since the last picture; gives back how fast the game goes on
+
 // ---------- when nobody would notice ----------
 // To know how long the graphics chip needs, the game has to wait for it, and a new size of the picture has to be made ready: both cost a picture. That is done while the ball is dead or in the first moments after a cut, never in the middle of an attack.
 function flowQuiet(){ return game.mode!=='game'&&game.mode!=='practice'||game.dead>.15||!!game.qBreak||PACE.view.n<3; }
