@@ -256,7 +256,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
         <li><b>传球</b>：<b>点一下</b>=传球键周围弹出队友号码，点几号=精准传给几号（再点一下传球键=普通传球）；<b>长按</b>=号码弹出，手指不松开滑到几号再松手=传给几号；<b>快速上划</b>=高吊，队友切向篮下时自动变<b>空中接力</b>；<b>切换</b>（防守/无球时）：点一下=右上角弹出1-5号，点几号就换成控制几号；再点一次「切换」=换成离球最近的人；<b>自动防守</b>（防守时出现）：按住=电脑帮你防，松开=你自己防；<b>边线/底线发球</b>：你控制接球人，用摇杆跑位甩开防守，按「传球」（或「要球」）发球队员就把球传给你，传球路线上有人照样可能被断</li>
         <li><b>盖帽</b>：防守时，对手刚要起跳就按「盖帽」，手会自己去够球；按早、按晚或离得太远都够不到。最好站在他和篮筐之间，从背后追很难盖到</li>
         <li><b>精彩回放</b>：扣篮、盖帽、关键球后自动放慢镜头，点一下屏幕就跳过；在“设置”里可以关掉</li>
-        <li><b>身体对抗</b>：贴着防守人突破会互相顶住，个子大、内线强的人更顶得动对方；「叫掩护」后等队友站稳，贴着他的肩膀过去，防守人会被挡住；球投出去以后松开摇杆，你的人会自己转身卡位</li>
+        <li><b>身体对抗</b>：正面撞上站稳的防守人会被顶住，要变向绕开他；个子大、内线强的人更顶得动对方。在篮下推着摇杆顶住他，你的人会转身<b>背打</b>，一下一下把他往里撞，这时按投篮就转身出手，松开摇杆就转回来；「叫掩护」后等队友站稳，贴着他的肩膀过去，防守人会被挡住；球投出去以后松开摇杆，你的人会自己转身卡位</li>
         <li><b>对手教练</b>：在 Claude 里打开时，对手由 Claude 指挥：它看你从哪里投、往哪边突、爱用什么招，每隔几个回合换一次防守和战术（用的是你自己的 Claude 用量，第一次会问你是否允许）。同一招用多了会被看穿，多换花样。连不上时由内置教练代替；在“设置”里可以换回普通电脑</li>
         <li><b>战术板</b>：挡拆顺下/外弹、单打、无球掩护；防守可选换防、联防、包夹、紧逼、收缩内线</li>
         <li><b>规则：NBA 现行规则</b>（所有模式都是两分/三分制）。<b>进攻时间</b>：24秒；投篮碰到篮筐后抢到前场篮板重置为14秒；出手时球在空中进攻时间继续走，没碰到篮筐又被进攻方拿到且时间已到=24秒违例；前场被犯规不足14秒补到14秒，后场发球重置24秒；对方碰出界、叫暂停时进攻时间不变</li>
@@ -648,7 +648,7 @@ function resetP(p,x,z){
     jumped:false,released:false,meter:null,decT:0.6,holdT:0,mv:null,biteT:0,fall:0,down:0,screenSet:false,screenedT:0,
     euro:null,firstStep:0,combo:0,isoSpot:null,inbounder:false,lane3:0,lane3D:0,ftShot:false,jw:0,jw0:0});
   p.yaw=p.team===game.off?Math.atan2(RIM.x-x,RIM.z-z):Math.atan2(x-RIM.x,z-RIM.z);
-  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.ldT=0; p.kb=p.cj=p.clft=p.stg=null; p.bsw=p.bkD=null; p.clP=p.clS=p.clD=p.clL=p.clQ=p.clLt=0; p.pb=null; p.pbT=0; p.clashT=p.clW=-9; p.clO=null; if(p.mo) p.mo.cl=null; p.fc=p.fb=null; rxClear(p);
+  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.ldT=0; p.kb=p.cj=p.clft=p.stg=p.clw=null; p.bsw=p.bkD=null; p.clP=p.clS=p.clD=p.clL=p.clQ=p.clLt=0; p.pb=null; p.pbT=0; p.clashT=p.clW=-9; p.clO=null; if(p.mo) p.mo.cl=null; p.fc=p.fb=null; rxClear(p);
 }
 function giveBall(p){ const b=game.ball; b.holder=p; b.state='held'; b.fromShot=false; b.scored=false; b.touched=false; b.passTo=null; b.lastTeam=p.team; p.holdT=0; }
 function resetAssign(){ for(const t of [0,1]) game.assign[t]=game.teams[t].map((p,i)=>game.teams[1-t][i]); brMatch(); }
@@ -665,7 +665,7 @@ function flipWorld(){
   for(const p of game.players.concat(game.refs||[])){
     fx(p); p.vx=-p.vx; p.vz=-p.vz; p.pvx=-(p.pvx||0); p.pvz=-(p.pvz||0); p.accX=-(p.accX||0); p.accZ=-(p.accZ||0);
     p.yaw+=Math.PI; if(p.syaw!==undefined) p.syaw+=Math.PI; if(p.ryaw!==undefined) p.ryaw+=Math.PI; if(p.jy!==undefined) p.jy+=Math.PI; if(p.tj){ p.tj.x=-p.tj.x; p.tj.z=-p.tj.z; } p.bk=p.bkp=null; blkFlip(p); if(p.yh) p.yh.y=null; if(p.fc){ p.fc.x=-p.fc.x; p.fc.z=-p.fc.z; p.fc.d+=Math.PI; } if(p.fb) p.fb.d+=Math.PI; if(p.mo&&p.mo.bq) p.mo.bq.t=-9; if(p.jv){ p.jv.x=-p.jv.x; p.jv.z=-p.jv.z; }
-    for(const v of [p.lv,p.lvF,p.biteV,p.euro,p.stealV,p.ldV,p.kb,p.cj,p.clft]) if(v){ v.x=-v.x; v.z=-v.z; } if(p.hg){ const H=p.hg; H.x=-H.x; H.z=L-H.z; H.ex=-H.ex; H.ez=-H.ez; } if(p.stealPt){ p.stealPt.x=-p.stealPt.x; p.stealPt.z=L-p.stealPt.z; }
+    for(const v of [p.lv,p.lvF,p.biteV,p.euro,p.stealV,p.ldV,p.kb,p.cj,p.clft,p.clw]) if(v){ v.x=-v.x; v.z=-v.z; } if(p.hg){ const H=p.hg; H.x=-H.x; H.z=L-H.z; H.ex=-H.ex; H.ez=-H.ez; } if(p.stealPt){ p.stealPt.x=-p.stealPt.x; p.stealPt.z=L-p.stealPt.z; }
     if(p.mv){ const m=p.mv; m.fx=-m.fx; m.fz=-m.fz; m.lx=-m.lx; m.lz=-m.lz; m.vx=-m.vx; m.vz=-m.vz; m.yaw0+=Math.PI; }
     if(p.feet) for(const f of p.feet){ f.px=-f.px; f.pz=L-f.pz; if(f.sw){ const w=f.sw; w.fx=-w.fx; w.fz=L-w.fz; w.tx=-w.tx; w.tz=L-w.tz; w.rx0=-w.rx0; w.rz0=-w.rz0; if(w.ox!==undefined){ w.ox=-w.ox; w.oz=L-w.oz; } } }   // a foot in mid-swing keeps swinging through the change of ends
     if(p.lay&&p.lay.f) for(const f of p.lay.f){ f.x0=-f.x0; f.z0=L-f.z0; if(f.px!==null){ f.px=-f.px; f.pz=L-f.pz; } }
@@ -1553,7 +1553,7 @@ function laneLive(){ const b=game.ball, h=b.holder; return game.mode==='game'&&!
 function laneCount(p,dt){
   if(!inLane(p)||p.fall>0||!laneLive()){ p.lane3=p.lane3D=0; return; }
   const h=game.ball.holder, act=!!h&&(h.state==='shoot'||h.state==='layup'||h.state==='dunk'), leaving=!inLane({x:p.x+p.vx*.3,z:p.z+p.vz*.3});
-  if(p.team===game.off){ p.lane3D=0; if(!act&&!(leaving&&p.lane3>2.5)) p.lane3+=dt; }
+  if(p.team===game.off){ p.lane3D=0; if(!act&&!(leaving&&p.lane3>2.5)) p.lane3+=p.pb?dt*PB.lane:dt; }
   else { p.lane3=0; if(game.teams[game.off].some(o=>Math.hypot(o.x-p.x,o.z-p.z)<1.35)) p.lane3D=0; else if(!act&&!(leaving&&p.lane3D>2.5)) p.lane3D+=dt; }
 }
 function laneCheck(){   // true: the whistle went
