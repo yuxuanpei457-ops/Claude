@@ -1848,7 +1848,7 @@ function think(p,dt){
   if(p.state!=='idle'||p.stumbleT>0||p.fall>0||p.biteT>0) return;
   if(game.mode==='practice') return;
   if(b.state==='dead') return;
-  if(b.state==='shot'||b.state==='loose'){ if(tipBack(p)) giveWay(p); else if(!boxOut(p)){ reboundAI(p,dt); giveWay(p); } return; }
+  if(b.state==='shot'||b.state==='loose'){ if(tipBack(p)) giveWay(p); else if(!dfBox(p)&&!boxOut(p)){ reboundAI(p,dt); giveWay(p); } return; }
   if(b.holder===p){ if(!atHorn(p)) handlerAI(p,dt); return; }
   if(p.team===game.off) offBallAI(p,dt); else { defenseAI(p,dt); tipBack(p); blkWatch(p); }
   giveWay(p);
@@ -2143,11 +2143,11 @@ function defenseAI(p,dt){
   if(brain){ if(holder&&!brFoul(p,holder)&&p.stealCool<=0&&brSteal(p,holder,dt)) attemptSteal(p,holder); }
   else if(holder&&p.stealCool<=0&&Math.hypot(holder.x-p.x,holder.z-p.z)<1.2&&(!DF.on||dfReach(p,holder))){
     const ag=(p.team===1?dd.aggr:0.8)*(sch==='press'?1.6:sch==='trap'?1.8:1);
-    if(Math.random()<dt*0.3*(p.a.def/85)*ag) attemptSteal(p,holder);
+    if(Math.random()<dt*0.3*(p.a.def/85)*ag*(DF.on?dfDig(p,holder):1)) attemptSteal(p,holder);
   }
 }
 function reboundAI(p,dt){
-  const b=game.ball, lx=b.landX, lz=b.landZ;
+  const b=game.ball, LD=dfLand(p), lx=LD.x, lz=LD.z;
   const mates=game.teams[p.team].slice().sort((a,c)=>Math.hypot(a.x-lx,a.z-lz)-Math.hypot(c.x-lx,c.z-lz));
   const rank=mates.indexOf(p);
   const rising=b.state==='shot'&&!b.touched&&b.vy>0;
@@ -2556,7 +2556,7 @@ function updateBall(dt){
       const hd=Math.hypot(b.x-p.x,b.z-p.z), air=p.state==='jump'||p.y>0.12, reach=air?p.h*(p.state==='jump'?1.02+0.31*smooth((p.t-0.08)/0.24):1.33)+p.y+0.1:p.h*1.06;
       if(hd<(air?0.6:0.72)&&b.y<reach&&b.y>(air?p.y+0.66*p.h:0)){   // in the air he takes it with the hands he holds up, on the floor when it has come down to them
         let ch=b.y<1.4?0.55:0.22+p.a.reb/300;
-        if(p.stumbleT>0) ch*=0.3;
+        if(p.stumbleT>0) ch*=0.3; ch*=dfOwnMiss(p);
         if(p.sealT>game.time&&p.sealT<game.time+1.2&&p.sealBy&&!(p.sealBy.fall>0)&&Math.hypot(p.sealBy.x-b.x,p.sealBy.z-b.z)<hd+0.1) ch*=0.25;   // he was boxed out: the other one is between him and the ball
         if(Math.random()<1-Math.pow(1-ch*blkHot(b),dt*60)){ gain(p,'reb'); return; }
       }
