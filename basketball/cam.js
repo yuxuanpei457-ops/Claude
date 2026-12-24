@@ -5,10 +5,10 @@
 const OPR={
   pan:[3.3,2.5],          // how fast he follows, on the whole floor and on half of it (rad/s)
   open:2.8,close:1.6,     // the lens: when somebody would be cut off, and back in
-  wait:1.1,rate:.08,more:.10,go:.42,   // s that he waits before he closes it again; how much of the picture a second he closes it, opens it for a man who is not in the play, closes it when the ball goes to the basket
-  play:.40,               // how much of the room round the men he lets them use up before he pans: 0 always in the middle, 1 only when somebody touches the edge
+  wait:1.1,slack:[.07,.14],rate:.11,more:.10,go:.42,   // s that he waits before he closes it again, and only if the picture is at least this share too wide (while the man with the ball moves, while he stands); how much of it a second he closes it, opens it for a man who is not in the play, closes it when the ball goes to the basket
+  play:[.40,.90],         // how much of the room round the men he lets them use up before he pans (the same two): 0 always in the middle, 1 only when somebody touches the edge. When the man with the ball stands still, the picture does too
   zone:[.50,.36],         // but the ball stays in the middle of the picture, never further out to the left and to the right than this: there are the thumbs
-  wide:.95,               // a little less room at the edges than CAMFIT asks for: he is late less often now
+  wide:.98,               // a little less room at the edges than CAMFIT asks for: he is late less often now
   calm:false};            // the phone asks for less motion: no blows
 try{ OPR.calm=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){}
 
@@ -24,12 +24,12 @@ function camSpring2(k,to,w,dt){   // twice only: the camera behind the attack is
 // A: what camFrame wants. k: the edges (left, right, bottom, top) round those without whom there is no picture, the ball, the man who has it, yours, the basket; zk: the lens they need. e, z: the same with everybody else who fits.
 // X: play is stopped, he goes for one man
 function camAim(A,C,aspect,dt,snap,fx,X){
-  const O=OPR, D=C.dist, T=Math.tan(C.hfov*Math.PI/360), Tv=T/aspect, S=camS, lens=z=>clamp(z*O.wide,C.zoom,C.zmaxout||1.22), must=X?A.z:lens(A.zk), need=X?A.z:Math.max(must,lens(A.z)), go=X?0:S.go||0;
-  if(snap||X||S.zw===undefined){ S.zw=need; S.zt=0; }
-  else if(must>=S.zw){ S.zw=must; S.zt=0; }   // open at once for those who have to be seen, in his own time for the others
-  else if(need>S.zw){ S.zw=Math.min(need,S.zw*(1+O.more*dt)); S.zt=0; }
-  else { S.zt+=dt; const k=smooth(go*1.4); if(S.zt>O.wait*(1-k)) S.zw=Math.max(need,S.zw*(1-lerp(O.rate,O.go,k)*dt)); }   // close late and slowly; but on the way to the basket he goes in with the man
-  const aim=(i,l,r,t,p)=>{ const a=A.e[i], b=A.e[i+1], c=(a+b)/2+(l-r)/2*t, free=Math.max(0,(l+r)*t-(b-a))/2*O.play; let x=Math.sign(c)*Math.max(0,Math.abs(c)-free); if(p!==undefined&&Math.abs(p)<9) x=clamp(x,p-O.zone[1]*t,p+O.zone[0]*t); const lo=A.k[i+1]-r*t, hi=A.k[i]+l*t; return lo<hi?clamp(x,lo,hi):(lo+hi)/2; };
+  const O=OPR, D=C.dist, T=Math.tan(C.hfov*Math.PI/360), Tv=T/aspect, S=camS, lens=z=>clamp(z*O.wide,C.zoom,C.zmaxout||1.22), must=X?A.z:lens(A.zk), need=X?A.z:Math.max(must,lens(A.z)), go=X?0:S.go||0, h=game.ball.holder, st=S.st=snap||S.st===undefined?0:lerp(S.st,h&&Math.hypot(h.vx,h.vz)<.8?1:0,1-Math.exp(-dt*3)), play=lerp(...O.play,st), slack=lerp(...O.slack,st);
+  if(snap||X||S.zw===undefined){ S.zw=need; S.zt=0; S.zc=false; }
+  else if(must>=S.zw){ S.zw=must; S.zt=0; S.zc=false; }   // open at once for those who have to be seen, in his own time for the others
+  else if(need>S.zw){ S.zw=Math.min(need,S.zw*(1+O.more*dt)); S.zt=0; S.zc=false; }
+  else { S.zt+=dt; const k=smooth(go*1.4); if(need<S.zw*(1-slack*(1-k))) S.zc=true; else if(need>=S.zw*.999) S.zc=false; if(S.zc&&S.zt>O.wait*(1-k)) S.zw=Math.max(need,S.zw*(1-lerp(O.rate,O.go,k)*dt)); }   // close late and slowly; but on the way to the basket he goes in with the man
+  const aim=(i,l,r,t,p)=>{ const a=A.e[i], b=A.e[i+1], c=(a+b)/2+(l-r)/2*t, free=Math.max(0,(l+r)*t-(b-a))/2*play; let x=Math.sign(c)*Math.max(0,Math.abs(c)-free); if(p!==undefined&&Math.abs(p)<9) x=clamp(x,p-O.zone[1]*t,p+O.zone[0]*t); const lo=A.k[i+1]-r*t, hi=A.k[i]+l*t; return lo<hi?clamp(x,lo,hi):(lo+hi)/2; };
   const x=X?A.x:aim(0,CAMFIT.l,CAMFIT.r,T*S.zw,A.at), y=X?A.y:aim(2,CAMFIT.b,CAMFIT.t,Tv*S.zw);
   const q=snap?1:S.hurry=lerp(S.hurry||1,1+2.2*clamp((A.out||0)*5,0,1),1-Math.exp(-dt*6)), w=(X?2.7:O.pan[game.full?0:1])*q;
   camSpring('fz',clamp(S.fz-x*D,1.5,26.5),w,dt); camSpring('fx',clamp(fx*.22,-1.6,1.6),w,dt); camSpring('ty',clamp(S.ty+y*D,-2.4,3.4),w,dt); camSpring('zm',S.zw,S.zw>S.zm?O.open*q:X?3:O.close,dt);
