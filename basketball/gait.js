@@ -225,6 +225,16 @@ function gaitKnee(m,i,S,L,k,L1,L2,w,put,dt,px,py,pz,c,s){   // S: the hip, k: wh
   { const P=r.B, a=px+P.x*c+P.z*s, b=py+P.y, d=pz-P.x*s+P.z*c; N.vx=(a-N.x)/dt; N.vy=(b-N.y)/dt; N.vz=(d-N.z)/dt; N.x=a; N.y=b; N.z=d; } return r;
 }
 // ---------- a hard stop or a cut: he sits down into it over the braking leg and comes up again ----------
+// The foot that swings past does not scrape the floor: he pulls the toes up as far as it takes. Looked at are the sole under the ball of the foot and the tip of the shoe.
+const TOES={up:.010,tip:.042,max:.8}, _gcQ=new THREE.Quaternion(), _gcA=new THREE.Quaternion(), _gcX=new THREE.Vector3(), _gcV=new THREE.Vector3(), _gcT=new THREE.Vector3();
+function gaitClear(m,i,w,pos,Q,off,rest,h,py,put,dt){   // w: how far he is through the step, 0..1; undefined: the foot is on the floor or he is in the air
+  const th=i?18:14, K=(m.gclr||(m.gclr=[{a:0},{a:0}]))[i]; let a=0;
+  if(w!==undefined){ const c=TOES.up*h*Math.sin(Math.PI*clamp(w,0,1)), an=pos[th+2].y+py, r=rest[th+3].y*h; _gcX.set(1,0,0).applyQuaternion(Q[th+2]); _gcV.copy(off[th+3]).multiplyScalar(h).applyQuaternion(Q[th+2]); _gcT.set(0,-r+.006*h,TOES.tip*h).applyQuaternion(Q[th+3]).add(_gcV);
+    const by=_gcX.z*_gcV.x-_gcX.x*_gcV.z, ty=_gcX.z*_gcT.x-_gcX.x*_gcT.z, low=f=>{ const C=Math.cos(f), S=-Math.sin(f), k=(1-C)*_gcX.y; return an+Math.min(_gcV.y*C+by*S+k*_gcX.dot(_gcV)-r,_gcT.y*C+ty*S+k*_gcX.dot(_gcT)); };
+    if(low(0)<c){ let lo=0, hi=TOES.max; if(low(hi)<c) lo=hi; else for(let n=0;n<7;n++){ const f=(lo+hi)/2; if(low(f)<c) lo=f; else hi=f; } a=hi; } }
+  if(put||!(dt>0)) K.a=dt>0||put?a:K.a; else K.a+=(a-K.a)*(1-Math.exp(-dt*(a>K.a?45:12)));
+  if(K.a>.002){ _gcX.set(1,0,0).applyQuaternion(Q[th+2]); _gcQ.setFromAxisAngle(_gcX,-K.a); Q[th+2].premultiply(_gcQ); Q[th+3].premultiply(_gcQ); }
+}
 function gaitSink(p,m,air,dt,Q,hip){
   const R=p.gr, G=m.ga; let w=0; if(R&&G&&G.on&&!air&&!(p.fall>0)){ const v=Math.hypot(R.vx,R.vz); if(v>.4){ const b=Math.max(0,-(R.ax*R.vx+R.az*R.vz)/v), l=Math.abs(R.ax*R.vz-R.az*R.vx)/v; w=.055*p.h*smooth((b+.6*l-1.5)/6.5); } }
   if(m.sk===undefined) m.sk=0; motFollow(m,'sk',w,w>m.sk?16:6,dt); if(m.sk<.001) return; hip.y-=m.sk; hip.z-=m.sk*.35; for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_gq.setFromAxisAngle(SK.X,m.sk*1.6*f));
