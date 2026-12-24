@@ -13,7 +13,7 @@ const GAIT_SRC={
 const GAIT_T={ F:[[0,1.16],[1,1.12],[1.45,1.04],[1.8,.92],[2.4,.77],[3.1,.72],[3.9,.69],[4.7,.63],[5.6,.59],[7,.53]], S:[[0,.72],[1,.60],[1.6,.52],[3,.43],[4.5,.38]], B:[[0,1.05],[1,.92],[1.6,.76],[3,.53],[4.5,.44]] };
 const GAIT_D={ F:[[0,.67],[1,.64],[1.45,.62],[1.8,.55],[2.4,.43],[3.1,.36],[3.9,.33],[4.7,.30],[5.6,.275],[7,.25]], S:[[0,.68],[1,.64],[1.6,.60],[3,.52],[4.5,.46]], B:[[0,.68],[1,.63],[1.6,.57],[3,.45],[4.5,.38]] };
 // how far in front of the hips the ball of the foot is half way through its time on the floor (hip heights)
-const GAIT_Z={ F:[[0,.10],[1,.07],[1.6,.02],[2.4,-.045],[3.5,-.07],[5.5,-.045]], S:[[0,.10],[4,.10]], B:[[0,.08],[1.5,.05],[3,.03]] };
+const GAIT_Z={ F:[[0,.10],[1,.07],[1.6,.015],[2.4,-.075],[3.5,-.11],[5.5,-.095]], S:[[0,.10],[4,.10]], B:[[0,.08],[1.5,.05],[3,.03]] };
 const gaitTab=(L,x)=>{ if(x<=L[0][0]) return L[0][1]; for(let i=1;i<L.length;i++) if(x<L[i][0]){ const a=L[i-1], b=L[i]; return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]); } return L[L.length-1][1]; };
 const _gA=Array.from({length:22},()=>new THREE.Quaternion()), _gB=Array.from({length:22},()=>new THREE.Quaternion()), _gC=Array.from({length:22},()=>new THREE.Quaternion()), _gh=new THREE.Vector3(), _gi=new THREE.Vector3(), _gj=new THREE.Vector3(), _gq=new THREE.Quaternion(), _gv=new THREE.Vector3(), _gx=new THREE.Vector3();
 
@@ -63,7 +63,7 @@ function gaitPose(m,q,hip,off){   // lays the stride over the pose he has withou
 // ---------- he runs with the ball: the chest goes with his own steps ----------
 // The man in the captured dribble nods and sways with his steps, and those are not the steps he takes here: chest and legs would not belong to one body, and he looks as if he were about to fall.
 // From the dribble comes how the chest is held on the whole; from the stride, in time with the feet, how it moves.
-const TRK={v0:.45,v1:1.5,rate:3.2,low:.055,on:.11,sit:.085,lean:[[.5,.52],[2,.38],[3,.31],[4.5,.30],[6.5,.36]],roll:.45};
+const TRK={v0:.45,v1:1.5,rate:3.2,low:.042,on:.11,sit:.085,lean:[[.5,.52],[2,.38],[3,.31],[4.5,.30],[6.5,.36]],roll:.45};
 const _gtA=new THREE.Quaternion(), _gtB=new THREE.Quaternion(), _gtC=new THREE.Quaternion(), _gtD=new THREE.Quaternion(), _gtz=new THREE.Vector3(0,0,1), _gtI=new THREE.Quaternion();
 function gaitTrunk(G,q,off){
   const L=G.cq||(G.cq=new THREE.Quaternion()), w=G.A*smooth((G.v-TRK.v0)/(TRK.v1-TRK.v0))*(G.cw===undefined?1:G.cw);
@@ -135,8 +135,8 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
       const wu=clamp((u-d0)/(1-d0),0,1); f.bk=!st&&!f.nw&&(f.bk||f.w>.6)&&f.w-wu>(f.bk?.02:.18); const w=st?Math.min(1,f.w+Math.max(dt/f.md,f.w>.88?1:0)):f.bk?Math.max(wu,f.w-dt/BKT):Math.max(f.w,Math.min(f.w+dt/f.md,wu)), left=st?(1-w)*.11:Math.max((1-w)*f.md,(1-Math.min(w,wu))*(1-d0)*T/(1+(jam?.7:1.5)*clamp(G.hu,0,1))); f.w=w; f.left=left;
       let ax=W.x-vx, az=W.z-vz; const l=Math.hypot(ax,az), mx=(sp<2.5&&l>1?6:9)*left; if(l>mx&&l>0){ ax*=mx/l; az*=mx/l; } const lx=vx+ax, lz=vz+az, yv=clamp((p.yawV||0)*left*.6,-.6,.6), o=home(i,_gv,yaw+yv,G.psi);   // his speed and heading when it comes down
       let rx=o.x+lx*T*D*.5, rz=o.z+lz*T*D*.5; if(sp>.8&&G.k!=='S'){ const b=clamp((sp-ws-.5)/2.5,0,1)*.11*h/sp; rx+=vx*b; rz+=vz*b; }   // he pulls up: the foot comes down in front of him and stops him
-      const r=Math.hypot(rx,rz), M=lerp(.17,.28,smooth(Math.max(sp-.5,0)/3))*h; if(r>M){ rx*=M/r; rz*=M/r; } let X=px+(vx+lx)*.5*left+rx, Z=pz+(vz+lz)*.5*left+rz;
-      { const O=G.f[1-i], dx=X-O.x, dz=Z-O.z, l=Math.hypot(dx,dz), m=(.44+.05*sp)*h; if(O.st&&l>m){ X=O.x+dx*m/l; Z=O.z+dz*m/l; } }   // no step so long that he sinks into a split
+      const r=Math.hypot(rx,rz), M=(lerp(.17,.28,smooth(Math.max(sp-.5,0)/3))+(G.k==='S'?.13:0))*h; if(r>M){ rx*=M/r; rz*=M/r; } let X=px+(vx+lx)*.5*left+rx, Z=pz+(vz+lz)*.5*left+rz;
+      { const O=G.f[1-i], dx=X-O.x, dz=Z-O.z, l=Math.hypot(dx,dz), m=Math.max((G.k==='S'?.47+.055*sp:.44+.05*sp)*h,smooth((.58-D)/.12)*Math.hypot(vx+lx,vz+lz)*.5*T*.56); if(O.st&&l>m){ X=O.x+dx*m/l; Z=O.z+dz*m/l; } }   // no step so long that he sinks into a split; running, he flies from one foot to the other, and the steps are as long as his speed makes them
       const w0=f.nw||f.dy===undefined; if(f.nw){ f.tx=X; f.tz=Z; f.nw=false; } else { const k=f.bk?1-Math.exp(-dt*10):(1-Math.exp(-dt*26))*(1-smooth((w-.72)/.16)); f.tx+=(X-f.tx)*k; f.tz+=(Z-f.tz)*k; }
       f.rx=f.tx-px-(vx+lx)*.5*left; f.rz=f.tz-pz-(vz+lz)*.5*left; { const l=Math.hypot(f.rx,f.rz), n=.34*h; if(l>n){ f.rx*=n/l; f.rz*=n/l; } }   // where it will be, seen from the hips, when it comes down
       const e=clamp((w-.05)/.87,0,1), q=lerp(   // it is up before it goes forward, and stands still over its place before it comes down
