@@ -207,9 +207,9 @@ function moodOf(f){   // the same for one of the bodies in the front rows (court
 function fanMake(rn){
   const F=FANS; F.odds=F.who.reduce((a,k)=>a+FOLK[k][2],0); fanBake(rn); fanSeat(); frontMake(); flashBuild(); F.ready=true;
   // the picture on the people at the court is seen much smaller than it was painted: a smaller copy does, and the big one makes room
-  const old=CROWD.U.map.value, t=new THREE.WebGLRenderTarget(2048,2048,{minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false,generateMipmaps:true}); t.texture.anisotropy=4; gfxQuad(rn,old,t,0,0,1); rn.setRenderTarget(null); CROWD.U.map.value=t.texture; old.dispose(); delete HUM.tex['crowd.webp'];
+  const old=CROWD.U.map.value, t=new THREE.WebGLRenderTarget(2048,2048,{minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false,generateMipmaps:true}); t.texture.anisotropy=4; gfxQuad(rn,old,t,0,0,1); rn.setRenderTarget(null); CROWD.U.map.value=t.texture; old.dispose(); delete HUM.tex['crowd_49.webp'];
 }
-function fanAgain(){ if(!FANS.ready) return; const t=humTex('crowd.webp',{flip:false,linear:true,aniso:4}); t.ready.then(()=>{ CROWD.U.map.value=t; for(const m of FANS.mesh){ CROWD.root.remove(m); if(STANDS.includes(m)) STANDS.splice(STANDS.indexOf(m),1); } FANS.mesh=[]; fanMake(renderer); sitForget(); }).catch(()=>{}); }   // the graphics chip has forgotten the pictures: take them again
+function fanAgain(){ if(!FANS.ready) return; const t=humTex('crowd_49.webp',{flip:false,linear:true,aniso:4}); t.ready.then(()=>{ CROWD.U.map.value=t; for(const m of FANS.mesh){ CROWD.root.remove(m); if(STANDS.includes(m)) STANDS.splice(STANDS.indexOf(m),1); } FANS.mesh=[]; fanMake(renderer); sitForget(); }).catch(()=>{}); }   // the graphics chip has forgotten the pictures: take them again
 
 // ---------- the upper tier ----------
 const TIERS=[{o:10.9,d:.83,y:9.95,h:.62,rows:9},{o:17.6,d:.83,y:17.6,h:.74,rows:9}], ROOF=27;
