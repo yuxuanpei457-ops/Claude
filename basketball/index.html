@@ -900,7 +900,7 @@ function estMake(p,x,z){   // expected make chance for a typical release at this
   const d=hdReachD(p,Math.hypot(x-RIM.x,z-RIM.z)), ci=contestInfo(p,x,z);
   if(d<2.6){ const s=layupSigma(p,ci.cf)*(1+0.35*tiredK(p,0.5)); return clamp(erf(0.2/(Math.SQRT2*s))*erf(0.267/(Math.SQRT2*s)),0,0.99); }   // measured with the real ball
   const three=isThree(x,z), ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set;
-  const rating=three?p.a.three:(d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2), cf=1+(dfJump(ci.cf)-1)*ss.cmul, win=dfTouch(CONTEST[ci.level].win), tk=1+0.55*tiredK(p,0.6);
+  const rating=three?p.a.three:(d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2), cf=1+(dfJump(ci.cf,p)-1)*ss.cmul, win=dfTouch(CONTEST[ci.level].win), tk=1+0.55*tiredK(p,0.6);
   const s1=jumperSigma(rating,d,0,cf,win)*tk, s2=jumperSigma(rating,d,0.06,cf,win)*tk;
   return (makeP(s1,s1*0.55)+makeP(s2,s2*0.55))/2;
 }
@@ -975,7 +975,7 @@ function releaseShot(p){
   const rating=three?p.a.three:(dist>3.6?p.a.mid:(p.a.mid+p.a.inside)/2);
   const ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set;
   const ci=contestInfo(p,p.x,p.z), win=dfTouch(CONTEST[ci.level].win);
-  const cf=1+(dfJump(ci.cf)-1)*(p.fade?0.7:ss.cmul);
+  const cf=1+(dfJump(ci.cf,p)-1)*(p.fade?0.7:ss.cmul);
   const sig=jumperSigma(rating,hdReachD(p,dist),err,cf,win)*(p.fade?1.1:1)*(1+0.55*tiredK(p,0.6))*(hurt(p)?2.5:claOff(p));   // tired legs = short/long misses
   const green=isUser(p)&&p.userShot&&!!p.meter&&Math.abs(err)<=p.meter.win, perfect=green||!(isUser(p)&&p.userShot)&&Math.abs(err)<=win;
   game.lastContest={level:ci.level,t:game.time,p};
@@ -1017,7 +1017,7 @@ function releaseFloater(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; p.followT=0.6; if(b.holder!==p) return;
   const bl=ballLocal(p), pos=localToWorld(p,bl.x,bl.y,bl.z);
   const D=Math.hypot(RIM.x-pos.x,RIM.z-pos.z)||1, ux=(RIM.x-pos.x)/D, uz=(RIM.z-pos.z)/D;
-  const cf=dfFloat(contestAt(p,p.x,p.z));   // the high arc gets over big men
+  const cf=dfFloat(contestAt(p,p.x,p.z),p);   // the high arc gets over big men
   const s=(0.30-0.0024*(p.a.inside+p.a.mid)/2)*(0.9+D*0.18)*cf*(1+0.4*tiredK(p,0.55));
   const green=layGreen(p), along=0.02+(green?0:gauss()*s), lat=green?0:gauss()*s*0.55;
   launch(p,pos,solveShot(pos,{x:RIM.x+ux*along-uz*lat,y:RIM.y,z:RIM.z+uz*along+ux*lat},66,6),inPts()); b.green=green; b.how='抛投得分';
@@ -2085,7 +2085,7 @@ function zoneMan(p,holder){
   return best;
 }
 function defenseAI(p,dt){
-  const b=game.ball, off=game.off, dd=DIFF[game.diff], sch=game.size>1?game.defScheme[p.team]:'man';
+  dfRotate(p.team); const b=game.ball, off=game.off, dd=DIFF[game.diff], sch=game.size>1?game.defScheme[p.team]:'man';
   const holder=b.holder&&b.holder.team===off?b.holder:(DF.on||brTeam(p.team))&&b.state==='pass'&&b.passTo&&b.passTo.team===off?b.passTo:null;   // a good defender is on his way while the pass is
   const man=sch==='zone'?DF.on?dfZoneMan(p,holder):zoneMan(p,holder):manOf(p);
   const brain=brTeam(p.team), react=p.team===1?dd.react*(brain?.7:1):0.2;

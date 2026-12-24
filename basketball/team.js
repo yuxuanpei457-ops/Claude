@@ -76,7 +76,7 @@ function tmEP(p,lead=.55){
   for(const q of game.players){ if(q.team===p.team||q.team>1||q.fall>0) continue; const dx=q.x-p.x, dz=q.z-p.z, D=Math.hypot(dx,dz)||.01; if(D>6.5) continue; const vr=-(dx*q.vx+dz*q.vz)/D, own=manOf(q)===p, go=q.biteT>0||q.stumbleT>0||q.screenedT>0?0:own?clamp(vr+2,0,5.8):clamp(vr,0,5), r=Math.max(.8,D-go*lead); if(r>ZONE_R) continue;
     const ang=Math.max(0,Math.acos(clamp((dx*ux+dz*uz)/D,-1,1))-(own&&go>0?1.6*lead:0)); let k=ang<=ZONE_HALF?1-r/ZONE_R*.78:r<ZONE_BACK?(1-r/ZONE_BACK)*.62:0; k*=(1-ang/Math.PI*.35)*(.7+q.a.def/300)*(1+(q.h-p.h)*1.1)*(own?1.2+.2*smooth((1.6-D)/.4):1); const out=Math.max(q.biteT,q.stumbleT); if(out>0) k*=lerp(.95,.3,clamp((out-lead+.35)/.5,0,1)); k=Math.max(0,k); sum+=k; best=Math.max(best,k); }
   const sc=best+(sum-best)*.4; let l=0; while(l<4&&sc>=CONTEST_EDGES[l+1]) l++; const L=CONTEST[l], N=CONTEST[Math.min(4,l+1)], cf0=L.mul+(N.mul-L.mul)*(l<4?clamp((sc-CONTEST_EDGES[l])/(CONTEST_EDGES[l+1]-CONTEST_EDGES[l]),0,1):0);
-  const three=isThree(p.x,p.z), ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set, rating=three?p.a.three:d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2, cf=1+(dfJump(cf0)-1)*ss.cmul, win=dfTouch(L.win), tk=1+.55*tiredK(p,.6), s1=jumperSigma(rating,d,0,cf,win)*tk, s2=jumperSigma(rating,d,.06,cf,win)*tk;
+  const three=isThree(p.x,p.z), ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set, rating=three?p.a.three:d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2, cf=1+(dfJump(cf0,p)-1)*ss.cmul, win=dfTouch(L.win), tk=1+.55*tiredK(p,.6), s1=jumperSigma(rating,d,0,cf,win)*tk, s2=jumperSigma(rating,d,.06,cf,win)*tk;
   return (makeP(s1,s1*.55)+makeP(s2,s2*.55))/2*ptsFor(p.x,p.z);
 }
 // Is it good enough to take it now? Early on only a good shot is, towards the end of the 24 seconds nearly every one. After a step back too he looks first whether his guard is really gone.
@@ -90,7 +90,7 @@ function tmRim(p){   // what his lay-up will be worth when he is there: who can 
   for(const q of opponents(p)){ if(q.fall>0||q.biteT>0||q.stumbleT>0) continue; const r=.5+Math.max(0,dfGoT(q,x,z)-T)*4.6; if(r>ZONE_R) continue; const k=(1-r/ZONE_R*.78)*(distHoop(q)>d+.25?.55:1)*(.7+q.a.def/300)*(1+(q.h-p.h)*1.1)*1.3; sum+=k; best=Math.max(best,k); }
   const s=best+(sum-best)*.4; let l=0; while(l<4&&s>=CONTEST_EDGES[l+1]) l++; return lerp(KOUT.rim[l],KOUT.rim[Math.min(4,l+1)],l<4?clamp((s-CONTEST_EDGES[l])/(CONTEST_EDGES[l+1]-CONTEST_EDGES[l]),0,1):0);
 }
-function tmFloat(p){ const D=Math.max(1.6,distHoop(p)-.5), s=(.30-.0024*(p.a.inside+p.a.mid)/2)*(.9+D*.18)*dfFloat(contestAt(p,p.x,p.z)*1.15)*(1+.4*tiredK(p,.55)); return 1.94*Math.pow(erf(.2/s/Math.SQRT2),2); }   // and a floater from here
+function tmFloat(p){ const D=Math.max(1.6,distHoop(p)-.5), s=(.30-.0024*(p.a.inside+p.a.mid)/2)*(.9+D*.18)*dfFloat(contestAt(p,p.x,p.z)*1.15,p)*(1+.4*tiredK(p,.55)); return 1.94*Math.pow(erf(.2/s/Math.SQRT2),2); }   // and a floater from here
 function tmOut(p,c){   // the best man to give it to
   let best=null; for(const t of teammates(p)){ if(t.state!=='idle'||t.fall>0||t.inbounder||!laneClear(p,t)) continue; const d=Math.hypot(t.x-p.x,t.z-p.z), dt=distHoop(t); if(d>10||c<d/15+.6||dt>9.4) continue; let near=9; for(const o of opponents(p)) near=Math.min(near,distToSeg(o,p,t)); const risk=near<1?.11:near<1.35?.05:.02;
     let v=dt<2.9?KOUT.rim[contestInfo(t,t.x,t.z).level]+(t.a.dunk>=70?.15:0):tmEP(t,d/17+.5); if(brTeam(p.team)) v=brWant(t,t.x,t.z,v); v=v*(1-risk)-risk*.5; if(!best||v>best.v) best={t,v}; } return best; }
