@@ -34,7 +34,7 @@ function mediaStaff(add){
   CROWD.C.guard=['guard',3,MEDIA.guard.row,MEDIA.N];
   const shirt=['#23262d','#3b4048','#1c2a44','#4b4f3e','#17181c','#59606b','#2b2e36'], low=['#23262e','#2b3a52','#6a6458','#1b1c21','#3a3f4a','#23262e','#4d4a40'], vest=['#1d2026','#20242c','#3a3d33'];
   [[-6.3,0],[-4.6,0],[4.7,0],[6.3,0],[-5.2,1],[-6.6,1],[5.6,1]].forEach(([x,end],i)=>{ const k=[0,1,2,0,2,0,1][i], p=crowdPerson({x,y:0,z:end?29.42:-1.42,ry:Math.atan2(-x*.45,6)*(end?-1:1)+(end?Math.PI:0),who:MEDIA.who[k],clip:'cam'+(k*3+[0,1,2,2,0,1,0][i]),stay:1,tint:shirt[i],low:low[i],mirror:1,head:0,near:1.6,dim:1.42,scale:1}); p.v[15]=.17+r()*.05; p.vest=vest[i%3]; A.push(p); P.push(p); });
-  for(const [x,z] of [[-9.55,-1.95],[-9.55,29.95]]){ const p=crowdPerson({x,y:0,z,ry:Math.atan2(-x,14-z)+(x>0?.3:-.3),who:27,clip:'guard',stay:1,tint:'#b3a41e',low:'#1f2229',mirror:1,head:.4,near:1.6,dim:1.42}); p.v[15]=.12; A.push(p); }   // stewards in the far corners
+  for(const [x,z] of [[-9.55,-1.95],[-9.55,29.95]]){ const p=crowdPerson({x,y:0,z,ry:Math.atan2(-x,14-z)+(x>0?.3:-.3),who:27,clip:'guard',stay:1,tint:'#1d2536',low:'#1b1c21',mirror:1,head:.4,near:1.6,dim:1.42}); p.v[15]=.12; A.push(p); }   // stewards in the far corners
   MEDIA.list=P; mediaGear(P); for(const who of MEDIA.who) mediaVest(who,P.filter(p=>p.who===who));
 }
 const mediaLin=(h,k=1)=>new THREE.Color(h).convertSRGBToLinear().multiplyScalar(k);
@@ -68,6 +68,22 @@ function mediaVest(who,P){   // a waistcoat, cut out of what the person wears: t
   const box=(x,y,w,h)=>{ let z=-9; for(let i=0;i<pos.length;i+=3) if(Math.abs(pos[i]-x)<.03&&Math.abs(pos[i+1]-y)<.04) z=Math.max(z,pos[i+2]); if(z<-1) return; const g=hoopPad(w,h,.028,.012,x,y,z-.002,.008,1,2), a=g.attributes.position, m=g.attributes.normal, o=pos.length/3; for(let i=0;i<a.count;i++){ pos.push(a.getX(i),a.getY(i),a.getZ(i)); nor.push(m.getX(i),m.getY(i),m.getZ(i),1); col.push(.86,.86,.86,0); wei.push(y>bp[7]?3:1,1,255,1); } for(let i=0;i<(g.index?g.index.count:a.count);i++) idx.push(o+(g.index?g.index.array[i]:i)); const f=hoopBox(w+.004,.014,.034,x,y+h/2-.012,z-.002), A=f.attributes.position, M=f.attributes.normal, u=pos.length/3; for(let i=0;i<A.count;i++){ pos.push(A.getX(i),A.getY(i),A.getZ(i)); nor.push(M.getX(i),M.getY(i),M.getZ(i),1); col.push(.55,.57,.60,1); wei.push(y>bp[7]?3:1,1,255,0); } for(const i of f.index.array) idx.push(u+i); };
   for(const s of [-1,1]){ box(s*.105,top-.20,.085,.075); box(s*.110,bp[1]+.10,.115,.105); }
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('aN',new THREE.Float32BufferAttribute(nor,4)); g.setAttribute('aC',new THREE.Float32BufferAttribute(col,4)); g.setAttribute('aW',new THREE.BufferAttribute(new Uint8Array(wei),4,false)); g.setIndex(idx); mediaDraw(g,P,(a,o,q)=>{ const c=mediaLin(q.vest,1.25); a[o+16]=c.r; a[o+17]=c.g; a[o+18]=c.b; });
+}
+
+// ---------- the armchairs behind the benches ----------
+function vipChair(){   // sand leather on a dark foot: a deep seat, a back that leans, two arms, a gold line round the back
+  const K=courtKit(), C='#bfa98a', sh=y=>.30+.70*smooth(clamp((y-.12)/.72,0,1)), pad=(w,h,d,r,b,y,z,rx,c=C)=>{ const g=hoopPad(w,h,d,r,0,0,0,b,1,1); g.rotateX(rx); g.translate(0,y,z); K.put(g,c,sh); };
+  pad(.47,.50,.12,.06,.040,.385,.015,-Math.PI/2); pad(.47,.46,.10,.09,.040,.640,-.285,-.16); pad(.49,.48,.05,.10,.012,.636,-.316,-.16,'#8f7440'); K.put(hoopBox(.42,.05,.42,0,.300,0),'#1b1c22',.5); K.put(hoopBox(.10,.28,.30,0,.14,-.02),'#1b1c22',.4);
+  for(const s of [-1,1]){ const g=hoopPad(.060,.26,.40,.03,s*.262,.42,-.03,.018,1,1); K.put(g,'#5b4a3c',sh); } return K.make();
+}
+function vipBuild(root,led){   // led: the material of the band of moving pictures
+  const X=-BOWL.X-1.27, z0=BOWL.cz-(BOWL.Z-BOWL.R), L=2*(BOWL.Z-BOWL.R), put=(g,m,n)=>{ const o=new THREE.Mesh(g,m); o.layers.set(L_STANDS); if(n) o.name=n; root.add(o); return o; }, K=courtKit(), [y0,y1]=VIP.led, W=VIP.wall, zc=BOWL.cz;
+  // the wall: panels of dark red cloth between slim gold posts, lighter towards the band above them; a rail of steel on top
+  const warm=y=>.30+.95*smooth(clamp((y-VIP.y)/(y0-VIP.y),0,1)); K.at(0,0,0); K.put(hoopBox(.06,W-VIP.y,L,X,(W+VIP.y)/2,zc),'#1a1c24',.8); const n=24; for(let i=0;i<n;i++){ const g=hoopPad(L/n-.05,y0-VIP.y-.06,.05,.03,0,0,0,.018,1,2), s=g.attributes.position; g.rotateY(Math.PI/2); g.translate(X+.05,(y0+VIP.y)/2,z0+L/n*(i+.5)); K.put(g,'#6d1826',warm); }
+  K.put(hoopBox(.02,.03,L,X+.075,y0-.022,zc),'#caa35a',1.5); K.put(hoopBox(.02,.03,L,X+.075,y1+.022,zc),'#caa35a',1.5); K.put(hoopBox(.13,.045,L,X+.01,W+.022,zc),'#c9ced8',1.25); put(K.make(),standMaterial('#ffffff',{VCOL:1}));
+  { const p=new THREE.PlaneGeometry(L,y1-y0), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,u.getX(i)*L/19.2); p.rotateY(Math.PI/2); p.translate(X+.072,(y0+y1)/2,zc); put(p,led); }
+  // light: a line on the edge of the step and one under the rail
+  const e=glowMat({fog:false}); e.color.setRGB(1.05,.80,.46); put(hoopMerge([hoopBox(.012,.026,L,X+.853,VIP.y-.018,zc),hoopBox(.012,.018,L,X+.078,W-.012,zc)]),e);
 }
 
 // ---------- the front rows from close by ----------

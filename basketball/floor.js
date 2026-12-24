@@ -85,17 +85,17 @@ const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; unifor
     // paint: the lane grows darker towards the free-throw line and carries slanted bands
     if(c.y>0.){ float in1=step(qy,6.5),band=smoothstep(.0,.06,abs(fract((p.x+qy)*.55)-.5)-.25); al=mix(al,cLane*(g1*mix(1.12,.74,smoothstep(0.,5.8,qy))*(1.-.14*band*in1*c.y)),c.y*.95); al=mix(al,vec3(.60,.40,.13),.8*c.y*in1*c.w*min(1.,.0859375/f.w+.15)); }
     float outer=0.,fall=1.,apron=clamp(.5+(e.x>e.y?e.x/fp.x:e.y/fp.y),0.,1.); vec2 r=b-vec2(9.,16.2); float rail=max(r.x,r.y); vec3 em=vec3(0.);
-    if(apron>0.){ al=mix(al,cApron*g1,apron*.96); outer=clamp(.5+(r.x>r.y?r.x/fp.x:r.y/fp.y),0.,1.); al=mix(al,vec3(.022,.026,.038)*(.7+.6*grain),outer); fall=1.-.45*smoothstep(7.4,11.,max(b.x,b.y-6.6));
+    if(apron>0.){ al=mix(al,cApron*g1,apron*.96); outer=clamp(.5+(r.x>r.y?r.x/fp.x:r.y/fp.y),0.,1.); al=mix(al,vec3(.052,.050,.064)*(.7+.6*grain),outer); fall=1.-.45*smoothstep(7.4,11.,max(b.x,b.y-6.6));
       if(abs(rail)<1.2){ float q=abs(rail),run=p.x*s.y-p.y*s.x,pu=pow(.5+.5*sin(run*.28+uFloorT*1.6),6.),fr=r.x>r.y?fp.x:fp.y; em=vec3(.36,.62,1.)*(clamp((.035-q)/fr+.5,0.,1.)*min(1.,.07/fr+.15)*(.75+.8*pu)+.075*exp(-q*4.5)*(.7+.9*pu)); } }   // a line of light let into the floor all round the court, with a brighter pulse that runs along it
     al=mix(al,vec3(.66,.43,.13),smoothstep(.3,.7,lg.g)); al=mix(al,vec3(.80),smoothstep(.3,.7,lg.r)); float w=c.x*min(1.,.1984375/f.x+.15)*step(b.x,7.51); al=mix(al,vec3(.86,.86,.84),w*.96); al*=uFloor*fall;
     vec3 v=uEye-vec3(p.x,0.,p.y); vec2 ru=vR.xy/vR.z,g=v.xz/v.y; g=vec2(.182,.286)+g*dot(g,vec2(.182,.286)); vec3 q=vR+tilt*(uGx*g.x+uGz*g.y);   // every board lies a little differently and shows another part of the lamps
-    vec4 G=texture2D(tGlo,q.xy/q.z); vec3 C=al*(uKey*mix(.42,1.,key())+uRest)*(1.-.62*outer)+em+G.a*G.a*(.5-.38*outer);
+    vec4 G=texture2D(tGlo,q.xy/q.z); vec3 C=al*(uKey*mix(.42,1.,key())+uRest)*(1.-.30*outer)+em+G.a*G.a*(.5-.38*outer);
     #ifdef SHOW
     if(uOn>.5) C=showFloor(C,al,em,p,outer);
     #endif
     vec4 so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw),a=texture2D(tRefl,clamp(ru+tilt*vec2(.0016,.0030),.002,.998));
     C*=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(1.-.94*min(1.,so.a)); vec3 R=a.rgb*a.rgb/max(a.a,.02)+G.rgb*G.rgb*((4.6+3.6*sm)*(1.-a.a));
-    float t=1.-v.y*inversesqrt(dot(v,v)),F=.105+.88*t*t*t,gl=(1.-.92*outer)*(1.-.35*w)*(.92+.5*sm),pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80))));
+    float t=1.-v.y*inversesqrt(dot(v,v)),F=.105+.88*t*t*t,gl=(1.-.40*outer)*(1.-.35*w)*(.92+.5*sm),pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80))));
     C=mix(vec3(dot(C,vec3(.3,.6,.1))),C,.68)*(.925*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl))+R*(F*(1.+.9*a.a)*gl*uRefl);
     C=CustomToneMapping(C); C=max(1.055*pow(C,vec3(.41666))-.055,0.); gl_FragColor=vec4(mix(C,uFog,smoothstep(uFogD.x,uFogD.y,vF)),1.); }`;
 function floorBuild(scene){
