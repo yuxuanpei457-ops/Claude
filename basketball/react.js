@@ -65,6 +65,7 @@ function rxWhistle(kind,o={}){   // play is stopped: foul (d did it to q), out, 
 }
 function rxEnd(){   // the horn: the winners run to the one who carried them, the others can hardly believe it
   const t=game.score[0]>game.score[1]?0:1; if(!MOT.ready||!(MOT.byTag.E||[]).length) return; const L=game.teams[t].slice().sort((a,b)=>b.stats.pts-a.stats.pts), s=L.find(p=>rxFree(p))||L[0]; for(const p of game.players) rxClear(p);
+  { const h=game.ball.holder; if(h) h.letGo=game.time+(h.team===t?.05:.35); }   // the ball: up into the air, or it is simply dropped
   RX.five=null; const E=RX.ev={what:'end',s,t0:game.time,big:3,win:true,cam:game.teams[t].slice()}; E.spots=rxSpots(); s.re={k:'hero',g:'leap',r:0}; for(const p of game.players) if(p!==s) p.re={k:p.team===t?'mob':'lost',r:Math.random(),w:rand(0,.4)};
 }
 function rxRef(kind,o){   // the signal of the referee who is nearest to it
@@ -84,9 +85,9 @@ function deadAI(p,dt){   // where he goes and what he does; called for everybody
   if(e.k==='hero'){
     if(!e.did){ if(t<(E.kind==='dunk'||E.kind==='oop'?.05:.10)) return; e.did=true; e.t=game.time; const g=e.g; if(g==='point'){ if(e.a) e.pt=game.time+1.0; } else if(g) rxShow(p,g); if(rxBusy(p)&&p.gs.full) return; }
     if(e.pt){ const a=e.a, y=a&&Math.atan2(a.x-p.x,a.z-p.z), d=a?angDiff(p.yaw,y):0; if(game.time<e.pt&&a){ const c=Math.cos(p.yaw), s=Math.sin(p.yaw), sx=p.x-.09*p.h*c, sz=p.z+.09*p.h*s; if(d<.7&&d>-1.9) rxPoint(p,1,sx,sz,y,.06); p.face=a; p.eye=rxEye(a); } else e.pt=0; }   // only as far across himself as an arm goes
-    if(e.look>game.time){ p.face=rxCam(p); p.eye={x:p.face.x,z:p.face.z,y:2.4}; rxGo(p,spot.x,spot.z,1.1); return; } if(E.win) return; rxGo(p,spot.x,spot.z,e.g==='three'?2.2:2.7); if(e.g==='three'&&game.time-e.t<1.3) p.face=RIM; return; }
+    if(e.look>game.time){ p.face=rxCam(p); p.eye={x:p.face.x,z:p.face.z,y:2.4}; rxGo(p,spot.x,spot.z,1.1); return; } if(E.win){ const u=game.time-e.t; p.face=rxCam(p); p.eye={x:p.face.x,z:p.face.z,y:2.2}; if(u>(e.n||1.5)&&!rxBusy(p)&&!p.rc){ e.n=u+1.6; e.m=(e.m||(+p.num||0))+1; rxShow(p,['flex','fists','wide'][e.m%3]); } return; } rxGo(p,spot.x,spot.z,e.g==='three'?2.2:2.7); if(e.g==='three'&&game.time-e.t<1.3) p.face=RIM; return; }
   if(e.k==='mate'||e.k==='glad'){ if(t<0) return; if(!e.did){ e.did=true; if(e.k==='glad'||!F||F.st>2) rxShow(p,E.big>=2&&e.r<.45?'up':e.r<.76?'clap':'pump'); } const s=E.s; p.eye=rxEye(s); rxGo(p,spot.x,spot.z,e.k==='mate'?2.6:1.9); return; }
-  if(e.k==='mob'){ const s=E.s, d=Math.hypot(s.x-p.x,s.z-p.z); p.face=s; p.eye=rxEye(s); if(!e.did&&t>0){ e.did=true; rxShow(p,e.r<.6?'up':'clap'); } else if(e.did&&!rxBusy(p)&&d<2.2){ rxShow(p,e.r<.5?'leap':'clap'); e.r=Math.random(); } if(d>1.25) rxGo(p,s.x,s.z,4.0); return; }
+  if(e.k==='mob'){ const s=E.s, d=Math.hypot(s.x-p.x,s.z-p.z), g=e.at, l=g?Math.hypot(g.x-p.x,g.z-p.z):0; p.face=s; p.eye=rxEye(s); if(!e.did&&t>0){ e.did=true; rxShow(p,e.r<.6?'up':'clap'); } else if(e.did&&!rxBusy(p)&&(g?l<.45:d<2.2)){ rxShow(p,e.r<.5?'leap':'clap'); e.r=Math.random(); } if(g){ if(l>.22) rxGo(p,g.x,g.z,4.0); } else if(d>1.25) rxGo(p,s.x,s.z,4.0); return; }   // at: his place beside or behind him, so that the camera sees them all (cutMob)
   if(e.k==='beaten'){ if(t<0) return; if(!e.did){ e.did=true; rxShow(p,e.r<.30?'damn':e.r<.62?'hands':'shrug'); return; } rxGo(p,spot.x,spot.z,1.7); return; }
   if(e.k==='lost'){ if(t<0) return; if(!e.did){ e.did=true; rxShow(p,e.r<.62?'hands':'damn'); return; } if(!rxBusy(p)) rxPlay(p,'hips',{full:true,T:6}); return; }
   if(e.k==='ball'){ if(b.holder===p){ if(!e.got) e.got=game.time; if(game.time-e.got>.45) rxGo(p,game.full?1.2:spot.x*.6,game.full?-.35:Math.min(spot.z,p.z+3),1.9); return; } if(b.holder){ e.k='go'; return; }
@@ -121,7 +122,7 @@ function rxFive(){
 }
 function rxTick(dt){   // after everybody has moved
   const b=game.ball; if(!b||game.mode!=='game') return; const all=game.players.concat(game.refs||[]), live=b.state!=='dead';
-  { const h=b.holder; if(h&&!live&&h.letGo&&game.time>=h.letGo&&h.state==='idle'&&!(h.y>.02)){ h.letGo=0; b.holder=null; b.vx=h.vx*.5+rand(-.5,.5); b.vz=h.vz*.5+rand(-.5,.5); b.vy=.5; } }   // no longer theirs: he lets it bounce away
+  { const h=b.holder; if(h&&!live&&h.letGo&&game.time>=h.letGo&&h.state==='idle'&&!(h.y>.02)){ h.letGo=0; b.holder=null; b.vx=h.vx*.5+rand(-.5,.5); b.vz=h.vz*.5+rand(-.5,.5); b.vy=.5; const E=RX.ev; if(E&&E.what==='end'&&h.team===E.s.team){ b.vy=8.4+rand(0,1.2); b.vx=h.vx*.4+Math.sin(h.yaw)*.9; b.vz=h.vz*.4+Math.cos(h.yaw)*.9; } } }   // no longer theirs: he lets it bounce away
   if(live&&RX.ev){ RX.ev=null; RX.five=null; for(const p of game.players) rxClear(p); }
   for(const p of all){ const G=p.gs; if(G){ if(!motGestOn(G)) p.gs=null; else if(G.full&&!G.stay&&(p.desire&&p.desire.mag>.12||Math.hypot(p.vx,p.vz)>.9)) G.full=false; } const R=p.rc; if(R){ for(let i=0;i<2;i++) if(R[i]&&R[i].t1<game.time) R[i]=null; if(!R[0]&&!R[1]) p.rc=null; } }
   for(const r of game.refs||[]) if(r.sig&&game.time>=r.sig.t){ const g=r.sig; r.sig=null; if(g.k==='dir'){ const y=!game.full?Math.atan2(-r.x,7-r.z):g.to?Math.PI:0; rxPoint(r,1,r.x-.09*r.h*Math.cos(r.yaw),r.z+.09*r.h*Math.sin(r.yaw),y,.10); r.rc[1].t1=game.time+.95; r.rc[1].hand='flat'; } else rxPlay(r,g.k); }
