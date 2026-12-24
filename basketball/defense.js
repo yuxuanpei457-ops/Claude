@@ -62,7 +62,7 @@ function dfFool(p,d,m,M,dist){   // the chance that a dribble move sends him the
 const dfRim=(s0,cf,p)=>s0+Math.max(0,DF.rim[0]+(90-p.a.inside)*DF.rim[2]+(isUser(p)?DF.rim[3]:0)-s0)*Math.pow(Math.max(0,cf-1)/2.6,DF.rim[1])/(typeof claOff==='function'?1+.8*(claOff(p)-1):1);
 // A hand in the face of a jump shooter: of a hundred open threes of a good shooter 42 go in, with a man near him 36, with a hand up 30, with a hand in his eyes 23, with somebody all over him 17; from five metres 56, 49, 42, 34, 25
 const dfJump=cf=>DF.on?1+(cf-1)*DF.jump[0]:cf, dfTouch=win=>DF.on?PERFECT_WIN-(PERFECT_WIN-win)*DF.jump[1]:win;   // how much wider the shot scatters, and how exactly he has to let go
-const dfFloat=cf=>1+(DF.on?(dfJump(cf)-1)*.9:(cf-1)*.5);   // a floater: made for a crowd, four of ten with a hand in his eyes
+const dfFloat=cf=>1+(DF.on?(dfJump(cf)-1)*.5:(cf-1)*.5);   // a floater: made for a crowd, four of ten with a hand in his eyes
 function dfDunk(p){   // is there room for a dunk? Over somebody who stands between him and the ring only a strong leaper goes, and he needs a run-up; everybody else has to lay it in around him
   if(!DF.on) return true; const dx=RIM.x-p.x, dz=RIM.z-p.z, l=Math.hypot(dx,dz)||1, ux=dx/l, uz=dz/l, K=DF.dunk; let n=1;
   for(const o of opponents(p)){ if(o.fall>0||o.biteT>0||o.stumbleT>0) continue; const ox=o.x-p.x, oz=o.z-p.z, a=ox*ux+oz*uz, s=Math.abs(ox*uz-oz*ux); if(a>.15&&a<l+.35) n*=1-clamp((1-smooth((s-.30)/.45))*(K[0]+o.a.block*.004+(o.h-p.h)*.9),0,1); }

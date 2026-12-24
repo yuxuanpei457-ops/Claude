@@ -1971,6 +1971,7 @@ function handlerAI(p,dt){
     }
     if(pl.type==='offscreen'&&pl.stage!=='cut'){ const ox=-pl.side*2.7, oz=8.9, far=Math.hypot(ox-p.x,oz-p.z)>1.2; setDesire(p,far?ox:p.x+Math.sin(game.time*2)*0.4,far?oz:p.z,false); if(far) p.desire.mag=Math.min(p.desire.mag,.7); return; }
   }
+  if(p.mode==='drive'&&tmLook(p)) return;
   if(p.decT<=0&&brTeam(p.team)) brDecide(p,dh,pl);   // coach.js
   else if(p.decT<=0){
     p.decT=rand(0.2,0.38);

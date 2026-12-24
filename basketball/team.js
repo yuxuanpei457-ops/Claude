@@ -81,6 +81,23 @@ function tmEP(p,lead=.55){
 // Is it good enough to take it now? Early on only a good shot is, towards the end of the 24 seconds nearly every one. After a step back too he looks first whether his guard is really gone.
 const TM_BAR=[[14,1.02],[8,.97],[5,.90],[2.6,.72],[1.3,.4]];
 function tmGood(p){ const c=Math.min(game.shotClock,game.full||!game.sudden?Math.max(game.gameClock,.1):99); let bar=0; for(const [t,v] of TM_BAR) if(c>t){ bar=v; break; } return tmEP(p)>=bar; }
+// On his way in he looks up. If somebody waits for him in front of the ring he does not run into him: the ball goes to the one who has been left alone because of it, or he stops short and puts a floater over him.
+// from, to: so far from the ring he does it; every: so often (s); see: how often he sees it; pass, flo: so much better it has to be; rim: what a lay-up is worth, by the hand in his face
+const KOUT={on:true, from:4.9, to:1.6, every:.13, see:.75, pass:.05, flo:.03, rim:[1.62,1.36,1.10,.98,.82]};
+function tmRim(p){   // what his lay-up will be worth when he is there: who can have a hand up in front of the ring by then
+  const d=distHoop(p)||1, ux=(p.x-RIM.x)/d, uz=(p.z-RIM.z)/d, x=RIM.x+ux*.85, z=RIM.z+Math.max(uz*.85,-.2), T=Math.max(0,d-1.7)/Math.max(3.4,Math.hypot(p.vx,p.vz))+.46; let best=0, sum=0;
+  for(const q of opponents(p)){ if(q.fall>0||q.biteT>0||q.stumbleT>0) continue; const r=.5+Math.max(0,dfGoT(q,x,z)-T)*4.6; if(r>ZONE_R) continue; const k=(1-r/ZONE_R*.78)*(distHoop(q)>d+.25?.55:1)*(.7+q.a.def/300)*(1+(q.h-p.h)*1.1)*1.3; sum+=k; best=Math.max(best,k); }
+  const s=best+(sum-best)*.4; let l=0; while(l<4&&s>=CONTEST_EDGES[l+1]) l++; return lerp(KOUT.rim[l],KOUT.rim[Math.min(4,l+1)],l<4?clamp((s-CONTEST_EDGES[l])/(CONTEST_EDGES[l+1]-CONTEST_EDGES[l]),0,1):0);
+}
+function tmFloat(p){ const D=Math.max(1.6,distHoop(p)-.5), s=(.30-.0024*(p.a.inside+p.a.mid)/2)*(.9+D*.18)*dfFloat(contestAt(p,p.x,p.z)*1.15)*(1+.4*tiredK(p,.55)); return 1.94*Math.pow(erf(.2/s/Math.SQRT2),2); }   // and a floater from here
+function tmOut(p,c){   // the best man to give it to
+  let best=null; for(const t of teammates(p)){ if(t.state!=='idle'||t.fall>0||t.inbounder||!laneClear(p,t)) continue; const d=Math.hypot(t.x-p.x,t.z-p.z), dt=distHoop(t); if(d>10||c<d/15+.6||dt>9.4) continue; let near=9; for(const o of opponents(p)) near=Math.min(near,distToSeg(o,p,t)); const risk=near<1?.11:near<1.35?.05:.02;
+    let v=dt<2.9?KOUT.rim[contestInfo(t,t.x,t.z).level]+(t.a.dunk>=70?.15:0):tmEP(t,d/17+.5); if(brTeam(p.team)) v=brWant(t,t.x,t.z,v); v=v*(1-risk)-risk*.5; if(!best||v>best.v) best={t,v}; } return best; }
+function tmLook(p){   // true: he has done something about it
+  const d=distHoop(p); if(!KOUT.on||!DF.on||p.mode!=='drive'||game.size<2||d>KOUT.from||d<KOUT.to||p.state!=='idle'||p.lookT>game.time&&p.lookT<game.time+1) return false; p.lookT=game.time+KOUT.every; if(Math.random()>KOUT.see) return false;
+  const sp=Math.hypot(p.vx,p.vz), tw=sp>.5?((RIM.x-p.x)*p.vx+(RIM.z-p.z)*p.vz)/(d*sp):0, c=Math.min(game.shotClock,game.full||!game.sudden?Math.max(game.gameClock,.1):99), lay=tmRim(p), q=p.passCool<=0?tmOut(p,c):null, f=d>=2.7&&d<4.5&&sp>2.2&&tw>.4?tmFloat(p):0;
+  if(q&&q.v>lay+KOUT.pass&&q.v>f-.03){ doPass(p,q.t,choosePassType(p,q.t)); return true; } if(f>lay+KOUT.flo&&(d<3.7||c<3)){ startFloater(p); return true; } return false;
+}
 // The ring is not left alone: when the man with the ball gets past his guard, the one who stands best for it steps into his way in front of the ring.
 function tmHelp(p,h){   // where he has to go, or null: it is not his job
   const d=distHoop(h); if(d>6.2||h.team===p.team) return null; const g=guardOf(h), vr=((RIM.x-h.x)*h.vx+(RIM.z-h.z)*h.vz)/(d||1); if(vr<1&&d>3.2) return null;
