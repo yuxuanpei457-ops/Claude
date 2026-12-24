@@ -23,7 +23,7 @@ function calmGo(p,d,dx,dz,tv,sprint){   // null: he follows his place as before;
   return C.go;
 }
 function moveBand(p){   // how quickly the push of his legs builds up: [per second, how suddenly]. A man who only shifts his place does it in two quick steps
-  const n=isUser(p)?0:p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.holder===p?1:2, C=p.calm; const o=_clB; if(n===2&&C&&C.on&&p.state==='idle'&&game.ball.state!=='dead'){ o[0]=CLM.w; o[1]=CLM.J; } else { o[0]=MOVE.w[n]; o[1]=MOVE.J[n]; } return o;
+  const n=isUser(p)?0:p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.holder===p?1:2, C=p.calm; const o=_clB; if(n&&dfHot(p)){ o[0]=DF.w; o[1]=DF.J; } else if(n===2&&C&&C.on&&p.state==='idle'&&game.ball.state!=='dead'){ o[0]=CLM.w; o[1]=CLM.J; } else { o[0]=MOVE.w[n]; o[1]=MOVE.J[n]; } return o;
 }
 const _clB=[0,0];
 function calmPush(p,A){   // how hard a man off the ball pushes himself off and stops himself: a walk to a better place is no sprint. Who cuts, closes out or has lost his man gives all he has
@@ -33,9 +33,9 @@ function calmPush(p,A){   // how hard a man off the ball pushes himself off and 
 // Which way his chest points, off the ball. Nobody turns his whole body with every change of speed: for a step or two he keeps looking the way he looks and shuffles; for a longer way he turns once, runs, and turns
 // back to the ball when he gets there. Who helps in defence stands half open, one shoulder to the ball and one to his man, and never turns his back on the ball. Everybody sees a pass or a shot a little sooner or later than the others.
 // far: from how many metres to go on he turns to run (attack: jogging, sprinting); v: or when he has been faster than this for `hold` seconds (attack, defence); near, stop: from here on he turns back (metres to go in attack, how slow in defence); back: up to this distance
-// he goes straight back without turning round; side: how far a helper turns from the ball towards his man; open: how far his chest opens to a way he shuffles (not when he guards the ball); dwell: a decision stands at least so long; see: how long he takes to notice, and how much that differs;
+// he goes straight back without turning round; side: how far a helper turns from the ball towards his man; open: how far his chest opens to a way he shuffles (not when he guards the ball); dwell: a decision stands at least so long (attack, defence: nobody slides sideways or backwards faster than three and a half metres a second, he opens his hips and runs); see: how long he takes to notice, and how much that differs;
 // lead: he turns so many seconds before he runs that way; k: how quickly he follows his man, and the way he runs (per second)
-const FACE={far:[2.7,1.7],v:[3.4,4.4],hold:.22,near:.9,stop:3.7,slow:2.0,back:3.2,side:.80,open:[.20,0],look:.30,dwell:.55,see:[.10,.22],lead:.22,k:[6,14],ball:[2.5,1.4,.14,.55]};
+const FACE={far:[2.7,1.7],v:[3.4,3.6],hold:[.22,.12],near:.9,stop:2.9,slow:2.0,back:3.2,side:.80,open:[.20,0],look:.30,dwell:[.55,.40],see:[.10,.22],lead:.22,k:[6,14],ball:[2.5,1.4,.14,.55]};
 function calmFace(p,sp,dt){
   const b=game.ball, F=p.fc||(p.fc={go:false,t:0,f:0,h:null,n:0,d:p.yaw,a:0,x:0,z:0}), T=p.goTo, D=T&&game.time-T.t<.1?Math.hypot(T.x-p.x,T.z-p.z):0, W=p.desire, off=p.team===game.off, live=b.state==='held'||b.state==='pass'; F.t+=dt;
   const h0=live?b.holder||b.passTo||b:b.state==='shot'?'rim':b; if(!F.h) F.h=h0; if(h0!==F.h){ F.n+=dt; if(F.n>FACE.see[0]+FACE.see[1]*((p.num*7+p.idx*3)%10)/10){ F.h=h0; F.n=0; } } else F.n=0;
@@ -44,9 +44,9 @@ function calmFace(p,sp,dt){
   F.a+=(q-F.a)*(1-Math.exp(-FACE.k[0]*dt)); t+=F.a;
   // the way he is going to run a moment from now, not the way he wishes to: a wish turns about with every thought. What he looks at pulls on his chest from the side, not from behind: there it would jump from one shoulder to the other
   { const e=1-Math.exp(-FACE.k[1]*dt); F.x+=(p.vx+(p.pax||0)*FACE.lead-F.x)*e; F.z+=(p.vz+(p.paz||0)*FACE.lead-F.z)*e; if(Math.hypot(F.x,F.z)>.5) F.d=Math.atan2(F.x,F.z); }
-  const dir=F.d, a=angDiff(t,dir), can=F.t>FACE.dwell; F.f=sp>FACE.v[off?0:1]?F.f+dt:0;
+  const dir=F.d, a=angDiff(t,dir), can=F.t>FACE.dwell[off?0:1]; F.f=sp>FACE.v[off?0:1]?F.f+dt:0;
   if(F.go){ if((off?D<FACE.near+.12*sp&&sp<3.2||sp<.6&&W.mag<.2:sp<FACE.stop)&&can){ F.go=false; F.t=0; } }
-  else if(can&&Math.abs(a)>.5&&(F.f>FACE.hold||off&&W.mag>.25&&D>FACE.far[W.sprint?1:0]&&!(Math.abs(a)>2.1&&D<FACE.back&&!W.sprint))){ F.go=true; F.t=0; }
+  else if(can&&Math.abs(a)>.5&&(F.f>FACE.hold[off?0:1]||off&&W.mag>.25&&D>FACE.far[W.sprint?1:0]&&!(Math.abs(a)>2.1&&D<FACE.back&&!W.sprint))){ F.go=true; F.t=0; }
   p.runD=!off&&F.go; return F.go?dir-FACE.look*Math.sin(a):t+FACE.open[!off&&manOf(p)===b.holder?1:0]*Math.sin(a)*smooth((sp-.6)/1);
 }
 function calmBall(p,sp,t,dt){   // the same for a man with the ball whom nobody steers: a few dribbles to the side he makes with his chest to the basket (t), he only turns where he runs once he really goes. ball: from how fast on, until how slow, for how long, and how far his chest opens to the side

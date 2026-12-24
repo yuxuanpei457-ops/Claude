@@ -20,6 +20,16 @@ function flowInfo(){
   const f=(o,t)=>o&&o.n>300?`${t}：平均每秒 ${Math.round(o.n*1000/o.ms)} 帧，晚到的画面 ${o.late} 次（每分钟 ${(o.late/(o.ms/60000)).toFixed(1)} 次，其中计算太慢 ${o.own} 次），最久的一次 ${Math.round(o.worst)} 毫秒`:''; return [f(FLOW,'这一场'),f(FLOW.last,'上一场')].filter(Boolean).join('。');
 }
 
+// ---------- a blow is felt ----------
+// A dunk, a ball swatted away, two bodies that crash: for the blink of an eye the game goes slower and the picture gives a start. So the eye has the time to see the blow, and the blow has its weight.
+// flowHit(k): k from 0 (nothing) to 1 (the hardest there is). slow: how fast the game still goes at the hardest one, hold and back: for how long, and how long it takes to pick up again (s, on your watch); rest: not again before (s); cam: how much of it the camera feels (camBump in cam.js), s: how fast the game goes just now. x, z: where it happens, dx, dz: which way the blow goes (without them straight down)
+const HIT={on:true,k:0,t:9,at:-9,slow:.22,hold:.050,back:.150,rest:.45,cam:1.15,s:1};
+function flowHit(k,x,z,dx,dz){
+  k=clamp(k||0,0,1); if(!HIT.on||k<.08||game.mode!=='game'&&game.mode!=='practice') return; camBump(k*HIT.cam,x,z,dx,dz); if(HIT.t<HIT.hold+HIT.back&&k<=HIT.k||HIT.t<HIT.rest&&k<HIT.k*1.3) return;
+  const u=game.auto?null:game.user; if(u&&(u.state==='shoot'||u.state==='layup')&&!u.released) return; HIT.k=k; HIT.t=0;   // while you time a shot of your own the clock is not touched
+}
+function flowSlow(dt){ const H=HIT; if(!(H.t<H.rest+1)) return H.s=1; const u=H.t; H.t+=dt; return H.s=u<H.hold?1-H.k*(1-H.slow):u<H.hold+H.back?1-H.k*(1-H.slow)*(1-smooth((u-H.hold)/H.back)):1; }   // dt: seconds on your watch since the last picture; gives back how fast the game goes on
+
 // ---------- when nobody would notice ----------
 // To know how long the graphics chip needs, the game has to wait for it, and a new size of the picture has to be made ready: both cost a picture. That is done while the ball is dead or in the first moments after a cut, never in the middle of an attack.
 function flowQuiet(){ return game.mode!=='game'&&game.mode!=='practice'||game.dead>.15||!!game.qBreak||PACE.view.n<3; }
@@ -123,5 +133,12 @@ function flowReach(m,i,dx,dz,left,yaw,fy,h){   // a step goes no further out tha
 function flowHeel(L,o,H,mx,h){   // a foot that carries him and is just out of reach: he goes up on the ball of it
   const far=()=>L.an.distanceToSquared(H)>mx*mx; if(!far()) return; _flB.copy(L.q); _fl1.set(1,0,0).applyQuaternion(L.q); const ball=_fl2.copy(o).multiplyScalar(h).applyQuaternion(L.q).add(L.an), set=a=>{ L.q.copy(_flB).premultiply(_flI.setFromAxisAngle(_fl1,a)); L.an.copy(o).multiplyScalar(-h).applyQuaternion(L.q).add(ball); return far(); };
   let lo=0, hi=.45; if(set(hi)) return; for(let n=0;n<6;n++){ const c=(lo+hi)/2; if(set(c)) lo=c; else hi=c; } set(hi);
+}
+const PUSHL={a:.68,top:.985,up:.98,d:.05,off:.09,go:.965};   // a: from which stretch of the leg on the heel begins to come up; top: the longest a leg gets; up: how far a foot points down at most (rad); d: how far the hips have to be behind the captured jump for all of this to count; off: how high the foot is when it is the captured one again; go: how straight the leg is when the foot lets go of the floor
+function flowPush(L,o,H,len,h,w,py,rt){   // he pushes himself off the floor: the knee opens first, and the straighter the leg gets the more of the way the heel makes, until he leaves the floor from his toes. By the clock alone the heel was up at once, the knee still bent, and the leg snapped straight in the air
+  const f=_fl1.set(0,0,1).applyQuaternion(L.q), ball=_fl2.copy(o).multiplyScalar(h).applyQuaternion(L.q).add(L.an); w*=smooth((Math.hypot(f.x,f.z)-.10)/.35)*(1-smooth((ball.y+py-rt)/(PUSHL.off*h))); if(!(w>.01)) return; const yaw=Math.atan2(f.x,f.z), top=len*PUSHL.top; _flB.setFromAxisAngle(_flUp,yaw); _fl1.set(Math.cos(yaw),0,-Math.sin(yaw));
+  const far=a=>{ _flI.setFromAxisAngle(_fl1,a).multiply(_flB); return _fl3.copy(o).multiplyScalar(-h).applyQuaternion(_flI).add(ball).distanceTo(H); }, u=far(0), x=(u/top-PUSHL.a)/(1-PUSHL.a); let a=0;
+  if(x>0){ const g=top*(PUSHL.a+(1-PUSHL.a)*x/(1+x*x*x*x)**.25); if(far(PUSHL.up)>g) a=PUSHL.up; else { let lo=0, hi=PUSHL.up; for(let n=0;n<8;n++){ const c=(lo+hi)/2; if(far(c)>g) lo=c; else hi=c; } a=hi; } }
+  _flI.setFromAxisAngle(_fl1,a).multiply(_flB); L.q.slerp(_flI,w); L.qt.slerp(_flB,w); L.an.copy(o).multiplyScalar(-h).applyQuaternion(L.q).add(ball);
 }
 function flowHead(p,m,Q,yaw,dt,put){ const S=m.fs; if(!FLT.on||!S) return; _flY.setFromAxisAngle(_flUp,yaw); for(let j=4;j<6;j++){ const R=_flA.copy(_flY).multiply(Q[j]); flowTurn(S.k[j],R,FLT.head,dt,S.free,FLT.far[j]); Q[j].copy(_flI.copy(_flY).invert()).multiply(R); } }
