@@ -930,7 +930,7 @@ function tryShoot(p,user){
   if(dh>=2.7&&dh<4.8&&sp>2.2&&toward>0.4&&(user||nearestOpp(p).d<2.2)){ startFloater(p); return; }
   if(dh<2.7){
     const wantDunk=user?(input.mag>0.85&&toward>0.4):(Math.random()<(p.a.dunk-55)/40);
-    if(wantDunk && p.a.dunk>=70 && dh>0.5 && dh<3.0 && sp>2.0 && dfDunk(p)) startDunk(p); else startLayup(p,null);
+    if(wantDunk && p.a.dunk>=70 && dh>0.5 && dh<3.0 && (sp>2.0 && dfDunk(p) || pbDunk(p))) startDunk(p); else startLayup(p,null);
   } else if(user||!hdAiFake(p)) startJumper(p,user);
 }
 function startJumper(p,user){
