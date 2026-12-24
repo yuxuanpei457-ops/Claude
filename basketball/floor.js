@@ -16,8 +16,9 @@ function woodTex(){   // 40 strips of maple, 5.76 cm wide, 4.6 m long; alpha: a 
     const board=()=>{ const t=R(), warm=R(); return {r:206+t*22-warm*4,g:168+t*24-warm*7,b:118+t*26-warm*10,id:Math.floor(R()*255),g1:noise(64),g2:noise(64),w:noise(16),k:.6+R()*.9,ray:R()<.3}; };
     B=board(); const B0=B;
     while(y<H){
+      const o=end===H?H:0;   // the last board of a strip is its first one, which goes on over the edge of the picture: no joint there, and the same grain
       for(;y<end&&y<H;y++) for(let x=x0;x<x1;x++){
-        const u=x-x0, bend=at(B.w,y/300)*5, a=at(B.g1,(u+bend)*.55), b=at(B.g2,(u+bend*1.6)*1.5+at(B.w,y/90+5)*.6), v=(a*5.2+b*3.4)*B.k+(R()-.5)*3, e=u===0?-34:u===1||u===x1-x0-1?-7:0, q=(end-y<2?-30:0), i=(y*W+x)*4;
+        const u=x-x0, bend=at(B.w,(y-o)/300)*5, a=at(B.g1,(u+bend)*.55), b=at(B.g2,(u+bend*1.6)*1.5+at(B.w,(y-o)/90+5)*.6), v=(a*5.2+b*3.4)*B.k+(R()-.5)*3, e=u===0?-34:u===1||u===x1-x0-1?-7:0, q=(!o&&end-y<2?-30:0), i=(y*W+x)*4;
         d[i]=clamp(B.r+v+e+q,0,255); d[i+1]=clamp(B.g+v*1.12+e*1.05+q,0,255); d[i+2]=clamp(B.b+v*1.25+e*1.1+q,0,255); d[i+3]=B.id;
       }
       if(end>=H) break; end+=420+Math.floor(R()*900); if(end>H-260) { end=H; B=B0; } else B=board();
