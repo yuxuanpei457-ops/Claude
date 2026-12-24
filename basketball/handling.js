@@ -5,7 +5,7 @@
 
 // ---------- the dribble ----------
 // The captured men now and then keep the ball on the hand for half a second, which in a game looks as if it floated along with him. It stays there this long at most.
-const HD_DR={stand:.105,walk:.10,run:.09,lo:.30,hi:.42};   // lo, hi: how long it is away from the hand
+const HD_DR={stand:.15,walk:.14,run:.12,lo:.21,hi:.26};   // lo, hi: how long it is away from the hand
 function hdHold(p,sp){ const k=1+.10*Math.sin((p.num||0)*2.3); return k*(sp<1.6?lerp(HD_DR.stand,HD_DR.walk,sp/1.6):lerp(HD_DR.walk,HD_DR.run,clamp((sp-1.6)/2.6,0,1))); }
 
 // ---------- everybody's own jump shot ----------
