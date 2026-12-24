@@ -1314,7 +1314,7 @@ function smartType(p,t){
   if(nearMe) return 'bounce';           // the man on you has his hands up: under them
   return d>7.5?'lob':'bounce';
 }
-function passAim(p,t,type,one=-1){ const c=Math.cos(p.yaw), sn=Math.sin(p.yaw), dx=t.x-p.x, dz=t.z-p.z, l=Math.hypot(dx,dz)||1; p.passDir={x:(dx*c-dz*sn)/l,z:(dx*sn+dz*c)/l,y:type==='bounce'?-0.45:type==='lob'||type==='oop'?0.55:0,ry:type==='bounce'?1.0:type==='lob'||type==='oop'?1.7:1.3,one}; }
+function passAim(p,t,type,one=-1){ const c=Math.cos(p.yaw), sn=Math.sin(p.yaw), dx=t.x-p.x, dz=t.z-p.z, l=Math.hypot(dx,dz)||1, x=(dx*c-dz*sn)/l, z=(dx*sn+dz*c)/l, W=p.passW; let az=Math.atan2(x,z); const sg=Math.abs(az)>2.2?W?W.sg:one>=0?(one?-1:1):az<0?-1:1:az<0?-1:1; if(W) W.sg=sg; if(az*sg<0) az+=sg*2*Math.PI; p.passDir={x,z,az,sg,y:type==='bounce'?-0.45:type==='lob'||type==='oop'?0.55:0,ry:type==='bounce'?1.0:type==='lob'||type==='oop'?1.7:1.3,one}; }
 const PASS_WIND=0.075;
 // the ball is first pulled to the release point for a few hundredths of a second so the hands are on it when it leaves
 function doPass(p,t,type){
@@ -1322,9 +1322,10 @@ function doPass(p,t,type){
   if(type==='auto') type=smartType(p,t);
   type=type||'chest';
   if(type==='oop'||(p.state!=='idle'&&p.state!=='move')){ doPassNow(p,t,type); return; }
-  { let one=window.motBallHand?motBallHand(p):-1; passAim(p,t,type,one); if(one>=0&&(one?-1:1)*p.passDir.x<-.45){ one=-1; passAim(p,t,type,one); } const a=ballLocal(p), q=passRelLocal(p), left=window.motBallLeft?motBallLeft(p):0, hs=p.mo&&p.mo.ball&&p.mo.ball.c1?-1:1, L=HD_PS.push+0.15*Math.max(0,Math.hypot(q.x-hs*0.36,q.y-0.48*p.h,q.z-0.25)-0.25), T=clamp(Math.max(0.05+0.12*Math.hypot(a.x-q.x,a.y-q.y,a.z-q.z),left>0?left+0.045+L:0),PASS_WIND,left>0?0.42:0.20); p.passW={t,type,T,L,D:T,T0:game.time,low:a.y<0.62*p.h,one}; p.passAnim=T+0.01; }   // from the hands it goes at once; a low dribble has to come up first
+  { let one=window.motBallHand?motBallHand(p):-1; passAim(p,t,type,one); if(one>=0&&(one?-1:1)*p.passDir.x<-.45){ one=-1; passAim(p,t,type,one); } const a=ballLocal(p), q=passRelLocal(p), left=window.motBallLeft?motBallLeft(p):0, hs=p.mo&&p.mo.ball&&p.mo.ball.c1?-1:1, bk=Math.max(0,Math.abs(p.passDir.az)-0.9), L=HD_PS.push+0.15*Math.max(0,Math.hypot(q.x-hs*0.36,q.y-0.48*p.h,q.z-0.25)-0.25)+0.04*bk, tn=PASS_WIND+0.085*bk, T=clamp(Math.max(0.05+0.12*Math.hypot(a.x-q.x,a.y-q.y,a.z-q.z),left>0?left+0.045+L:0),tn,left>0?0.46:Math.max(tn,0.22)); p.passW={t,type,T,L,D:T,T0:game.time,low:a.y<0.62*p.h,one,sg:p.passDir.sg}; p.passAnim=T+0.01; }   // from the hands it goes at once; a low dribble has to come up first, and to pass behind him he has to turn his shoulders
 }
-function passRelLocal(p){ const d=p.passDir, fz=Math.max(d.z,-0.2); let x=d.x*0.2*p.h; if(d.one>=0){ const so=d.one?-1:1; x=so*Math.max(so*x,0.02*p.h); } return V(x,d.ry,0.12+fz*0.2*p.h); }
+const passTurn=p=>p.passW?smooth((0.32-p.passW.T)/0.10):1;   // with the ball still on its way up from the floor he looks first; the shoulders follow when he can take it with him
+function passRelLocal(p){ const d=p.passDir, a=Math.min(Math.abs(d.az),1.8), fz=Math.max(Math.cos(a),-0.2); let x=d.sg*Math.sin(a)*0.2*p.h; if(d.one>=0){ const so=d.one?-1:1; x=so*Math.max(so*x,0.02*p.h); } return V(x,d.ry,0.12+fz*0.2*p.h); }
 function doPassNow(p,t,type){
   const b=game.ball; if(b.holder!==p||!t||b.state==='dead') return;
   const wound=!!p.passDir&&p.passWdone===game.time;
@@ -2225,6 +2226,8 @@ function updateYaw(p,dt){
   else if(p.state==='layup'||p.state==='dunk') t=p.jumped?p.yaw:p.lvF&&p.state==='layup'?Math.atan2(p.lvF.x,p.lvF.z):toHoop;   // no more turning once he has left the floor
   else if(p.state==='shoot') t=toHoop;
   else if(p.state==='oop') t=toHoop+clamp(angDiff(toHoop,Math.atan2(b.x-p.x,b.z-p.z)),-.7,.7)*(p.y>0?.45:1);   // he looks over his shoulder for the ball, his chest is already on its way to the ring
+  else if(b.holder===p&&p.passW&&p.passDir){   // he turns to the man he passes to; at a run only his shoulders do
+    const a=p.passDir.az, k=(1-smooth((sp-1.2)/2.2))*passTurn(p), mv=sp>.7?p.yaw+clamp(angDiff(p.yaw,Math.atan2(p.vx,p.vz)),-1.6,1.6):p.yaw; t=lerp(mv+clamp(a,-.35,.35),p.yaw+(Math.abs(a)>.7?a-p.passDir.sg*.7:0),k); }
   else if(b.holder===p){ t=toHoop; let ux=p.vx, uz=p.vz, us=sp; if(isUser(p)&&p.desire.mag>0.3){ const w=(p.wantSp||4)*p.desire.mag*0.65; ux=ux*0.35+p.desire.x*w; uz=uz*0.35+p.desire.z*w; us=Math.hypot(ux,uz); }   // the body already turns where the thumb points
     if(us>.7){ const mv=Math.atan2(ux,uz), a=angDiff(toHoop,mv), back=smooth((Math.abs(a)-2)/.5)*(1-smooth((us-2.2)/1)); t=toHoop+a*smooth((us-.7)/.8)*(1-back); } }   // on the move he faces where he runs, standing he squares up to the basket
   else if(game.mode==='practice') t=toHoop;
@@ -2238,7 +2241,7 @@ function updateYaw(p,dt){
   } else { t=Math.atan2(b.x-p.x,b.z-p.z); if(sp>.8){ const mv=Math.atan2(p.vx,p.vz); const a=angDiff(t,mv), back=smooth((Math.abs(a)-2)/.5)*(1-smooth((sp-1.6)/1)); t+=a*smooth((sp-.8)/.9)*(1-back); } }
   // spring-driven turning (smooth start and stop, no snapping)
   p.yawT=t;
-  const d=angDiff(p.yaw,t), calm=p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=p.state!=='idle'?13:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):sp<1.5?9:13;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
+  const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):sp<1.5?9:13;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
   p.yawV=clamp((p.yawV||0)+(w*w*d-2*w*(p.yawV||0))*dt,-Math.max(V,Math.abs(p.yawV||0)-60*dt),Math.max(V,Math.abs(p.yawV||0)-60*dt));
   p.yaw+=p.yawV*dt;
 }
