@@ -59,7 +59,7 @@ function bnChar(C,F){ bnRest(C.B,F); for(const n in C.geo) if(C.geo[n].attribute
 // ---------- how hard every muscle works ----------
 // Read from the movement itself: a joint that opens fast is pushed open by the muscle behind it, a bent knee under a foot on the floor carries the body. Quick to come, slow to go.
 const _bnA=new THREE.Vector3(), _bnB=new THREE.Vector3();
-function bnState(R){ return R.bn||(R.bn={act:new Float32Array(BN.list.length),ang:new Float32Array(4),vel:new Float32Array(4),on:false,arms:{x:0,y:0,z:0,vx:0,vy:0,vz:0,tx:0,ty:0,tz:0,fy:0,fz:0,to:[0,0],at:[0,0],v:[0,0],need:[1,1],hold:[1,1],roll:[0,1].map(()=>({q:new THREE.Quaternion(),u:new THREE.Vector3(),e:0,q1:new THREE.Quaternion(),u1:new THREE.Vector3(),e1:0,w:1,on:false,top:{y:0,z:0,y1:0,z1:0,on:false},wri:{y:0,z:0,y1:0,z1:0,on:false},mid:{y:0,z:0,y1:0,z1:0,on:false}}))},hip:{x:0,y:0,z:0,vx:0,vy:0,vz:0,fy:1,fx:0,cold:true},s:Array.from({length:6},()=>({x:0,y:0,z:0,px:0,py:0,pz:0,vx:0,vy:0,vz:0,dx:0,dy:0,dz:0,ex:0,ey:0,ez:0}))}); }
+function bnState(R){ return R.bn||(R.bn={act:new Float32Array(BN.list.length),ang:new Float32Array(4),vel:new Float32Array(4),on:false,arms:{x:0,y:0,z:0,vx:0,vy:0,vz:0,tx:0,ty:0,tz:0,fy:0,fz:0,to:[0,0],at:[0,0],v:[0,0],need:[1,1],hold:[1,1],roll:[0,1].map(()=>({q:new THREE.Quaternion(),u:new THREE.Vector3(),e:0,q1:new THREE.Quaternion(),u1:new THREE.Vector3(),e1:0,w:1,on:false,top:{y:0,z:0,y1:0,z1:0,on:false},wri:{y:0,z:0,y1:0,z1:0,on:false},mid:{y:0,z:0,y1:0,z1:0,on:false}})),hand:[0,1].map(()=>({t:new THREE.Quaternion(),e:new THREE.Vector3(),w:new THREE.Vector3(),on:false}))},hip:{x:0,y:0,z:0,vx:0,vy:0,vz:0,fy:1,fx:0,cold:true},s:Array.from({length:6},()=>({x:0,y:0,z:0,px:0,py:0,pz:0,vx:0,vy:0,vz:0,dx:0,dy:0,dz:0,ex:0,ey:0,ez:0}))}); }
 function bnWork(R,h,dt){
   const S=bnState(R), P=R.p66; if(!(dt>0)) return; if(R.lv===2||dt>.12){ S.on=false; return; }
   const first=!S.on, up=1-Math.exp(-dt/.045), dn=1-Math.exp(-dt/.17), lp=1-Math.exp(-dt/.03), bend=(a,b,c)=>{ _bnA.copy(P[b]).sub(P[a]).normalize(); _bnB.copy(P[c]).sub(P[b]).normalize(); return Math.acos(clamp(_bnA.dot(_bnB),-1,1)); }, act=S.act, C=x=>x<0?0:x>1?1:x;
@@ -116,6 +116,18 @@ function bnRoll(r,o,chest){   // o: the arm as it is drawn
   if(r.on){ m.setFromUnitVectors(r.u,x).multiply(r.q).invert().premultiply(r.q1); let d=2*Math.atan2(m._x*x.x+m._y*x.y+m._z*x.z,m._w); d-=Math.round(d/(2*Math.PI))*2*Math.PI; e=r.e-(1-w)*d; e-=Math.round(e/(2*Math.PI))*2*Math.PI; } r.e1=e;
   if(Math.abs(e)>1e-4){ o.up.premultiply(k.setFromAxisAngle(u,e)); o.fo.premultiply(k.setFromAxisAngle(f,e*clamp(2*t,-1,1))); }
 }
+// A hand turns with the strength of a wrist: what it has to do may ask for another side of it from one picture to the next (the ball is there, the elbow bends in another plane), and the hand flew round with it.
+// WRIST.a: how hard it is turned at most (rad/s2), v: how fast (rad/s), hold: how much more of both a hand has that is on the ball; a turn that needs less is drawn as it is. t, e, w: where it was wanted, how far it is drawn from there (a turn as a vector), how fast it turns; all seen from the chest
+const WRIST={a:420,v:26,k:60,hold:2.2};
+function bnHand(R,s,T,chest,dt,out){
+  const S=R.bn, H=S&&S.arms.hand[s]; out.copy(T); if(!H) return out; if(!S.on||!(dt>=0)||dt>.06){ H.on=false; return out; } const [c,t,m]=_bnR, [w,e]=_bnU; t.copy(c.copy(chest).invert()).multiply(T); if(!H.on){ H.on=true; H.t.copy(t); H.e.set(0,0,0); H.w.set(0,0,0); return out; }
+  if(dt>0){ const g=1+WRIST.hold*S.arms.need[s], am=WRIST.a*g, vm=WRIST.v*(1+(g-1)*.4); bnLog(m.copy(H.t).invert().premultiply(t),w).multiplyScalar(1/dt); H.t.copy(t); const v=H.w, x=H.e; let l=x.length(); e.subVectors(w,v);
+    if(l<2e-3&&e.length()<am*dt&&w.length()<vm){ v.copy(w); x.set(0,0,0); return out; }
+    const n=Math.max(1,Math.ceil(dt*240-.01)), q=dt/n; for(let j=0;j<n;j++){ l=x.length(); e.copy(w).addScaledVector(x,-(l>1e-6?Math.min(WRIST.k*.5,Math.sqrt(am/l)*.9):0)); let b=e.length(); if(b>vm) e.multiplyScalar(vm/b); e.sub(v); b=e.length(); if(b>am*q) e.multiplyScalar(am*q/b); v.add(e); x.addScaledVector(v,q).addScaledVector(w,-q); }
+    l=x.length(); if(l>Math.PI) x.multiplyScalar(1-2*Math.PI/l); }
+  const l=H.e.length(); if(l>1e-4){ const k=Math.sin(l/2)/l; m.set(H.e.x*k,H.e.y*k,H.e.z*k,Math.cos(l/2)); out.copy(chest).multiply(m).multiply(t); } return out;
+}
+function bnLog(q,o){ const k=q._w<0?-1:1, l=Math.hypot(q._x,q._y,q._z), a=l>1e-7?2*Math.atan2(l,q._w*k)/l*k:2*k; return o.set(q._x*a,q._y*a,q._z*a); }   // a turn as a vector: its axis, as long as its angle
 function bnArms(S,R,dt,c,q,first){   // the weight of the arms: hangs behind the chest on a spring. fy: how far it is below (-) or above, fz: in front of the chest
   const A=S.arms, P=R.p66[5], G=R.g.position, x=G.x+c*P.x+q*P.z, y=G.y+P.y, z=G.z-q*P.x+c*P.z; if(first||Math.hypot(x-A.tx,y-A.ty,z-A.tz)>.5){ A.x=A.tx=x; A.y=A.ty=y; A.z=A.tz=z; A.vx=A.vy=A.vz=A.fy=A.fz=0; for(let s=0;s<2;s++){ A.at[s]=A.to[s]; A.v[s]=0; A.hold[s]=A.need[s]; const r=A.roll[s]; r.on=r.top.on=r.wri.on=r.mid.on=false; r.e=r.top.z=r.wri.z=r.mid.z=0; } return; }
   for(const r of A.roll){ if(r.w>=0){ r.q.copy(r.q1); r.u.copy(r.u1); r.e=bnBack(r.e1,dt,lerp(3,18,r.w)); r.on=true; for(const j of [r.top,r.wri,r.mid]){ j.y=j.y1; j.z=bnBack(j.z1,dt,9); j.on=true; } } }

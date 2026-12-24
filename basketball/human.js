@@ -481,7 +481,7 @@ function makeHumanRig(p){
 
 // ---------- 22 joints -> 66 bones ----------
 const _hq=Array.from({length:12},()=>null), _hv=[0,1,2].map(()=>new THREE.Vector3()), _hF=[];
-function humSolve(p,R,pos,Q){   // pos (metres, player frame) and Q (rotation away from the T-pose) of the 22 game joints
+function humSolve(p,R,pos,Q,dt){   // pos (metres, player frame) and Q (rotation away from the T-pose) of the 22 game joints
   if(!_hq[0]) { for(let i=0;i<12;i++) _hq[i]=new THREE.Quaternion(); for(const s of [0,1]) _hF[s]=new THREE.Quaternion().setFromUnitVectors(_hv[0].set(s?-1:1,0,0),_hv[2].set(s?-.30:.30,-.60,.742)); }
   const B=R.B, h=p.h, q=R.q66, P=R.p66, off=B.off66, par=HUM.S.meta.parents, ID=_hq[11].set(0,0,0,1);
   const chain=i=>P[i].copy(off[i]).multiplyScalar(h).applyQuaternion(q[par[i]]).add(P[par[i]]);
@@ -496,9 +496,9 @@ function humSolve(p,R,pos,Q){   // pos (metres, player frame) and Q (rotation aw
     q[b+1].copy(ID).slerp(sw,.28).premultiply(cl); chain(b+1);
     const F0=_hq[5].setFromUnitVectors(D,u).multiply(_hF[s]), f0=t.copy(F0).invert(), h0=turned(_hq[7].copy(f0).multiply(sw)), a0=turned(f0.multiply(rel)), J=R.bn&&R.bn.on?R.bn.arms.roll[s]:null;   // the top of the arm turns by two fifths of what its lower end turns. Counted from an arm that hangs loosely in front: counted from the T-pose, an arm that reaches across the chest has no first and last, and the muscles ran round it
     q[b+2].copy(F0).multiply(turn(tw,bnEven(J&&J.top,.40*a0+.60*h0*bnStep(-.80,-.30,u.x*X.x)))).premultiply(cl); P[b+2].copy(G.S); q[b+3].copy(G.up); P[b+3].copy(off[b+3]).multiplyScalar(h).applyQuaternion(G.up).add(P[b+2]);
-    rel.copy(G.fo).invert().multiply(Q[c+3]); const a=bnEven(J&&J.wri,turned(rel));
+    rel.copy(G.fo).invert().multiply(bnHand(R,s,Q[c+3],Q[3],dt,q[b+6])); const a=bnEven(J&&J.wri,turned(rel));
     q[b+4].copy(G.fo).multiply(turn(t,a*.18)); P[b+4].copy(G.E); q[b+5].copy(G.fo).multiply(turn(t,a*.72)); P[b+5].copy(off[b+5]).multiplyScalar(h).applyQuaternion(G.fo).add(P[b+4]);
-    q[b+6].copy(Q[c+3]); P[b+6].copy(G.W);
+    P[b+6].copy(G.W);
     const F=R.fing[s], sd=s?-1:1; for(let f=0;f<5;f++) for(let j=0;j<3;j++){ const i=b+7+f*3+j, a=F[f*3+j]; q[i].setFromAxisAngle(B.fax[i],a); if(j===0&&f>0) q[i].premultiply(t.setFromAxisAngle(_up,sd*(f-2.4)*-.055*(R.close?.[s]??1))); q[i].premultiply(q[par[i]]); chain(i); }
     const l=s?18:14, d=s?60:54;   // leg: hip twist spreads down the thigh, foot twist up the shin
     rel.copy(Q[0]).invert().multiply(Q[l]); t.set(0,rel.y,0,rel.w); if(t.lengthSq()>1e-9) t.normalize(); else t.set(0,0,0,1); if(t.w<0) t.set(0,-t.y,0,-t.w); sw.copy(rel).multiply(_hq[4].copy(t).invert());
