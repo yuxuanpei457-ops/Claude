@@ -35,7 +35,7 @@ function calmPush(p,A){   // how hard a man off the ball pushes himself off and 
 // far: from how many metres to go on he turns to run (attack: jogging, sprinting); v: or when he has been faster than this for `hold` seconds (attack, defence); near, stop: from here on he turns back (metres to go in attack, how slow in defence); back: up to this distance
 // he goes straight back without turning round; side: how far a helper turns from the ball towards his man; open: how far his chest opens to a way he shuffles (not when he guards the ball); dwell: a decision stands at least so long (attack, defence: nobody slides sideways or backwards faster than three and a half metres a second, he opens his hips and runs); see: how long he takes to notice, and how much that differs;
 // lead: he turns so many seconds before he runs that way; k: how quickly he follows his man, and the way he runs (per second)
-const FACE={far:[2.7,1.7],v:[3.4,3.6],hold:[.22,.12],near:.9,stop:2.9,slow:2.0,back:3.2,side:.80,open:[.20,0],look:.30,dwell:[.55,.40],see:[.10,.22],lead:.22,k:[6,14],ball:[2.5,1.4,.14,.55]};
+const FACE={far:[2.7,1.7],v:[3.4,3.6],hold:[.22,.12],near:.9,stop:2.9,slow:2.0,back:3.2,side:.80,open:[.20,0],look:.30,dwell:[.55,.40],see:[.10,.22],lead:.22,k:[6,14],ball:[2.5,1.4,.14,.55],loose:[.20,1.1]};
 function calmFace(p,sp,dt){
   const b=game.ball, F=p.fc||(p.fc={go:false,t:0,f:0,h:null,n:0,d:p.yaw,a:0,x:0,z:0}), T=p.goTo, D=T&&game.time-T.t<.1?Math.hypot(T.x-p.x,T.z-p.z):0, W=p.desire, off=p.team===game.off, live=b.state==='held'||b.state==='pass'; F.t+=dt;
   const h0=live?b.holder||b.passTo||b:b.state==='shot'?'rim':b; if(!F.h) F.h=h0; if(h0!==F.h){ F.n+=dt; if(F.n>FACE.see[0]+FACE.see[1]*((p.num*7+p.idx*3)%10)/10){ F.h=h0; F.n=0; } } else F.n=0;
@@ -47,6 +47,8 @@ function calmFace(p,sp,dt){
   const dir=F.d, a=angDiff(t,dir), can=F.t>FACE.dwell[off?0:1]; F.f=sp>FACE.v[off?0:1]?F.f+dt:0;
   if(F.go){ if((off?D<FACE.near+.12*sp&&sp<3.2||sp<.6&&W.mag<.2:sp<FACE.stop)&&can){ F.go=false; F.t=0; } }
   else if(can&&Math.abs(a)>.5&&(F.f>FACE.hold[off?0:1]||off&&W.mag>.25&&D>FACE.far[W.sprint?1:0]&&!(Math.abs(a)>2.1&&D<FACE.back&&!W.sprint))){ F.go=true; F.t=0; }
+  // who guards the ball looks at the man's belly, not at every twitch of it: within `loose` radians his chest stays where it is and only comes after it slowly (per second); beyond that it goes along
+  if(!off&&live&&!F.go&&manOf(p)===h){ const w=F.g===undefined?0:angDiff(F.g,t), l=FACE.loose[0]; F.g=F.g===undefined?t:F.g+(Math.abs(w)>l?w-Math.sign(w)*l:0)+w*(1-Math.exp(-FACE.loose[1]*dt)); t=F.g; } else F.g=undefined;
   p.runD=!off&&F.go; return F.go?dir-FACE.look*Math.sin(a):t+FACE.open[!off&&manOf(p)===b.holder?1:0]*Math.sin(a)*smooth((sp-.6)/1);
 }
 function calmBall(p,sp,t,dt){   // the same for a man with the ball whom nobody steers: a few dribbles to the side he makes with his chest to the basket (t), he only turns where he runs once he really goes. ball: from how fast on, until how slow, for how long, and how far his chest opens to the side
