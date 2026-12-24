@@ -642,7 +642,7 @@ function resetP(p,x,z){
     jumped:false,released:false,meter:null,decT:0.6,holdT:0,mv:null,biteT:0,fall:0,down:0,screenSet:false,screenedT:0,
     euro:null,firstStep:0,combo:0,isoSpot:null,inbounder:false,lane3:0,lane3D:0,ftShot:false,jw:0,jw0:0});
   p.yaw=p.team===game.off?Math.atan2(RIM.x-x,RIM.z-z):Math.atan2(x-RIM.x,z-RIM.z);
-  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.ldT=0; p.kb=p.cj=null; p.clP=p.clS=p.clD=p.clL=0; p.clashT=-9; if(p.mo) p.mo.cl=null; p.fc=p.fb=null; rxClear(p);
+  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.ldT=0; p.kb=p.cj=null; p.clP=p.clS=p.clD=p.clL=0; p.clashT=p.clW=-9; p.clO=null; if(p.mo) p.mo.cl=null; p.fc=p.fb=null; rxClear(p);
 }
 function giveBall(p){ const b=game.ball; b.holder=p; b.state='held'; b.fromShot=false; b.scored=false; b.touched=false; b.passTo=null; b.lastTeam=p.team; p.holdT=0; }
 function resetAssign(){ for(const t of [0,1]) game.assign[t]=game.teams[t].map((p,i)=>game.teams[1-t][i]); brMatch(); }
@@ -2372,7 +2372,7 @@ function layClear(f,o,dt){
   const nx=qx/d, nz=qz/d, u=(S-d)/.18, v=o.vx*nx+o.vz*nz, a=Math.min(44,16*u*u+(v<0?-v*22*Math.min(1,u):0))*dt; o.vx+=nx*a; o.vz+=nz*a; if(d<R){ const k=Math.min(R-d,1.7*dt); o.x+=nx*k; o.z+=nz*k; }
 }
 function resolveCollisions(dt){   // bodies give: they press harder the closer they get, so two players who meet slow each other down within a step instead of stopping dead
-  const P=game.players, now=game.time; for(const p of P){ bodyFront(p,dt); if(p.clP>0) p.clP=p.clP<.002?0:p.clP*Math.exp(-dt*7); if(p.clD) claDown(p); if(p.clL) claLand(p); }
+  const P=game.players, now=game.time; for(const p of P){ bodyFront(p,dt); if(p.clP>0) p.clP=p.clP<.002?0:p.clP*Math.exp(-dt*7); if(p.clD) claDown(p); if(p.clL) claLand(p); if(p.fall>0||p.clF) claFloor(p); }
   for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
     const a=P[i],c=P[j], dx=c.x-a.x,dz=c.z-a.z,d=Math.hypot(dx,dz), key=i*16+j; if(d<AHEAD.see&&d>1e-6) bodyAhead(a,c,dx,dz,d,dt); if((a.fall>0)!==(c.fall>0)){ TCV[key]=0; if(d<1.5) layClear(a.fall>0?a:c,a.fall>0?c:a,dt); continue; } if(d>1.0||d<1e-6||Math.abs(a.y-c.y)>1.0){ TCV[key]=0; continue; }
     const dn=a.fall>0||c.fall>0; if(CLA.on&&!dn&&a.team!==c.team&&a.team<2&&c.team<2){ claPair(a,c,key,dt); continue; }   // two opponents: clash.js
