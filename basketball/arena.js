@@ -301,45 +301,15 @@ function cubeUpdate(){ showUpdate();
 
 // ---------- what is painted on the floor ----------
 function markTex(){   // left half: the emblem in the centre circle; right half, from the top: the words behind the baskets, along the sides. R white, G gold
-  const c=document.createElement('canvas'); c.width=2048; c.height=1024; const g=c.getContext('2d'); g.fillStyle='#000'; g.fillRect(0,0,2048,1024);
+  const c=document.createElement('canvas'); c.width=2048; c.height=1024; const g=c.getContext('2d',{willReadFrequently:true}); g.fillStyle='#000'; g.fillRect(0,0,2048,1024);
   const flame=(k,col)=>{ g.save(); g.translate(512,520); g.scale(k,k); flamePath(g); g.fillStyle=col; g.fill(); g.restore(); };
   flame(1.12,'#f00'); flame(1.0,'#000'); flame(.93,'#0f0'); g.save(); g.translate(512,628); g.scale(.46,.52); g.translate(-512,-520); flame(1,'#000'); g.restore(); fitText(g,'C3',425,588,174,116,{col:'#f00',wide:1.6});
   const w=(t,x,y,W,h,o)=>{ fitText(g,t,x,y,W,h,Object.assign({line:'#0f0',lw:15,col:'#f00',wide:1.7},o)); };
   w('BLAZE',1052,62,560,250,{slant:.14}); w('赤焰',1660,84,340,206,{han:1}); g.fillStyle='#0f0'; g.fillRect(1060,340,930,10);
   w('赤焰',1060,470,230,170,{han:1,lw:9}); w('COURTSIDE',1330,484,660,142,{lw:9});
-  const t=new THREE.CanvasTexture(c); t.anisotropy=8; return t;
+  const p=g.getImageData(0,0,2048,1024).data, d=new Uint8Array(2048*1024*2); for(let y=0,i=0;y<1024;y++) for(let o=(1023-y)*8192,e=o+8192;o<e;o+=4){ d[i++]=p[o]; d[i++]=p[o+1]; }   // two of the four channels are enough: half the memory
+  const t=new THREE.DataTexture(d,2048,1024,THREE.RGFormat); t.internalFormat='RG8'; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=8; t.needsUpdate=true; return t;
 }
-// The colours of the floor at p (metres; q: the same point seen from the nearer end line): wood, paint, words, lines. gfx.js adds light and reflections. It leaves for them:
-// tilt (how the board lies), outer (1 beside the hardwood), w (white line).
-const COURT_GLSL=()=>`
-  vec2 p=vWP.xz; vec2 q=vec2(p.x,14.-abs(p.y-14.)); float ax=abs(q.x); const float LW=.0254;
-  vec4 wd=texture2D(tWood,p/vec2(2.304,4.608)); vec3 wood=pow(wd.rgb,vec3(2.2)); float grain=dot(wood,vec3(.333))/.42, big=texture2D(tWoodS,p/vec2(17.,41.)+.31).g, tilt=wd.a-.5;
-  wood=pow(wood,vec3(1.08,1.16,1.27))*(.80+.42*big)*(1.+.20*tilt);   // oiled maple: warm, and no two boards alike
-  float rim=length(q-vec2(0.,1.6)), three=(q.y<${CORNER_Z.toFixed(4)})?ax-${CORNER_X.toFixed(3)}:rim-${THREE_R.toFixed(3)}, inArc=inside(three);
-  float lane=inside(boxd(q,vec2(0.,2.895),vec2(2.44,2.895))), mid=length(p-vec2(0.,14.)), apron=1.-inside(boxd(p,vec2(0.,14.),vec2(7.5,14.))), outer=1.-inside(boxd(p,vec2(0.,14.),vec2(9.,16.2)));
-  vec3 al=wood*mix(vec3(.80,.70,.61),vec3(1.),inArc);
-  // a very large emblem, stained into the wood round mid-court
-  vec2 bu=vec2(-(p.y-14.),-p.x)/12.4+vec2(.5,.49); vec2 gx=dFdx(p),gy=dFdy(p);
-  if(inArc<1.&&max(abs(bu.x-.5),abs(bu.y-.5))<.49){ vec2 b=textureLod(tMark,vec2(bu.x*.5,bu.y),max(0.,6.37+.25*log2(dot(gx,gx)*dot(gy,gy)))).rg; al*=mix(vec3(1.),vec3(.70,.60,.53),max(b.r*.55,b.g)*(1.-inArc)); }
-  // paint: the lane grows darker towards the free-throw line and carries slanted bands
-  float band=smoothstep(.0,.06,abs(fract((p.x+q.y)*.55)-.5)-.25); vec3 paint=cLane*(.70+.32*grain)*mix(1.12,.74,smoothstep(0.,5.8,q.y))*mix(1.,.86,band*lane);
-  al=mix(al,paint,max(lane,inside(mid-1.83))*.95); al=mix(al,cApron*(.70+.32*grain),apron*.96); al=mix(al,vec3(.022,.026,.038)*(.7+.6*grain),outer);
-  float rail=boxd(p,vec2(0.,14.),vec2(9.,16.2)); al=mix(al,vec3(.60,.40,.13),.8*lane*ln(abs(boxd(q,vec2(0.,2.895),vec2(2.30,2.755))),.011));
-  // emblem and words
-  vec2 lu=vec2(-(p.y-14.)/3.66*.92,-p.x/3.66*.92)+.5, lg=vec2(0.);
-  if(mid<1.80) lg=textureGrad(tMark,vec2(lu.x*.5,lu.y),vec2(-gx.y,-gx.x)*vec2(.1257,.2514),vec2(-gy.y,-gy.x)*vec2(.1257,.2514)).rg;
-  else if(apron>.5&&outer<.5){ float e=14.-abs(p.y-14.);
-    if(e<0.){ float sg=p.y<14.?1.:-1.; vec2 t=vec2(.5+sg*p.x/8.4,.5+(-1.1-e)/2.0); if(all(greaterThan(t,vec2(0.)))&&all(lessThan(t,vec2(1.)))) lg=textureGrad(tMark,vec2(.5+t.x*.5,.62+t.y*.38),gx*vec2(.0595,.19),gy*vec2(.0595,.19)).rg; }
-    else { float sg=p.x>0.?-1.:1.; vec2 t=vec2(.5+sg*(14.-p.y)/7.2,.5+(abs(p.x)-8.25)/1.4); if(all(greaterThan(t,vec2(0.)))&&all(lessThan(t,vec2(1.)))) lg=textureGrad(tMark,vec2(.5+t.x*.5,.32+t.y*.28),gx.yx*vec2(.0694,.20),gy.yx*vec2(.0694,.20)).rg; } }
-  al=mix(al,vec3(.66,.43,.13),smoothstep(.3,.7,lg.g)); al=mix(al,vec3(.80),smoothstep(.3,.7,lg.r));
-  // lines
-  float w=ln(abs(boxd(p,vec2(0.,14.),vec2(7.5-LW,14.-LW))),LW); w=max(w,ln(abs(p.y-14.),LW)*(1.-apron)); w=max(w,ln(abs(mid-1.83),LW)); w=max(w,ln(abs(mid-.61),LW));
-  w=max(w,ln(abs(boxd(q,vec2(0.,2.895),vec2(2.44,2.895))),LW)*step(0.,q.y)); vec2 f=q-vec2(0.,5.79); float fr=ln(abs(length(f)-1.83),LW); w=max(w,fr*(f.y>0.?1.:step(.5,fract(atan(f.x,-f.y)*2.3873))));
-  w=max(w,ln(abs(rim-1.22),LW)*step(1.6,q.y)); w=max(w,ln(abs(ax-1.22),LW)*step(1.22,q.y)*step(q.y,1.6));
-  w=max(w,ln(abs(three),LW)*step(0.,q.y)*step(q.y,13.)); float hz=min(min(abs(q.y-2.1),abs(q.y-3.)),min(abs(q.y-3.9),abs(q.y-4.8))); w=max(w,ln(hz,LW)*step(abs(ax-2.56),.12));
-  w=max(w,ln(abs(q.y-8.53),LW)*step(6.6,ax)*step(ax,7.5));   // coach's box
-  al=mix(al,vec3(.86,.86,.84),w*.96*step(ax,7.51));
-  diffuseColor.rgb=al*uFloor*(1.-.45*smoothstep(7.4,11.,max(ax,-q.y+7.4)));`;
 
 // ---------- phones and cameras in the stands: short flashes, more of them when the hall is loud ----------
 function flashBuild(){
@@ -350,6 +320,3 @@ function flashBuild(){
     fragmentShader:`varying float v; void main(){ float d=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(vec3(.82,.91,1.)*v*pow(max(0.,1.-d),2.),1.); }`});
   const o=new THREE.Points(g,m); o.name='fans'; o.frustumCulled=false; o.layers.set(L_STANDS); o.visible=CROWD.on; CROWD.root.add(o); FANS.mesh.push(o);
 }
-// a line of light let into the floor all round the court, with a brighter pulse that runs along it
-const COURT_GLOW=`
-  { float e=abs(rail), run=p.x*(p.y>14.?1.:-1.)+p.y*(p.x>0.?-1.:1.), pulse=pow(.5+.5*sin(run*.28+uFloorT*1.6),6.); totalEmissiveRadiance+=vec3(.36,.62,1.)*(ln(e,.035)*(.75+.8*pulse)+.075*exp(-e*4.5)*(.7+.9*pulse)); }`;
