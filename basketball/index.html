@@ -1848,7 +1848,7 @@ function think(p,dt){
   if(p.state!=='idle'||p.stumbleT>0||p.fall>0||p.biteT>0) return;
   if(game.mode==='practice') return;
   if(b.state==='dead') return;
-  if(b.state==='shot'||b.state==='loose'){ if(tipBack(p)) giveWay(p); else if(!dfBox(p)&&!boxOut(p)){ reboundAI(p,dt); giveWay(p); } return; }
+  if(b.state==='shot'||b.state==='loose'){ if(tipBack(p)) giveWay(p); else if(!dfKeep(p)){ reboundAI(p,dt); giveWay(p); } return; }
   if(b.holder===p){ if(!atHorn(p)) handlerAI(p,dt); return; }
   if(p.team===game.off) offBallAI(p,dt); else { defenseAI(p,dt); tipBack(p); blkWatch(p); }
   giveWay(p);
@@ -2158,8 +2158,9 @@ function reboundAI(p,dt){
   const wait=tmBoards(p); if(!wait&&(rank<2||Math.hypot(p.x-lx,p.z-lz)<3)){
     const off=(p.team===game.off)?0.35:-0.35;
     const q=mates[0], dl=Math.hypot(p.x-lx,p.z-lz)||1, second=rank>0&&dl>Math.hypot(q.x-lx,q.z-lz)+0.15?0.85:0;   // one goes for the ball, the next one of the same team stays an arm's length beside him
-    if(rising) setDesire(p,(p.x+lx)/2,(p.z+lz)/2+off,false); else setDesire(p,lx+(p.x-lx)/dl*second,lz+(p.z-lz)/dl*second,true);
-  } else { const q=wait||{x:clamp(p.x,-3,3),z:9}; setDesire(p,q.x,q.z,false); }
+    if(rising&&DF.on&&BRD.on&&p.team!==game.off&&dl>2.2) setDesire(p,lx,lz,true);   // he is far out and has nobody to hold off: he turns and runs in at once
+    else if(rising) setDesire(p,(p.x+lx)/2,(p.z+lz)/2+off,false); else setDesire(p,lx+(p.x-lx)/dl*second,lz+(p.z-lz)/dl*second,true);
+  } else { const q=wait||{x:clamp(p.x,-3,3),z:9}; setDesire(p,q.x,q.z,DF.on&&BRD.on&&p.team!==game.off&&Math.hypot(q.x-p.x,q.z-p.z)>1.4); }
   const hd=Math.hypot(b.x-p.x,b.z-p.z), reach=p.h*1.33;
   const overCyl=b.state==='shot'&&!b.touched&&b.y>RIM.y&&Math.hypot(b.x-RIM.x,b.z-RIM.z)<1.3;   // never go up at a ball still headed for the rim
   if(!overCyl&&b.vy<0&&hd<1.1&&b.y>reach-0.05&&b.y<reach+0.75&&p.y===0){   // everybody reacts in his own time
@@ -2502,7 +2503,7 @@ function updateBall(dt){
   if(ev.rim){ sRim(Math.min(1,(ev.rimV||1)/5)); game.rimShake=Math.max(game.rimShake,Math.min(1,(ev.rimV||1)/6)); }
   if(ev.board) sBoard(Math.min(1,(ev.boardV||1)/6));
   if(ev.floor) sBounce(Math.min(1,(ev.floorV||1)/6));
-  if(ev.rim||ev.board) b.touched=true; if(ev.rim) b.rimHit=true;
+  if((ev.rim||ev.board)&&b.tchR!==b.releaseT){ b.tchR=b.releaseT; b.tchT=game.time; } if(ev.rim||ev.board) b.touched=true; if(ev.rim) b.rimHit=true;
   if(b.green&&b.state==='shot'&&!b.scored&&!ev.through){   // a green release always drops: the ball is eased onto the centre of the ring
     const dx=RIM.x-b.x, dz=RIM.z-b.z;
     if(ev.rim&&b.y>RIM.y-0.03){ b.vy=1.7; b.vx=dx/0.42; b.vz=dz/0.42; b.wx=b.wy=b.wz=0; }   // a friendly bounce off the iron
@@ -2557,7 +2558,7 @@ function updateBall(dt){
       const hd=Math.hypot(b.x-p.x,b.z-p.z), air=p.state==='jump'||p.y>0.12, reach=air?p.h*(p.state==='jump'?1.02+0.31*smooth((p.t-0.08)/0.24):1.33)+p.y+0.1:p.h*1.06;
       if(hd<(air?0.6:0.72)&&b.y<reach&&b.y>(air?p.y+0.66*p.h:0)){   // in the air he takes it with the hands he holds up, on the floor when it has come down to them
         let ch=b.y<1.4?0.55:0.22+p.a.reb/300;
-        if(p.stumbleT>0) ch*=0.3; ch*=dfOwnMiss(p);
+        if(p.stumbleT>0) ch*=0.3; ch*=dfGrab(p,hd);
         if(p.sealT>game.time&&p.sealT<game.time+1.2&&p.sealBy&&!(p.sealBy.fall>0)&&Math.hypot(p.sealBy.x-b.x,p.sealBy.z-b.z)<hd+0.1) ch*=0.25;   // he was boxed out: the other one is between him and the ball
         if(Math.random()<1-Math.pow(1-ch*blkHot(b),dt*60)){ gain(p,'reb'); return; }
       }
