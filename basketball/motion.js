@@ -219,7 +219,8 @@ const _cf=new Float32Array(31);
 // The ball stays in the hand that has it. Only when he cuts sharply to his other side does it come along, in one dribble in front of him, and then it stays over there. Returns what a piece costs that takes the ball across.
 function motKeep(p,m,w,ws,Q){
   if(p.state!=='idle') return 0; const y=p.ryaw??p.yaw, l=w.x*Math.cos(y)-w.z*Math.sin(y), sd=(p.ballSideCur||p.ballSide||-1)>0?1:-1, now=game.time;
-  if(l*sd<-.80*ws&&ws>2.4&&!(now-(m.sideT??-9)<1.3)&&!(now-(m.cutT??-9)<1.3)&&!p.passW) m.cutT=now;
+  { const b=m.ball; if(b.ph===2&&b.c1>=0&&b.hd>=0&&b.c1!==b.hd){ Q[30]=(b.c1?-1:1)*MOT_W.side*1.4; return 9; } }   // on its way over: what comes next leaves it in the hand it is going to
+  if(l*sd<-.80*ws&&ws>2.4&&!(now-(m.sideT??-9)<1.3)&&!(now-(m.ball.chT??-9)<1.1)&&!(now-(m.cutT??-9)<1.3)&&!p.passW) m.cutT=now;   // a ball that has only just come over stays there first
   if(now-(m.cutT??-9)<.45&&!(m.sideT>=m.cutT)){ Q[30]=-sd*MOT_W.side*1.4; return 0; } return 9;
 }
 function motLive(){ const b=game.ball; return game.mode==='game'&&!!b&&(b.state==='held'||b.state==='pass'||b.state==='shot'||b.state==='loose'||b.state==='jb')&&!(game.ft||game.over||game.quarterBreak>0); }
@@ -724,7 +725,7 @@ function motDribble(p,m,dt,h,HL,B,has0,ga,pos){   // moves m.ball; tells which h
   const flag=k=>{ const b=MOT.bs[T.at+clamp(Math.round(k),0,T.n-1)]; return m.mir?(b===1?2:b===2?1:b):b; }, next=k=>{ k=Math.round(k); for(let j=k;j<k+34;j++){ if(j>T.n-1) break; const b=flag(j); if(b===1||b===2) return [j,b-1]; } return null; };
   const cur=flag(m.f), swap=mv&&mv.cap&&!mv.cap.ball&&(mv.type==='btb'||mv.type==='btl'||mv.type==='cross'), D=o.D||(o.D=new THREE.Vector3()), U=o.U||(o.U=new THREE.Vector3()), G=o.G||(o.G=new THREE.Vector3());
   const meet=(i,q1,q0,n1)=>{ const P=_rd.copy(_arm[i].palm).add(q1.p).sub(q0.p), S=m.bs[i]; motDribAt(P,pos,i?10:6,h,sp); P.x+=S.ax||0; P.z+=S.az||0; const v=_mb.copy(P).addScaledVector(n1,R), x=v.x, z=v.z, g=st==='move'?0:motBallSide(v,h,i?-1:1); if(motBallBy(v,h,R*.98,i?-1:1)>0||g>0){ P.x+=v.x-x; P.z+=v.z-z; } if(dt>0){ const a=lgOut(P.x+n1.x*R,P.y+n1.y*R,P.z+n1.z*R,h,BALL_R+.012*h,(i?-1:1)*.9,.35,_lgN); P.x+=a.x; P.z+=a.z; } return P; };   // where the palm of that hand will be: as in the captured piece, within the limits above, past the other bodies and with the ball outside his own body and legs
-  const take=i=>{ o.ph=1; o.hd=i; o.t=0; o.push=0; o.tk=true; D.copy(N[i].c); U.copy(N[i].v); if(!has0||!(dt>0)) U.set(0,0,0); const l=U.length(), mx=o.via===2?1.7:3.6; if(l>mx) U.multiplyScalar(mx/l); };   // from here on the hand has it
+  const take=i=>{ if(o.ph===2&&o.hd!==i) o.chT=game.time; o.ph=1; o.hd=i; o.t=0; o.push=0; o.tk=true; D.copy(N[i].c); U.copy(N[i].v); if(!has0||!(dt>0)) U.set(0,0,0); const l=U.length(), mx=o.via===2?1.7:3.6; if(l>mx) U.multiplyScalar(mx/l); };   // from here on the hand has it
   if(!(o.ph>0)){ const n=next(m.f), i0=cur===1||cur===2?cur-1:n?n[1]:o.hd??((p.ballSideCur||p.ballSide||-1)>0?0:1), far=i=>Math.hypot(N[i].ha.x-o.x,N[i].ha.y-o.y,N[i].ha.z-o.z), i=has0&&far(i0)>far(1-i0)+.08*h?1-i0:i0; take(i); }   // the hand that is at the ball takes it, not the one that is somewhere else
   if(o.ph===1){   // on the palm: hand and ball move as one
     const i=o.hd, K=N[i]; o.t+=dt; const y=1.3863/.10, e=Math.exp(-y*dt); for(const k of ['x','y','z']){ const j=U[k]+D[k]*y; D[k]=e*(D[k]+j*dt); U[k]=e*(U[k]-j*y*dt); }

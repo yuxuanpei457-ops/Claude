@@ -52,7 +52,7 @@ function tcRole(p){   // what he does with the man next to him: p.tk {k what, o 
     else if(best&&best.screenSet&&p.state==='idle'){ k='hit'; o=best; w=near(o,.28); }
     else if(best&&p.state==='idle'&&!shot&&Math.hypot(best.vx-p.vx,best.vz-p.vz)<2.6){ k=p.team===game.off?'held':'off'; o=best; w=near(o,.20); }
     else o=best;
-    if(has&&best&&p.state==='idle'&&bg<.45&&!p.passW&&!(p.catchT>0)){ const x=((best.rx??best.x)-(p.rx??p.x))*Math.cos(p.yaw)-((best.rz??best.z)-(p.rz??p.z))*Math.sin(p.yaw), sd=p.ballSide>0?1:-1; if(x*sd>.16){ if(!(p.sideAt>now0-1.1&&p.sideAt<=now0)){ if(p.sideW===undefined||!(now0-p.sideW<.5&&now0>=p.sideW)) p.sideW=now0; if(now0-p.sideW>.14){ p.ballSide=p.ballSideCur=-sd; p.sideAt=now0; p.sideW=undefined; } } } else p.sideW=undefined; }   // he keeps his body between the man and the ball: the ball goes to the other hand
+    if(has&&best&&p.state==='idle'&&bg<.45&&!p.passW&&!(p.catchT>0)){ const x=((best.rx??best.x)-(p.rx??p.x))*Math.cos(p.yaw)-((best.rz??best.z)-(p.rz??p.z))*Math.sin(p.yaw), sd=p.ballSide>0?1:-1; const cT=p.mo&&p.mo.ball?p.mo.ball.chT:undefined; if(x*sd>.16){ if(!(p.sideAt>now0-1.1&&p.sideAt<=now0)&&!(cT>now0-1.1&&cT<=now0)){ if(p.sideW===undefined||!(now0-p.sideW<.5&&now0>=p.sideW)) p.sideW=now0; if(now0-p.sideW>.14){ p.ballSide=p.ballSideCur=-sd; p.sideAt=now0; p.sideW=undefined; } } } else p.sideW=undefined; }   // he keeps his body between the man and the ball: the ball goes to the other hand
   }
   if(!k||!(w>.01)){ R.k=''; R.w=0; if(o) R.o=o; return; } if(R.k!==k||R.o!==o) R.t0=game.time; R.k=k; R.o=o; R.w=w;
 }
