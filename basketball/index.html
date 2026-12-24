@@ -2492,12 +2492,12 @@ function placeHeldBall(p,dt){
   b.x=w.x; b.y=w.y; b.z=w.z;
   b.vx=p.vx; b.vz=p.vz; b.vy=0; b.wx=b.wy=b.wz=0;
 }
-// a ball that nobody has does not fall through people: it comes off their shoulders, chest and legs
+// a ball that nobody has does not fall through people: it comes off their shoulders, chest and legs. Not off the head of the man who has just put it through the ring: it falls past him
 function ballBodies(b){
   for(const p of game.players.concat(game.refs||[])){ const y=b.y-(p.y||0), H=p.h; if(p.fall>0||y>H*.97+BALL_R*.7||y<-.05) continue; const dx=b.x-p.x, dz=b.z-p.z; if(dx*dx+dz*dz>.2) continue;
     const c=Math.cos(p.yaw), s=Math.sin(p.yaw), l=dx*c-dz*s, f=dx*s+dz*c, k=y>.86*H?.62:y<.47*H?.86:1, A=.100*H*k+BALL_R*.95, B=.068*H*k+BALL_R*.95, r=Math.hypot(l/A,f/B); if(r>=1) continue;
     let nl=l/(A*A), nf=f/(B*B); const n=Math.hypot(nl,nf); if(n<1e-4){ nl=0; nf=1; } else { nl/=n; nf/=n; } const nx=nl*c+nf*s, nz=-nl*s+nf*c, q=r>.05?1/r-1:1, px=r>.05?dx*q:nx*B, pz=r>.05?dz*q:nz*B, m=Math.hypot(px,pz), st=Math.min(1,.05/(m||1)); b.x+=px*st; b.z+=pz*st;
-    const vn=(b.vx-(p.vx||0))*nx+(b.vz-(p.vz||0))*nz; if(vn<0){ b.vx-=1.35*vn*nx; b.vz-=1.35*vn*nz; } else if(vn<.5){ b.vx+=nx*.5; b.vz+=nz*.5; } if(y>.86*H&&b.vy<-1){ b.vy*=-.35; b.vx+=nx*.6; b.vz+=nz*.6; } }
+    const vn=(b.vx-(p.vx||0))*nx+(b.vz-(p.vz||0))*nz; if(vn<0){ b.vx-=1.35*vn*nx; b.vz-=1.35*vn*nz; } else if(vn<.5){ b.vx+=nx*.5; b.vz+=nz*.5; } if(y>.86*H&&b.vy<-1&&!(b.slam&&p===b.shooter)){ b.vy*=-.35; b.vx+=nx*.6; b.vz+=nz*.6; } }
 }
 function updateBall(dt){
   const b=game.ball;
