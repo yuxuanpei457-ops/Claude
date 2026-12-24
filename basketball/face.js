@@ -29,6 +29,7 @@ function faceMood(p,F,t){   // the expression he is on his way to
   if(p.coach){ if(p.glad>0) add('smile',.75*p.glad); else { add('effort',.16); if(t>(F.cry||0)){ F.cry=t+rand(4,11); F.say=t+rand(.8,2.2); } if(t<F.say){ add('open',.30+.35*Math.abs(Math.sin(t*9.5+Math.sin(t*4.1)*2.))); add('effort',.20); } else add('press',.25); } return W; }   // he calls out to his men every few seconds
   if(p.ref){ if(F.wh>0) add('blow',.9); else if(p.gs) add('press',.25); return W; }
   if(p.fall>0||p.stumbleT>0){ add('effort',.55); add('brow',.35); add('open',.35); return W; }
+  { const c=typeof claFace==='function'?claFace(p):0; if(c>.03){ add('effort',.85*c); add('blink',.45*c); add('open',.22*c); if(c>.45) return W; } if(p.clS>.35) add('effort',.32); }   // somebody has run into him: it shows; and who goes in with his shoulder clenches his teeth
   if(p.hang>0){ add('effort',.55); add('open',.85); F.roar=t+.5; return W; }
   if(st==='dunk'){ add('effort',.85); add('open',.30); return W; }
   if(st==='layup'){ add('effort',.40); add('press',.25); return W; }
