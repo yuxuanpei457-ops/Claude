@@ -135,7 +135,7 @@ vec4 limbPlace(vec2 u){ u.y=1.-u.y; bool H=u.y>.874, L=u.y>.5; float m=H?.5622:.
   vec2 e=step(b.xy,u)*step(u,b.zw); float k=T?1300.:2600.; vec2 q=o+(u-b.xy)*k; return vec4(q.x/1024.,1.-q.y/656.,s*e.x*e.y,k/2600.); }`;
 const humMask=M=>humTex(M.mask?`mask_${M.key}${HUM.NEW.has(M.key)?'_21':''}.jpg`:'masks.jpg',{linear:true});   // where the hair and the beard of this man grow. R: his beard, G: where he shaves, B: hair of the head
 function skinMaterial(M){   // M: meta of the character
-  const box=HUM.S.meta.headbox, u={tA:hU(humTex(`skin_${M.skin[0]}.jpg`)),tB:hU(humTex(`skin_${M.skin[1]}.jpg`)),uMix:hU(M.skin[2]),uTint:hU(new THREE.Vector3(...M.tint)),tMask:hU(humMask(M)),uBeard:hU(new THREE.Vector2(...M.beard)),uScalp:hU(M.scalp),uFade:hU(M.fade??1),tStub:hU(stubTex()),tPore:hU(poreTex()),uHair:hU(humColor(M.haircol)),uBox:hU(new THREE.Vector4(box[0],box[1],box[2],box[3])),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uSss:hU(new THREE.Vector3(.23,.12,.08)),uSweat:M.sweat||(M.sweat=hU(.2)),tLimb:hU(humTex('limbs_24.jpg',{linear:true,aniso:2})),uLean:hU(HUM.lean[M.key]??1.15),uPull:M.pull||(M.pull=hU(new THREE.Vector4())),uNeck:hU(M.star?0:1),tTat:hU(TAT.men[M.key]?tatTex():null),uTat:hU(new THREE.Vector4(...(TAT.men[M.key]||[0,0,0,0,0]).slice(1))),uTatK:hU(TAT.men[M.key]?TAT.men[M.key][0]:0)};
+  const box=HUM.S.meta.headbox, u={tA:hU(humTex(`skin_${M.skin[0]}.jpg`)),tB:hU(humTex(`skin_${M.skin[1]}.jpg`)),uMix:hU(M.skin[2]),uTint:hU(new THREE.Vector3(...M.tint)),tMask:hU(humMask(M)),uBeard:hU(new THREE.Vector2(...M.beard)),uScalp:hU(M.scalp),uFade:hU(M.fade??1),tStub:hU(stubTex()),tPore:hU(poreTex()),uHair:hU(humColor(M.haircol)),uBox:hU(new THREE.Vector4(box[0],box[1],box[2],box[3])),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uSss:hU(new THREE.Vector3(.23,.12,.08)),uSweat:M.sweat||(M.sweat=hU(.2)),tLimb:hU(humTex('limbs_48.jpg',{linear:true,aniso:2})),uLean:hU(HUM.lean[M.key]??1.15),uPull:M.pull||(M.pull=hU(new THREE.Vector4())),uNeck:hU(M.star?0:1),tTat:hU(TAT.men[M.key]?tatTex():null),uTat:hU(new THREE.Vector4(...(TAT.men[M.key]||[0,0,0,0,0]).slice(1))),uTatK:hU(TAT.men[M.key]?TAT.men[M.key][0]:0)};
   const m=new THREE.MeshStandardMaterial({roughness:.6,metalness:0,skinning:true,envMapIntensity:.50});
   return humPatch(m,'skin',u,'attribute float aCut; varying vec2 hUv;','hUv=uv;',`#define HUM_WET
  float gFace; vec3 wetN; varying vec2 hUv; uniform sampler2D tA,tB,tMask,tFur; uniform float uMix,uScalp,uFade,uSweat,uOpen; uniform vec3 uTint,uHair,uSss; uniform vec2 uBeard; uniform vec4 uBox; uniform sampler2D tStub,tPore,tLimb; uniform float uLean,uNeck,uTatK; uniform vec4 uPull,uTat; uniform sampler2D tTat;`+HAIR_LIFT+HUM_BUMP+hairPlace()+LIMB_PLACE,`
@@ -168,16 +168,16 @@ function kitMaterial(p,T){
     bJF:hU(new THREE.Vector2(...S.box.jf)),bJB:hU(new THREE.Vector2(...S.box.jb)),bSF:hU(new THREE.Vector2(...S.box.sf)),bSB:hU(new THREE.Vector2(...S.box.sb)),uFd:hU(new THREE.Vector4(0,0,1,1)),tFd:FOLD.U.tFd,uFdOn:FOLD.U.uFdOn};
   const m=new THREE.MeshStandardMaterial({roughness:.86,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.55}); m.userData.sway=u.uSway.value; m.userData.tile=u.uFd.value;
   return humPatch(m,'kit',u,'attribute vec4 aKit,aFold; uniform vec3 uSway[5]; uniform vec2 uAtlas,bJF; uniform vec4 uFd; uniform sampler2D tFd; uniform float uFdOn; varying vec3 vKit; varying vec2 hUv;','hUv=uv; vKit=aKit.xyz;',`varying vec2 hUv; varying vec3 vKit; uniform sampler2D tNum,tWeave,tFur,tFold; uniform vec3 uC,uD,uT,uSss; uniform vec2 uAtlas,bJF,bJB,bSF,bSB; uniform vec4 uFd; uniform sampler2D tFd; uniform float uFdOn;
-    float band(float x,float a,float b){ float w=fwidth(x)*.75+1e-5; return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }`+HUM_BUMP,`
+    float band(float x,float a,float b){ float w=fwidth(x)+1e-5; return smoothstep(a-w,a+w,x)-smoothstep(b-w,b+w,x); }`+HUM_BUMP,`
     vec2 mUv=hUv*uAtlas; bool jersey=mUv.y>bJF.y-.055; bool back=mUv.x>uAtlas.x*.5; float trim=vKit.x*.25, seam=vKit.y*.25; vec2 c=mUv-(jersey?(back?bJB:bJF):(back?bSB:bSF)); vec3 col=uC; float raise=0.,fold=0.; float kv=length(vViewPosition), kf=smoothstep(4.,13.,kv), kn=1.-uFdOn*smoothstep(8.,13.,kv); hAO=.13+.87*hAO; vec4 fd=texture2D(tFd,uFd.xy+clamp(hUv,.003,.997)*uFd.zw); vec2 fs=(fd.gb-.5)*4.3*(1.+.45*kf)*uFdOn; float cv=(fd.a-.5)*.024*uFdOn;   // folds.js: how steep the cloth stands here, and how deep in a fold this place lies. A crease that is closed when he stands opens when he bends: it is never quite black. kf: from the stands a fold has to be drawn stronger to be seen at all
     if(jersey){ float pw=mix(.050,.022,smoothstep(.0,.42,c.y)); col=mix(col,uD,band(seam,-1.,pw)); col=mix(col,uT,band(seam,pw+.0030,pw+.0068));      // a dark panel down the side with a fine line next to it
       col=mix(col,uD,band(trim,-1.,.0110)); col=mix(col,uT,band(trim,.0135,.0168)); raise=.0007*(1.-smoothstep(.0100,.0120,trim)); col*=mix(.50,1.,smoothstep(.004,.030,c.y));   // the roll of cloth over the waistband turns away from the light
-      vec2 q=vec2(c.x/.44+.5,(c.y-.115)/.44); if(q.x>.004&&q.x<.996&&q.y>.252&&q.y<.996){ vec2 g=vec2((q.x+(back?1.:0.))*.5,q.y); vec4 n=textureGrad(tNum,g,dFdx(c)*vec2(1.136,2.273),dFdy(c)*vec2(1.136,2.273)); float na=clamp((n.a-.5)/max(fwidth(n.a),.04)+.5,0.,1.); na=mix(n.a,na,.7); col=mix(col,n.rgb*n.rgb,na); raise+=.0009*na; }
+      vec2 q=vec2(c.x/.44+.5,(c.y-.115)/.44); if(q.x>.004&&q.x<.996&&q.y>.252&&q.y<.996){ vec2 g=vec2((q.x+(back?1.:0.))*.5,q.y); vec4 n=textureGrad(tNum,g,dFdx(c)*vec2(1.136,2.273),dFdy(c)*vec2(1.136,2.273)); float na=clamp((n.a-.5)/max(fwidth(n.a),.04)+.5,0.,1.); na=mix(n.a,na,.7-.4*kf); col=mix(col,n.rgb*n.rgb,na); raise+=.0009*na; }
       // cloth gathers over the waistband, hangs in long folds from the chest and the shoulder blades and pulls towards the armpit. kn: from the stands the folds of folds.js are all there is to see
       if(kn>0.){ float w0=exp(-c.y*c.y*70.), f0=texture2D(tFold,vec2(c.x*1.75+c.y*.22,c.y*.8+.1)).r, f1=texture2D(tFold,vec2((abs(c.x)*.80+c.y*.62)*1.35+(back?.37:0.),(abs(c.x)*.62-c.y*.80)*.55)).r, f2=texture2D(tFold,vec2(c.x*.95+(back?.21:.63),c.y*.33+.4)).r;
       fold=(f0-.35)*w0*.0085+(f1-.35)*.0052*smoothstep(.02,.16,abs(c.x))*(1.-w0)*smoothstep(.54,.36,c.y)+(f2-.35)*.0060*smoothstep(.40,.16,c.y)*(1.-.6*w0); } }
     else { float pw=.047; col=mix(col,uD,band(seam,-1.,pw)); col=mix(col,uT,band(seam,pw+.0030,pw+.0070)); col=mix(col,uD,band(trim,-1.,.0105)); col=mix(col,uT,band(trim,.0130,.0162)); float wb=smoothstep(.4335,.4355,c.y); col=mix(col,uD*.8,wb); raise=wb*.0006*(.5+.5*sin(c.x*620.))*(1.-smoothstep(.5,1.5,fwidth(c.x*620.)))+.0006*band(trim,-1.,.0100);
-      if(!back){ vec2 q=(c-vec2(.176,.098))/.082+.5; if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){ vec2 f=vec2(.10742,.21484), k=f/.082; vec4 n=textureGrad(tNum,vec2(.0078125,.015625)+q*f,dFdx(c)*k,dFdy(c)*k); float na=clamp((n.a-.5)/max(fwidth(n.a),.04)+.5,0.,1.); na=mix(n.a,na,.6); col=mix(col,n.rgb*n.rgb,na); raise+=.0007*na; } }   // the emblem of the team on the left leg (kitNumbers)
+      if(!back){ vec2 q=(c-vec2(.176,.098))/.082+.5; if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){ vec2 f=vec2(.10742,.21484), k=f/.082; vec4 n=textureGrad(tNum,vec2(.0078125,.015625)+q*f,dFdx(c)*k,dFdy(c)*k); float na=clamp((n.a-.5)/max(fwidth(n.a),.04)+.5,0.,1.); na=mix(n.a,na,.6-.4*kf); col=mix(col,n.rgb*n.rgb,na); raise+=.0007*na; } }   // the emblem of the team on the left leg (kitNumbers)
       if(kn>0.){ float f0=texture2D(tFold,vec2(c.x*1.5+.2,c.y*.45)).r, w1=exp(-(c.y-.43)*(c.y-.43)*70.), f1=texture2D(tFold,vec2(c.x*1.05+(c.y-.30)*sign(c.x)*.9+(back?.5:0.),c.y*.5)).r, f2=texture2D(tFold,vec2(c.x*.80+(back?.1:.6),c.y*.30+.2)).r; fold=((f0-.35)*.0070*w1+((f1-.35)*.0060+(f2-.35)*.0060*smoothstep(.34,.10,c.y))*(1.-w1))*(1.-wb); } }
     float se=band(seam,-1.,.0016); col*=1.-.35*se; fold*=mix(1.,jersey?.46:.30,uFdOn)*kn; raise+=fold-.0008*se; col*=1.+clamp(fold*46.,-.24,.07)+clamp(cv*62.*(1.+.8*kf),-.30-.06*kf,.10+.05*kf); hAO*=clamp(1.+cv*120.*(1.+.5*kf),.46,1.08);
     float nearF=smoothstep(9.,1.5,kv); vec3 wv=vec3(.5); if(nearF>0.) wv=texture2D(tWeave,mUv*46.).rgb; col*=mix(1.,.80+.34*wv.r,nearF*(jersey?.85:.55)); col*=1.-mix(.50,.36,kf)*smoothstep(.30,.95,min(col.r,min(col.g,col.b))); diffuseColor.rgb=gl_FrontFacing?col:col*.55;`,
@@ -191,13 +191,13 @@ function kitMaterial(p,T){
 const HUM_SHOE=`
 void shoePaint(vec3 s,float part,float px,float under,vec3 kn,float close,out vec3 c,out float h,out float ro){
   #define IN(d) clamp(.5-(d)/px,0.,1.)
-  float rim=.031+.016*pow(clamp((.16-s.z)/.16,0.,1.),1.6)+.014*pow(clamp((s.z-.2)/.106,0.,1.),1.4); h=0.; ro=.80; c=uS[0];
+  float rim=.031+.016*pow(clamp((.16-s.z)/.16,0.,1.),1.6)+.014*pow(clamp((s.z-.2)/.106,0.,1.),1.4); h=0.; ro=.80; c=uS[0]; float fa=smoothstep(.0022,.0046,px), fb=smoothstep(.0030,.0070,px);   // finer than the points of the picture, dots, treads and laces only twinkle: there they pass into their mean
   if(part<.5){
     c*=mix(.94,.80+.26*kn.r,close); h=kn.r*.00030*close;                                                  // knitted upper
     float q=((s.z-.128)+(s.y-.06)*.55)*.876, side=smoothstep(.016,.026,abs(s.x)), dots=0.;
     if(uStyle<.5){ c=mix(c,uS[2]*mix(.94,.82+.24*kn.r,close),max(IN(q),IN(abs(q-.0085)-.0018)*side)); }
     else if(uStyle<1.5){ }
-    else { vec2 g=vec2(s.z+s.y*.35,s.y-s.z*.35)/.0092, f=fract(g)-.5; float z=(floor(g.x)+.5)*.0092, r=.0060*(1.-smoothstep(.055,.175,z)); c=mix(c,uS[2],IN((length(f)*.0092-r))*side); }
+    else { vec2 g=vec2(s.z+s.y*.35,s.y-s.z*.35)/.0092, f=fract(g)-.5; float z=(floor(g.x)+.5)*.0092, r=.0060*(1.-smoothstep(.055,.175,z)); float ra=.652*(1.-smoothstep(.055,.175,g.x*.0092)); c=mix(c,uS[2],mix(IN((length(f)*.0092-r)),min(3.*ra*ra,1.),fa)*side); }
     { vec2 g=fract(vec2(s.x+.002+.00425*mod(floor(s.z/.0085),2.),s.z)/.0085)-.5; dots=IN(length(g)*.0085-.0011)*smoothstep(.214,.218,s.z)*step(rim+.016,s.y)*IN(abs(s.x+.002)-.024)*close; }   // air holes over the toes
     c*=1.-.75*dots; h-=.0005*dots;
     float th=length(vec2(s.x,max(s.z-.203,0.)*1.15)), up=step(.075,s.z);                                     // opening with the tongue under the laces, and its reinforced edge
@@ -210,14 +210,14 @@ void shoePaint(vec3 s,float part,float px,float under,vec3 kn,float close,out ve
     float tg=IN(th-.0135)*up; c=mix(c,uS[5]*mix(1.,.8+.25*kn.r,close),tg); ro=mix(ro,.9,tg); h=mix(h,-.0011,tg);
   }else if(part<1.5){ c=uS[5]*(.9+.15*kn.b); ro=.96; }
   else if(part<2.5){ float r=sin(s.y*560.); c=mix(uS[5],uS[2],IN(max(abs(s.x)-.013,abs(s.y-.158)-.008))*.0)*(.92+.08*r*close); h=.0006*r*close; ro=.9; }
-  else if(part<3.5){ c=uS[6]*(.90+.12*sin(s.x*2400.+s.z*1400.)*close); ro=.88; }
+  else if(part<3.5){ c=mix(uS[6]*(.90+.12*sin(s.x*2400.+s.z*1400.)*close),uS[5],.55*fb); ro=.88; }
   else if(part<4.5){ float t=s.y/rim, g=exp(-pow((t-.60)/.055,2.)); c=uS[3]*(1.-.30*g); float w=IN(abs(t-.40)*rim-.0052)*IN((s.z-.118)+(t-.4)*.03); c=mix(c,uS[2],w); ro=mix(.62,.30,w); h=w*.0006*sin(s.z*420.)*close; }
   else {   // rubber: edge, tread of zigzag bars on heel and forefoot with grooves across where the foot bends, a round pad to turn on, a bare bridge in between
     float a=clamp((.045-s.z)/.045,0.,1.), b=clamp((s.z-.222)/.084,0.,1.), cap=pow(max(1.-a*a*sqrt(a),0.),.4)*pow(max(1.-b*b,0.),.46), to=smoothstep(.10,.21,s.z), xl=(.041+.0185*to-.0095*smoothstep(.22,.306,s.z))*cap, xm=(.0385+.0100*smoothstep(.13,.24,s.z))*cap, sh=-.0045*smoothstep(.21,.306,s.z), ed=min(xl+sh+.005-s.x,s.x+xm-sh+.005);
     float heel=IN(s.z-.098-.10*abs(s.x)), fore=IN(.146+.16*abs(s.x)-s.z), zz=s.z+abs(fract(s.x/.028)-.5)*.022, bar=IN(abs(fract(zz/.0135)-.5)*.0135-.0040), band=.5+.5*sin(zz*146.), pad=length(vec2(s.x+.012,s.z-.222)), ring=IN(abs(fract(pad/.0095)-.5)*.0095-.0028), inP=IN(pad-.024), cut=max(IN(abs(s.z-.182-.25*abs(s.x))-.0024),max(IN(abs(s.z-.258+.35*abs(s.x))-.0024),IN(abs(s.x+.012)-.0018)*fore*(1.-inP)));
-    float t=mix(bar,ring,inP)*(1.-cut), tread=max(heel,fore)*IN(.0085-ed), lum=dot(uS[4],vec3(.3,.6,.1)); vec3 rub=mix(vec3(lum),uS[4],.85)*mix(.74,.50,smoothstep(.25,.8,lum)), two=mix(rub,uS[1]*.55+.012,.75);   // the heel and the pad in the second colour
+    float t=mix(mix(bar,ring,inP),.59,fa)*(1.-cut*(1.-.7*fb)), tread=max(heel,fore)*IN(.0085-ed), lum=dot(uS[4],vec3(.3,.6,.1)); vec3 rub=mix(vec3(lum),uS[4],.85)*mix(.74,.50,smoothstep(.25,.8,lum)), two=mix(rub,uS[1]*.55+.012,.75);   // the heel and the pad in the second colour
     vec3 u=mix(uS[3]*.34+.010,mix(rub,two,max(heel,inP))*mix(.40,1.10,t)*mix(1.,.80+.40*band,.6),tread); u=mix(u,uS[3]*.55,IN(ed-.0050)); u*=1.-.55*IN(abs(ed-.0068)-.0014);
-    c=mix(uS[4]*.80,u,under); ro=mix(.60,.72,under); h=under*close*tread*t*.0006*(1.-smoothstep(.0006,.0014,px)); }
+    c=mix(mix(uS[4]*.80,uS[3]*.70,.55*fb),u,under); ro=mix(.60,.72,under); h=under*close*tread*t*.0006*(1.-smoothstep(.0006,.0014,px)); }
 }`;
 function gearMaterial(M,T){
   const S=M.shoe, K=T?T.cloth||T:null, u={uSlv:hU(slvInk(M)),uMark:hU(slvInk(M).map(c=>humColor(K?c.g<.2?K.trim:K.color:'#222222'))),uBend:M.bend||(M.bend=hU(new THREE.Vector4())),uS:hU(S.slice(1).map(humColor)),uStyle:hU(S[0]),tWeave:hU(weaveTex()),uSss:hU(new THREE.Vector3(.06,.05,.05)),tCurl:hU(curlTex()),uTall:hU(M.h)};
@@ -238,6 +238,7 @@ const SLV={arm:.1257,leg:.1728,dye:{baotie:'#131f3f'}};   // half way round; dye
 const slvInk=M=>[M.slv||new THREE.Color(0),SLV.dye[M.key]?humColor(SLV.dye[M.key]):M.slv||new THREE.Color(0)];
 function slvGeo(g,M,F){
   const c=g.attributes.aCol.array, u=g.attributes.uv.array, p=g.attributes.position.array, n=c.length/4, I=g.index.array, h=M.h, on=i=>c[i*4+3]===250, part=i=>(p[i*3]>0?1:0)+(p[i*3+1]<.4?2:0), V=[]; for(let i=0;i<n;i++) if(on(i)) V.push(i); if(!V.length) return;
+  if(SLV.dye[M.key]){ const q=new THREE.Color(SLV.dye[M.key]), S=[0,1].map(s=>V.some(i=>part(i)===s+2)); for(let i=0;i<n;i++) if(c[i*4+3]>253&&p[i*3+1]<.4&&S[part(i)&1]){ c[i*4]=q.r*255; c[i*4+1]=q.g*255; c[i*4+2]=q.b*255; } }   // under a dyed sleeve the sock has its colour too: white, it came through round the ankle
   M.slv=new THREE.Color(c[V[0]*4]/255,c[V[0]*4+1]/255,c[V[0]*4+2]/255).convertSRGBToLinear(); const E=new Map(), rim=[[],[],[],[]]; for(let t=0;t<I.length;t+=3) if(on(I[t])) for(let k=0;k<3;k++){ const a=I[t+k], b=I[t+(k+1)%3], q=Math.min(a,b)*n+Math.max(a,b); E.set(q,E.has(q)?-1:q); }
   for(const q of E.values()) if(q>=0){ const a=Math.floor(q/n), b=q%n; rim[part(a)].push([a*3,b*3]); }   // an edge with a triangle on one side only is a rim
   const at=F.num('bind'), J=[34,12,60,54].map((j,s)=>{ const V3=THREE.Vector3, o=i=>new V3(at[i*3],at[i*3+1],at[i*3+2]), m=o(j+2), a=o(j+2).sub(o(j)).normalize(), b=o(j+4).sub(m).normalize(), f=d=>{ const z=new V3(0,0,s>1?1:-1); return z.addScaledVector(d,-z.dot(d)).normalize(); }; return {m,a,b,k:new V3().addVectors(a,b),fa:f(a),fb:f(b)}; }), v=new THREE.Vector3();   // upper and lower part of every limb as it was sculpted: its line, and the side of the pad
@@ -282,14 +283,14 @@ function hairMaterial(M){
       vec3 hm=texture2D(tMask,vHd).rgb; float den=mix(hairEdge(hm.b,uGrow.y),pow(hm.r,1.9),bd), T=vFur.y*.05, slab=vFur.z; if(vFur.w>.5) den=1.; if(den<.03) discard;
       vec3 bn=normalize(vN0), be=normalize(vE0), gx=dFdx(vP0), gy=dFdy(vP0), at=vP0, ns, b2=normalize(be-bn*dot(be,bn)+1e-5), b3=cross(bn,b2), v2=normalize(eyeV-n0*dot(eyeV,n0)+1e-5), v3=cross(n0,v2);   // b.., v..: the same three directions in the pose of the model and in the eye of the camera
       float nv=abs(dot(bn,be)), l0=length(gx), l1=length(gy), fp=max(min(l0,l1),max(l0,l1)*.4)*1000., lod=log2(max(fp/.292,1.)), far=max(max(smoothstep(.45,1.5,fp),smoothstep(1.,.55,den)),uGrow.x*(1.-bd));   // fp: millimetres of hair in one pixel
-      float tf=textureLod(tCurl,vP0*vec3(5.3)+.37,2.6).r, tg=textureLod(tCurl,vP0*vec3(13.)+.11,1.8).r, tuft=clamp((tf-.5)*1.5+(tg-.5)*1.5+.5,0.,1.);
+      float hf=smoothstep(1.5,5.,fp); lod+=.6*hf; float tf=textureLod(tCurl,vP0*vec3(5.3)+.37,2.6).r, tg=textureLod(tCurl,vP0*vec3(13.)+.11,max(1.8,log2(max(fp/.80,1.))+.4)).r, tuft=clamp((tf-.5)*1.5+(tg-.5)*1.5+.5,0.,1.);
       if(vFur.w>.5){ float k=textureLod(tCurl,vP0*60.,lod).r; tone=k; shade=mix(.30,1.,vFur.x)*(.65+.5*k); hOcc=mix(.2,.8,vFur.x); }
       else { // t: metres along the line of sight; it sinks into the hair, and at the outline of the round head comes out of it again
         float top=T-min(T*.26,.0036)*(1.-tuft), ramp=min(T*.95,.0055), len=T*slab/max(nv,.17)/5., A=0., sh=0., tn=0., tm=0.;
         for(float i=0.;i<5.;i++){ float t=len*(i+.5), y=vFur.x*T-nv*t+t*t*6.; if(y<0.) break; float k=textureLod(tCurl,(vP0-be*t)*35.7,lod).r, c=smoothstep(0.,1.,(top-y)/ramp)*den, w=.12+.10*lod, a=mix(smoothstep(-w,w,k-1.+c*.93),1.-exp(-c*c*len*(500.+1100.*k)),far); a*=1.-A; A+=a; sh+=a*(top-y); tn+=a*k; tm+=a*t; if(A>.97) break; }
         if(A<.02) discard; sh/=A; tone=tn/A; at-=be*tm/A; diffuseColor.a=smoothstep(0.,.92,A); hOcc=exp(-max(sh,0.)*260.); shade=mix(.22,1.15,hOcc); }
       { const vec2 e=vec2(.0095,0.); float k=textureLod(tCurl,at*35.7,lod).r; ns=vec3(k)-vec3(textureLod(tCurl,at*35.7+e.xyy,lod).r,textureLod(tCurl,at*35.7+e.yxy,lod).r,textureLod(tCurl,at*35.7+e.yyx,lod).r);   // every curl is round and has its own light
-        ns=n0*dot(ns,bn)+v2*dot(ns,b2)+v3*dot(ns,b3); hN=normalize(n0+ns*mix(5.,1.6,far)); hT=normalize(cross(hN,vec3(cos(tuft*9.),sin(tuft*7.),.4))+n0*.25); }
+        ns=n0*dot(ns,bn)+v2*dot(ns,b2)+v3*dot(ns,b3); hN=normalize(n0+ns*mix(5.,1.6,far)); hf=1.-.65*hf; hT=normalize(cross(hN,vec3(cos(tuft*9.*hf),sin(tuft*7.*hf),.4))+n0*.25); }
       diffuseColor.rgb=(uHair+HAIR_LIFT*(1.+1.6*bd))*shade*(.62+.70*tone)*(.68+.62*tuft)*mix(1.,mix(.85,uBase.y,smoothstep(.70,.97,T/uBase.x)),uGrow.x*(1.-bd));`,
     {fx:faceUni(M),grey:true,light:HUM_HAIR_LIGHT('.80'),place:'vE0=-(mvPosition.xyz*mat3(modelViewMatrix)*mat3(skinMatrix));',normal:'normal=normalize(humBump(n0,-vViewPosition,tuft*.0011)-n0+hN);'});
 }
@@ -522,12 +523,18 @@ function humLevel(least){   // puts the lists in place for the next pass. least:
   for(const R of SOFT.rigs){ if(!R.C||!R.g.visible) continue; const l=Math.max(R.lv||0,least); for(const n in R.meshes){ const m=R.meshes[n], g=R.C.geo[n], L=g.lod; if(n==='body'&&R.fine&&!least) m.geometry=fineBody(R.C); else m.geometry=L?L[l]:g; if(n==='mouth'||n==='face'||n==='eyes'||n==='strips') m.visible=!least&&(n!=='mouth'||l<2); } }
 }
 
+// The full beards stood round the jaw like a roll of wool, up to 17 mm. How much of its length each man keeps; every layer goes back towards the skin with it
+const TRIM={maxiao:.62,ouyang:.55,luyuan:.75};
+function beardTrim(g,M){
+  const k=TRIM[M.key], p=g.attributes.position, n=g.attributes.normal, f=g.attributes.aFur.array; if(!k) return;
+  for(let i=0;i<p.count;i++){ if(f[i*4+3]<38||f[i*4+3]>128) continue; const x=n.getX(i), y=n.getY(i), z=n.getZ(i), d=(1-k)*f[i*4]/255*f[i*4+1]/255*.05/M.h/(Math.hypot(x,y,z)||1); p.setXYZ(i,p.getX(i)-x*d,p.getY(i)-y*d,p.getZ(i)-z*d); f[i*4+1]*=k; }
+}
 function humLoadChar(key){
   const C=HUM.ch[key]||(HUM.ch[key]={}); if(C.p) return C.p;
   return C.p=humGet(HUM.NEW.has(key)?key+'_22':key).then(F=>{ C.M=F.meta; C.key=key; C.sum={}; for(const n of ['body','kit','gear','suit','hair','crown','star','eyes','face','mouth']) if(F.has(n+'_p')) C.sum[n]=humSum(F.raw(n+'_p')); C.fx=faceTable(F); C.B=humBody(F); C.geo={body:humGeo(F,'body',HUM.S,F.meta.index)}; { const g=C.geo.body, n=g.attributes.position.count; const c=F.has('body_c')?F.raw('body_c'):new Uint8Array(n), P=g.attributes.position; if(F.has('body_c')&&C.sum.kit) for(let i=0;i<n;i++) if(P.getY(i)>.40&&P.getY(i)<.55&&Math.abs(P.getX(i))<.15&&c[i]<204) c[i]=204;   /* the edge of it between the legs as well, or a long stride shows skin in the shorts */ g.setAttribute('aCut',new THREE.BufferAttribute(c,1,true)); }   // under cloth the skin steps back a little from the eye
     for(const n of ['kit','gear','suit','hair','crown','star','eyes','face','mouth']) if(F.has(n+'_p')){ const g=C.geo[n]=humGeo(F,n); if(n==='crown') g.setAttribute('aCut',new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count),1,true));
       if(n==='kit'){ g.setAttribute('aKit',new THREE.BufferAttribute(F.raw('kit_k'),4,true)); armGeo(g,C.geo.body); foldGeo(g); } if(n==='gear'||n==='mouth') g.setAttribute('aCol',new THREE.BufferAttribute(F.raw(n+'_c'),4,true)); if(n==='gear'){ shoeShape(g); slvGeo(g,F.meta,F); }
-      if(n==='hair'&&F.has('hair_f')){ g.setAttribute('aFur',new THREE.BufferAttribute(F.raw('hair_f'),4,true)); g.setAttribute('aHead',new THREE.BufferAttribute(F.raw('hair_h'),2,true)); } if(n==='star') g.setAttribute('aFade',new THREE.BufferAttribute(F.raw('star_f'),4,true)); }
+      if(n==='hair'&&F.has('hair_f')){ g.setAttribute('aFur',new THREE.BufferAttribute(F.raw('hair_f'),4,true)); g.setAttribute('aHead',new THREE.BufferAttribute(F.raw('hair_h'),2,true)); beardTrim(g,F.meta); } if(n==='star') g.setAttribute('aFade',new THREE.BufferAttribute(F.raw('star_f'),4,true)); }
     if(key==='maxiao') TAT.src={g:C.geo.body,at:F.num('bind')}; bnChar(C,F); if(F.meta.strips) C.geo.strips=stripGeo(F); C.ready=true; return C; });
 }
 async function humLoad(){   // fails as a whole, and only where the real people cannot be used at all
