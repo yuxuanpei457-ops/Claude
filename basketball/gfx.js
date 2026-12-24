@@ -66,7 +66,7 @@ function gfxForm(scene){   // people are added and exchanged during loading; now
 }
 // The second light stands on the camera's side, across from the main one, so that a jersey turned away from that keeps its colour and its number. For close shots it moves beside the lens and gets weaker, as every crew does it.
 // A big hall has air in it: what is far away gets paler and cooler, not darker. That sets the seats back behind the players, whose jerseys have the same colours. a: how much of it; from close by the blur does the same work. Screens and bands of light (GFX.leds) shine through it: in the picture of the stands they carry no alpha, so they keep their full colour
-function gfxAir(a){ const U=GFX.back&&GFX.back.material.uniforms; if(!U) return; const h=SHOWN.on?clamp(GFX.U.uLamp.value/SHOWN.base.lamp,0,1):1; a*=h; U.sat.value=1-.20*a; U.air.value.set(.052*a,.059*a,.074*a,1-.11*a); }   // h: with the lamps out there is nothing to light it up
+function gfxAir(a){ const U=GFX.back&&GFX.back.material.uniforms; if(!U) return; const h=SHOWN.on?clamp(GFX.U.uLamp.value/SHOWN.base.lamp,0,1):1; a*=h; const s=1-.20*a, w=1-.11*a; U.air.value.set(.052*a,.059*a,.074*a); U.k.value.set(s*w-1,(1-s)*w); }   // h: with the lamps out there is nothing to light it up
 const FILL={at:new THREE.Vector3(13,7,-6),to:new THREE.Vector3(0,1,7),v:new THREE.Vector3()};
 function gfxFill(cam,x,z){   // returns by how much its strength changes
   const l=GFX.fill, w=2*Math.hypot(cam.position.x-x,cam.position.y-1,cam.position.z-z)*Math.tan(cam.fov*Math.PI/360)*cam.aspect, k=SHOWUP.uOn.value>.5?0:1-smooth(clamp((w-6)/7,0,1));
@@ -175,7 +175,7 @@ function gfxRender(rn,scene,cam,fx,fz){
   humLevel(0); screen(); rn.autoClearColor=!over; rn.render(scene,cam); rn.autoClearColor=true; if(P) P.finish(rn); scene.background=bg; GFX.back.visible=false; scene.autoUpdate=true; GFX.fill.intensity=lamp; GFX.rim.intensity=edge;
 }
 function gfxInit(rn,scene){
-  const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null},air:{value:new THREE.Vector4(0,0,0,1)},sat:{value:1}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; uniform vec4 air; uniform float sat; void main(){ vec4 c=texture2D(t,vUv); gl_FragColor=vec4(mix(c.rgb,mix(vec3(dot(c.rgb,vec3(.3,.55,.15))),c.rgb,sat)*air.w+air.rgb,c.a),1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=1.3; gfxLast(scene); GFX.ready=true;
+  const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null},air:{value:new THREE.Vector3()},k:{value:new THREE.Vector2()}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; uniform vec3 air; uniform vec2 k; void main(){ vec4 c=texture2D(t,vUv); gl_FragColor=vec4(c.rgb*(1.+c.a*k.x)+c.a*(dot(c.rgb,vec3(.3,.55,.15))*k.y+air),1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=1.3; gfxLast(scene); GFX.ready=true;
 }
 
 // ---------- quality level ----------
