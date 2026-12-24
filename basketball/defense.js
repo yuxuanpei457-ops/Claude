@@ -3,7 +3,7 @@
 'use strict';
 // lag: how late (time constant, s) he notices that the man goes another way; push: how hard he pushes himself off sideways (m/s2), w, J: how quickly that push is there; each by difficulty. h: he counts with where his own speed carries him anyway (s); near: he wants to be in his place
 // after so many seconds; far: further ahead he does not look; step: in steps of; brake: he slows down in time for his place; gap: how far in front of the man he stands, by the scheme; hold: so far in front of the ring he stops giving ground, chest: as near as he lets the man come there
-const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:15, J:130, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, chest:.62, bite:[.30,.36], rim:[1.95,.72], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
+const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:15, J:130, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, chest:.62, bite:[.30,.36], rim:[2.3,.72], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
 const dfLv=p=>p.team===1?game.diff??1:1;   // the difficulty is for the other team
 function dfSee(p,m){   // how he sees the man: his place almost at once, his speed a moment late
   const S=p.ds||(p.ds={m:null,x:0,z:0,vx:0,vz:0,sp:0,t:-9}), now=game.time, dt=now-S.t; S.t=now;
