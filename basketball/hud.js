@@ -45,6 +45,10 @@ function hudVeil(x,y,w,h){   // the ball flies behind the score: it lets him thr
   const b=game.ball, t=game.time, d=clamp(t-(HUD.vt??t),0,.1); HUD.vt=t; let on=0; if(b&&!b.holder&&b.state!=='dead'&&ballMesh){ const q=ballMesh.position, p=project3(q.x,q.y,q.z); if(p&&p.x>x-10&&p.x<x+w+10&&p.y<y+h+14&&p.y>-30) on=p.y<y+h+8||Math.abs(p.x-W/2)<40&&p.y<y+h+HUD_TAB+8?1:0; }
   HUD.veil=clamp((HUD.veil||0)+(on?d*9:-d*4),0,1); return 1-.74*HUD.veil;
 }
+function hudClear(k,x,y,w,h){   // the same for a line of text k
+  const b=game.ball, t=game.time, V=HUD.vl||(HUD.vl={}), o=V[k]||(V[k]={v:0,t}), d=clamp(t-o.t,0,.1); o.t=t; let on=0; if(b&&!b.holder&&b.state!=='dead'&&ballMesh){ const q=ballMesh.position, p=project3(q.x,q.y,q.z); on=p&&p.x>x-10&&p.x<x+w+10&&p.y>y-10&&p.y<y+h+10?1:0; }
+  o.v=clamp(o.v+(on?d*9:-d*4),0,1); return 1-.74*o.v;
+}
 function drawScore(y){   // gives back its lower edge
   const g=ctx, B=hudBoard(), x=Math.round(W/2-B.w/2), now=game.time, tw=hudTeamW(), h=HUD_H, V=hudVeil(x,y,B.w,h); g.save(); g.globalAlpha=V; g.drawImage(B.c,x,y,B.w,B.h); g.globalAlpha=1;
   const hot=game.shotClock<=5&&!game.dead&&(!game.full||game.gameClock>game.shotClock), ph=game.shotClock%1; if(hot&&ph>.55){ g.globalAlpha=(ph-.55)*1.6*V; g.fillStyle='#fff'; g.beginPath(); g.moveTo(W/2-27,y+h+1.2); g.lineTo(W/2+27,y+h+1.2); g.lineTo(W/2+21,y+h+HUD_TAB+1.2); g.lineTo(W/2-21,y+h+HUD_TAB+1.2); g.closePath(); g.fill(); g.globalAlpha=1; }   // flashes with the beeps
