@@ -217,7 +217,7 @@ function crowdPerson(o){
 }
 // The benches: eleven chairs each. Every place from the scorer's table outwards: who sits there, how, how tall he is, what he has with him (1 a towel round his neck, 2 a board on his knees), what he wears if not the colour
 // of the team. The first chair is the head coach's, the other empty one belongs to somebody who plays. seat: where the men sit who really are out of the game (benchStep)
-const BENCH={n:11,w:.76,z:[9.93,17.99],dir:[-1,1],seat:[4,8],gear:[[],[]],cols:[['#7c0f20','#1c080c','#d9cdbf'],['#153c84','#081027','#c9d3e6']],who:[
+const BENCH={n:11,w:.76,z:[9.93,17.99],dir:[-1,1],seat:[4,8],gear:[[],[]],cols:[['#7c0f20','#1c080c','#b58d49'],['#153c84','#081027','#8697b8']],who:[
   [0,[5,'sit5',1,2],[6,'sit0',1],[0,'sit12',1.08],[1,'sit3',1.13],[2,'sit9',1.05],0,[3,'sit6',1.15,1],[0,'sit8',1.10,0,'#8f939d'],[1,'sit5',1.09,1],[2,'sit11',1.06,0,'#24272f']],
   [0,[5,'sit5',1,2],[6,'sit0',1],[3,'sit8',1.10,1],[0,'sit5',1.06],[1,'sit3',1.13],0,[2,'sit2',1.07],[0,'sit12',1.12,0,'#99a1b0'],[1,'sit6',1.05,1],[2,'sit11',1.09,0,'#1b202c']]]};
 const benchAt=(t,i)=>BENCH.z[t]+BENCH.dir[t]*i*BENCH.w;

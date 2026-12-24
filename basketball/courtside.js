@@ -129,6 +129,13 @@ function skirtKit(){   // pleats from the waist, red with white inside, a white 
   const band=(y,r,k,h,col)=>{ const g=new THREE.TorusGeometry(r,h,8,30); g.rotateX(Math.PI/2); g.scale(1,1.5,k); g.translate(0,y,0); K.put(g,col); }; band(.045,.140,.76,.011,'#f6f2ea'); band(.066,.133,.76,.008,'#e8b54a'); return K;
 }
 function shoeKit(){ const K=courtKit(); K.at(0,-.022,.050); const a=hoopPad(.094,.262,.078,.044,0,0,0,.024,2,3); a.rotateX(-Math.PI/2); K.put(a,'#f4f2ec'); const b=hoopPad(.100,.272,.024,.048,0,0,0,.009,1,3); b.rotateX(-Math.PI/2); b.translate(0,-.034,0); K.put(b,'#ffffff'); for(const s of [-1,1]) K.put(hoopBox(.004,.022,.10,s*.0475,.004,-.02),'#c4202f'); return K; }
+function sneakKit(){   // a basketball shoe for the substitutes and for everybody who sits on the floor at the end lines, built round the ankle: a thick pale sole, an upper in the colour of the man, a dark collar, laces, a stripe on either side
+  const K=courtKit(); K.at(0,-.068,.052); const Z=[-.128,-.112,-.060,-.005,.050,.100,.142,.166], X=[.030,.040,.043,.045,.052,.053,.043,.016], Y=[.108,.150,.162,.140,.098,.076,.066,.040], n=8, P=[], I=[];
+  Z.forEach((z,i)=>{ for(let k=0;k<=n;k++){ const a=k/n*Math.PI, c=Math.cos(a), s=Math.sin(a); P.push(X[i]*Math.sign(c)*Math.pow(Math.abs(c),.62)*(1-.16*s*(i<4?1:0)),.020+(Y[i]-.020)*Math.pow(s,.70),z); } }); for(let i=0;i<Z.length-1;i++) for(let k=0;k<n;k++){ const o=i*(n+1)+k; I.push(o,o+n+1,o+1,o+1,o+n+1,o+n+2); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setIndex(I); g.computeVertexNormals(); K.put(g,'#ffffff',3);
+  const S=hoopPad(.112,.312,.034,.050,0,0,0,.010,1,4); S.rotateX(-Math.PI/2); S.translate(0,.016,.018); K.put(S,'#efece4'); K.put(hoopTube([0,.128,-.050],[0,.166,-.052],.043,10,.046),'#15161a',.7);
+  for(const [y,z] of [[.150,.004],[.126,.030],[.104,.056]]){ const b=hoopBox(.050,.007,.010,0,0,0); b.rotateX(.75); b.translate(0,y,z); K.put(b,'#f4f2ec'); } for(const s of [-1,1]){ const b=hoopBox(.006,.018,.105,0,0,0); b.rotateX(.42); b.translate(s*.0485,.070,-.010); K.put(b,'#f4f2ec'); } return K;
+}
 function pomKit(s,cols){   // a ball of shiny ribbons beyond the hand
   const K=courtKit(), n=84, P=[], N=[], g=(c,L)=>{ const b=new THREE.BufferGeometry(), p=[], m=[]; for(const [d,a,r] of L){ const x=s*.085; for(const [k,u] of [[.02,1],[.02,-1],[r,.55],[r,-.55]]){ p.push(x+d[0]*k+a[0]*u*.021,d[1]*k+a[1]*u*.021,d[2]*k+a[2]*u*.021); m.push(...d); } } b.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); b.setAttribute('normal',new THREE.Float32BufferAttribute(m,3)); b.setIndex(L.flatMap((_,i)=>[0,1,2,2,1,3].map(k=>k+i*4))); K.put(b,c); };
   const by=cols.map(()=>[]); for(let i=0;i<n;i++){ const y=1-2*(i+.5)/n, r=Math.sqrt(1-y*y), a=i*2.39996, d=[Math.cos(a)*r,y,Math.sin(a)*r], u=new THREE.Vector3(...d).cross(new THREE.Vector3(Math.sin(i*7.1),Math.cos(i*3.3),Math.sin(i*1.7+1))).normalize(); by[i%cols.length].push([d,[u.x,u.y,u.z],.125+.045*((i*37)%11)/10]); } by.forEach((L,i)=>g(cols[i],L)); return K;
@@ -165,7 +172,7 @@ function cheerStaff(){
   // two ball kids on the floor beside each basket, a man with a camera on the other side of it
   const K=[], T=[]; for(const e of [0,1]) for(const x of [-1.25,1.35]) K.push(put({x,y:0,z:e?29.70:-1.70,ry:(e?Math.PI:0)+(x>0?-.25:.25)*(e?-1:1),who:18,clip:'kid',stay:1,tint:'#b3152a',low:'#1b1d24',head:.5,phase:r()*20},.13+r()*.05));
   for(const e of [0,1]) T.push(put({x:-2.75,y:0,z:e?29.45:-1.45,ry:Math.atan2(2.75+1.5,5.5)*(e?-1:1)+(e?Math.PI:0),who:e?28:27,clip:'tv',stay:1,tint:'#23262d',low:'#2b2e36',head:0,phase:e*9},.15));
-  const gear=mediaDraw; gear(skelGear([[0,skirtKit()],[16,shoeKit()],[20,shoeKit()],[9,pomKit(1,['#ffcf4a','#f7f3ea','#c4202f'])],[13,pomKit(-1,['#ffcf4a','#f7f3ea','#c4202f'])]]),D); gear(skelGear(foxKits()),[fox]); gear(skelGear([[5,tvKit()]]),T);
+  MEDIA.crew=[...K,...T]; const gear=mediaDraw; gear(skelGear([[0,skirtKit()],[16,shoeKit()],[20,shoeKit()],[9,pomKit(1,['#ffcf4a','#f7f3ea','#c4202f'])],[13,pomKit(-1,['#ffcf4a','#f7f3ea','#c4202f'])]]),D); gear(skelGear(foxKits()),[fox]); gear(skelGear([[5,tvKit()]]),T);
   { const k=courtKit(); k.at(.04,-.035,.02); const g=hoopPad(.20,.34,.030,.03,0,0,0,.012,2,3); g.rotateX(.25); g.translate(0,-.12,.02); k.put(g,'#f2efe8'); gear(skelGear([[9,k]]),K); }   // a towel for the floor
   courtShade([...D,fox].map(p=>[p.x,p.z,.75,.65,.62])); courtShade([...K,...T].map(p=>[p.x,p.z,.95,.95]));
 }
@@ -196,6 +203,7 @@ function stairStep(dt){   // from crowdUpdate, before the people are drawn
 
 // ---------- what the substitutes have with them ----------
 function benchGear([towels,boards]){
+  { const k=sneakKit(), C=[['#b8182a','#17181d','#e9e6df','#b8182a','#c08a2c'],['#1c49b4','#17181d','#e9e6df','#1c49b4','#8fa6c8']], L=CROWD.all.filter(p=>p.team>=0&&p.who<5&&!p.coach), F=[...MEDIA.list,...MEDIA.crew]; mediaDraw(skelGear([[16,k],[20,k]]),[...L,...F],p=>{ const i=L.indexOf(p); return mediaLin(i<0?p.who===18?'#b8182a':['#17181d','#3a3029','#23262e','#5b5f68'][F.indexOf(p)%4]:C[p.team][i%5]); }); }
   const F=[[-1,-.3],[-.72,.9],[-.42,.35],[-.12,1.1],[.2,.45],[.5,1.15],[.78,.5],[1,-.3]], n=F.length, strip=(L,c,lift=0,ao)=>{ const p=[], x=[]; for(const [a,w,m] of L) for(const [k,h] of F) for(let i=0;i<3;i++) p.push(a[i]+w[i]*k+m[i]*(h*.0125+lift)); for(let i=0;i<L.length-1;i++) for(let k=0;k<n-1;k++){ const o=i*n+k; x.push(o,o+1,o+n+1,o,o+n+1,o+n); } const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setIndex(x); g.computeVertexNormals(); return [g,c,ao||((y,i)=>.62+.38*clamp((F[i%n][1]+.3)/1.3,0,1))]; };
   // a towel: round the back of the neck, over both shoulders and down the chest, in soft folds; the stripes near its ends take the colour of the team
   const K=courtKit(); K.at(0,-1.148,.029); for(const s of [1,-1]){ const P=[[0,1.512,-.104],[.064,1.505,-.086],[.104,1.488,-.026],[.112,1.455,.064],[.110,1.372,.138],[.112,1.255,.172],[.118,1.120,.186],[.122,1.010,.184]], W=[[0,.045,.012],[.012,.045,.010],[.040,.022,-.012],[.054,.006,-.014],[.056,0,-.010],[.058,0,-.010],[.060,0,-.010],[.061,0,-.010]], N=[[0,.3,-1],[.55,.5,-.7],[.7,.75,-.1],[.45,.75,.5],[.2,.35,.9],[.12,.1,1],[.1,0,1],[.1,0,1]], at=i=>[P[i].map((v,k)=>k?v:v*s),W[i].map((v,k)=>k?v*s:v),N[i].map((v,k)=>k?v:v*s)], mid=f=>{ const a=at(6), b=at(7); return [0,1,2].map(q=>a[q].map((v,k)=>v+(b[q][k]-v)*f)); };
@@ -216,10 +224,10 @@ function vipBuild(root,led){   // led: the material of the band of moving pictur
   const X=-BOWL.X-1.27, z0=BOWL.cz-(BOWL.Z-BOWL.R), L=2*(BOWL.Z-BOWL.R), put=(g,m,n)=>{ const o=new THREE.Mesh(g,m); o.layers.set(L_STANDS); if(n) o.name=n; root.add(o); return o; }, K=courtKit(), [y0,y1]=VIP.led, W=VIP.wall, zc=BOWL.cz;
   // the wall: panels of dark red cloth between slim gold posts, lighter towards the band above them; a rail of steel on top
   const warm=y=>.30+.95*smooth(clamp((y-VIP.y)/(y0-VIP.y),0,1)); K.at(0,0,0); K.put(hoopBox(.06,W-VIP.y,L,X,(W+VIP.y)/2,zc),'#1a1c24',.8); const n=24; for(let i=0;i<n;i++){ const g=hoopPad(L/n-.05,y0-VIP.y-.06,.05,.03,0,0,0,.018,1,2), s=g.attributes.position; g.rotateY(Math.PI/2); g.translate(X+.05,(y0+VIP.y)/2,z0+L/n*(i+.5)); K.put(g,'#6d1826',warm); }
-  K.put(hoopBox(.02,.03,L,X+.075,y0-.022,zc),'#caa35a',1.5); K.put(hoopBox(.02,.03,L,X+.075,y1+.022,zc),'#caa35a',1.5); K.put(hoopBox(.13,.045,L,X+.01,W+.022,zc),'#c9ced8',1.25); put(K.make(),standMaterial('#ffffff',{VCOL:1}));
+  K.put(hoopBox(.02,.04,L,X+.075,y0-.026,zc),'#caa35a',1.35); K.put(hoopBox(.02,.04,L,X+.075,y1+.026,zc),'#caa35a',1.35); K.put(hoopBox(.13,.045,L,X+.01,W+.022,zc),'#c9ced8',1.25); put(K.make(),standMaterial('#ffffff',{VCOL:1}));
   { const p=new THREE.PlaneGeometry(L,y1-y0), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,u.getX(i)*L/19.2); p.rotateY(Math.PI/2); p.translate(X+.072,(y0+y1)/2,zc); put(p,led); }
   // light: a line on the edge of the step and one under the rail
-  const e=glowMat({fog:false}); e.color.setRGB(1.05,.80,.46); put(hoopMerge([hoopBox(.012,.026,L,X+.853,VIP.y-.018,zc),hoopBox(.012,.018,L,X+.078,W-.012,zc)]),e);
+  const e=glowMat({fog:false}); e.color.setRGB(1.05,.80,.46); put(hoopMerge([hoopBox(.012,.026,L,X+.853,VIP.y-.018,zc),hoopBox(.012,.030,L,X+.078,W-.018,zc)]),e);
 }
 
 // ---------- the front rows from close by ----------
