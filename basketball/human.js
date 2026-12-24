@@ -341,7 +341,7 @@ function suitMaterial(M){ const n=M.key; if(_suitM[n]) return _suitM[n]; if(n.st
     return _suitM[n]=humPatch(m,'coach',{uSss:hU(new THREE.Vector3(.06,.05,.05)),tWeave:hU(weaveTex()),tFold:hU(foldTex())},'varying vec2 hUv;','hUv=uv;','varying vec2 hUv; uniform vec3 uSss; uniform sampler2D tWeave,tFold;'+HUM_BUMP,`#include <map_fragment>
       float cl=smoothstep(.34,.20,dot(diffuseColor.rgb,vec3(.3,.6,.1))), nf=smoothstep(6.,1.2,length(vViewPosition)); vec3 wv=texture2D(tWeave,hUv*150.).rgb; float f0=texture2D(tFold,vec2(hUv.x*2.1+hUv.y*.5,hUv.y*1.5)).r, f1=texture2D(tFold,vec2(hUv.x*4.3-hUv.y*.9,hUv.y*2.7+.3)).r, fold=(f0-.35)*.0062+(f1-.35)*.0026; fold*=cl; diffuseColor.rgb*=(1.+clamp(fold*38.,-.20,.10))*mix(1.,.86+.26*wv.r,nf*cl);`,
       {grey:true,light:HUM_SKIN_LIGHT,normal:'normal=humBump(normal,-vViewPosition,fold+wv.r*.00022*nf*cl);',after:' reflectedLight.directSpecular*=.5;'+HUM_FORM('vec3(.50)','vec3(.40)'),end:'{ float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.); gl_FragColor.rgb+=diffuseColor.rgb*fz*.30*hAO; }'}); }
-  const m=new THREE.MeshStandardMaterial({roughness:.85,metalness:0,skinning:true,side:THREE.DoubleSide,map:humTex(n==='ref1'?'ref_suit1.jpg':'ref_suit.jpg'),normalMap:humTex('ref_suit_n.jpg',{linear:true})});
+  const m=new THREE.MeshStandardMaterial({roughness:.85,metalness:0,skinning:true,side:THREE.DoubleSide,map:humTex(n==='ref1'?'ref_suit1_48.jpg':'ref_suit_48.jpg'),normalMap:humTex('ref_suit_n.jpg',{linear:true})});
   return _suitM[n]=humPatch(m,'suit',{uSss:hU(new THREE.Vector3(.06,.05,.05))},'','','uniform vec3 uSss;','#include <map_fragment>',{grey:true,light:HUM_SKIN_LIGHT}); }
 
 // ---------- textures of hair, made on the spot ----------
