@@ -322,7 +322,7 @@ function motSwing(i,S,E,W){   // K.s: how far the drawn elbow is from the wanted
 // The last hand on both arms. Many things want something of an arm, and where one takes over from the other its speed used to change from one picture to the next. No muscle does that: wrist and elbow follow what is
 // wanted exactly as long as an arm can, and where it jumps they come after it with the strength real arms have (w, e: m/s2, what one picture in a hundred of the captured men reaches), more of it the further behind they are.
 const _silkS=[new THREE.Vector3(),new THREE.Vector3()];
-const SILK={on:true,w:72,e:39,k:60,far:.20,run:.8};   // run: arms at a full run turn round harder than that; held back there they came late and swung too far
+const SILK={on:true,w:72,e:39,k:60,far:.20,run:.8,hip:1,lay:1,hu:1.2,hf:.16};   // run: arms at a full run turn round harder than that; held back there they came late and swung too far
 function motSilkGo(x,v,t0,t1,dt,a,k,far){   // x, v: where the point is drawn and how it moves; it was wanted at t0 and is now wanted at t1
   const n=Math.max(1,Math.ceil(dt*240-.01)), q=dt/n, id=1/dt; for(let j=1;j<=n;j++){ const f=j/n; let ex=x.x-(t0.x+(t1.x-t0.x)*(f-1/n)), ey=x.y-(t0.y+(t1.y-t0.y)*(f-1/n)), ez=x.z-(t0.z+(t1.z-t0.z)*(f-1/n)); const l=Math.sqrt(ex*ex+ey*ey+ez*ez), am=a*(1+(l/far)*(l/far)), g=l>1e-7?Math.min(k*.5,Math.sqrt(am/l)*.9):0;
     let dx=(t1.x-t0.x)*id-ex*g-v.x, dy=(t1.y-t0.y)*id-ey*g-v.y, dz=(t1.z-t0.z)*id-ez*g-v.z; const d=Math.sqrt(dx*dx+dy*dy+dz*dz), c=d>am*q?am*q/d:1; v.x+=dx*c; v.y+=dy*c; v.z+=dz*c; x.x+=v.x*q; x.y+=v.y*q; x.z+=v.z*q; }
@@ -330,8 +330,9 @@ function motSilkGo(x,v,t0,t1,dt,a,k,far){   // x, v: where the point is drawn an
 function motSilk(p,m,i,A,own,h,B,pos,Q,dt){   // own: 0 a free arm, 1 the dribbling one (the ball goes with it), -1 it is on its way to meet the ball, 2 it has to be where the ball is. True: the arm has been drawn anew
   const V3=THREE.Vector3, K=(m.silk||(m.silk=[0,1].map(()=>({on:false,t:-1,w:new V3(),wv:new V3(),w0:new V3(),e:new V3(),ev:new V3(),e0:new V3()}))))[i], cl=i?10:6, sd=i?-1:1, E=pos[cl+2], W=pos[cl+3], Y=p.ryaw??p.yaw;
   if(K.on&&K.y!==Y){ const a=K.y-Y, c=Math.cos(a), s=Math.sin(a); for(const v of [K.w,K.wv,K.w0,K.e,K.ev,K.e0]){ const x=v.x; v.x=x*c+v.z*s; v.z=v.z*c-x*s; } } K.y=Y;   // seen from the hall, not from a body that turns
+  { const y=pos[0].y, d=K.on&&K.hy!==undefined?(y-K.hy)*SILK.hip:0; K.hy=y; if(d) for(const v of [K.w,K.w0,K.e,K.e0]) v.y+=d; }
   if(!SILK.on||p.fall>0||!K.on||!(dt>0)||dt>.1||game.time-K.t>.12||game.time<K.t||W.distanceToSquared(K.w0)>.16*h*h){ const go=K.on&&dt>0&&dt<=.1&&W.distanceToSquared(K.w0)<.16*h*h; if(go){ K.wv.subVectors(W,K.w0).multiplyScalar(1/dt); K.ev.subVectors(E,K.e0).multiplyScalar(1/dt); } else if(dt>0||!K.on){ K.wv.set(0,0,0); K.ev.set(0,0,0); } K.on=true; K.t=game.time; K.w.copy(W); K.w0.copy(W); K.e.copy(E); K.e0.copy(E); return false; }
-  const n=m.tcA&&m.tcA.n?m.tcA.n[i]:null, tg=n?Math.min(1,(Math.abs(n.x)+Math.abs(n.y)+Math.abs(n.z))/(.05*h)):0, u=(own===2?1.6:own<0?1.5:own?1.15:1+SILK.run*(m.act?0:smooth((Math.hypot(p.vx,p.vz)-4)/2.2)))*(1+1.6*tg), f=(own===2?.11:SILK.far)*h*(1-.5*tg); K.t=game.time;   // tg: he runs into somebody, the arm gives way faster
+  const n=m.tcA&&m.tcA.n?m.tcA.n[i]:null, tg=n?Math.min(1,(Math.abs(n.x)+Math.abs(n.y)+Math.abs(n.z))/(.05*h)):0, u=(own===2?SILK.hu:own<0?1.5:own?1.15:1+SILK.run*(m.act?0:smooth((Math.hypot(p.vx,p.vz)-4)/2.2)))*(1+1.6*tg), f=(own===2?SILK.hf:SILK.far)*h*(1-.5*tg); K.t=game.time;   // tg: he runs into somebody, the arm gives way faster
   motSilkGo(K.w,K.wv,K.w0,W,dt,SILK.w*u,SILK.k,f); motSilkGo(K.e,K.ev,K.e0,E,dt,SILK.e*u,SILK.k,f); K.w0.copy(W); K.e0.copy(E);
   if(own<2){ const b=own>0?1:0, n=b*BALL_R, x=K.w.x+(A.palm.x-W.x+A.nor.x*n)*b, y=K.w.y+(A.palm.y-W.y+A.nor.y*n)*b, z=K.w.z+(A.palm.z-W.z+A.nor.z*n)*b, g=lgOut(x,y,z,h,b?BALL_R-.006*h:.010*h,sd*.9,.3), l=Math.hypot(g.x,g.z); if(l>1e-4){ const c=Math.min(1,(b?4.5:2.2)*dt/l); K.w.x+=g.x*c; K.w.z+=g.z*c; } }   // but not through a thigh
   if(K.w.distanceToSquared(W)<4e-6&&K.e.distanceToSquared(E)<4e-6) return false;
@@ -368,7 +369,7 @@ function motLoose(m,A,i,sd,free,v,ready,dt){
 }
 const _lo1=new THREE.Vector3(), _lo2=new THREE.Vector3();
 // The end of a jump shot: the arm stays up, the wrist has snapped, the fingers hang over the edge of the ring; the other hand stays where the ball left it.
-const FOL={up:.075,hold:.46,dn:.34};
+const FOL={up:.13,hold:.46,dn:.34};
 function motSnap(p,m,A,i,cl,sd,h,B,pos,Q,dt){
   const K=m.fo||(m.fo={w:0,v:0,T:0,t:1,D:0,a:0,s:1}); if(!i){ if(p.state==='shoot'&&p.released){ K.rt=p.t-(p.relAtT??p.t); if(m.act==='shoot') K.s=m.mir?0:1; } else if(K.rt<.30&&p.state==='idle'&&p.released&&game.ball.holder!==p) K.rt+=dt; else K.rt=9; const on=K.rt<(p.state==='shoot'?m.ft?.72:FOL.hold:Math.max(.24,(m.hs&&m.hs.fol||.4)-.2))&&!(p.fall>0); motRamp(K,on?1:0,FOL.up,FOL.dn,dt); motFollow(K,'a',on?1:0,on?17:8,dt); } const w=K.w, a=clamp(K.a,0,1); if(!(w>.004)&&!(a>.004)) return;
   const S=pos[cl+1], LL=(B.len[cl+2]+B.len[cl+3])*h, F=_foq.copy(_thI).slerp(Q[3],.35);
@@ -553,10 +554,11 @@ const LYP={
   clutch:{two:.70,K:[[0,.10,.88,.17,-.3,.3,.6,.9,-.4,-.1],[.27,.09,1.05,.16,-.2,.4,.7,.9,-.2,.2],[.60,-.10,.83,.20,.2,.4,.6,.9,-.5,-.1],[1,-.11,1.20,.15,.05,.9,.35,.7,-.4,.3]],B:[[0,0,0],[.27,-.06,-.05],[.60,.12,.10],[1,-.04,.16]]},   // up with it, down again past the hand in the way, and up on the other side
   rev:{K:[[0,.08,.95,.17,-.4,.3,.6,.8,-.5,-.1],[.45,.16,1.11,.07,-.2,.75,.4,.8,-.4,.2],[1,.10,1.26,-.09,-.10,.90,-.35,.6,-.1,.7]],B:[[0,0,0],[1,-.20,.10]]} };
 const _pk=[0,0,0,0,0,0,0,0,0], _pb=[0,0];
+const PTH={o:1,t:0,v:0};
 function motPath(K,E,k,o){   // place, palm and elbow at time k: a smooth curve through the points; E: the end that moves, with the way the ball goes through it
   const n=K.length+(E?1:0), at=i=>i<K.length?K[i]:E; let j=0; while(j<n-2&&k>=at(j+1)[0]) j++; const a=at(j), b=at(j+1), D=b[0]-a[0], u=clamp((k-a[0])/D,0,1), u2=u*u, u3=u2*u, w=smooth(u);
-  const tan=(i,c)=>{ if(i===n-1) return E?E[c+9]:0; if(i===0&&K.v0) return K.v0[c-1]; const e=at(Math.max(0,i-1)), q=at(i+1); return (q[c]-e[c])/(q[0]-e[0])*(i?1:.7); };
-  for(let c=1;c<4;c++) o[c-1]=(2*u3-3*u2+1)*a[c]+(u3-2*u2+u)*D*tan(j,c)+(3*u2-2*u3)*b[c]+(u3-u2)*D*tan(j+1,c); for(let c=4;c<10;c++) o[c-1]=lerp(a[c],b[c],w); return o;
+  const tan=(i,c)=>{ if(i===n-1) return E&&c<4?E[c+9]:0; if(i===0&&c>3) return 0; if(i===0&&K.v0) return K.v0[c-1]; const e=at(Math.max(0,i-1)), q=at(i+1); if((PTH.t||K.t)&&i){ const b=at(i), x=b[0]-e[0], y=q[0]-b[0]; return ((b[c]-e[c])/x*y+(q[c]-b[c])/y*x)/(x+y); } return (q[c]-e[c])/(q[0]-e[0])*(i?1:.7); };
+  for(let c=1;c<(PTH.o?10:4);c++) o[c-1]=(2*u3-3*u2+1)*a[c]+(u3-2*u2+u)*D*tan(j,c)+(3*u2-2*u3)*b[c]+(u3-u2)*D*tan(j+1,c); if(!PTH.o) for(let c=4;c<10;c++) o[c-1]=lerp(a[c],b[c],w); return o;
 }
 function motBend(B,k,o){ let j=0; while(j<B.length-2&&k>=B[j+1][0]) j++; const a=B[j], b=B[j+1], u=smooth((k-a[0])/(b[0]-a[0])); o[0]=lerp(a[1],b[1],u); o[1]=lerp(a[2],b[2],u); return o; }
 function motAirBend(p,m,Q,dt){   // the trunk works with the arm while he is in the air
@@ -579,7 +581,10 @@ function motDunk(p,m,h,c,s,px,py,pz,has){
 const _pe=[1,0,0,0,0,0,0,0,0,0,0,0,0];
 function motLay(p,m,h){   // finger roll, reverse, and the one that is brought down and up again in the air; the plain lay-up is the captured one
   const L=p.lay, Y=L&&LYP[L.k], D=_dk; if(!Y||!p.jumped) return null; const t=p.t-L.jt, k=clamp(t/L.rel,0,1), off=p.released?1-smooth((p.t-p.relAtT-(Y.hold||.07))/.26):1; if(!(off>.002)) return null;
-  const s=L.hand, o=motPath(Y.K,null,k,_pk), two=!!Y.two&&k<Y.two, fin=Y.two?(s>0?1:0):s>0?0:1, up=p.released?.02*smooth((p.t-p.relAtT)/.1):0, sw=Math.sin(Math.PI*k), x=s*(o[0]+.055*(hdRnd(p,4)-.5)*sw)*h, y=(o[1]+up+.075*(hdRnd(p,5)-.6)*sw)*h, z=(o[2]+.03*(hdRnd(p,6)-.4)*sw)*h, R=BALL_R*.99, on=smooth(k/.3)*off; D.two=two; D.lay=true; D.w[0]=D.w[1]=0;
+  const s=L.hand; let PK=Y.K; if(SILK.lay){   // it goes on from where the ball is when he leaves the floor, and as fast as it is going; it used to be fetched down first, and then he took it up again
+    if(L.pk===undefined||k<L.pk){ const b=m.ball, v=Math.max(1,Math.hypot(b.vx||0,b.vy||0,b.vz||0)/3.2), T=Math.max(.08,L.rel)/h/v; L.k0=[clamp(b.x*s/h,-.22,.26),clamp(b.y/h,.50,1.16),clamp(b.z/h,.06,.34)]; L.v0=[(b.vx||0)*s*T,(b.vy||0)*T,(b.vz||0)*T]; } L.pk=k;
+    PK=Y.K.map(q=>q.slice()); PK[0].splice(1,3,...L.k0); if(!Y.two){ PK[1][2]=Math.max(PK[1][2],lerp(L.k0[1],PK[2][2],.45)); if(L.k0[1]>1.0) PK[1][1]=lerp(PK[1][1],(L.k0[0]+PK[2][1])/2,.5); } PK.v0=L.v0; PK.t=1; }
+  const o=motPath(PK,null,k,_pk), two=!!Y.two&&k<Y.two, fin=Y.two?(s>0?1:0):s>0?0:1, up=p.released?.02*smooth((p.t-p.relAtT)/.1):0, sw=Math.sin(Math.PI*k), x=s*(o[0]+.055*(hdRnd(p,4)-.5)*sw)*h, y=(o[1]+up+.075*(hdRnd(p,5)-.6)*sw)*h, z=(o[2]+.03*(hdRnd(p,6)-.4)*sw)*h, R=BALL_R*.99, on=smooth(k/(SILK.lay?.42:.3))*off; D.two=two; D.lay=true; D.w[0]=D.w[1]=0;
   for(let i=0;i<2;i++){ const q=D[i], si=i?-1:1; let ax=two?-si*.92:s*o[3], ay=two?o[4]*.6:o[4], az=two?o[5]*.6:o[5]; const l=Math.hypot(ax,ay,az)||1; ax/=l; ay/=l; az/=l; q.n.x=ax; q.n.y=ay; q.n.z=az; q.palm.x=x-ax*R; q.palm.y=y-ay*R; q.palm.z=z-az*R; q.pole.x=si*o[6]; q.pole.y=o[7]; q.pole.z=o[8]; }
   if(two) D.w[0]=D.w[1]=on; else { D.w[fin]=on; if(Y.two) D.w[1-fin]=on*(1-smooth((k-Y.two)/.12)); } D.fin=fin; return D;
 }
