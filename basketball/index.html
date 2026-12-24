@@ -1353,18 +1353,18 @@ function smartType(p,t){
   if(nearMe) return 'bounce';           // the man on you has his hands up: under them
   return d>7.5?'lob':'bounce';
 }
-function passAim(p,t,type,one=-1){ const c=Math.cos(p.yaw), sn=Math.sin(p.yaw), dx=t.x-p.x, dz=t.z-p.z, l=Math.hypot(dx,dz)||1, x=(dx*c-dz*sn)/l, z=(dx*sn+dz*c)/l, W=p.passW; let az=Math.atan2(x,z); const sg=Math.abs(az)>2.2?W?W.sg:one>=0?(one?-1:1):az<0?-1:1:az<0?-1:1; if(W) W.sg=sg; if(az*sg<0) az+=sg*2*Math.PI; p.passDir={x,z,az,sg,y:type==='bounce'?-0.45:type==='lob'||type==='oop'?0.55:0,ry:type==='bounce'?1.0:type==='lob'||type==='oop'?1.7:1.3,one}; }
-const PASS_WIND=0.075;
-// the ball is first pulled to the release point for a few hundredths of a second so the hands are on it when it leaves
+function passAim(p,t,type,one=-1){ const c=Math.cos(p.yaw), sn=Math.sin(p.yaw), dx=t.x-p.x, dz=t.z-p.z, l=Math.hypot(dx,dz)||1, x=(dx*c-dz*sn)/l, z=(dx*sn+dz*c)/l, W=p.passW; let az=Math.atan2(x,z); const sg=Math.abs(az)>2.2?W?W.sg:one>=0?(one?-1:1):az<0?-1:1:az<0?-1:1; if(W) W.sg=sg; if(az*sg<0) az+=sg*2*Math.PI; p.passDir={x,z,az,sg,y:type==='bounce'?-0.45:type==='lob'||type==='oop'?0.55:0,ry:(type==='bounce'?.52:type==='lob'||type==='oop'?.88:.675)*p.h,one}; }
+const PASS_WIND=0.15;
+// from the hands: the ball is drawn in to the chest while his weight goes back, then he steps after it and it leaves with the arms almost straight. Who has only just caught it sends it straight on
 function doPass(p,t,type){
   const b=game.ball; if(b.holder!==p||!t||p.passW||b.state==='dead') return;
   if(type==='auto') type=smartType(p,t);
   type=type||'chest';
   if(p.state!=='idle'&&p.state!=='move'||type==='oop'&&game.inb&&game.inb.p===p){ doPassNow(p,t,type); return; }
-  { let one=window.motBallHand?motBallHand(p):-1; passAim(p,t,type,one); if(one>=0&&(one?-1:1)*p.passDir.x<-.45){ one=-1; passAim(p,t,type,one); } const a=ballLocal(p), q=passRelLocal(p), left=window.motBallLeft?motBallLeft(p):0, hs=p.mo&&p.mo.ball&&p.mo.ball.c1?-1:1, bk=Math.max(0,Math.abs(p.passDir.az)-0.9), L=HD_PS.push+0.15*Math.max(0,Math.hypot(q.x-hs*0.36,q.y-0.48*p.h,q.z-0.25)-0.25)+0.04*bk, tn=PASS_WIND+0.085*bk, T=clamp(Math.max(0.05+0.12*Math.hypot(a.x-q.x,a.y-q.y,a.z-q.z),left>0?left+0.045+L:0),tn,left>0?0.46:Math.max(tn,0.22)); p.passW={t,type,T,L,D:T,T0:game.time,low:a.y<0.62*p.h,one,sg:p.passDir.sg}; p.passAnim=T+0.01; }   // from the hands it goes at once; a low dribble has to come up first, and to pass behind him he has to turn his shoulders
+  { let one=window.motBallHand?motBallHand(p):-1; passAim(p,t,type,one); if(one>=0&&(one?-1:1)*p.passDir.x<-.45){ one=-1; passAim(p,t,type,one); } const a=ballLocal(p), q=passRelLocal(p), left=window.motBallLeft?motBallLeft(p):0, hs=p.mo&&p.mo.ball&&p.mo.ball.c1?-1:1, bk=Math.max(0,Math.abs(p.passDir.az)-0.9), L=HD_PS.push+0.15*Math.max(0,Math.hypot(q.x-hs*0.36,q.y-0.48*p.h,q.z-0.45)-0.25)+0.04*bk, tn=(p.catchT>.12?.11:PASS_WIND)+0.085*bk, T=clamp(Math.max(0.05+0.12*Math.hypot(a.x-q.x,a.y-q.y,a.z-q.z),left>0?left+0.045+L:0),tn,left>0?0.46:Math.max(tn,0.22)); p.passW={t,type,T,L,D:T,T0:game.time,low:a.y<0.62*p.h,one,sg:p.passDir.sg}; p.passAnim=T+0.01; hdPassGo(p,t,T); }   // from the hands it goes at once; a low dribble has to come up first, and to pass behind him he has to turn his shoulders
 }
 const passTurn=p=>p.passW?smooth((0.32-p.passW.T)/0.10):1;   // with the ball still on its way up from the floor he looks first; the shoulders follow when he can take it with him
-function passRelLocal(p){ const d=p.passDir, a=Math.min(Math.abs(d.az),1.8), fz=Math.max(Math.cos(a),-0.2); let x=d.sg*Math.sin(a)*0.2*p.h; if(d.one>=0){ const so=d.one?-1:1; x=so*Math.max(so*x,0.02*p.h); } return V(x,d.ry,0.12+fz*0.2*p.h); }
+function passRelLocal(p){ const d=p.passDir, a=Math.min(Math.abs(d.az),1.8), fz=Math.max(Math.cos(a),-0.2); let x=d.sg*Math.sin(a)*0.27*p.h; if(d.one>=0){ const so=d.one?-1:1; x=so*Math.max(so*x,0.02*p.h); } return V(x,d.ry,0.12+fz*(d.y>0?0.22:0.31)*p.h); }   // almost as far out as the arms go
 function doPassNow(p,t,type){
   const b=game.ball; if(b.holder!==p||!t||b.state==='dead') return;
   const wound=!!p.passDir&&p.passWdone===game.time;
@@ -1373,7 +1373,7 @@ function doPassNow(p,t,type){
   b.passType=type; b.passTried=[]; b.bouncePass=type==='bounce'; b._bounced=false;
   if(!wound) passAim(p,t,type);
   const rl=passRelLocal(p), st=localToWorld(p,rl.x,rl.y,rl.z);
-  const sx=st.x, sy=type==='bounce'?1.0:type==='lob'||type==='oop'?1.7:1.3, sz=st.z;
+  const sx=st.x, sy=Math.max(.6,st.y), sz=st.z;
   b.x=b.sx=sx;b.y=b.sy=sy;b.z=b.sz=sz;b.wx=b.wy=b.wz=0;
   let err=(100-p.a.pass)*0.006;
   if(type==='oop'){
@@ -1395,7 +1395,7 @@ function doPassNow(p,t,type){
     tt=Math.hypot(tx-sx,tz-sz)/sp+extra;
     b.passTX=tx; b.passTZ=tz; b.passTT=tt;
     if(type==='bounce'){
-      const D=Math.hypot(tx-sx,tz-sz)||1, ux=(tx-sx)/D, uz=(tz-sz)/D, vh=D/tt, t1=D*0.6/vh;
+      const D=Math.hypot(tx-sx,tz-sz)||1, ux=(tx-sx)/D, uz=(tz-sz)/D, vh=D/tt, t1=D*0.54/vh;
       b.vx=ux*vh; b.vz=uz*vh; b.vy=(BALL_R-sy+0.5*G*t1*t1)/t1;
     } else { b.vx=(tx-sx)/tt; b.vz=(tz-sz)/tt; b.vy=(ty-sy+0.5*G*tt*tt)/tt; }
     b.vx+=gauss()*err; b.vz+=gauss()*err;
@@ -1442,7 +1442,7 @@ function switchUser(){
 function gain(p,how){
   const b=game.ball; const fromShot=b.fromShot;
   { const c=Math.cos(p.yaw), s=Math.sin(p.yaw), dx=b.x-p.x, dz=b.z-p.z;   // where the ball met his hands, in his own frame
-    p.grab={x:clamp(dx*c-dz*s,-0.6,0.6),y:clamp(b.y-p.y,0.2,1.3*p.h),z:clamp(dx*s+dz*c,-0.2,0.75),t:game.time,run:!(p.y>.03)&&p.state!=='jump'?smooth((Math.hypot(p.vx,p.vz)-1.4)/2.4):0}; p.catchT=Math.max(p.catchT||0,how==='catch'?0.34:0.4); p.passAnim=0; }
+    p.grab={x:clamp(dx*c-dz*s,-0.6,0.6),y:clamp(b.y-p.y,0.2,1.3*p.h),z:clamp(dx*s+dz*c,-0.2,0.75),t:game.time,run:!(p.y>.03)&&p.state!=='jump'?smooth((Math.hypot(p.vx,p.vz)-1.4)/2.4):0}; p.catchT=Math.max(p.catchT||0,how==='catch'?0.34+0.26*smooth((b.y-p.y-0.85*p.h)/(0.25*p.h)):0.4); p.passAnim=0; }
   b.holder=p; b.state='held'; b.passTo=null; b.lastTeam=p.team; p.holdT=0; p.decT=0.35; b.fromShot=false;
   if(window.motNear){ const n=motNear(p); if(n&&nearFree(p,n)) p.ballSide=p.ballSideCur=n; }   // he puts it on the floor with the hand one can see
   if(game.mode==='practice') return;
@@ -2352,7 +2352,7 @@ function movePlayer(p,dt){
         const fx=Math.sin(p.yaw), fz=Math.cos(p.yaw), dot=p.desire.x*fx+p.desire.z*fz;
         k=dot<-0.3?0.78:dot<0.5?0.9:1; // backpedal / slide slower than running forward
       }
-      tvx=p.desire.x*p.desire.mag*maxSp*k; tvz=p.desire.z*p.desire.mag*maxSp*k; p.wantSp=maxSp*k; { const q=ownRoom(p,tvx,tvz); tvx=q.x; tvz=q.z; }
+      tvx=p.desire.x*p.desire.mag*maxSp*k; tvz=p.desire.z*p.desire.mag*maxSp*k; p.wantSp=maxSp*k; { const q=ownRoom(p,tvx,tvz); tvx=q.x; tvz=q.z; } if(p.passS){ const q=hdPassStep(p); if(q){ tvx+=q.x; tvz+=q.z; F=FORCE.jab; } }
     }
     else if(p.state==='layup'||p.state==='dunk'){ tvx=p.lv.x; tvz=p.lv.z; F=FORCE[p.state]; }
     else if(p.state==='oop'&&p.oop){ const o=p.oop, rem=Math.max(0.2,o.T-(game.time-o.t0)), dx=o.ax-p.x, dz=o.az-p.z, dd=Math.hypot(dx,dz)||1, v=Math.min(7.5,dd/rem); tvx=dx/dd*v; tvz=dz/dd*v; F=FORCE.oop; }
@@ -2537,7 +2537,7 @@ function updateBall(dt){
     if(pt==='oop'){
       if(r&&r.state==='oop'&&r.y>0.15&&Math.hypot(b.x-r.x,b.y-(r.y+r.h*1.2),b.z-r.z)<0.6){ oopFinish(r); return; }
     } else if(r&&Math.hypot(b.x-r.x,b.z-r.z)<(pt==='lob'?1.15:0.95)&&b.y<r.h*(pt==='lob'?1.38:1.25)+r.y&&b.y>0.15){   // within his reach (high for a lob): he lets it come to his hands and takes it where it is closest
-      const dx=b.x-r.x, dy=b.y-r.y-0.76*r.h, dz=b.z-r.z; if(Math.hypot(dx,dz,dy*(dy>0?0.8:0.55))<0.62||dx*(b.vx-r.vx)+dy*b.vy+dz*(b.vz-r.vz)>=0){ b.bouncePass=false; gain(r,'catch'); sCatch(); return; } }
+      const dx=b.x-r.x, dy=b.y-r.y-0.76*r.h, dz=b.z-r.z; if(Math.hypot(dx,dz,dy*(dy>0?0.8:0.55))<(pt==='bounce'?0.36:0.44)*r.h||dx*(b.vx-r.vx)+dy*b.vy+dz*(b.vz-r.vz)>=0){ b.bouncePass=false; gain(r,'catch'); sCatch(); return; } }
     if(game.time-b.passT>(pt==='lob'?3.0:2.2)){ b.state='loose'; b.bouncePass=false; }
   }
   if(b.state==='shot') blkTick(b);   // a defender's hand may be on its way to it (block.js)
