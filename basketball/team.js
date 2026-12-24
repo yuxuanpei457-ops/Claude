@@ -63,11 +63,13 @@ function tmOff(p,dt){   // a man without the ball while his team attacks (nobody
 }
 // Rebounds: in the attack the big man and one more go in, the others get back in time; in defence whoever has nobody to hold off goes for the ball, one waits outside for the first pass.
 function tmBoards(p){   // where he goes while a shot is up, or null: he goes for the ball
-  const b=game.ball, lx=b.landX, lz=b.landZ, att=p.team===(b.shooter?b.shooter.team:game.off), d=Math.hypot(p.x-lx,p.z-lz); if(d<2.2||!b.fromShot||b.state==='loose'&&b.y<1.6&&d<4) return null;
-  const val=q=>Math.hypot(q.x-lx,q.z-lz)-(q.a.reb-60)*.05+(q===b.shooter&&distHoop(q)>4?2.5:0), L=game.teams[p.team].filter(tmFree).sort((q,r)=>val(q)-val(r)), i=L.indexOf(p); if(i<(game.size>=5?2:1)) return null;
+  const b=game.ball, LD=dfLand(p), lx=LD.x, lz=LD.z, att=p.team===(b.shooter?b.shooter.team:game.off), d=Math.hypot(p.x-lx,p.z-lz); if(d<2.2||!b.fromShot||b.state==='loose'&&b.y<1.6&&d<4) return null;
+  const val=q=>Math.hypot(q.x-lx,q.z-lz)-(q.a.reb-60)*.05+(q===b.shooter&&distHoop(q)>4?2.5:0), L=game.teams[p.team].filter(tmFree).sort((q,r)=>val(q)-val(r)), i=L.indexOf(p); if(i<(DF.on&&BRD.on?att?tmCrash(p,i,d):2:game.size>=5?2:1)) return null;
   const s=Math.sign(p.x)||(p.idx%2?1:-1), last=i===L.length-1; if(att) return game.full?{x:s*(last?1.2:3.4),z:last?13:10.6}:{x:s*2.6,z:8.8};
-  return last?{x:s*5.4,z:game.full?9.2:7.6}:{x:clamp(p.x,-3.4,3.4),z:clamp(p.z,3.4,5.6)};
+  return last&&!(DF.on&&BRD.on&&d<4.5)?{x:s*5.4,z:game.full?9.2:7.6}:DF.on&&BRD.on?{x:clamp(p.x,-2.5,2.5),z:clamp(p.z,2.7,4.3)}:{x:clamp(p.x,-3.4,3.4),z:clamp(p.z,3.4,5.6)};
 }
+function tmCrash(p,i,d){   // the attack sends in the man who stands best for it, and one more only if he is near anyway. Whoever would have to run in from far outside does it only now and then (he makes up his mind once for every shot), the others get back
+  if(p.crR!==game.ball.releaseT){ p.crR=game.ball.releaseT; p.crG=Math.random()<1-smooth((d-2.6)/3.6)*(.95-(p.a.reb-60)*.012); } return p.crG&&(i===0||i===1&&game.size>=5&&d<3.4+(p.a.reb-60)*.04)?9:0; }
 // What a shot from here is worth once the guards have closed out: they will be nearer when the ball leaves his hand than they are when he makes up his mind. His own guard comes round to the front and goes up with him, unless he has been fooled just now.
 function tmEP(p,lead=.55){
   const d=distHoop(p); if(d<2.6) return shotEP(p,p.x,p.z); const ux=(RIM.x-p.x)/d, uz=(RIM.z-p.z)/d; let best=0, sum=0;
@@ -80,6 +82,23 @@ function tmEP(p,lead=.55){
 // Is it good enough to take it now? Early on only a good shot is, towards the end of the 24 seconds nearly every one. After a step back too he looks first whether his guard is really gone.
 const TM_BAR=[[14,1.02],[8,.97],[5,.90],[2.6,.72],[1.3,.4]];
 function tmGood(p){ const c=Math.min(game.shotClock,game.full||!game.sudden?Math.max(game.gameClock,.1):99); let bar=0; for(const [t,v] of TM_BAR) if(c>t){ bar=v; break; } return tmEP(p)>=bar; }
+// On his way in he looks up. If somebody waits for him in front of the ring he does not run into him: the ball goes to the one who has been left alone because of it, or he stops short and puts a floater over him.
+// from, to: so far from the ring he does it; every: so often (s); see: how often he sees it; pass, flo: so much better it has to be; rim: what a lay-up is worth, by the hand in his face
+const KOUT={on:true, from:4.9, to:1.6, every:.13, see:.75, pass:.05, flo:.03, rim:[1.62,1.36,1.10,.98,.82]};
+function tmRim(p){   // what his lay-up will be worth when he is there: who can have a hand up in front of the ring by then
+  const d=distHoop(p)||1, ux=(p.x-RIM.x)/d, uz=(p.z-RIM.z)/d, x=RIM.x+ux*.85, z=RIM.z+Math.max(uz*.85,-.2), T=Math.max(0,d-1.7)/Math.max(3.4,Math.hypot(p.vx,p.vz))+.46; let best=0, sum=0;
+  for(const q of opponents(p)){ if(q.fall>0||q.biteT>0||q.stumbleT>0) continue; const r=.5+Math.max(0,dfGoT(q,x,z)-T)*4.6; if(r>ZONE_R) continue; const k=(1-r/ZONE_R*.78)*(distHoop(q)>d+.25?.55:1)*(.7+q.a.def/300)*(1+(q.h-p.h)*1.1)*1.3; sum+=k; best=Math.max(best,k); }
+  const s=best+(sum-best)*.4; let l=0; while(l<4&&s>=CONTEST_EDGES[l+1]) l++; return lerp(KOUT.rim[l],KOUT.rim[Math.min(4,l+1)],l<4?clamp((s-CONTEST_EDGES[l])/(CONTEST_EDGES[l+1]-CONTEST_EDGES[l]),0,1):0);
+}
+function tmFloat(p){ const D=Math.max(1.6,distHoop(p)-.5), s=(.30-.0024*(p.a.inside+p.a.mid)/2)*(.9+D*.18)*dfFloat(contestAt(p,p.x,p.z)*1.15)*(1+.4*tiredK(p,.55)); return 1.94*Math.pow(erf(.2/s/Math.SQRT2),2); }   // and a floater from here
+function tmOut(p,c){   // the best man to give it to
+  let best=null; for(const t of teammates(p)){ if(t.state!=='idle'||t.fall>0||t.inbounder||!laneClear(p,t)) continue; const d=Math.hypot(t.x-p.x,t.z-p.z), dt=distHoop(t); if(d>10||c<d/15+.6||dt>9.4) continue; let near=9; for(const o of opponents(p)) near=Math.min(near,distToSeg(o,p,t)); const risk=near<1?.11:near<1.35?.05:.02;
+    let v=dt<2.9?KOUT.rim[contestInfo(t,t.x,t.z).level]+(t.a.dunk>=70?.15:0):tmEP(t,d/17+.5); if(brTeam(p.team)) v=brWant(t,t.x,t.z,v); v=v*(1-risk)-risk*.5; if(!best||v>best.v) best={t,v}; } return best; }
+function tmLook(p){   // true: he has done something about it
+  const d=distHoop(p); if(!KOUT.on||!DF.on||p.mode!=='drive'||game.size<2||d>KOUT.from||d<KOUT.to||p.state!=='idle'||p.lookT>game.time&&p.lookT<game.time+1) return false; p.lookT=game.time+KOUT.every; if(Math.random()>KOUT.see) return false;
+  const sp=Math.hypot(p.vx,p.vz), tw=sp>.5?((RIM.x-p.x)*p.vx+(RIM.z-p.z)*p.vz)/(d*sp):0, c=Math.min(game.shotClock,game.full||!game.sudden?Math.max(game.gameClock,.1):99), lay=tmRim(p), q=p.passCool<=0?tmOut(p,c):null, f=d>=2.7&&d<4.5&&sp>2.2&&tw>.4?tmFloat(p):0;
+  if(q&&q.v>lay+KOUT.pass&&q.v>f-.03){ doPass(p,q.t,choosePassType(p,q.t)); return true; } if(f>lay+KOUT.flo&&(d<3.7||c<3)){ startFloater(p); return true; } return false;
+}
 // The ring is not left alone: when the man with the ball gets past his guard, the one who stands best for it steps into his way in front of the ring.
 function tmHelp(p,h){   // where he has to go, or null: it is not his job
   const d=distHoop(h); if(d>6.2||h.team===p.team) return null; const g=guardOf(h), vr=((RIM.x-h.x)*h.vx+(RIM.z-h.z)*h.vz)/(d||1); if(vr<1&&d>3.2) return null;

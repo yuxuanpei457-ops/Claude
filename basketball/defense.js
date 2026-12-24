@@ -3,7 +3,7 @@
 'use strict';
 // lag: how late (time constant, s) he notices that the man goes another way; push: how hard he pushes himself off sideways (m/s2), w, J: how quickly that push is there; each by difficulty. h: he counts with where his own speed carries him anyway (s); near: he wants to be in his place
 // after so many seconds; far: further ahead he does not look; step: in steps of; brake: he slows down in time for his place; gap: how far in front of the man he stands, by the scheme; hold: so far in front of the ring he stops giving ground, chest: as near as he lets the man come there
-const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:11, J:75, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, chest:.62, bite:[.30,.36], rim:[.165,.78,.0010,.04], jump:[.31,.4], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
+const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:11, J:75, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, give:3.2, chest:.62, bite:[.30,.36], rim:[.165,.78,.0010,.04], jump:[.31,.4], dunk:[.55,82,.012,4,.07], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
 const dfLv=p=>p.team===1?game.diff??1:1;   // the difficulty is for the other team
 function dfSee(p,m){   // how he sees the man: his place almost at once, his speed a moment late
   const S=p.ds||(p.ds={m:null,x:0,z:0,vx:0,vz:0,sp:0,t:-9}), now=game.time, dt=now-S.t; S.t=now;
@@ -29,6 +29,7 @@ function dfSolve(p,m,a,b){   // the speed (into _dfv) with which he is in that p
   for(;;t+=DF.step){ dfAt(S,t+h,a,b,o); const dx=o.x-px, dz=o.z-pz, D=Math.hypot(dx,dz), u=D>.01?(p.vx*dx+p.vz*dz)/D:0, e=D/t-Math.min(run,Math.max(0,u)+A*t*.5); if(e<=0){ if(t0&&e0>e){ t=t0+(t-t0)*e0/(e0-e); dfAt(S,t+h,a,b,o); } ok=true; break; } if(t>DF.far) break; t0=t; e0=e; }
   let vx=(o.x-px)/t, vz=(o.z-pz)/t; const rx=vx-wx, rz=vz-wz, r=Math.hypot(rx,rz), c=Math.sqrt(2*DF.brake*off)+.3; if(ok&&r>c){ vx=wx+rx*c/r; vz=wz+rz*c/r; }
   if(!ok){ const l=Math.hypot(vx,vz)||1; vx*=run/l; vz*=run/l; }
+  { const ax=RIM.x-m.x, az=RIM.z-m.z, d=Math.hypot(ax,az)||1, ux=ax/d, uz=az/d, dx=p.x-m.x, dz=p.z-m.z, al=dx*ux+dz*uz, lat=Math.abs(dx*uz-dz*ux), back=vx*ux+vz*uz-DF.give; if(DF.give>0&&back>0&&al>.2&&d<9){ const f=back*smooth((al-.2)/.3)*(1-smooth((lat-.30)/.35))*smooth((9-d)/1.5); vx-=ux*f; vz-=uz*f; } }   // he stands in front of him: he gives ground more slowly than the man comes, takes him on his chest and makes him stop or go round
   _dfv.x=vx; _dfv.z=vz; return ok;
 }
 function dfWant(p,vx,vz,run,jog){   // he wants to move with this speed
@@ -61,11 +62,11 @@ function dfFool(p,d,m,M,dist){   // the chance that a dribble move sends him the
 const dfRim=(s0,cf,p)=>s0+Math.max(0,DF.rim[0]+(90-p.a.inside)*DF.rim[2]+(isUser(p)?DF.rim[3]:0)-s0)*Math.pow(Math.max(0,cf-1)/2.6,DF.rim[1])/(typeof claOff==='function'?1+.8*(claOff(p)-1):1);
 // A hand in the face of a jump shooter: of a hundred open threes of a good shooter 42 go in, with a man near him 36, with a hand up 30, with a hand in his eyes 23, with somebody all over him 17; from five metres 56, 49, 42, 34, 25
 const dfJump=cf=>DF.on?1+(cf-1)*DF.jump[0]:cf, dfTouch=win=>DF.on?PERFECT_WIN-(PERFECT_WIN-win)*DF.jump[1]:win;   // how much wider the shot scatters, and how exactly he has to let go
-const dfFloat=cf=>1+(DF.on?(dfJump(cf)-1)*.9:(cf-1)*.5);   // a floater: made for a crowd, four of ten with a hand in his eyes
+const dfFloat=cf=>1+(DF.on?(dfJump(cf)-1)*.5:(cf-1)*.5);   // a floater: made for a crowd, four of ten with a hand in his eyes
 function dfDunk(p){   // is there room for a dunk? Over somebody who stands between him and the ring only a strong leaper goes, and he needs a run-up; everybody else has to lay it in around him
-  if(!DF.on) return true; const dx=RIM.x-p.x, dz=RIM.z-p.z, l=Math.hypot(dx,dz)||1, ux=dx/l, uz=dz/l; let b=0;
-  for(const o of opponents(p)){ if(o.fall>0||o.biteT>0||o.stumbleT>0) continue; const ox=o.x-p.x, oz=o.z-p.z, a=ox*ux+oz*uz, s=Math.abs(ox*uz-oz*ux); if(a>.15&&a<l+.35) b=Math.max(b,(1-smooth((s-.30)/.45))*(.55+o.a.block*.004+(o.h-p.h)*.9)); }
-  return Math.random()>=clamp(b-(p.a.dunk-78)*.018-(Math.hypot(p.vx,p.vz)-3.2)*.16,0,.92);
+  if(!DF.on) return true; const dx=RIM.x-p.x, dz=RIM.z-p.z, l=Math.hypot(dx,dz)||1, ux=dx/l, uz=dz/l, K=DF.dunk; let n=1;
+  for(const o of opponents(p)){ if(o.fall>0||o.biteT>0||o.stumbleT>0) continue; const ox=o.x-p.x, oz=o.z-p.z, a=ox*ux+oz*uz, s=Math.abs(ox*uz-oz*ux); if(a>.15&&a<l+.35) n*=1-clamp((1-smooth((s-.30)/.45))*(K[0]+o.a.block*.004+(o.h-p.h)*.9),0,1); }
+  return Math.random()>=clamp((1-n)-(p.a.dunk-K[1])*K[2]-(Math.hypot(p.vx,p.vz)-K[3])*K[4],0,.95);
 }
 // The answer of the man with the ball: while he waits with somebody close to him he does not dribble under that man's nose. He turns the shoulder to him behind which the ball is safe.
 const HIDE={d:1.75, a:1.75, max:.85, t:.16};
@@ -76,14 +77,18 @@ function dfHide(p,sp,dt){   // by how much his chest turns away from the ring
 }
 const dfOpenBall=(d,h,pd,bd)=>smooth((pd-bd+.08)/.50);   // 1: the ball is on his side of the man, 0: the man has his body in between
 function dfPoke(d,h,pd,ex){   // the chance to knock the ball away. It has to be on his side, and the best moment is when it crosses in front of the man; through his body there is hardly anything to be had but a foul, and after a dribble that is safe behind it nothing at all
-  const m=h.state==='move'&&h.mv?h.mv.type:'', k=m==='btb'||m==='btl'||m==='spin'?.2:m?1.55:h.state==='idle'?1:.5;
+  const m=h.state==='move'&&h.mv?h.mv.type:'', k=m==='btb'||m==='btl'||m==='spin'?.2:m?1.55:h.state==='idle'?1+DIG.hit*dfCrowd(d,h):.5;
   return (Math.max(0,.012+.15*ex*ex+(d.a.def-h.a.handle)*.002)*k+.05*tiredK(h,.5)-.04*tiredK(d,.5))*(1-.5*smooth((pd-1.0)/.45));
 }
+// Whoever runs into a crowd with the ball in front of him gets it slapped away: the one he runs past digs at it with the near hand. The guard stays in front of him, and the last man in front of the ring keeps his hands up
+const DIG={try:5, hit:1.2, v:[2.2,4.0]};
+function dfCrowd(d,h){ if(!DF.on||h.state!=='idle'&&h.state!=='move'||dfOwn(d.team,h)===d) return 0; return smooth((Math.hypot(h.vx,h.vz)-DIG.v[0])/(DIG.v[1]-DIG.v[0])); }   // 0: he stands or walks, or d is his own guard; 1: he runs past a helper
+const dfDig=(p,h)=>{ const D=DFT[p.team]; return DF.on&&D.wall&&D.q===p?0:1+DIG.try*dfCrowd(p,h); };   // how much sooner he goes for it
 function dfAgain(d){ const now=game.time, dt=now-(d.rcT??-99), n=dt>=0&&dt<30?(d.rcN||0)*Math.exp(-dt/4.5):0; d.rcT=now; d.rcN=n+1; return n; }   // how often he has reached for it lately: the man with the ball sees it coming, and the referee does too
 function dfReach(p,h){ const g=dfOwn(p.team,h); return g!==p||Math.hypot(h.vx,h.vz)<2.2&&Math.hypot(p.vx,p.vz)<2.2; }   // who reaches for the ball stands still while he does it: the guard does not do that to a man who is running, or he is past him. Whoever he runs past may
 // ----- help -----
 // One plan for the five of a team, made twenty times a second: is the man with the ball past his guard, or about to be; who can be in front of him first and gives up least by leaving his own man. Once he stands there, the two change men.
-const DFT=[0,1].map(team=>({t:-9,h:null,q:null,keep:-9,peel:-9,say:null,lost:false,see:{ds:null,team,a:{def:80}}})), HELP={gap:.82, d:8.6, v:1.5, keep:.45, shooter:.024, near:.20, big:.004};
+const DFT=[0,1].map(team=>({t:-9,h:null,q:null,keep:-9,peel:-9,say:null,lost:false,low:null,lowT:-9,go:-9,wall:false,wx:0,wz:0,see:{ds:null,team,a:{def:80}}})), HELP={gap:.82, d:8.6, v:1.5, keep:.45, shooter:.024, near:.20, big:.004};
 const dfUp=q=>q.state==='idle'&&q.y<.02&&!(q.fall>0)&&!(q.stumbleT>0)&&!(q.biteT>0)&&!(q.screenedT>0);
 function dfLost(g,h,d){   // the guard no longer stands between the man and the ring
   if(!g||g.fall>0||g.stumbleT>0||g.biteT>0||g.screenedT>0) return true; const ux=(RIM.x-h.x)/(d||1), uz=(RIM.z-h.z)/(d||1), dx=g.x-h.x, dz=g.z-h.z, al=dx*ux+dz*uz, lat=Math.abs(dx*uz-dz*ux); return al<.12||lat>Math.max(.62,al*1.05);
@@ -102,9 +107,9 @@ function dfMeet(q,S,a,far){   // in how many seconds he can be in front of the m
 }
 const _dfm={x:0,z:0};
 function dfPlan(team){
-  const D=DFT[team], now=game.time; if(now-D.t<.05&&now>=D.t) return D; if(now<D.t) D.peel=D.keep=-9; D.t=now; const b=game.ball, h=b.state==='held'?b.holder:null; if(!h||h.team===team||h.team>1||game.inb||game.mode!=='game'||game.size<2||h.z>13){ D.q=null; D.h=null; D.lost=false; return D; }
-  if(D.h!==h){ D.h=h; D.q=null; } const S=dfSee(D.see,h), d=distHoop(h), g=dfOwn(team,h), vr=((RIM.x-h.x)*S.vx+(RIM.z-h.z)*S.vz)/(d||1), lost=D.lost=dfLost(g,h,d);
-  const need=lost&&(d<3.3||vr>HELP.v&&d<HELP.d); if(!need){ if(D.q&&(now>D.keep||!dfUp(D.q))) D.q=null; return D; }
+  const D=DFT[team], now=game.time; if(now-D.t<.05&&now>=D.t) return D; if(now<D.t) D.peel=D.keep=-9; D.t=now; const b=game.ball, h=b.state==='held'?b.holder:null; if(!h||h.team===team||h.team>1||game.inb||game.mode!=='game'||game.size<2||h.z>(WALL.on?WALL.far:13)){ D.q=null; D.h=null; D.lost=false; D.low=null; D.wall=false; return D; }
+  if(D.h!==h){ D.h=h; D.q=null; D.go=-9; } dfLow(team,D,h,now); if(h.z>13){ D.q=null; D.lost=false; D.wall=false; return D; } const S=dfSee(D.see,h), d=distHoop(h), g=dfOwn(team,h), vr=((RIM.x-h.x)*S.vx+(RIM.z-h.z)*S.vz)/(d||1), lost=D.lost=dfLost(g,h,d);
+  if(WALL.on&&dfWall(team,D,h,g,S,d,vr,lost,now)) return D; const need=lost&&(d<3.3||vr>HELP.v&&d<HELP.d); if(!need){ if(D.q&&(now>D.keep||!dfUp(D.q))) D.q=null; return D; }
   const far=clamp(d/Math.max(vr,1.2),.35,1.5); let best=null, bs=1.9; for(const q of game.teams[team]){ if(q===g||!dfUp(q)||isUser(q)&&!game.autoDefOn||q.lane3D>2.2) continue; const m=manOf(q), md=m?distHoop(m):9, t=dfMeet(q,S,HELP.gap,far), away=Math.hypot(q.x-h.x,q.z-h.z);
     const v=(t<9?t:.9+Math.hypot(q.x-RIM.x,q.z-RIM.z-.9)*.16)+(m&&md>5.6&&!(d<3)?clamp(m.a.three-66,0,24)*HELP.shooter*.5:0)+(md<3.2?HELP.near:0)-(q.a.block-55)*HELP.big-(q===D.q?.3:0); if(away<7.5&&v<bs){ bs=v; best=q; } }
   if(best){ if(best!==D.q){ D.q=best; if(D.say!==h&&d<6.5){ D.say=h; floatText('协防',best.x,best.h+.5,best.z,'#8ab8ff',14); } } D.keep=now+HELP.keep; }
@@ -115,7 +120,66 @@ function dfPeel(team,h){   // the helper stands in front of the man: the beaten 
   const A=game.assign[team], i=A.indexOf(h), j=q.idx; if(i<0||game.teams[team][i]!==g||!A[j]) return; const m=A[j]; A[j]=h; A[i]=m; D.peel=now; D.q=null; D.keep=-9; g.reactT=0; g.dfRun=now+1.2;
 }
 function dfHelp(p,h){   // he is the one who has to stop the man with the ball: done, or false
-  if(!DF.on) return false; const D=dfPlan(p.team); if(D.q!==p) return false; p.defRole='ball'; dfTrack(p,h,HELP.gap,0); dfPeel(p.team,h); return true;
+  if(!DF.on) return false; const D=dfPlan(p.team); if(D.q!==p) return false; p.defRole='ball'; if(!(D.wall&&dfStand(p,h,D))) dfTrack(p,h,HELP.gap,0); dfPeel(p.team,h); return true;
+}
+// The last line: somebody always looks after the ring. As long as nothing happens he stands with one foot in the lane, on the side of his own man. As soon as somebody goes for the ring he is on that way, in front of the ring, and there he stands still and makes himself tall.
+// He does not run along with the man: whoever comes has to go round him, shoot over him or give the ball away.
+// far: from so far out there is somebody back; v, see: a man who comes with this speed (m/s) from inside this distance goes for the ring; r: so far in front of the ring he stands, as long as the guard is still there and when he has to come out to meet the man; home: his place while nothing happens, in front of the ring and towards his own man
+const WALL={on:true, far:27, v:1.7, see:8.8, r:[1.45,2.3], home:[2.3,1.0], keep:.45, shooter:.03, out:1.5};
+function dfGoT(q,x,z){   // in how many seconds he can be there
+  const run=5.3+q.a.speed*.016, dx=x-q.x, dz=z-q.z, D=Math.hypot(dx,dz); if(D<.25) return 0; const u=(q.vx*dx+q.vz*dz)/D, a=7.5, t=(run-u)/a, s=(run+u)/2*t; return D>s?t+(D-s)/run:(-u+Math.sqrt(Math.max(0,u*u+2*a*D)))/a; }
+function dfLow(team,D,h,now){   // who it is: the one who gives up least by it
+  if(!WALL.on||game.defScheme[team]==='zone'){ D.low=null; return; } if(now-D.lowT<.12&&now>=D.lowT&&D.low&&dfUp(D.low)) return; D.lowT=now; const g=dfOwn(team,h), d=distHoop(h); let best=null, bs=1e9;
+  for(const q of game.teams[team]){ if(q===g||!dfUp(q)||isUser(q)&&!game.autoDefOn) continue; const m=manOf(q); if(!m) continue; const o=dfHome(q,m,h,_dfw), md=distHoop(m), ml=Math.hypot(m.x-h.x,m.z-h.z);
+    const v=dfGoT(q,o.x,o.z)+(h.z<13?(md>5?clamp(m.a.three-64,0,26)*WALL.shooter*(ml<6?1.5:.7):-.5)-(q.a.block-55)*.006:0)-(q===D.low?.35:0); if(v<bs){ bs=v; best=q; } } D.low=best; }
+function dfTall(p,s){   // whoever stands between the man and the ring goes straight up, the others jump at the ball. How much of the push goes forward
+  const D=DFT[p.team], dx=s.x-p.x, dz=s.z-p.z; if(!DF.on||!WALL.on||s.state==='shoot'||D.q!==p||Math.hypot(dx,dz)>1.7||distHoop(p)>distHoop(s)+.1) return 1; p.dfV=game.time; return .15; }
+const _dfw={x:0,z:0};
+function dfHome(q,m,h,o){   // his place while the ball is still outside
+  const bx=h.x-RIM.x, bz=Math.max(h.z-RIM.z,.6), bl=Math.hypot(bx,bz)||1, r=Math.min(WALL.home[0],bl*.5), x=RIM.x+bx/bl*r, z=RIM.z+bz/bl*r, dx=m.x-x, dz=m.z-z, l=Math.hypot(dx,dz)||1, s=Math.min(WALL.home[1],l*.3); o.x=x+dx/l*s; o.z=z+dz/l*s;
+  if((q.lane3D||0)>WALL.out&&h.z<13) o.x=(m.x>=x?1:-1)*2.66; return o; }
+function dfWall(team,D,h,g,S,d,vr,lost,now){   // somebody goes for the ring: who stands in front of it, and where. false: nobody goes, or nobody can be there any more
+  if(vr>WALL.v&&d<WALL.see&&d>1.2||lost&&d<4.2) D.go=now; if(now-D.go>WALL.keep||now<D.go){ D.wall=false; return false; }
+  const r=lost?clamp(d*.45,WALL.r[0],WALL.r[1]):WALL.r[0], tp=clamp((d-r)/Math.max(vr,2)*.6,.05,.45), px=h.x+S.vx*tp-RIM.x, pz=Math.max(h.z+S.vz*tp-RIM.z,-.35), l=Math.hypot(px,pz)||1; D.wx=RIM.x+px/l*r; D.wz=RIM.z+pz/l*r;
+  if(d<r+.45){ if(D.wall&&D.q) return true; D.wall=false; return false; } const left=(d-r-.4)/Math.max(vr,1.5); let best=null, bs=9;
+  for(const q of game.teams[team]){ if(q===g||!dfUp(q)||isUser(q)&&!game.autoDefOn||q.lane3D>2.4) continue; const m=manOf(q), md=m?distHoop(m):9, t=dfGoT(q,D.wx,D.wz), v=t+Math.max(0,t-left-.15)*2.5+(m&&md>5.2?clamp(m.a.three-66,0,24)*WALL.shooter*.6:0)-(q.a.block-55)*HELP.big-(q===D.q?.35:q===D.low?.2:0); if(t<left+.5&&v<bs){ bs=v; best=q; } }
+  if(!best){ D.wall=false; return false; } if(best!==D.q){ D.q=best; if(lost&&D.say!==h&&d<6.5){ D.say=h; floatText('协防',best.x,best.h+.5,best.z,'#8ab8ff',14); } } D.wall=true; D.keep=now+HELP.keep; return true; }
+function dfStand(p,h,D){   // he gets there and stands. false: the man is past him, he has to run after him
+  const ax=h.x-RIM.x, az=h.z-RIM.z, d=Math.hypot(ax,az)||1, dx=p.x-RIM.x, dz=p.z-RIM.z, al=(dx*ax+dz*az)/d; if(al>d-.12) return false; const x=D.wx-p.x, z=D.wz-p.z, e=Math.hypot(x,z), run=5.3+p.a.speed*.016, jog=3.2+p.a.speed*.012, near=Math.hypot(h.x-p.x,h.z-p.z)<1.5;
+  if(e<.13||near&&e<.3){ dfWant(p,0,0,run,jog); return true; } let v=Math.min(run,Math.sqrt(2*DF.brake*e)), vx=x/e*v, vz=z/e*v; if(near){ const ux=ax/d, uz=az/d, b=vx*ux+vz*uz; if(b<0){ vx-=ux*b; vz-=uz*b; } }   // he does not go back when the man is there
+  dfWant(p,vx,vz,run,jog); return true; }
+// ----- the rebound -----
+// The defence is over when it has the ball. While the shot is in the air everybody looks who comes in from his side: he runs into that man's way in front of the ring and puts his back against him (boxOut, touch.js, from close by). Whoever has nobody goes for the ball.
+// far: from so far away he still goes to meet him; run: a man who comes with this speed (m/s) wants the ball; near: from here on he turns his back on him and holds him off; own: the shooter of a lay-up comes down first and cannot take his own miss at once; behind: whoever has an opponent between himself and the ball gets it only so often
+// see: after the ball has hit the ring he needs this long (s) to see where it goes; before that nobody knows, neither side: everybody goes to the front of the ring on his own side (out: so far from it), a little away from the shooter, because most misses go over to the other side
+const BRD={on:true, far:6.0, run:.7, near:1.35, own:.35, ownT:1.35, behind:.12, win:.12, see:.16, out:1.35}, DFB={t:-9,r:-1,m:new Map()}, _dfl={x:0,z:0}, _dfc={x:0,z:0};
+function dfLand(p){   // where he expects the ball
+  const b=game.ball, o=_dfl; o.x=b.landX; o.z=b.landZ; if(!DF.on||!BRD.on||b.state!=='shot'||b.ftShot||game.mode!=='game') return o; if(b.touched&&(b.tchR!==b.releaseT||game.time-b.tchT>=BRD.see*(1.5-p.a.reb/160))) return o;
+  const s=b.shooter, sx=s?s.x-RIM.x:0, sz=s?s.z-RIM.z:3, sl=Math.hypot(sx,sz)||1, dx=p.x-RIM.x, dz=p.z-RIM.z, l=Math.hypot(dx,dz)||1, gx=dx/l*.8-sx/sl*.45, gz=Math.max(dz/l*.8-sz/sl*.45+.45,.05), g=Math.hypot(gx,gz)||1; o.x=RIM.x+gx/g*BRD.out; o.z=RIM.z+gz/g*BRD.out; return o;
+}
+function dfCut(q,o,tx,tz,out){   // the first place on his way where q can be before him; out: that place. Returns how much too late he is (s), 0 if he makes it
+  const dx=tx-o.x, dz=tz-o.z, d=Math.hypot(dx,dz)||1, ux=dx/d, uz=dz/d, v=Math.max(4.4,Math.hypot(o.vx,o.vz)), end=Math.max(.2,d-.95); let late=9; for(let t=.1;t<1.7;t+=.1){ const s=Math.min(v*t+.5,end); out.x=o.x+ux*s; out.z=o.z+uz*s; late=dfGoT(q,out.x,out.z)-t; if(late<=0) return 0; if(s>=end) break; } return Math.max(0,late); }
+function dfBoards(){   // who keeps out whom: once in a tenth of a second for the whole team
+  const b=game.ball, now=game.time; if(DFB.r===b.releaseT&&now-DFB.t<.1&&now>=DFB.t) return DFB.m; const old=DFB.r===b.releaseT?DFB.m:null, M=new Map(); DFB.t=now; DFB.r=b.releaseT; DFB.m=M; const T=b.shooter?b.shooter.team:game.off, tx=b.touched?b.landX:RIM.x, tz=b.touched?b.landZ:RIM.z, A=[];
+  for(const o of game.teams[T]){ if(o.fall>0||o.stumbleT>0) continue; const dx=tx-o.x, dz=tz-o.z, d=Math.hypot(dx,dz)||1, v=(o.vx*dx+o.vz*dz)/d; if(d>8.4||o===b.shooter&&d>4.5||!(v>BRD.run||d<3.6)) continue; A.push({o,d,v,ux:dx/d,uz:dz/d}); }
+  A.sort((p,q)=>p.d-(p.o.a.reb-60)*.03-p.v*.2-(q.d-(q.o.a.reb-60)*.03-q.v*.2));
+  for(const a of A){ const o=a.o; let best=null, bs=1e9; for(const q of game.teams[1-T]){ if(M.has(q)||!dfUp(q)||isUser(q)&&!game.autoDefOn) continue; const D=Math.hypot(q.x-o.x,q.z-o.z), dq=Math.hypot(q.x-tx,q.z-tz); if(D>BRD.far||dq>a.d+.3) continue;
+      const v=dfCut(q,o,tx,tz,_dfc)*2+dfGoT(q,_dfc.x,_dfc.z)*.4+D*.06-(manOf(q)===o?.25:0)-(old&&old.get(q)===o?.35:0); if(v<bs){ bs=v; best=q; } } if(best) M.set(best,o); }
+  return M;
+}
+function dfBox(p){   // true: he is on his way to the one he has to keep out
+  const b=game.ball; if(!DF.on||!BRD.on||b.state!=='shot'||b.ftShot||b.scored||game.mode!=='game'||p.team===(b.shooter?b.shooter.team:game.off)||!dfUp(p)||game.time-b.releaseT<.12+.04*(p.idx||0)||b.touched&&tcDown(b)<.42) return false; const o=dfBoards().get(p); if(!o){ if(p.boxT!==b.releaseT){ p.boxO=null; } return false; }
+  const D=Math.hypot(o.x-p.x,o.z-p.z); p.boxO=o; p.boxT=b.releaseT; if(D<BRD.near) return false; const tx=b.touched?b.landX:RIM.x, tz=b.touched?b.landZ:RIM.z, late=dfCut(p,o,tx,tz,_dfc), ex=_dfc.x-p.x, ez=_dfc.z-p.z, e=Math.hypot(ex,ez);
+  p.box=null; const run=5.3+p.a.speed*.016, jog=3.2+p.a.speed*.012, v=late>0?run:Math.min(run,Math.sqrt(2*DF.brake*e)+1); if(e<.12) dfWant(p,0,0,run,jog); else dfWant(p,ex/e*v,ez/e*v,run,jog); return true;
+}
+function dfKeep(p){   // true: he is busy keeping somebody out. As soon as he sees where the ball comes down and is there before his man, he lets go of him and takes it
+  if(!DF.on||!BRD.on||isUser(p)&&!game.autoDefOn) return boxOut(p); const b=game.ball, o=p.boxT===b.releaseT?p.boxO:null;
+  if(o&&b.state==='shot'&&b.touched&&b.tchR===b.releaseT&&game.time-b.tchT>=BRD.see&&p.y<.02&&dfGoT(p,b.landX,b.landZ)<dfGoT(o,b.landX,b.landZ)+BRD.win){ if(p.box){ p.box.sealT=game.time+1.1; p.box.sealBy=p; } p.box=null; return false; }
+  return dfBox(p)||boxOut(p);
+}
+function dfGrab(p,hd){   // how well he gets at a free ball: hardly, if somebody of the other side stands between him and the ball, or if he has just come down from his own lay-up. hd: how far he is from it
+  if(!DF.on||!BRD.on) return 1; const b=game.ball; let k=p===b.shooter&&b.fromShot&&game.time-b.releaseT<BRD.ownT&&distHoop(p)<3?BRD.own:1; const dx=b.x-p.x, dz=b.z-p.z;
+  for(const q of opponents(p)){ if(q.fall>0||q.y>p.y+.5) continue; const ox=q.x-p.x, oz=q.z-p.z, o=Math.hypot(ox,oz); if(o<1.1&&Math.hypot(b.x-q.x,b.z-q.z)<hd-.10&&ox*dx+oz*dz>.35*o*hd) k*=BRD.behind; } return k;
 }
 // Two on the ball: the second one comes from the side he stands on and closes the way past the first.
 function dfTrapOn(p,h){ const s=(p.x-h.x)*-(RIM.z-h.z)+(p.z-h.z)*(RIM.x-h.x); if(!(p.dfT>game.time)) p.dfTs=s>=0?1:-1; p.dfT=game.time+.3; }
@@ -123,6 +187,7 @@ function dfTrap(p,h){ if(!DF.on||!(p.dfT>game.time)||p.dfT>game.time+1||distHoop
 // Away from the ball: as far off his own man as the pass to him takes to get there, on the side of the lane the man with the ball would drive through. The far side stands with one foot in the lane.
 const OFF={near:[2.75,1.70], far:[4.7,3.0], lane:2.3};
 function dfOff(p,man,h){
+  if(WALL.on&&dfPlan(p.team).low===p) return dfHome(p,man,h,_dff);
   const o=_dff, hx=RIM.x-man.x, hz=RIM.z-man.z, hd=Math.hypot(hx,hz)||1, bx=h.x-man.x, bz=h.z-man.z, bl=Math.hypot(bx,bz)||1, sh=clamp((man.a.three-62)/24,0,1), g=brTeam(p.team)?clamp(brGap(man),.6,1.25):1;
   if(hd<3.6){ const k=Math.min(.62,hd*.4); o.x=man.x+hx/hd*k+bx/bl*.42; o.z=man.z+hz/hd*k+bz/bl*.42; return o; }   // under the ring he stays with him, half in front
   const weak=bl>7.4||man.x*h.x<0&&Math.abs(man.x-h.x)>6.2, L=weak?OFF.far:OFF.near; let sag=Math.min(lerp(L[0],L[1],sh)*g,hd*.62,bl*.52);
