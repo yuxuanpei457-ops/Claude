@@ -968,7 +968,7 @@ function releaseShot(p){
   const ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set;
   const ci=contestInfo(p,p.x,p.z), win=CONTEST[ci.level].win;
   const cf=1+(ci.cf-1)*(p.fade?0.7:ss.cmul);
-  const sig=jumperSigma(rating,dist,err,cf,win)*(p.fade?1.1:1)*(1+0.55*tiredK(p,0.6))*(hurt(p)?2.5:1);   // tired legs = short/long misses
+  const sig=jumperSigma(rating,dist,err,cf,win)*(p.fade?1.1:1)*(1+0.55*tiredK(p,0.6))*(hurt(p)?2.5:claOff(p));   // tired legs = short/long misses
   const green=isUser(p)&&p.userShot&&!!p.meter&&Math.abs(err)<=p.meter.win, perfect=green||!(isUser(p)&&p.userShot)&&Math.abs(err)<=win;
   game.lastContest={level:ci.level,t:game.time,p};
   if(isUser(p)) floatText(CONTEST[ci.level].name,p.x,p.y+p.h+0.95,p.z,CONTEST[ci.level].color,14);
@@ -1086,7 +1086,7 @@ function releaseLayup(p){
   const bl=ballLocal(p), hw=localToWorld(p,bl.x,bl.y,bl.z), hd=Math.hypot(hw.x-RIM.x,hw.z-RIM.z)||1, rd=Math.max(hd,0.55);
   const pos={x:RIM.x+(hw.x-RIM.x)/hd*rd,y:hw.y,z:RIM.z+(hw.z-RIM.z)/hd*rd};
   if(pos.z<BOARD.z+0.2) pos.z=BOARD.z+0.2;
-  const cf=contestAt(p,p.x,p.z), s=layupSigma(p,cf)*(1+0.35*tiredK(p,0.5))*(hurt(p)?2.4:1);
+  const cf=contestAt(p,p.x,p.z), s=layupSigma(p,cf)*(1+0.35*tiredK(p,0.5))*(hurt(p)?2.4:claOff(p));
   const green=layGreen(p), along=-0.02+(green?0:gauss()*s), lat=green?0:gauss()*s*0.6;
   const aim={x:RIM.x-ux*along-uz*lat,y:RIM.y,z:RIM.z-uz*along+ux*lat};
   launch(p,pos,overIron(pos,aim,62),inPts()); b.green=green; b.how=LAYUPS[p.lay?p.lay.k:'std'].n||null;
@@ -1117,7 +1117,7 @@ function startDunk(p,kind){
 function slam(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return; if(b.state==='dead'){ deadThrow(p); return; }
   const cf=contestAt(p,p.x,p.z), stop=blkDunk(p);
-  const fail=!!stop||Math.random()<(hurt(p)?0.5:0)+clamp(0.02+(cf-1)*0.055-(p.a.dunk-80)*0.002,0.01,0.3);   // nine out of ten go in, as in the NBA
+  const fail=!!stop||Math.random()<(hurt(p)?0.5:(claOff(p)-1)*.14)+clamp(0.02+(cf-1)*0.055-(p.a.dunk-80)*0.002,0.01,0.3);   // nine out of ten go in, as in the NBA
   const D=distHoop(p)||1, ux=(p.x-RIM.x)/D, uz=Math.abs((p.z-RIM.z)/D);
   launch(p,{x:RIM.x,y:RIM.y+0.3,z:RIM.z},{vx:0,vy:-4.5,vz:0,wx:0,wy:0,wz:0},inPts());
   b.slam=true; if(fail){ b.x=RIM.x+ux*(RIM.r+0.04); b.z=RIM.z+uz*(RIM.r+0.04); b.y=RIM.y+0.22; b.vx=-ux*0.6; b.vz=-uz*0.6; b.vy=-3.2; }
@@ -1712,8 +1712,8 @@ function contactFoul(a,c,nx,nz){
     if(b.holder===s&&(s.state==='idle'||s.state==='move')&&Math.hypot(s.vx,s.vz)>2.4){
       a._cT=c._cT=now;
       const dsp=Math.hypot(d.vx,d.vz), into=((s.vx)*(-ux)+(s.vz)*(-uz))/ul, facing=Math.cos(d.yaw)*(-uz/ul)+Math.sin(d.yaw)*(-ux/ul)<0?1:0;
-      if(dsp<0.9&&into>1.8&&distHoop(d)>1.22&&d.y<0.05&&Math.random()<0.1+Math.min(0.08,(into-1.8)*0.04)) { commonFoul(s,d,'charge'); return; }   // set defender outside the restricted area
-      if(close>1.5&&Math.random()<0.09){ commonFoul(d,s,'block'); return; }
+      if(dsp<0.9&&into>1.8&&distHoop(d)>1.22&&d.y<0.05&&Math.random()<0.07+Math.min(0.06,(into-1.8)*0.03)) { commonFoul(s,d,'charge'); return; }   // set defender outside the restricted area
+      if(close>1.5&&Math.random()<0.045){ commonFoul(d,s,'block'); return; }
       return;
     }
   }
