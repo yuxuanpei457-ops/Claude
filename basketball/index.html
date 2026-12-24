@@ -370,6 +370,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 <script src="crowd.js?v=43"></script>
 <script src="gfx.js?v=43"></script>
 <script src="flow.js?v=43"></script>
+<script src="hz.js?v=43"></script>
 <script src="look.js?v=43"></script>
 <script src="cut.js?v=43"></script>
 <script src="hoop.js?v=43"></script>
@@ -640,7 +641,7 @@ function resetP(p,x,z){
     jumped:false,released:false,meter:null,decT:0.6,holdT:0,mv:null,biteT:0,fall:0,down:0,screenSet:false,screenedT:0,
     euro:null,firstStep:0,combo:0,isoSpot:null,inbounder:false,lane3:0,lane3D:0,ftShot:false,jw:0,jw0:0});
   p.yaw=p.team===game.off?Math.atan2(RIM.x-x,RIM.z-z):Math.atan2(x-RIM.x,z-RIM.z);
-  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; rxClear(p);
+  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.fc=null; rxClear(p);
 }
 function giveBall(p){ const b=game.ball; b.holder=p; b.state='held'; b.fromShot=false; b.scored=false; b.touched=false; b.passTo=null; b.lastTeam=p.team; p.holdT=0; }
 function resetAssign(){ for(const t of [0,1]) game.assign[t]=game.teams[t].map((p,i)=>game.teams[1-t][i]); brMatch(); }
@@ -656,7 +657,7 @@ function flipWorld(){
   const L=28, fx=o=>{ for(const k of ['x','sx','rx','tx']) if(o[k]!==undefined) o[k]=-o[k]; for(const k of ['z','sz','rz','tz']) if(o[k]!==undefined) o[k]=L-o[k]; };
   for(const p of game.players.concat(game.refs||[])){
     fx(p); p.vx=-p.vx; p.vz=-p.vz; p.pvx=-(p.pvx||0); p.pvz=-(p.pvz||0); p.accX=-(p.accX||0); p.accZ=-(p.accZ||0);
-    p.yaw+=Math.PI; if(p.syaw!==undefined) p.syaw+=Math.PI; if(p.ryaw!==undefined) p.ryaw+=Math.PI; if(p.jy!==undefined) p.jy+=Math.PI; if(p.tj){ p.tj.x=-p.tj.x; p.tj.z=-p.tj.z; } p.bk=p.bkp=null; if(p.yh) p.yh.y=null; if(p.mo&&p.mo.bq) p.mo.bq.t=-9; if(p.jv){ p.jv.x=-p.jv.x; p.jv.z=-p.jv.z; }
+    p.yaw+=Math.PI; if(p.syaw!==undefined) p.syaw+=Math.PI; if(p.ryaw!==undefined) p.ryaw+=Math.PI; if(p.jy!==undefined) p.jy+=Math.PI; if(p.tj){ p.tj.x=-p.tj.x; p.tj.z=-p.tj.z; } p.bk=p.bkp=null; if(p.yh) p.yh.y=null; if(p.fc){ p.fc.x=-p.fc.x; p.fc.z=-p.fc.z; p.fc.d+=Math.PI; } if(p.mo&&p.mo.bq) p.mo.bq.t=-9; if(p.jv){ p.jv.x=-p.jv.x; p.jv.z=-p.jv.z; }
     for(const v of [p.lv,p.lvF,p.biteV,p.euro,p.stealV]) if(v){ v.x=-v.x; v.z=-v.z; } if(p.stealPt){ p.stealPt.x=-p.stealPt.x; p.stealPt.z=L-p.stealPt.z; }
     if(p.mv){ const m=p.mv; m.fx=-m.fx; m.fz=-m.fz; m.lx=-m.lx; m.lz=-m.lz; m.vx=-m.vx; m.vz=-m.vz; m.yaw0+=Math.PI; }
     if(p.feet) for(const f of p.feet){ f.px=-f.px; f.pz=L-f.pz; if(f.sw){ const w=f.sw; w.fx=-w.fx; w.fz=L-w.fz; w.tx=-w.tx; w.tz=L-w.tz; w.rx0=-w.rx0; w.rz0=-w.rz0; if(w.ox!==undefined){ w.ox=-w.ox; w.oz=L-w.oz; } } }   // a foot in mid-swing keeps swinging through the change of ends
@@ -2266,6 +2267,7 @@ function updateYaw(p,dt){
   else if(b.state==='dead'){ const F=p.face, mv=Math.atan2(p.vx,p.vz); t=F?Math.atan2(F.x-p.x,F.z-p.z):Math.atan2(b.x-p.x,b.z-p.z); if(!F||sp>2.9) t+=angDiff(t,mv)*smooth((sp-(F?2.9:.35))/.7); }
   else if(p.box) t=p.boxYaw;   // his back to the man he keeps out
   else if(game.play&&game.play.screener===p&&game.play.on&&(p.screenSet||game.play.stage==='go'&&game.play.spot&&Math.hypot(game.play.spot.x-p.x,game.play.spot.z-p.z)<0.9)){ const o=game.play.on; if(!p.screenSet||p.scY===undefined) p.scY=Math.atan2(o.x-p.x,o.z-p.z); t=p.scY; }   // his chest to the man he wants to stop, and there he stays
+  else if(CLM.on&&CLM.face&&!isUser(p)&&game.mode==='game'&&!(b.state==='pass'&&b.passTo===p)) t=calmFace(p,sp,dt);
   else if(b.state==='shot'||b.state==='loose'||(b.state==='pass'&&b.passTo===p)) t=Math.atan2(b.x-p.x,b.z-p.z);
   else if(p.team!==game.off){
     const m=manOf(p); const tgt=m&&Math.hypot(m.x-p.x,m.z-p.z)<4?m:(b.holder||b);
@@ -2692,13 +2694,13 @@ function canvasTex(c){ const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGB
 function init3D(){
   _up=new THREE.Vector3(0,1,0); _v=new THREE.Vector3(); _p=new THREE.Vector3(); _bq=new THREE.Quaternion(); _ax=new THREE.Vector3();
   const glc=document.getElementById('glc');
-  const best={alpha:false,depth:false,stencil:false,antialias:false,powerPreference:'high-performance'}, gl2=glc.getContext('webgl2',best);   // every picture is drawn beside the screen first (GFX.post): the screen itself needs neither depth nor samples
-  renderer=new THREE.WebGLRenderer(gl2?Object.assign({canvas:glc,context:gl2},best):{canvas:glc,antialias:true,stencil:false,powerPreference:'high-performance'});
+  const best={alpha:false,depth:false,stencil:false,antialias:false,powerPreference:'high-performance'}; let cv=hzTake(glc), gl2=cv.getContext('webgl2',best); if(!gl2&&HZ.on){ cv=hzBack(); gl2=cv.getContext('webgl2',best); }   // every picture is drawn beside the screen first (GFX.post): the screen itself needs neither depth nor samples
+  renderer=new THREE.WebGLRenderer(gl2?Object.assign({canvas:cv,context:gl2},best):{canvas:cv,antialias:true,stencil:false,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1.12;   // curve: gfx.js
   scene=new THREE.Scene(); scene.background=new THREE.Color(0x07080c); scene.fog=new THREE.Fog(0x27324a,34,140);
   camera3=new THREE.PerspectiveCamera(40,1,0.1,200);
-  dirLight=gfxLights(scene); gfxInit(renderer,scene); guardInit(glc);
+  dirLight=gfxLights(scene); gfxInit(renderer,scene); guardInit(cv);
   simRoot=new THREE.Group(); scene.add(simRoot);
   floorBuild(scene); arenaBuild(scene);
   const hA=new THREE.Group(); scene.add(hA); HOOPM.push(buildHoop(hA)); HOOPM[0].root=hA;
@@ -4219,7 +4221,7 @@ function resize(){
   DPR=Math.min(3,window.devicePixelRatio||1); W=innerWidth; H=innerHeight;
   hud.width=Math.round(W*DPR); hud.height=Math.round(H*DPR); hud.style.width=W+'px'; hud.style.height=H+'px';
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  if(renderer) renderer.setSize(W,H,true);
+  if(renderer){ renderer.setSize(W,H,!HZ.on); hzSize(W,H); }
   const cs=getComputedStyle($('safe'));
   SAFE={t:parseFloat(cs.paddingTop)||0,r:parseFloat(cs.paddingRight)||0,b:parseFloat(cs.paddingBottom)||0,l:parseFloat(cs.paddingLeft)||0};
 }
@@ -4254,10 +4256,10 @@ const LOAD={pc:-1,done:false,bad:false,msg:$('loadMsg').textContent};
 let last=performance.now(), lastDraw=last, acc=0;
 function frame(now){
   requestAnimationFrame(frame); RH.live=true;   // asked for first: one bad frame must never stop the game
-  if(has3D&&!paceTurn(now)) return;
-  try{ frameRun(now); }catch(e){ if(!frame.bad||now-frame.bad>5000){ frame.bad=now; console.error(e); } }
+  if(has3D&&!paceTurn(now)) return; const t=performance.now(); frameTry(now,false); if(HZ.on) hzNext(now,performance.now()-t);
 }
-function frameRun(now){
+function frameTry(now,mid){ try{ frameRun(now,mid); }catch(e){ if(!frame.bad||now-frame.bad>5000){ frame.bad=now; console.error(e); } } }
+function frameRun(now,mid){   // mid: a picture between two calls of the browser (hz.js). What lies over the game is not drawn again for it
   const t0=performance.now(), dt=clamp(flowDt(now-last),0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
   if(has3D&&!RH.done&&game.mode==='menu') rhStep();   // behind the menu, before it is drawn
   const live=(game.mode==='game'||game.mode==='practice')&&!game.paused&&H<=W, playing=live&&RP.on<2;   // while a replay is shown the game stands still
@@ -4272,7 +4274,7 @@ function frameRun(now){
     else menuScene(dt);
     { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f&&!MENU.on; gfxTimed(renderer,playing,()=>gfxRender(renderer,scene,camera3,rp?RP.foc.x:CUT.on?CUT.fx:f?f.fx*.6:0,rp?RP.foc.z:CUT.on?CUT.fz:f?f.fz:MENU.on?13.5:5)); }
   }
-  audioTick(); drawHUD(); if(has3D){ if(playing){ const js=performance.now()-t0; gfxTick(renderer,(now-lastDraw)/1000,js); flowNote(now-lastDraw,js); } lastDraw=now; loadTick(); guardOpen(playing&&!document.hidden); }
+  if(!mid){ audioTick(); drawHUD(); } if(has3D){ if(playing){ const js=performance.now()-t0; gfxTick(renderer,(now-lastDraw)/1000,js); flowNote(now-lastDraw,js); } lastDraw=now; if(!mid){ loadTick(); guardOpen(playing&&!document.hidden); } }
 }
 requestAnimationFrame(frame);
 
@@ -4315,15 +4317,15 @@ chipGroup('.camChips .chip','c',v=>{game.camMode=v;try{localStorage.setItem('cs3
 chipGroup('.rpChips .chip','v',v=>{RP.use=v==='1';if(!RP.use)rpClear();try{localStorage.setItem('cs3_rp',v)}catch(_){}});
 // picture quality and frame rate stand in the settings and in the pause menu
 document.querySelectorAll('.gqChips').forEach(b=>{ b.innerHTML='<button class="chip" data-q="-1">自动</button>'+GFX_TIERS.map((t,i)=>`<button class="chip" data-q="${i}">${t.name}</button>`).join(''); });
-document.querySelectorAll('.gfChips').forEach(b=>{ b.innerHTML='<button class="chip" data-f="0">最高</button><button class="chip" data-f="60">60</button><button class="chip" data-f="30">30</button><button class="chip" data-s="1">比赛中显示帧率</button>'; });
+document.querySelectorAll('.gfChips').forEach(b=>{ b.innerHTML='<button class="chip" data-f="0">最高</button><button class="chip" data-f="60">60</button><button class="chip" data-f="30">30</button><button class="chip" data-s="1">比赛中显示帧率</button>'+(HZ.can?'<button class="chip" data-z="1">120 帧（试验）</button>':''); });
 function gfxNote(){ const t=has3D?gfxInfo():''; document.querySelectorAll('.gfxInfo').forEach(e=>{ if(e.textContent!==t) e.textContent=t; }); }
 document.querySelectorAll('.sndChips').forEach(b=>{ b.innerHTML='<button class="chip" data-v="2">全开</button><button class="chip" data-v="1">不要音乐</button><button class="chip" data-v="0">关</button>'+(navigator.audioSession?'<button class="chip" data-l="1">手机静音时也响</button>':''); b.onclick=e=>{ const d=e.target.dataset; if(d.v) sndChoose(+d.v,SND.loud,true); else if(d.l) sndChoose(SND.on?SND.tune?2:1:2,!SND.loud,true); }; });
 function sndChoose(v,l,byHand){ sndSet(v>0,v>1,l); document.querySelectorAll('.sndChips .chip').forEach(c=>c.classList.toggle('sel',c.dataset.l?SND.loud:+c.dataset.v===v)); if(byHand) try{ localStorage.setItem('cs3_snd',JSON.stringify({v,l})); }catch(_){} }
 { let o={}; try{ o=JSON.parse(localStorage.getItem('cs3_snd')||'{}')||{}; }catch(_){} sndChoose([0,1,2].includes(o.v)?o.v:2,!!o.l,false); }
-function gfxChips(){ document.querySelectorAll('.gqChips .chip').forEach(c=>c.classList.toggle('sel',+c.dataset.q===GFX.want)); document.querySelectorAll('.gfChips .chip').forEach(c=>c.classList.toggle('sel',c.dataset.s?GFX.show:+c.dataset.f===GFX.fps)); $('openGfx').textContent='画质 '+(GFX.want<0?'自动':GFX_TIERS[GFX.want].name)+' · 帧率 '+(GFX.fps||'最高'); gfxNote(); }
+function gfxChips(){ document.querySelectorAll('.gqChips .chip').forEach(c=>c.classList.toggle('sel',+c.dataset.q===GFX.want)); document.querySelectorAll('.gfChips .chip').forEach(c=>c.classList.toggle('sel',c.dataset.z?!!HZ.d.on:c.dataset.s?GFX.show:+c.dataset.f===GFX.fps)); $('openGfx').textContent='画质 '+(GFX.want<0?'自动':GFX_TIERS[GFX.want].name)+' · 帧率 '+(GFX.fps||'最高'); gfxNote(); }
 function gfxSet(q,f,s,byHand){ GFX.show=s; if(has3D&&(q!==GFX.want||f!==GFX.fps||!byHand)) gfxChoose(renderer,q,f,byHand); gfxChips(); if(byHand) try{ localStorage.setItem('cs3_gfx',JSON.stringify({q,f,s})); }catch(_){} }
 document.querySelectorAll('.gqChips .chip').forEach(c=>c.onclick=()=>gfxSet(+c.dataset.q,GFX.fps,GFX.show,true));
-document.querySelectorAll('.gfChips .chip').forEach(c=>c.onclick=()=>c.dataset.s?gfxSet(GFX.want,GFX.fps,!GFX.show,true):gfxSet(GFX.want,+c.dataset.f,GFX.show,true));
+document.querySelectorAll('.gfChips .chip').forEach(c=>c.onclick=()=>c.dataset.z?(hzSet(!HZ.d.on),gfxSet(GFX.want,HZ.d.on?0:GFX.fps,GFX.show,true)):c.dataset.s?gfxSet(GFX.want,GFX.fps,!GFX.show,true):gfxSet(GFX.want,+c.dataset.f,GFX.show,true));
 { let o={}; try{ o=JSON.parse(localStorage.getItem('cs3_gfx')||'{}')||{}; }catch(_){} gfxSet(GFX_TIERS[o.q]?o.q:-1,[0,30,60].includes(o.f)?o.f:0,o.s!==false,false); }
 try{
   const d=localStorage.getItem('cs3_diff'); if(d!==null){game.diff=+d; document.querySelectorAll('#diffChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.d===d));}
