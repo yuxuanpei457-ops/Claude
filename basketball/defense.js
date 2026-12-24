@@ -3,7 +3,7 @@
 'use strict';
 // lag: how late (time constant, s) he notices that the man goes another way; push: how hard he pushes himself off sideways (m/s2), w, J: how quickly that push is there; each by difficulty. h: he counts with where his own speed carries him anyway (s); near: he wants to be in his place
 // after so many seconds; far: further ahead he does not look; step: in steps of; brake: he slows down in time for his place; gap: how far in front of the man he stands, by the scheme; hold: so far in front of the ring he stops giving ground, chest: as near as he lets the man come there
-const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:15, J:130, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, chest:.62, bite:[.30,.36], rim:[2.2,.72], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
+const DF={on:true, lag:[.21,.135,.095], push:[7.6,9.6,10.8], w:15, J:130, h:.10, near:.20, far:1.30, step:.09, brake:7, gap:{man:1.05,switch:1.05,press:.76,drop:1.55,zone:1.25,trap:1.0}, rest:[.17,.36], hold:1.30, chest:.62, bite:[.30,.36], rim:[2.2,.72], jump:[.346,.4], pass:{chest:.42,precise:.25,bounce:.26,lob:.17,oop:.30}};   // pass: how often he gets a hand on a pass that comes by within his reach
 const dfLv=p=>p.team===1?game.diff??1:1;   // the difficulty is for the other team
 function dfSee(p,m){   // how he sees the man: his place almost at once, his speed a moment late
   const S=p.ds||(p.ds={m:null,x:0,z:0,vx:0,vz:0,sp:0,t:-9}), now=game.time, dt=now-S.t; S.t=now;
@@ -58,10 +58,20 @@ function dfFool(p,d,m,M,dist){   // the chance that a dribble move sends him the
   return M.base*.42+(p.a.handle-d.a.def)*.0065+(p.a.speed-d.a.speed)*.003+Math.min(3,p.combo-1)*.07-Math.max(0,dist-1.3)*.4+clamp(go/3.5,-.4,1)*.20;
 }
 const dfRim=(cf,p)=>1+DF.rim[0]*Math.pow(Math.max(0,cf-1)/2.6,DF.rim[1])/(p&&typeof claOff==='function'?1+.8*(claOff(p)-1):1);   // how much wider a lay-up scatters with somebody on him: the first hand already costs a lot. A hand in the face and a bump just before (clash.js) are not simply multiplied
+// A hand in the face of a jump shooter: of a hundred open threes of a good shooter 42 go in, with a man near him 35, with a hand up 28, with a hand in his eyes 21, with somebody all over him 15; from five metres 56, 49, 40, 32, 22
+const dfJump=cf=>DF.on?1+(cf-1)*DF.jump[0]:cf, dfTouch=win=>DF.on?PERFECT_WIN-(PERFECT_WIN-win)*DF.jump[1]:win;   // how much wider the shot scatters, and how exactly he has to let go
+const dfFloat=cf=>1+(DF.on?(dfJump(cf)-1)*.9:(cf-1)*.5);   // a floater: made for a crowd, four of ten with a hand in his eyes
 function dfDunk(p){   // is there room for a dunk? Over somebody who stands between him and the ring only a strong leaper goes, and he needs a run-up; everybody else has to lay it in around him
   if(!DF.on) return true; const dx=RIM.x-p.x, dz=RIM.z-p.z, l=Math.hypot(dx,dz)||1, ux=dx/l, uz=dz/l; let b=0;
   for(const o of opponents(p)){ if(o.fall>0||o.biteT>0||o.stumbleT>0) continue; const ox=o.x-p.x, oz=o.z-p.z, a=ox*ux+oz*uz, s=Math.abs(ox*uz-oz*ux); if(a>.15&&a<l+.35) b=Math.max(b,(1-smooth((s-.30)/.45))*(.55+o.a.block*.004+(o.h-p.h)*.9)); }
   return Math.random()>=clamp(b-(p.a.dunk-78)*.018-(Math.hypot(p.vx,p.vz)-3.2)*.16,0,.92);
+}
+// The answer of the man with the ball: while he waits with somebody close to him he does not dribble under that man's nose. He turns the shoulder to him behind which the ball is safe.
+const HIDE={d:1.75, a:1.75, max:.85, t:.16};
+function dfHide(p,sp,dt){   // by how much his chest turns away from the ring
+  const H=p.hid||(p.hid={a:0,t:-9}), now=game.time; if(!(now-H.t<.1&&now>=H.t)) H.a=0; H.t=now; let a=0;
+  if(DF.on&&p.state==='idle'&&!p.passW&&game.mode==='game'&&!game.inb&&sp<2.2){ const n=nearestOpp(p); if(n.p&&n.d<HIDE.d){ const s=p.ballSide>0?1:-1, rel=s*angDiff(Math.atan2(n.p.x-p.x,n.p.z-p.z),Math.atan2(RIM.x-p.x,RIM.z-p.z)+s*.956); a=s*clamp(HIDE.a-rel,0,HIDE.max)*smooth((rel+.35)/.5)*smooth((HIDE.d-n.d)/.45)*(1-smooth((sp-1.1)/1.1)); } }
+  H.a+=(a-H.a)*(1-Math.exp(-dt/HIDE.t)); return H.a;
 }
 const dfOpenBall=(d,h,pd,bd)=>smooth((pd-bd+.08)/.50);   // 1: the ball is on his side of the man, 0: the man has his body in between
 function dfPoke(d,h,pd,ex){   // the chance to knock the ball away. It has to be on his side, and the best moment is when it crosses in front of the man; through his body there is hardly anything to be had but a foul, and after a dribble that is safe behind it nothing at all
