@@ -59,7 +59,7 @@ function bnChar(C,F){ bnRest(C.B,F); for(const n in C.geo) if(C.geo[n].attribute
 // ---------- how hard every muscle works ----------
 // Read from the movement itself: a joint that opens fast is pushed open by the muscle behind it, a bent knee under a foot on the floor carries the body. Quick to come, slow to go.
 const _bnA=new THREE.Vector3(), _bnB=new THREE.Vector3();
-function bnState(R){ return R.bn||(R.bn={act:new Float32Array(BN.list.length),ang:new Float32Array(4),vel:new Float32Array(4),on:false,arms:{x:0,y:0,z:0,vx:0,vy:0,vz:0,tx:0,ty:0,tz:0,fy:0,fz:0,to:[0,0],at:[0,0],v:[0,0],need:[1,1],hold:[1,1]},hip:{x:0,y:0,z:0,vx:0,vy:0,vz:0,fy:1,fx:0,cold:true},s:Array.from({length:6},()=>({x:0,y:0,z:0,px:0,py:0,pz:0,vx:0,vy:0,vz:0,dx:0,dy:0,dz:0,ex:0,ey:0,ez:0}))}); }
+function bnState(R){ return R.bn||(R.bn={act:new Float32Array(BN.list.length),ang:new Float32Array(4),vel:new Float32Array(4),on:false,arms:{x:0,y:0,z:0,vx:0,vy:0,vz:0,tx:0,ty:0,tz:0,fy:0,fz:0,to:[0,0],at:[0,0],v:[0,0],need:[1,1],hold:[1,1],roll:[0,1].map(()=>({q:new THREE.Quaternion(),u:new THREE.Vector3(),e:0,q1:new THREE.Quaternion(),u1:new THREE.Vector3(),e1:0,w:1,on:false,top:{y:0,z:0,y1:0,z1:0,on:false},wri:{y:0,z:0,y1:0,z1:0,on:false},mid:{y:0,z:0,y1:0,z1:0,on:false}}))},hip:{x:0,y:0,z:0,vx:0,vy:0,vz:0,fy:1,fx:0,cold:true},s:Array.from({length:6},()=>({x:0,y:0,z:0,px:0,py:0,pz:0,vx:0,vy:0,vz:0,dx:0,dy:0,dz:0,ex:0,ey:0,ez:0}))}); }
 function bnWork(R,h,dt){
   const S=bnState(R), P=R.p66; if(!(dt>0)) return; if(R.lv===2||dt>.12){ S.on=false; return; }
   const first=!S.on, up=1-Math.exp(-dt/.045), dn=1-Math.exp(-dt/.17), lp=1-Math.exp(-dt/.03), bend=(a,b,c)=>{ _bnA.copy(P[b]).sub(P[a]).normalize(); _bnB.copy(P[c]).sub(P[b]).normalize(); return Math.acos(clamp(_bnA.dot(_bnB),-1,1)); }, act=S.act, C=x=>x<0?0:x>1?1:x;
@@ -94,27 +94,42 @@ function bnBusy(p,s){ const m=p.mo; return !m||!m.bL||p.vb||p.gs||p.rc&&p.rc[s]|
 function bnGirdle(p,R,pos,Q,s){   // the collarbone, shoulder, upper arm, elbow, forearm and hand of one side as they are drawn
   const o=_bnG[s], c=s?10:6, sd=s?-1:1, S=pos[c+1], E=pos[c+2], W=pos[c+3], [u,d,n,e,f,g]=_bnVs, [iq,tq,dq]=_bnQs, H=bnState(R).arms, T=R.bn.on?H:null; o.cl.copy(Q[c]); o.up.copy(Q[c+1]); o.fo.copy(Q[c+2]); o.S.copy(S); o.E.copy(E); o.W.copy(W); const y=T?T.hold[s]:H.need[s]; H.need[s]=bnBusy(p,s);
   u.subVectors(E,S); const l1=u.length(); f.subVectors(W,E); const l2=f.length(); if(!(l1>1e-3&&l2>1e-3)) return o; g.copy(u).multiplyScalar(1/l1).applyQuaternion(iq.copy(Q[3]).invert()); const x=g.x*sd, z=g.z;
-  const L=d.subVectors(S,pos[c]).length()||.1, r=H.to[s]=(z>0?GIRD.fwd:GIRD.back)*z+GIRD.over*Math.max(0,-x)-GIRD.out*Math.max(0,x)*(1-Math.abs(z)), a=T?T.at[s]+clamp(T.fz/L,-.10,.10):r, b=T?clamp(T.fy/L,-GIRD.down,GIRD.up):0; if(Math.abs(a)+Math.abs(b)<1e-4) return o;
+  const L=d.subVectors(S,pos[c]).length()||.1, r=H.to[s]=(z>0?GIRD.fwd:GIRD.back)*z+GIRD.over*Math.max(0,-x)-GIRD.out*Math.max(0,x)*(1-Math.abs(z)), a=T?T.at[s]+clamp(T.fz/L,-.10,.10):r, b=T?clamp(T.fy/L,-GIRD.down,GIRD.up):0; if(Math.abs(a)+Math.abs(b)<1e-4){ if(T) bnRoll(T.roll[s],o,Q[3]); return o; }
   // turned about the inner end of the collarbone, as seen from the chest. A shoulder that comes nearer to a hand that stays would push the elbow of a stretched or a folded arm far out: there it holds still
   tq.setFromAxisAngle(_bnY,-sd*a).multiply(dq.setFromAxisAngle(_bnZ,sd*b)).premultiply(Q[3]).multiply(iq); n.copy(d).applyQuaternion(tq).add(pos[c]);
   const d0=g.subVectors(W,S).length()||1e-6, j=d0/(l1+l2), st=y*bnStep(.60,.97,j); g.multiplyScalar(1/d0); e.subVectors(n,S); const k=(1-st*Math.abs(e.dot(g))/(e.length()||1))*(1-.7*y*(1-bnStep(.30,.55,j))); if(k<1){ tq.set(tq._x*k,tq._y*k,tq._z*k,1-(1-Math.abs(tq._w))*k*k).normalize(); n.copy(d).applyQuaternion(tq).add(pos[c]); }
   // the elbow: bent as far as shoulder and hand want it, to the side to which it leant before
   o.W.addScaledVector(e.subVectors(n,S),1-y); e.copy(u).addScaledVector(g,-u.dot(g)); d.subVectors(o.W,n); const d1=d.length()||1e-6, D=Math.min(lerp(d1,d0,st),Math.max(d0,(l1+l2)*.9985)); d.multiplyScalar(1/d1); n.copy(o.W).addScaledVector(d,-D); const t=(l1*l1-l2*l2+D*D)/(2*D), h=Math.sqrt(Math.max(0,l1*l1-t*t)), el=e.length();
   if(el>1e-5) e.multiplyScalar(h/el).applyQuaternion(dq.setFromUnitVectors(g,d)); o.S.copy(n); o.E.copy(n).addScaledVector(d,t).add(e); o.cl.premultiply(tq);
-  u.multiplyScalar(1/l1); d.subVectors(o.E,o.S).normalize(); o.up.premultiply(dq.setFromUnitVectors(u,d)); f.multiplyScalar(1/l2); d.subVectors(o.W,o.E).normalize(); o.fo.premultiply(dq.setFromUnitVectors(f,d)); return o;
+  u.multiplyScalar(1/l1); d.subVectors(o.E,o.S).normalize(); o.up.premultiply(dq.setFromUnitVectors(u,d)); f.multiplyScalar(1/l2); d.subVectors(o.W,o.E).normalize(); o.fo.premultiply(dq.setFromUnitVectors(f,d)); if(T) bnRoll(T.roll[s],o,Q[3]); return o;
 }
 const _bnY=new THREE.Vector3(0,1,0), _bnZ=new THREE.Vector3(0,0,1);
+// The turn of an arm about its own length comes from the plane in which the elbow is bent. A straight arm has no such plane, nor has one that is folded up: the least movement of the hand turned the whole arm, with its muscles, sleeve and wristband,
+// by up to a hundred degrees from one picture to the next. So the straighter the arm (or the more folded), the less of such a turn is drawn; what is left over (e, radians) is made up for bit by bit, quickly once the elbow is bent.
+const _bnR=[0,1,2].map(()=>new THREE.Quaternion()), _bnU=[0,1,2].map(()=>new THREE.Vector3());
+function bnEven(j,y){   // an angle that comes to its end after half a turn and goes on from the other side: what is drawn does not jump there, it goes over to the other side within a quarter of a second
+  if(!j) return y; const d=y-j.y; j.z1=j.on?j.z-(Math.abs(d)>.7?d:0):0; j.y1=y; return y+j.z1;
+}
+function bnBack(e,dt,k){ return e-clamp(e*(1-Math.exp(-dt*k)),-16*dt,16*dt); }   // back to nothing: k per second, but never faster than an arm turns in a quick movement (16 rad/s)
+function bnRoll(r,o,chest){   // o: the arm as it is drawn
+  const [c,m,k]=_bnR, [u,f,x]=_bnU; u.subVectors(o.E,o.S).normalize(); f.subVectors(o.W,o.E).normalize(); const t=clamp(u.dot(f),-1,1), v=Math.acos(t), w=r.w=bnStep(.35,1.1,v)*(1-bnStep(2.2,2.75,v)); c.copy(chest).invert(); x.copy(u).applyQuaternion(c); r.q1.copy(c).multiply(o.up); r.u1.copy(x); let e=0;
+  if(r.on){ m.setFromUnitVectors(r.u,x).multiply(r.q).invert().premultiply(r.q1); let d=2*Math.atan2(m._x*x.x+m._y*x.y+m._z*x.z,m._w); d-=Math.round(d/(2*Math.PI))*2*Math.PI; e=r.e-(1-w)*d; e-=Math.round(e/(2*Math.PI))*2*Math.PI; } r.e1=e;
+  if(Math.abs(e)>1e-4){ o.up.premultiply(k.setFromAxisAngle(u,e)); o.fo.premultiply(k.setFromAxisAngle(f,e*clamp(2*t,-1,1))); }
+}
 function bnArms(S,R,dt,c,q,first){   // the weight of the arms: hangs behind the chest on a spring. fy: how far it is below (-) or above, fz: in front of the chest
-  const A=S.arms, P=R.p66[5], G=R.g.position, x=G.x+c*P.x+q*P.z, y=G.y+P.y, z=G.z-q*P.x+c*P.z; if(first||Math.hypot(x-A.tx,y-A.ty,z-A.tz)>.5){ A.x=A.tx=x; A.y=A.ty=y; A.z=A.tz=z; A.vx=A.vy=A.vz=A.fy=A.fz=0; for(let s=0;s<2;s++){ A.at[s]=A.to[s]; A.v[s]=0; A.hold[s]=A.need[s]; } return; }
+  const A=S.arms, P=R.p66[5], G=R.g.position, x=G.x+c*P.x+q*P.z, y=G.y+P.y, z=G.z-q*P.x+c*P.z; if(first||Math.hypot(x-A.tx,y-A.ty,z-A.tz)>.5){ A.x=A.tx=x; A.y=A.ty=y; A.z=A.tz=z; A.vx=A.vy=A.vz=A.fy=A.fz=0; for(let s=0;s<2;s++){ A.at[s]=A.to[s]; A.v[s]=0; A.hold[s]=A.need[s]; const r=A.roll[s]; r.on=r.top.on=r.wri.on=r.mid.on=false; r.e=r.top.z=r.wri.z=r.mid.z=0; } return; }
+  for(const r of A.roll){ if(r.w>=0){ r.q.copy(r.q1); r.u.copy(r.u1); r.e=bnBack(r.e1,dt,lerp(3,18,r.w)); r.on=true; for(const j of [r.top,r.wri,r.mid]){ j.y=j.y1; j.z=bnBack(j.z1,dt,9); j.on=true; } } }
   const N=Math.max(1,Math.ceil(dt*180)), t=dt/N, w=GIRD.w*GIRD.w, k=2*GIRD.z*GIRD.w, ux=(x-A.tx)/dt, uy=(y-A.ty)/dt, uz=(z-A.tz)/dt; for(let i=1;i<=N;i++){ const f=i/N; A.vx+=(w*(A.tx+(x-A.tx)*f-A.x)+k*(ux-A.vx))*t; A.vy+=(w*(A.ty+(y-A.ty)*f-A.y)+k*(uy-A.vy))*t; A.vz+=(w*(A.tz+(z-A.tz)*f-A.z)+k*(uz-A.vz))*t; A.x+=A.vx*t; A.y+=A.vy*t; A.z+=A.vz*t; for(let s=0;s<2;s++){ A.v[s]+=(GIRD.q*GIRD.q*(A.to[s]-A.at[s])-2*GIRD.q*A.v[s])*t; A.at[s]+=A.v[s]*t; } }   // the shoulder comes a moment after the arm that takes it along
   A.tx=x; A.ty=y; A.tz=z; const Q=R.q66[5], fx=2*(Q._x*Q._z+Q._w*Q._y), fz=1-2*(Q._x*Q._x+Q._y*Q._y), l=Math.hypot(fx,fz)||1, ox=(A.x-x)*c-(A.z-z)*q, oz=(A.x-x)*q+(A.z-z)*c; A.fy=(A.y-y)*GIRD.drop; A.fz=(ox*fx+oz*fz)/l*GIRD.drop; for(let s=0;s<2;s++) A.hold[s]+=(A.need[s]-A.hold[s])*(1-Math.exp(-dt*(A.need[s]>A.hold[s]?14:7)));
 }
 function bnMatrices(R,h){   // the matrices of the new bones, from the 66 that are there
-  const M=R.sk.boneMatrices, inv=R.B.inv, S=R.bn, live=S&&S.on, far=R.lv===2, q=_bnQ, Z=BN.size[R.C&&R.C.key]||1;
+  const M=R.sk.boneMatrices, inv=R.B.inv, S=R.bn, live=S&&S.on, far=R.lv===2, q=_bnQ, Z=BN.size[R.C&&R.C.key]||1; let half=0;
   for(let k=0;k<BN.list.length;k++){ const o=BN.list[k], O=o.i*16;
     if(far&&o.kind==='palm'){ for(let c=0;c<16;c++) M[O+c]=M[o.a*16+c]; continue; }
     const P=R.p66[o.j], a=live?S.act[k]:0, grow=(o.bulk+o.swell*a)*Z; let px=P.x, py=P.y, pz=P.z, x, y, z, w;
     if(o.kind==='palm'){ const F=R.fing[o.s], u=clamp((F[9]+F[12])*.20,0,.24); q.set(-Math.sin(u/2),0,0,Math.cos(u/2)).premultiply(R.q66[o.a]); x=q._x; y=q._y; z=q._z; w=q._w; }
+    else if(o.seg===0){ const A=R.q66[o.a], B=R.q66[o.b]; if(o.n==='bi'){ const t=-Math.atan2(B._w*A._x-B._x*A._w-B._y*A._z+B._z*A._y,B._w*A._w+B._x*A._x+B._y*A._y+B._z*A._z); half=bnEven(live?S.arms.roll[o.s].mid:null,t-Math.round(t/Math.PI)*Math.PI)/2; } const n=-Math.sin(half), c=Math.cos(half); x=B._x*c+B._w*n; y=B._y*c+B._z*n; z=B._z*c-B._y*n; w=B._w*c-B._x*n;   // the muscles of the upper arm: half way between its two ends, by the angle: the sum of two turns is on the other side of the arm as soon as they are half a turn apart
+      if(live){ const e=S.s[o.s*3]; px+=e.ex; py+=e.ey; pz+=e.ez; } }
     else { const A=R.q66[o.a], B=R.q66[o.b], d=A._x*B._x+A._y*B._y+A._z*B._z+A._w*B._w<0?-1:1; x=A._x+d*B._x; y=A._y+d*B._y; z=A._z+d*B._z; w=A._w+d*B._w; const l=1/Math.sqrt(x*x+y*y+z*z+w*w||1); x*=l; y*=l; z*=l; w*=l;   // half way between two turns: the sum of both, brought back to length one
       if(live&&o.seg>=0){ const e=S.s[o.s*3+o.seg]; px+=e.ex; py+=e.ey; pz+=e.ez; } }
     const e=inv[o.i].elements, sx=h*(1+grow*o.ax[0]), sy=h*(1+grow*o.ax[1]), sz=h*(1+grow*o.ax[2]);
