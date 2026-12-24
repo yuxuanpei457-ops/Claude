@@ -159,6 +159,15 @@ function dfRotate(team){
   const tg=dfCover(g,x)+(dfUp(g)?0:.6), slow=tg>=ROT.late[game.size>3&&!isUser(g)?1:0]; if(tg<ROT.late[1]) return; let best=null, bs=tg-ROT.gain; for(const q of game.teams[team]){ if(q===g||!dfUp(q)) continue; if(isUser(q)&&!game.autoDefOn){ if(dfCover(q,x)<tg-.1) return; continue; } const m=manOf(q); if(!m||m===x) continue; const w=distHoop(m)<3.2?ROT.w[2]:lerp(ROT.w[0],ROT.w[1],clamp((m.a.three-60)/28,0,1)), c=dfCover(q,x), v=c+w*Math.max(0,dfCover(g,m)-dfCover(q,m)); if(v<bs&&(slow||c<ROT.here)){ bs=v; best=q; } }
   if(!best) return; const j=best.idx, m=A[j]; A[j]=x; A[i]=m; R.last=now; best.reactT=g.reactT=0; best.dfRun=now+1.2; if(g.dfRun>now) g.dfRun=now; if(DFT[team].q===best) DFT[team].q=null; if(tg-dfCover(best,x)>ROT.say[0]&&now-R.say>ROT.say[1]){ R.say=now; floatText('补防',best.x,best.h+.5,best.z,'#8ab8ff',14); }
 }
+// Off the ball: after a break, a screen or some help two men can each stand nearer to the other one's man. Then they change, so that everybody is near somebody and nobody runs across the lane to a man who has company already.
+// every: looked at so often (s); gain: so many seconds have to be won by it, for both together; again: not twice within; tall: what it costs to leave a tall man to a small one (s per metre); say as in ROT
+const SWAP={on:true, every:.25, gain:.55, again:.8, tall:1.6}, DFW=[{t:-9,last:-9},{t:-9,last:-9}];
+function dfSwap(team){
+  const R=DFW[team], now=game.time; if(now-R.t<SWAP.every&&now>=R.t) return; R.t=now; if(now<R.last) R.last=-9; if(!DF.on||!SWAP.on||game.size<2||game.mode!=='game'||game.inb||game.defScheme[team]==='zone'||now-R.last<SWAP.again) return;
+  const b=game.ball, h=b.state==='held'?b.holder:b.state==='pass'?b.passTo:null, T=game.teams[team], A=game.assign[team], D=DFT[team]; if(!h||h.team===team||h.team>1) return; let bi=-1, bj=-1, bg=SWAP.gain; const small=(p,m)=>Math.max(0,m.h-p.h-.06)*SWAP.tall, no=(p,m)=>!m||m===h||!dfUp(p)||D.q===p||isUser(p)&&!game.autoDefOn;
+  for(let i=0;i<T.length;i++) if(!no(T[i],A[i])) for(let j=i+1;j<T.length;j++){ const p=T[i], q=T[j], m=A[i], n=A[j]; if(no(q,n)) continue; const g=dfCover(p,m)+dfCover(q,n)-dfCover(p,n)-dfCover(q,m)-small(p,n)-small(q,m)+small(p,m)+small(q,n); if(g>bg){ bg=g; bi=i; bj=j; } }
+  if(bi<0) return; const m=A[bi]; A[bi]=A[bj]; A[bj]=m; R.last=now; T[bi].reactT=T[bj].reactT=0;
+}
 // The last line: somebody always looks after the ring. As long as nothing happens he stands with one foot in the lane, on the side of his own man. As soon as somebody goes for the ring he is on that way, in front of the ring, and there he stands still and makes himself tall.
 // He does not run along with the man: whoever comes has to go round him, shoot over him or give the ball away.
 // far: from so far out there is somebody back; v, see: a man who comes with this speed (m/s) from inside this distance goes for the ring; r: so far in front of the ring he stands, as long as the guard is still there and when he has to come out to meet the man; home: his place while nothing happens, in front of the ring and towards his own man
