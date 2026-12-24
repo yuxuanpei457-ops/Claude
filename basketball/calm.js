@@ -3,7 +3,7 @@
 'use strict';
 const CLM={on:true, face:true, guard:[.50,1.0], attack:.50, part:.4, brake:2.0, k:2.5, slow:.7, w:8.5, J:32, push:{attack:2.0,cut:4.2,guard:2.4,chase:4.6}, arrive:.15, lead:.30, run:[1.3,2.1], yaw:{attack:.54,help:.44,ball:.16}};
 function calmRoom(p,d,sprint){   // how far (metres) his place may be away from him before it is worth a step; 0: he is needed and follows it at once
-  const b=game.ball, h=b.holder||b.passTo; if(!CLM.on||!h||h===p||isUser(p)||p.screenSet||laneLate(p)) return 0;
+  const b=game.ball, h=b.holder||b.passTo; if(!CLM.on||!h||h===p||isUser(p)||p.screenSet||scrBusy(p)||laneLate(p)) return 0;
   if(p.team===game.off) return p.act||sprint&&d>1.2?0:CLM.attack;
   const m=manOf(p); if(!m||m===h||p.closeT>0||p.defRole==='ball'||sprint&&d>1.8) return 0;
   const L=Math.hypot(h.x-m.x,h.z-m.z), v=Math.hypot(m.vx,m.vz); return lerp(CLM.guard[0],CLM.guard[1],smooth((L-3)/4))*(1-.5*smooth((v-1.8)/1.6));   // his man runs: he stays closer
@@ -23,11 +23,11 @@ function calmGo(p,d,dx,dz,tv,sprint){   // null: he follows his place as before;
   return C.go;
 }
 function moveBand(p){   // how quickly the push of his legs builds up: [per second, how suddenly]. A man who only shifts his place does it in two quick steps
-  const n=isUser(p)?0:p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.holder===p?1:2, C=p.calm; const o=_clB; if(n&&dfHot(p)){ o[0]=DF.w; o[1]=DF.J; } else if(n===2&&C&&C.on&&p.state==='idle'&&game.ball.state!=='dead'){ o[0]=CLM.w; o[1]=CLM.J; } else { o[0]=MOVE.w[n]; o[1]=MOVE.J[n]; } return o;
+  const n=isUser(p)?0:p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.holder===p||scrBusy(p)?1:2, C=p.calm; const o=_clB; if(n&&dfHot(p)){ o[0]=DF.w; o[1]=DF.J; } else if(n===2&&C&&C.on&&p.state==='idle'&&game.ball.state!=='dead'){ o[0]=CLM.w; o[1]=CLM.J; } else { o[0]=MOVE.w[n]; o[1]=MOVE.J[n]; } return o;
 }
 const _clB=[0,0];
 function calmPush(p,A){   // how hard a man off the ball pushes himself off and stops himself: a walk to a better place is no sprint. Who cuts, closes out or has lost his man gives all he has
-  const h=game.ball.holder||game.ball.passTo, P=CLM.push; if(!CLM.on||isUser(p)||p.ref||p.team>1||h===p||game.mode!=='game'||laneLate(p)) return A;
+  const h=game.ball.holder||game.ball.passTo, P=CLM.push; if(!CLM.on||isUser(p)||p.ref||p.team>1||h===p||game.mode!=='game'||laneLate(p)||scrBusy(p)) return A;
   if(p.team===game.off) return Math.min(A,p.desire.sprint?P.cut:P.attack); if(manOf(p)===h||p.defRole==='ball'||p.closeT>0) return A; const C=p.calm; return Math.min(A,p.desire.sprint&&!(C&&C.on)?P.chase:P.guard);
 }
 // Which way his chest points, off the ball. Nobody turns his whole body with every change of speed: for a step or two he keeps looking the way he looks and shuffles; for a longer way he turns once, runs, and turns
