@@ -116,14 +116,14 @@ function marksUpdate(){   // once a picture, after the players have been placed
   marksHide(); const u=game.user, b=game.ball, P=game.play, own=u&&!game.auto, at=(m,p,k=1)=>{ m.visible=true; m.position.x=p.rx??p.x; m.position.z=p.rz??p.z; m.scale.setScalar(k); }; if(!MARK.user||game.mode==='menu'||CUT.on||INTRO.t<INTRO.T&&game.mode==='game') return;
   if(own){ at(MARK.user,u); MARK.user.rotation.z=(u.ryaw??u.yaw)-Math.PI/2; } if(u&&b.holder===u&&game.size>1){ const t=pickPassTarget(u); if(t) at(MARK.pass,t); } if(P&&P.screener&&P.stage!=='roll') at(MARK.screen,P.screener);
   const t=own&&game.mode==='game'?Math.max(u.lane3||0,u.lane3D||0):0, on=clamp((t-.9)/.5,0,1), L=MARK.lane; if(on>.01){ L.visible=true; L.material.color.set(t>2?0xff2a1e:t>1.5?0xff7a1a:0xffc23a); L.material.opacity=on*(t>2?.62+.3*Math.sin(game.time*16):.5); }
-  if(!own||b.state==='dead') return; const mine=b.holder===u&&(u.state==='idle'||u.state==='move'||u.state==='shoot'||u.state==='layup'), who=mine?u:game.mode==='game'&&b.holder&&b.holder.team!==u.team?b.holder:null; if(!who) return;   // the other side's shooter has one too, so that you know where to stand
+  if(!own||b.state==='dead'||game.ft&&!game.ft.live) return; const mine=b.holder===u&&(u.state==='idle'||u.state==='move'||u.state==='shoot'||u.state==='layup'), who=mine?u:game.mode==='game'&&b.holder&&b.holder.team!==u.team?b.holder:null; if(!who) return;   // the other side's shooter has one too, so that you know where to stand
   const Z=MARK.zone, x=who.rx??who.x, z=who.rz??who.z, lv=game.mode==='game'?contestInfo(who,who.x,who.z).level:0; at(Z,who); Z.rotation.z=Math.atan2(-(RIM.z-z),RIM.x-x); MARK.col.set(CONTEST[lv].color).convertSRGBToLinear(); if(MARK.was===who) Z.material.color.lerp(MARK.col,.18); else Z.material.color.copy(MARK.col); MARK.was=who; Z.material.opacity=(mine?.80:.42)+(lv>=3?.2*Math.sin(game.time*9):0);
 }
 
 // ---------- how closely the man with the ball is guarded ----------
 let pillA=0;   // the bars over the other side's man are only there while somebody bothers him
 function drawContestPill(){
-  const u=game.user, b=game.ball, g=ctx; if(!u||game.auto||game.mode!=='game'||b.state==='dead') return; let who=null;
+  const u=game.user, b=game.ball, g=ctx; if(!u||game.auto||game.mode!=='game'||b.state==='dead'||game.ft&&!game.ft.live) return; let who=null;
   if(b.holder===u&&(u.state==='idle'||u.state==='move'||u.state==='shoot')) who=u; else if(b.holder&&b.holder.team!==u.team) who=b.holder; if(!who) return;
   const ci=contestInfo(who,who.x,who.z), C=CONTEST[ci.level], mp=project3(who.rx??who.x,headY(who)+(who===u?.52:.40),who.rz??who.z); if(!mp) return; const own=who===u; pillA+=((own?.96:ci.level?.72:0)-pillA)*.2; if(pillA<.03) return;
   g.save(); g.globalAlpha*=pillA; g.font=`700 11px ${FONT}`; const tw=own?g.measureText(C.name).width+5:0, w=26+tw+10, x=mp.x-w/2, y=mp.y-9; hudClip(g,x,y,w,18,4.6); g.fillStyle=`rgba(${HUD.ink},.76)`; g.fill();
@@ -134,7 +134,7 @@ function drawContestPill(){
 // ---------- team-mates outside the picture ----------
 // The lens stays close to the ball. For a team-mate it leaves out, a small plate with his number stands at the edge of the picture and points to him; the blue one would get the pass.
 function drawOut(){
-  const u=game.user, h=game.ball.holder, g=ctx, on=u&&!game.auto&&game.mode==='game'&&game.size>1&&h&&h.team===u.team&&game.ball.state!=='dead', to=on&&h===u?pickPassTarget(u):null, L=SAFE.l+24, R=W-SAFE.r-24, T0=SAFE.t+HUD_H+HUD_TAB+30, B0=H-SAFE.b-20, now=performance.now(), k=1-Math.exp(-Math.min(.1,(now-(HUD.ot||now))/1000)*9), S=[]; HUD.ot=now;
+  const u=game.user, h=game.ball.holder, g=ctx, on=u&&!game.auto&&game.mode==='game'&&game.size>1&&h&&h.team===u.team&&game.ball.state!=='dead'&&!(game.ft&&!game.ft.live), to=on&&h===u?pickPassTarget(u):null, L=SAFE.l+24, R=W-SAFE.r-24, T0=SAFE.t+HUD_H+HUD_TAB+30, B0=H-SAFE.b-20, now=performance.now(), k=1-Math.exp(-Math.min(.1,(now-(HUD.ot||now))/1000)*9), S=[]; HUD.ot=now;
   for(const p of to?[to,...game.teams[0].filter(q=>q!==to)]:game.teams[0]){ const M=p.hudOut||(p.hudOut={a:0,x:0,y:0}), q=on&&p!==h&&p.onCourt!==false?project3(p.rx??p.x,p.h*.62+(p.y||0),p.rz??p.z):null, out=q&&(q.x<SAFE.l||q.x>W-SAFE.r||q.y<0||q.y>H-6); M.a+=((out?1:0)-M.a)*k; if(M.a<.04) continue;
     if(q&&(out||M.a>.3)){ let x=clamp(q.x,L,R), y=clamp(q.y,T0,B0); if(x<W*.27) y=Math.min(y,H*.46); else if(x>W*.80) y=Math.min(y,H*.54); for(const s of S) if(Math.hypot(s.x-x,s.y-y)<27) y=s.y+(s.y<H*.4?27:-27);
       M.x=x; M.y=y; M.d=Math.atan2(q.y-y,q.x-x); } S.push(M);   // not under the thumbs, and not one over the other

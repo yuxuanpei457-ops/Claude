@@ -64,3 +64,17 @@ function camDrive(dt){
     if(!(p.fall>0)) B.down.delete(p); else if(!B.down.has(p)&&(p.fall0||p.fall)-p.fall>.24){ B.down.add(p); camBump(.36,p.x,p.z); } }
 }
 function camShake(){ const B=BUMP; if(!B.on) return; camera3.rotateX(B.p[0]); camera3.rotateY(B.y[0]); camera3.rotateZ(B.r[0]); camera3.fov*=1+B.l[0]; camera3.updateProjectionMatrix(); camera3.updateMatrixWorld(); }
+
+// ---------- free throws ----------
+// Nobody moves, so the camera may leave its place: from behind the man at the line, as every big game shows it. He stands on one side, the ring before him on the other, the rest along the lane. The next ball is seen over
+// his other shoulder; that cut also hides how the ball comes back into his hands. The last one belongs to the game's own camera as soon as it comes down: whoever goes up for the rebound has to see where he is.
+const FTC={on:false,F:null,n:-1,s:1,t:0,p:0,v:0,soft:null,back:4.9,side:1.6,h:1.8,fov:37,in:.09,ring:.41,up:.045,top:.62,blur:2.4};   // back, side, h: where it stands (m from him), in: how much of that it comes nearer; ring: how far from the middle the ring stands (half the picture is 1), up: how far it looks up (rad), top: a ball in the air stays below this
+function ftCam(cam,dt){
+  const C=FTC, b=game.ball, F=game.ft||(C.on&&game.dead>.36&&!game.over?C.F:null), air=!!F&&b.state==='shot'&&b.ftShot; if(air&&F.left===1&&!F.keep&&b.vy<0) F.wide=true;   // when nobody may go for the ball, the picture stays a moment longer than the shot
+  if(!F||F.wide||game.mode!=='game'||INTRO.t<INTRO.T){ if(C.on){ C.on=false; C.F=null; GFX.soft=C.soft; } return; }
+  if(!C.on){ C.on=true; C.soft=GFX.soft; } const n=F.total-F.left; if(C.F!==F||game.ft&&F.nextT<=0&&C.n!==n){ C.F=F; C.n=n; C.s=n%2?-1:1; C.t=0; C.p=C.up; C.v=0; } if(dt>=.5||game.paused) dt=0; C.t+=dt;
+  const k=C.back*(1-C.in*smooth(clamp(C.t/3.6,0,1))), x=C.s*C.side*k/C.back, z=6.15+k, T=Math.tan(C.fov*Math.PI/360), yaw=Math.atan2(RIM.x-x,z-RIM.z)-C.s*Math.atan(C.ring*T*W/H);   // from straight at the end line, to the right
+  const el=air?Math.atan2(b.y-C.h,Math.hypot(b.x-x,b.z-z)):0, to=air?C.up+clamp(el-C.up-Math.atan(C.top*T),0,.3):C.up, w=7, q=C.p-to, j=(C.v+w*q)*dt, e=Math.exp(-w*dt); C.v=(C.v-w*j)*e; C.p=to+(q+j)*e;
+  const f=game.flip?-1:1, P=cutWorld(x,z,FTC.at||(FTC.at={})); cam.position.set(P.x,C.h,P.z); cam.lookAt(P.x+f*Math.sin(yaw)*10,C.h+Math.tan(C.p)*10,P.z-f*Math.cos(yaw)*10); cam.fov=C.fov; cam.aspect=W/H; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  if(F.o.meter) F.o.meter.side=-C.s; GFX.near=.1; GFX.clear=null; GFX.soft=C.blur;
+}

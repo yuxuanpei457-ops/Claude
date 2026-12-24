@@ -38,3 +38,14 @@ function hzInfo(){   // the line below the switch
   if(on!==Z.on) return on?'“120 帧（试验）”已记下，退出游戏再打开就生效。':'“120 帧（试验）”已关，退出游戏再打开就恢复原来的画法。';
   return Z.on?Z.n>1?'“120 帧（试验）”开着，画面会稍微粗一点，也更耗电。屏幕有没有真的更顺，要靠你的眼睛判断；如果画面发黑或更卡，把它关掉就好。':'“120 帧（试验）”开着，但手机算不过来，这会儿先按每秒 60 帧画。':'';
 }
+// The two referees are posed for every other picture only, one for the even pictures and one for the odd ones. In between stands what is half-way between his last two poses, so he moves as evenly as everybody else, only one picture late. It saves a twelfth of the work of all bodies, and nobody looks that closely at a referee.
+// far: whoever has been put somewhere else in the meantime (m) or turned round (rad) is not drawn half-way there
+const REFH={on:true,far:.7,turn:.9};
+function refPose(r,dt,i){
+  const R=r.rig, M=R&&R.sk&&R.sk.boneMatrices; if(!M){ poseRig(r,dt); return; } const S=R.hf||(R.hf={k:i&1,t:0,on:false,a:new Float32Array(M.length),b:new Float32Array(M.length),x:0,y:0,z:0,w:0}), g=R.g;
+  if(!REFH.on||!(dt>0)||game.mode!=='game'||game.jb||game.ball.holder===r||CUT.on||!g.visible){ poseRig(r,dt+S.t); S.t=0; S.on=false; return; }   // he tosses the ball up, or the camera stands in front of him
+  S.t+=dt; if(S.on&&++S.k&1){ M.set(S.b); g.position.set(S.x,S.y,S.z); g.rotation.y=S.w; R.sk.dirty=true; return; }
+  poseRig(r,S.t); S.t=0; const t=S.a; S.a=S.b; S.b=t; t.set(M); const x=g.position.x, y=g.position.y, z=g.position.z, w=g.rotation.y, d=angDiff(S.w,w);
+  if(S.on&&Math.hypot(x-S.x,z-S.z)<REFH.far&&Math.abs(d)<REFH.turn){ const a=S.a; for(let j=0;j<M.length;j++) M[j]=(a[j]+t[j])*.5; g.position.set((x+S.x)/2,(y+S.y)/2,(z+S.z)/2); g.rotation.y=S.w+d/2; }
+  S.x=x; S.y=y; S.z=z; S.w=w; S.on=true;
+}

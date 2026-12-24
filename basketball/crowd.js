@@ -59,7 +59,12 @@ function bowlBuild(root){
 const CROWD_HAIR='vec3 hair(float h){ return h*mix(vec3(1.,.76,.58),vec3(1.),smoothstep(.2,.8,h)); }';
 const CROWD_VERT=`
 #include <common>
-attribute vec4 aN; attribute vec4 aW; attribute vec4 iPos,iClip,iCheer,iVar,iTint,iMisc,iLow;
+attribute vec4 aN; attribute vec4 aW;
+#ifdef CREW
+uniform vec4 uMan[CREW*7]; vec4 iPos,iClip,iCheer,iVar,iTint,iMisc,iLow;
+#else
+attribute vec4 iPos,iClip,iCheer,iVar,iTint,iMisc,iLow;
+#endif
 #ifdef VCOL
 attribute vec4 aC;
 #endif
@@ -80,6 +85,9 @@ void addClip(vec2 C,float t,float w){
 #endif
 }
 void main(){
+#ifdef CREW
+  { int k=int(aW.w+.5)*7; iVar=uMan[k+3]; if(iVar.x<.01){ gl_Position=vec4(2.,2.,2.,1.); return; } iPos=uMan[k]; iClip=uMan[k+1]; iCheer=uMan[k+2]; iTint=uMan[k+4]; iMisc=uMan[k+5]; iLow=uMan[k+6]; }   // sitter.js: aW.w says which man of the row this is
+#endif
   r0=r1=r2=vec4(0.); float t=uTime*15.*iVar.w+iVar.z, wC=iCheer.z, wS=iCheer.w, wI=max(0.,1.-wS-wC);   // how much of sitting, clapping and standing: see crowdUpdate
   if(wI>0.) addClip(iClip.xy,t,wI); if(wC>0.) addClip(iClip.zw,t,wC); if(wS>0.) addClip(iCheer.xy,t,wS);
   vec4 p=vec4(position,1.); vec3 q=vec3(dot(r0,p),dot(r1,p),dot(r2,p)), n=vec3(dot(r0.xyz,aN.xyz),dot(r1.xyz,aN.xyz),dot(r2.xyz,aN.xyz));
@@ -92,8 +100,16 @@ void main(){
 #else
   vUv=uv;
 #endif
+#ifdef CREW
+  vFlag=0.; vTint=vec3(1.);
+#else
   vTint=aW.w<.5?vec3(1.):aW.w<1.5?iTint.rgb:aW.w<2.5?iLow.rgb:aW.w<3.5?hair(iTint.a):aW.w<4.5?vec3(iMisc.x):vec3(.15,.40,.40);
+#endif
+#ifdef CREW
+  vAo=iMisc.z*aN.w;
+#else
   vAo=iMisc.z*(iPos.y>.2?mix(uRow.x,uRow.y,smoothstep(.5,6.,iPos.y))*mix(.5,1.,smoothstep(.15,.85,w.y-iPos.y)):1.);   // the lamps are aimed at the court: the rows sink into the dark
+#endif
 #ifdef BAKE
   { vec3 e=w-iPos.xyz; vCell=vec2(e.x,dot(e,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]))); vBox=vec4(iMisc.xyz,iLow.x); vCut=vec2(iLow.w,(aW.x==5.?aW.z/255.:0.)+(aW.y==5.?1.-aW.z/255.:0.)); }   // where he is in his picture: see arena.js
 #endif
@@ -113,6 +129,7 @@ ${CROWD_AIR}
 ${CROWD_LIGHT}
 uniform sampler2D map; uniform vec3 uFolk,fogColor; uniform float fogNear,fogFar;
 varying vec3 vN,vP,vTint; varying vec2 vUv; varying vec4 vC; varying float vAo,vFlag;
+float sitLamp(vec3 n,vec3 l){ return max((dot(n,l)+.12)/1.12,0.); }
 void main(){
 #ifdef VCOL
   vec3 a=vC.rgb*vC.rgb*mix(vec3(1.),vTint,clamp(2.-vC.a*2.,0.,1.));
@@ -120,8 +137,13 @@ void main(){
   vec4 t=texture2D(map,vUv,-.5); vec3 a=t.rgb; a=a*(a*(a*.305306011+.682171111)+.012522878); a*=mix(vec3(1.),vTint,clamp(2.-t.a*2.,0.,1.));   // the soft shadows are in the picture, only the turn of the body towards the lamps is left to do
 #endif
   if(vFlag>2.5) a=a*vec3(1.20,1.02,.90)+step(vFlag,3.5)*vec3(.016,.012,.010);   // the lamps are warm on a face, and black hair still shows its shape
-  vec3 l=vec3(0.,13.,clamp(vP.z,3.,25.))-vP; float d=dot(l,l), far=distance(cameraPosition,vP); float off=max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3),seat=step(0.,off); a*=uFolk*folk(normalize(vN),l*inversesqrt(d),dot(normalize(vN),(cameraPosition-vP)/far),1.-seat)*((230./(100.+d))*vAo*(1.25+2.2*smoothstep(6.,15.,vP.y)));   // the upper tiers have lamps of their own
+  float far=distance(cameraPosition,vP);
+#ifdef CREW
+  vec3 n=normalize(vN), v=(cameraPosition-vP)/far; float f=1.-max(dot(n,v),0.); a*=uFolk*.82*vAo*(vec3(.40,.40,.42)*(.72+.40*n.y)+vec3(2.45,2.38,2.29)*sitLamp(n,vec3(.243,.777,.583))+vec3(.76,.80,.85)*sitLamp(n,vec3(.673,.311,-.673))+vec3(2.34,2.47,2.60)*sitLamp(n,vec3(-.624,.528,-.577))*(1.-.35*f))*(1.-.35*f*f); a/=1.+1.2*max(0.,dot(a,vec3(.35,.5,.15))-.34); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3);   // the lamps of the players (gfxLights)
+#else
+  vec3 l=vec3(0.,13.,clamp(vP.z,3.,25.))-vP; float d=dot(l,l); float off=max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3),seat=step(0.,off); a*=uFolk*folk(normalize(vN),l*inversesqrt(d),dot(normalize(vN),(cameraPosition-vP)/far),1.-seat)*((230./(100.+d))*vAo*(1.25+2.2*smoothstep(6.,15.,vP.y)));   // the upper tiers have lamps of their own
   if(seat>.5) a=crowdSoft(mix(vec3(dot(a,vec3(.25,.62,.13))),a,mix(.90,.78,crowdAir(off))),far); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*crowdAir(off));
+#endif
   #include <tonemapping_fragment>
   #include <encodings_fragment>
   #include <dithering_fragment>
@@ -217,20 +239,20 @@ function crowdPerson(o){
 }
 // The benches: eleven chairs each. Every place from the scorer's table outwards: who sits there, how, how tall he is, what he has with him (1 a towel round his neck, 2 a board on his knees), what he wears if not the colour
 // of the team. The first chair is the head coach's, the other empty one belongs to somebody who plays. seat: where the men sit who really are out of the game (benchStep)
-const BENCH={n:11,w:.76,z:[9.93,17.99],dir:[-1,1],seat:[4,8],gear:[[],[]],cols:[['#7c0f20','#1c080c','#d9cdbf'],['#153c84','#081027','#c9d3e6']],who:[
+const BENCH={n:11,w:.76,z:[9.93,17.99],dir:[-1,1],seat:[4,8],gear:[[],[]],cols:[['#7c0f20','#1c080c','#b58d49'],['#153c84','#081027','#8697b8']],who:[
   [0,[5,'sit5',1,2],[6,'sit0',1],[0,'sit12',1.08],[1,'sit3',1.13],[2,'sit9',1.05],0,[3,'sit6',1.15,1],[0,'sit8',1.10,0,'#8f939d'],[1,'sit5',1.09,1],[2,'sit11',1.06,0,'#24272f']],
   [0,[5,'sit5',1,2],[6,'sit0',1],[3,'sit8',1.10,1],[0,'sit5',1.06],[1,'sit3',1.13],0,[2,'sit2',1.07],[0,'sit12',1.12,0,'#99a1b0'],[1,'sit6',1.05,1],[2,'sit11',1.09,0,'#1b202c']]]};
 const benchAt=(t,i)=>BENCH.z[t]+BENCH.dir[t]*i*BENCH.w;
 // substitutes and coaches on the far sideline, the scorer's table between them, photographers under the baskets
 function crowdStaff(){
   const A=CROWD.all, r=Math.random, X=-BOWL.X+.35, near=1.6, add=o=>A.push(crowdPerson(Object.assign({near,dim:1.42},o)));   // dim: they sit in the light of the court, not in the dark of the stands
-  for(const t of [0,1]){ BENCH.who[t].forEach((o,i)=>{ if(!o) return; const [who,clip,scale,has,own]=o, crew=who>4; add({x:X,y:0,z:benchAt(t,i),ry:Math.PI/2+(crew?0:(r()-.5)*.24),who,team:t,clip,scale,tint:crew?['#2a2c33','#1d2740'][t]:own||['#a81c2e','#1f4fa8'][t],low:crew?'#2e3138':'#1b1d24',head:crew?undefined:.55+r()*.4}); const p=A[A.length-1]; if(has) BENCH.gear[has-1].push(p); if(BENCH.seat.includes(i)) p.seat=BENCH.seat.indexOf(i); });   // no two next to each other sit alike
+  for(const t of [0,1]){ BENCH.who[t].forEach((o,i)=>{ if(!o) return; const [who,clip,scale,has,own]=o, crew=who>4; add({x:X,y:0,z:benchAt(t,i),ry:Math.PI/2+(crew?0:(r()-.5)*.24),who,team:t,clip,scale,tint:crew?['#2a2c33','#1d2740'][t]:own||['#a81c2e','#1f4fa8'][t],low:crew?'#2e3138':'#1b1d24',head:crew?undefined:.55+r()*.4}); const p=A[A.length-1]; if(has) BENCH.gear[has-1].push(p); if(BENCH.seat.includes(i)) p.seat=BENCH.seat.indexOf(i); p.chair=i; });   // no two next to each other sit alike
     add({x:X+1.05,y:0,z:t?19:9.2,ry:Math.PI/2+(t?-.2:.2),who:4,clip:'coach',stay:1,tint:t?'#22304e':'#34363e',low:'#3a3d46',mirror:t?1:-1,head:1}); const c=A[A.length-1], k=CROWD.C; c.coach={ry:c.v[3],a:0,s:t,w:0,to:0,at:3+r()*5}; c.team=t; c.v[6]=k.stand[2]; c.v[7]=k.stand[3]; c.v[8]=k.stand_clap[2]; c.v[9]=k.stand_clap[3]; }
-  const S=[]; for(let i=0;i<6;i++){ const z=11.2+i*1.12; S.push([X+.12,0,z,Math.PI/2]); add({x:X+.12,y:0,z,ry:Math.PI/2,who:[13,6,5,11,6,5][i],clip:['sit11','sit11','sit0','sit11','sit0','sit11'][i],stay:1,tint:['#ffffff','#24262e','#30333c','#26324a','#3a2430','#24262e'][i],low:i?'#2e3138':'#ffffff',mirror:i%2?1:-1}); } crowdChairs(S,'#17181d');
+  const S=[]; for(let i=0;i<6;i++){ const z=11.2+i*1.12; S.push([X+.12,0,z,Math.PI/2]); add({x:X+.12,y:0,z,ry:Math.PI/2,who:[13,6,5,11,6,5][i],clip:['sit11','sit11','sit0','sit11','sit0','sit11'][i],stay:1,tint:['#ffffff','#24262e','#30333c','#26324a','#3a2430','#24262e'][i],low:i?'#2e3138':'#ffffff',mirror:i%2?1:-1}); A[A.length-1].chair=20+i; } crowdChairs(S,'#17181d');
   mediaStaff(); benchGear(BENCH.gear);   // photographers and stewards, towels and boards (courtside.js)
 }
 // The two head coaches stand where the camera goes when the ball is dead: they are full people like the referees (human.js), moved by the clips of the crowd
-const _ck={Q:Array.from({length:22},()=>new THREE.Quaternion()),P:Array.from({length:22},()=>new THREE.Vector3()),q:new THREE.Quaternion(),r:new THREE.Quaternion(),h:new THREE.Vector3(),v:new THREE.Vector3(),a:new THREE.Vector3()};
+const _ck={Q:Array.from({length:22},()=>new THREE.Quaternion()),P:Array.from({length:22},()=>new THREE.Vector3()),q:new THREE.Quaternion(),r:new THREE.Quaternion(),h:new THREE.Vector3(),v:new THREE.Vector3(),a:new THREE.Vector3(),s:new THREE.Sphere()};
 function crowdPose(v,HL){   // the clips of one person mixed as the shader does it, into _ck.Q and _ck.h
   const T=CROWD.take, {Q,q}=_ck, t=CROWD.t*15*v[15]+v[14], hip=_ck.h.set(0,0,0), m=v[13];
   for(let j=0;j<22;j++) Q[j].set(0,0,0,0);
@@ -243,15 +265,46 @@ function crowdLeg(B,h,a,A,out,up){   // puts the ankle of a leg (a: its hip join
   n.set(Math.sin(out),up,Math.cos(out)); n.addScaledVector(e,-n.dot(e)).normalize(); K.copy(H).addScaledVector(e,k).addScaledVector(n,hi);
   Q[a+2].setFromAxisAngle(e.set(0,1,0),out); q.copy(Q[a+2]).invert(); for(const [i,f,g] of [[a,H,K],[a+1,K,P[a+2]]]){ e.copy(g).sub(f).normalize().applyQuaternion(q); Q[i].setFromUnitVectors(n.copy(B.off[i+1]).normalize(),e).premultiply(Q[a+2]); } Q[a+3].copy(Q[a+2]); P[a+3].copy(B.off[a+3]).multiplyScalar(h).applyQuaternion(Q[a+2]).add(P[a+2]);
 }
-// When a camera comes close to a bench, the men who really are out of the game sit on two of its chairs
-function benchStep(p,dt,ball,cam){   // true: a player of the team is drawn on this chair
-  const L=typeof game!=='undefined'&&game.full&&typeof HUM!=='undefined'&&HUM.ready&&game.bench&&game.bench[p.team], s=L&&L[p.seat], R=s&&s.rig, near=R&&R.human&&!s.onCourt&&CROWD.on&&Math.hypot(cam.position.x-p.x,cam.position.z-p.z)<8.5;
-  if(p.man&&(p.man!==s||!near)){ if(!p.man.onCourt&&p.man.rig) p.man.rig.g.visible=false; p.man=null; } if(!near) return false; p.man=s;
-  const g=R.g, B=R.B, h=s.h, v=p.v, {Q,P,q}=_ck, f=game.flip, hip=_ck.h; g.visible=true; g.position.set(f?-v[0]:v[0],0,f?28-v[2]:v[2]); g.rotation.y=v[3]+(f?Math.PI:0); s.rx=g.position.x; s.rz=g.position.z; s.ryaw=g.rotation.y;
+// When a camera comes close to a bench, everybody on the chairs it can see is as real as the men on the court: those who are out of the game, and between them men who are on no roster. They have the head and the body of
+// somebody who is not in the same picture, with the skin, hair, number and height of another. Next to the coach sit an assistant in a suit like his and a man of the staff in the shirt of the team.
+const SUBS={men:new Map(),t:0}, SUB_MEN=[
+  {1:{as:'coach1',tone:'ref1',h:1.86},2:{as:'jiangbei',on:'ref0',tone:'ref0',hair:'#5a3a22',h:1.83,shirt:[.60,.026,.055]},3:{as:'luyuan',tone:'leiming',shoe:'maxiao',num:24,h:2.0},5:{as:'hanxiao',hair:'#6b4a2c',shoe:'gaoxiang',num:13,h:1.93},7:{as:'ouyang',tone:'luyuan',shoe:'songyu',num:32,h:2.06},9:{as:'ref0',on:'coach1',tone:'jiangbei',h:1.96},10:{as:'chengfeng',on:'ref0',tone:'ref1',h:1.80,shirt:[.60,.026,.055]}},
+  {1:{as:'coach0',tone:'jiangbei',hair:'#33241a',h:1.84},2:{as:'ref1',tone:'luyuan',h:1.82,shirt:[.050,.090,.30]},3:{as:'maxiao',tone:'heqing',shoe:'chengfeng',num:15,h:2.02},5:{as:'gaoxiang',tone:'jiangbei',shoe:'luyuan',num:11,h:1.95},7:{as:'heqing',tone:'maxiao',shoe:'baotie',num:34,h:2.05},9:{as:'songyu',on:'coach0',tone:'ref0',h:1.98},10:{as:'leiming',on:'ref1',tone:'luyuan',h:1.83,shirt:[.050,.090,.30]}},
+  {20:{as:'baotie',on:'ref0',tone:'coach0',hair:'#8d8880',h:1.84,shirt:[.045,.048,.056]},21:{as:'leiming',on:'coach1',tone:'luyuan',h:1.82},22:{as:'heqing',on:'ref0',tone:'ref1',h:1.80,shirt:[.045,.048,.056]},23:{as:'ouyang',on:'coach0',tone:'ref1',h:1.86},24:{as:'luyuan',on:'ref1',tone:'maxiao',h:1.79,shirt:[.045,.048,.056]},25:{as:'hanxiao',on:'ref1',tone:'ref0',hair:'#9a7446',h:1.85,shirt:[.045,.048,.056]}}];   // the third list: the people at the scorer's table. on: whose clothes he wears
+function subWho(p){   // who belongs on this chair: [key, his entry in the roster] or somebody who has a place in the game already
+  const t=p.team, i=p.chair, T=TEAMS[t]; if(i>19) return ['2|'+i,null]; const L=game.full&&p.seat>=0&&game.bench&&game.bench[t]; if(L&&L[p.seat]) return L[p.seat]; const d=game.full?null:{4:T.bench[0],8:T.bench[1],5:T.players[3],7:T.players[4]}[i]; return d||SUB_MEN[t][i]?[t+'|'+i+(d?'r':''),d]:null;   // three against three: the rest of the team sits here
+}
+function subMake(p,d){
+  const t=Math.max(0,p.team), o=d||SUB_MEN[p.chair>19?2:t][p.chair], m={team:t,num:o.num||'',name:o.name||'',h:o.h,idx:3+p.chair,x:p.x,y:0,z:p.z,vx:0,vz:0,yaw:p.v[3],state:'idle',sta:84,sub:true,dt:(p.chair&1)*.017}; let R;
+  if(d) R=makeHumanRig(m); else {
+    const k=o.as, C=HUM.ch[k], N=o.tone?HUM.ch[o.tone].M:C.M, M=Object.assign({},C.M,{haircol:o.hair||C.M.haircol,skin:N.skin,tint:N.tint,shoe:HUM.ch[o.shoe||k].M.shoe}), u=C.fx.u, D=o.on&&HUM.ch[o.on], V=Object.assign({},C,{M,geo:Object.assign({},C.geo),mat:{}}); for(const a of ['sweat','pull','wide']) delete M[a]; if(D){ delete V.geo.kit; Object.assign(V.geo,dressedAs(C,D)); M.shoe=D.M.shoe; V.cast=null; } else { castGeo(C,1); castGeo(C,2); V.cast=C.cast; }
+    V.fx=Object.assign({},C.fx,{u:Object.assign({},u,{uFx:{value:u.uFx.value.map(()=>new THREE.Vector2())},uGaze:{value:new THREE.Vector2()},uOpen:{value:0}})});   // his face moves by itself
+    if(V.geo.kit){ const T=TEAMS[t], q=kitNumbers(m,T), c=document.createElement('canvas'); c.width=512; c.height=256; c.getContext('2d').drawImage(q.image,0,0,512,256); q.image=c; V.geo.cloth=V.geo.kit; delete V.geo.kit; V.mat.cloth=kitMaterial(m,T); }   // called cloth, not kit: he has no folds of his own (folds.js) but shows those of a man who sits beside him
+    const w=o.on||k; if(w.startsWith('coach')) V.mat.suit=suitMaterial(HUM.ch[o.on||'coach'+t].M); if(o.shirt){ const s=_suitM[w]; delete _suitM[w]; V.mat.suit=suitMaterial(HUM.ch[w].M); _suitM[w]=s; V.mat.suit.color.setRGB(...o.shirt); }
+    const id=k.startsWith('coach')?{coach:true,team:+k[5]}:k.startsWith('ref')?{ref:true,idx:+k[3]}:{name:Object.keys(HUM.KEY).find(n=>HUM.KEY[n]===k)}; HUM.ch[k]=V; try{ R=makeHumanRig(Object.assign({},m,id)); }finally{ HUM.ch[k]=C; }
+  }
+  if(!R) return null; if(R.meshes.cloth) R.meshes.cloth.onBeforeRender=()=>{ const S=FOLD.slot, n=CROWD.all.find(q=>q.team===t&&q.man&&S.includes(q.man.rig)), r=n?n.man.rig:S.find(q=>q&&q.meshes.kit); if(r) R.meshes.cloth.material.userData.tile.copy(r.meshes.kit.material.userData.tile); };   // the folds of a man who sits near him, as they are when the picture is drawn
+  R.who=m; m.rig=R; R.g.visible=false; scene.add(R.g); if(R.cast) R.cast.visible=false; subLight(R);
+  const has=(BENCH.who[t][p.chair]||[])[3]; if(has===1&&R.meshes.cloth){ const T=BENCH.towel||(BENCH.towel=[]), q=new THREE.SkinnedMesh(T[t]||(T[t]=towelGeo(R.C,BENCH.cols[t][0])),R.meshes.gear.material); q.bindMode='detached'; q.bind(R.sk,new THREE.Matrix4()); q.receiveShadow=true; q.frustumCulled=false; R.g.add(q); }
+  if(has===2){ const [b,g]=BENCH.board, q=new THREE.Mesh(g,BENCH.ownMat||(BENCH.ownMat=standMaterial('#ffffff',{VCOL:1}))); q.scale.setScalar(m.h/1.74); q.frustumCulled=false; R.g.add(q); R.own=[b,q]; } return m;
+}
+function subLight(R){   // on the bench a man is drawn from the middle list of triangles (nowhere more than 1.6 mm from the full model) and throws the plain shadow, however near the camera is; on the court nothing changes for him
+  const sits=()=>!R.who.onCourt, cap=(k,f)=>{ let v=R[k]; Object.defineProperty(R,k,{configurable:true,enumerable:true,get:()=>v,set:x=>{ v=sits()?f(x):x; }}); }; R.light=true; cap('lv',x=>Math.max(1,x)); cap('px',x=>Math.min(LOD.cast,x)); cap('fine',()=>false);
+}
+function subStep(dt){   // from crowdUpdate: they are made one by one, on the title screen or while nobody plays
+  if((SUBS.t-=dt)>0||typeof game==='undefined'||typeof HUM==='undefined'||!HUM.ready||!GFX.T.folds) return; const b=game.ball, title=game.mode==='menu'; SUBS.t=title?.15:.3; if(!title&&(game.mode!=='game'||INTRO.t>=INTRO.T&&b&&b.state!=='dead')) return;
+  for(const first of [true,false]) for(const p of CROWD.all) if(p.chair>0&&(p.chair<4||p.chair>19)===first){ const w=subWho(p); if(!w) continue; const own=!Array.isArray(w), m=own?w:SUBS.men.get(w[0]); if(!own&&!SUBS.men.has(w[0])){ SUBS.men.set(w[0],subMake(p,w[1])); return; } if(m&&m.rig&&m.rig.human&&!m.onCourt&&!SIT.men.has(sitKey(w))&&sitTake(sitKey(w),m.rig,m.h)) return; } SUBS.t=2;   // who sits on the other chairs depends on the kind of game: they come last
+}
+function benchStep(p,dt,ball,cam){   // true: he is drawn as a full person
+  const near=typeof game!=='undefined'&&typeof HUM!=='undefined'&&HUM.ready&&CROWD.on&&Math.hypot(cam.position.x-p.x,cam.position.z-p.z)<8.5&&_crowdF.f.intersectsSphere(_ck.s.set(_ck.a.set(p.x,1,p.z),1.1)), w=near?subWho(p):null, s=Array.isArray(w)?GFX.T.folds&&SUBS.men.get(w[0]):w, R=s&&s.rig, on=R&&R.human&&!s.onCourt;
+  if(p.man&&(p.man!==s||!on)){ if(!p.man.onCourt&&p.man.rig) p.man.rig.g.visible=false; p.man=null; } if(!on) return false;
+  if(s.sub&&p.man===s){ s.dt+=dt; if(s.dt<.030) return true; dt=s.dt; s.dt=0; } p.man=s; if(!R.light) subLight(R);   // thirty steps a second are enough for somebody who sits, one half of them now, the other half in the next picture
+  const g=R.g, B=R.B, h=s.h, v=p.v, {Q,P,q}=_ck, f=!s.sub&&game.flip, hip=_ck.h; g.visible=true; g.position.set(f?-v[0]:v[0],0,f?28-v[2]:v[2]); g.rotation.y=v[3]+(f?Math.PI:0); s.rx=g.position.x; s.rz=g.position.z; s.ryaw=g.rotation.y;
   crowdPose(v,CROWD.take.hl*v[12]); { const e=_ck.v.set(0,0,1).applyQuaternion(Q[5]), a=Math.atan2(ball.x-p.x,ball.z-p.z)-v[3]-Math.atan2(e.x,e.z), to=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-.9,.9); p.look=(p.look??to)+(to-(p.look??to))*(1-Math.exp(-dt*4)); Q[5].premultiply(q.setFromAxisAngle(e.set(0,1,0),p.look)); Q[4].premultiply(q.setFromAxisAngle(e,p.look*.5)); }
   P[0].copy(B.rest[14]).add(B.rest[18]).multiplyScalar(-.5).add(B.rest[0]).multiplyScalar(h).applyQuaternion(Q[0]).add(hip); for(let j=1;j<22;j++) P[j].copy(B.off[j]).multiplyScalar(h).applyQuaternion(Q[B.par[j]]).add(P[B.par[j]]);
   if(v[11]<.5) for(const [a,sd] of [[14,1],[18,-1]]){ _ck.a.copy(P[a+2]); _ck.a.y=B.rest[a+2].y*h; crowdLeg(B,h,a,_ck.a,sd*.2,1.1); }
-  for(const i of [0,1]) humFingers(R,i,v[10]+v[11]>.5?'flat':'relax',Math.min(1,dt*6),0,p.seat); humSolve(s,R,P,Q); humCloth(s,R,dt); humFace(s,R,dt); return true;
+  for(const i of [0,1]) humFingers(R,i,v[10]+v[11]>.5?'flat':'relax',Math.min(1,dt*6),0,p.chair); humSolve(s,R,P,Q); humCloth(s,R,dt); if(s.sub) s.re=v[10]+v[11]>.4?{k:'glad'}:null; humFace(s,R,dt);
+  if(R.own){ const [b,m]=R.own; m.position.copy(P[b]); m.quaternion.copy(Q[b]); } return true;
 }
 function coachStep(p,dt,ball){   // true: he is drawn as a full person
   const key='coach'+p.team, C=typeof HUM==='undefined'?null:HUM.ch[key]; if(!HUM.ready||!C||!C.ready||typeof scene==='undefined') return false;
@@ -313,16 +366,18 @@ function courtBuild(led){   // led: material of the display along the front of t
   const o=new THREE.Mesh(hoopMerge(F),led); o.position.set(-8.585,.40,14); root.add(o); for(const t of [0,1]) for(const [h,c] of benchSign(t,.40)){ if(!t) h.rotateY(Math.PI); h.translate(-.03,.39,(t?1:-1)*3.5405); K.at(-8.95,0,14).put(h,c); }   // the emblem on either end
   // what the people behind it work with
   const top=T0+.015, laptop=(z,ry,c)=>{ K.at(-9.02,top,z,ry); box(.23,.016,.33,0,.008,0,c); box(.18,.004,.28,-.02,.018,0,'#24262b'); const g=hoopBox(.010,.215,.33,0,.1075,0), s=hoopBox(.002,.19,.30,-.006,.110,0), l=new THREE.CylinderGeometry(.020,.020,.002,18); l.rotateZ(Math.PI/2); l.translate(.006,.115,0); for(const [h,k] of [[g,c],[s,'#86a5cb'],[l,'#e9eef4']]){ h.rotateZ(-.30); h.translate(.115,.012,0); K.put(h,k,1); } },
-    paper=(z,x=-9.10)=>{ for(let i=0;i<2;i++){ K.at(x+(r()-.5)*.05,top+.002+i*.003,z+(r()-.5)*.08,(r()-.5)*.7); box(.21,.002,.297,0,0,0,i?'#efeeea':'#dcdcd8'); } }, cup=(z,x,c)=>K.at(x,top,z).put(hoopTube([0,0,0],[0,.105,0],.030,14,.040),c).put(hoopTube([0,.103,0],[0,.106,0],.037,14),'#3a2417'),
+    paper=(z,x=-9.10)=>{ for(let i=0;i<2;i++){ K.at(x+(r()-.5)*.05,top+.002+i*.003,z+(r()-.5)*.08,(r()-.5)*.7); box(.21,.002,.297,0,0,0,i?'#bfbeba':'#a9a8a4'); } }, cup=(z,x,c)=>K.at(x,top,z).put(hoopTube([0,0,0],[0,.105,0],.030,14,.040),c).put(hoopTube([0,.103,0],[0,.106,0],.037,14),'#3a2417'),
     mic=(z)=>{ K.at(-8.93,top,z); box(.09,.02,.07,0,.01,0,'#1d1f24'); const P=[[0,.02,0],[-.01,.14,0],[-.05,.235,0],[-.115,.285,0]]; for(let i=0;i<3;i++) K.put(hoopTube(P[i],P[i+1],.0045,6),'#30333a'); const g=new THREE.SphereGeometry(.020,12,8); g.translate(-.128,.292,0); K.put(g,'#0b0b0d'); },
     screen=(z,w)=>{ K.at(-8.86,top,z); box(.14,.012,.22,0,.006,0,'#1d1f24'); box(.02,.12,.05,.01,.07,0,'#1d1f24'); const g=hoopPad(w,w*.60,.030,.012,0,0,0,.006), s=hoopBox(.002,w*.55,w*.95,-.017,0,0); g.rotateY(Math.PI/2); for(const [h,k] of [[g,'#16181d'],[s,'#6f93c4']]){ h.rotateZ(-.10); h.translate(0,.12+w*.30,0); K.put(h,k); } };
   [['#b9bdc4',0],['#3a3d45',.1],['#b9bdc4',-.08],null,['#3a3d45',.05],['#b9bdc4',0]].forEach((l,i)=>{ const z=11.2+i*1.12; if(l) laptop(z-.02,l[1],l[0]); paper(z+(l?.36:-.05),l?-9.10:-9.14); });
   screen(13.98,.56); screen(15.16,.50); mic(12.05); mic(14.42); mic(17.02); for(const [z,x] of [[11.45,-8.90],[13.05,-8.84],[14.72,-8.88],[16.42,-8.86]]) benchBottle(K,x,z,top,z>14?1:0); cup(12.62,-8.93,'#e8e6e1'); cup(15.75,-8.92,'#d8541f'); cup(16.98,-8.80,'#e8e6e1'); K.at(-8.93,top,13.52); box(.16,.075,.26,0,.038,0,'#22252c'); box(.004,.030,.13,.081,.045,0,'#ff4a36');
   // the two benches: a chair for everybody, the head coach's stays empty; water, towels, the drinks at the end
-  const cl=(x,y,z,ry,w=.30)=>{ const g=hoopPad(w,.21,.045,.02,0,0,0,.018,1,2); g.rotateX(-Math.PI/2); K.at(x,y+.023,z,ry).put(g,r()<.75?'#e9e7e2':'#c9ccd2',y>.2?1:.7); };
+  const fold=(x,y,z,ry,c)=>{ K.at(x,y,z,ry); [[.33,.23,0,0],[.322,.222,.004,.003],[.327,.215,-.003,.006]].forEach(([w,h,a,b],i)=>{ const g=hoopPad(w,h,.017,.014,a,b,.009+i*.0155,.0078,2,2); g.rotateX(-Math.PI/2); K.put(g,['#dfe1e4','#e9eaec','#f1f2f3'][i],i<2?.80:1); }); for(const o of [.085,.108]){ const g=hoopPad(.012,.219,.018,.004,o,.006,.041,.0078,1,1); g.rotateX(-Math.PI/2); K.put(g,c); } },   // a towel, folded twice, the stripes of the team on it
+    rag=(x,z,ry,c)=>{ const A=13, B=11, p=[], q=[], a=r()*6, b=r()*6, hi=[]; for(let j=0;j<B;j++) for(let i=0;i<A;i++){ const u=i/(A-1)*2-1, v=j/(B-1)*2-1, e=1-Math.pow(Math.max(Math.abs(u),Math.abs(v)),4), h=Math.pow(Math.abs(Math.sin(u*3.1+v*1.7+a)),.7)*.6+Math.pow(Math.abs(Math.sin(v*4.3-u*1.3+b)),.7)*.4; p.push(u*.17*(1+.16*Math.sin(3*v+a)),.004+.050*h*e,v*.125*(1+.16*Math.sin(2.6*u+b))); hi.push(h*e); } for(let j=0;j<B-1;j++) for(let i=0;i<A-1;i++){ const o=j*A+i; q.push(o,o+A,o+1,o+1,o+A,o+A+1); }   // one that somebody has thrown down
+      const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setIndex(q); g.computeVertexNormals(); K.at(x,0,z,ry).put(g,c,(y,i)=>.42+.42*clamp(hi[i],0,1)); };
   for(const t of [0,1]){ const S=[], dir=BENCH.dir[t], zc=benchAt(t,0), ze=benchAt(t,BENCH.n-1)+dir*.98, d=new THREE.Object3D(); for(let i=0;i<BENCH.n;i++) S.push([X,benchAt(t,i),!BENCH.who[t][i]]);
     const m=new THREE.InstancedMesh(benchChair(t),standMaterial('#ffffff',{VCOL:1}),S.length); S.forEach((s,i)=>{ d.position.set(s[0],0,s[1]); d.rotation.y=Math.PI/2; d.updateMatrix(); m.setMatrixAt(i,d.matrix); }); m.name='chairs'; m.layers.set(L_MAIN); root.add(m); standsPart(m,new THREE.Box3(new THREE.Vector3(X-.6,0,Math.min(zc,ze)),new THREE.Vector3(X+.4,1.2,Math.max(zc,ze)))); courtShade(S.map(s=>[s[0]+.18,s[1],1.25,.90]));
-    for(const [,z,free] of S){ const k=r(); if(k<.8) benchBottle(K,X+.16+r()*.12,z+(r()-.5)*.24,0,r()<.5?1:0); if(k<.35) benchBottle(K,X+.30,z+.17,0,0); if(k>.72) cl(X+.24,0,z,Math.PI/2+(r()-.5)*.6); if(free&&z!==zc) cl(X+.04,.455,z,Math.PI/2+.35,.34); }
+    for(const [,z,free] of S){ const k=r(); if(k<.8) benchBottle(K,X+.16+r()*.12,z+(r()-.5)*.24,0,r()<.5?1:0); if(k<.35) benchBottle(K,X+.30,z+.17,0,0); if(k>.80) rag(X+.30,z+(r()-.5)*.2,r()*3,'#e4e6ea'); if(free&&z!==zc) fold(X+.04,.462,z,Math.PI/2+.35,BENCH.cols[t][0]); }
     K.at(X+.03,.462,zc,Math.PI/2+.3); box(.24,.008,.33,0,0,0,'#6a4a2c'); box(.205,.003,.27,0,.006,.01,'#f0efeb'); box(.09,.014,.03,0,.010,-.145,'#a9adb5');   // the coach's clipboard on his chair
     benchCart(K,X-.02,ze,dir,t); courtShade([[X-.02,ze,.85,1.25]]); }
   courtShade([[-8.95,14,1.25,7.7,.62]]); courtShade([0,1,2,3,4,5].map(i=>[X+.22,11.2+i*1.12,1.0,.95]));
@@ -337,21 +392,22 @@ function courtShade(list){   // what stands on the floor darkens it: [x, z, size
 // ---------- every frame ----------
 const _crowdF={m:null,f:null};
 function crowdUpdate(dt,cam,ball,cheer){
-  if(!CROWD.ready||!CROWD.on) return; const U=CROWD.U; CROWD.t+=dt; CROWD.cheer+=clamp(cheer-CROWD.cheer,-dt*.9,dt*2.4); U.uTime.value=CROWD.t; U.uBall.value.copy(ball); fanMood(dt,ball);
-  if(!_crowdF.m){ _crowdF.m=new THREE.Matrix4(); _crowdF.f=new THREE.Frustum(); } cam.updateMatrixWorld(); _crowdF.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); _crowdF.f.setFromProjectionMatrix(_crowdF.m); standsSee(_crowdF.f); stairStep(dt);
+  if(!CROWD.ready) return;
+  if(!_crowdF.m){ _crowdF.m=new THREE.Matrix4(); _crowdF.f=new THREE.Frustum(); } cam.updateMatrixWorld(); _crowdF.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); _crowdF.f.setFromProjectionMatrix(_crowdF.m); standsSee(_crowdF.f); if(!CROWD.on) return;   // without spectators the hall is still there
+  const U=CROWD.U; CROWD.t+=dt; CROWD.cheer+=clamp(cheer-CROWD.cheer,-dt*.9,dt*2.4); U.uTime.value=CROWD.t; U.uBall.value.copy(ball); fanMood(dt,ball); stairStep(dt); subStep(dt); sitStep(dt);
   const pl=_crowdF.f.planes, e=cam.position, k=1.3/(2*Math.tan(cam.fov*Math.PI/360))*(.5+.5*CROWD.bias), S=CROWD.sets; for(const s of S) s.n=0; const side=typeof game==='undefined'?0:game.cheerT||0;
   for(const p of CROWD.all){
     if(p.tc<9){ const h=p.team<0?CROWD.cheer:p.team===side?CROWD.cheer*1.25:0; p.c=clamp(p.c+(h>p.tc?dt*3.4:-dt*1.7),0,1); p.u=clamp(p.u+(h>p.tu?dt*p.ru:-dt*p.ru*.55),0,1); const u=p.u*p.u*(3-2*p.u); p.v[10]=p.c*(1-u); p.v[11]=u; if(p.team>=0){ p.v[0]=p.x+Math.sin(p.v[3])*.26*u; p.v[2]=p.z+Math.cos(p.v[3])*.26*u; } }   // a bench only gets up for its own team, and steps forward
     if(p.coach){ const o=p.coach, a=Math.atan2(ball.x-p.x,ball.z-p.z)-o.ry, w=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-.75,.75); if(Math.abs(w-o.a)>.35) o.go=1; else if(Math.abs(w-o.a)<.06) o.go=0; if(o.go) o.a+=clamp(w-o.a,-dt*.8,dt*.8); p.v[3]=o.ry+o.a;   // he turns with the play, now with his hands on his hips, now with his arms down, and claps for his team
       if((o.at-=dt)<0){ o.at=4+Math.random()*9; o.to=o.to?0:1; } o.w+=clamp(o.to-o.w,-dt*1.2,dt*1.2); const h=CROWD.cheer>.35&&p.team===side?1:0; p.u=clamp(p.u+(h?dt*1.6:-dt*1.1),0,1); const u=p.u*p.u*(3-2*p.u), q=o.w*o.w*(3-2*o.w); p.v[11]=u; p.v[10]=q*(1-u); }
-    p.out=true; if(p.coach&&coachStep(p,dt,ball)||p.seat>=0&&benchStep(p,dt,ball,cam)) continue;
+    p.out=true; p.sits=false; if(p.coach&&coachStep(p,dt,ball)||p.chair>0&&benchStep(p,dt,ball,cam)) continue;
     let out=false; for(let i=0;i<6;i++){ const q=pl[i]; if(q.normal.x*p.x+q.normal.y*p.y+q.normal.z*p.z+q.constant<-1.0){ out=true; break; } } if(out) continue;
-    const d=Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z); if(d<1.6) continue; p.out=false; const h=k/d, a=p.lod===0?.24:.28, b=p.lod>=0&&p.lod<2?.062:.072; p.lod=h>a?0:h>b?1:2;
+    const d=Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z); if(d<1.6) continue; p.out=false; const h=k/d, a=p.lod===0?.24:.28, b=p.lod>=0&&p.lod<2?.062:.072; p.lod=h>a?0:h>b?1:2; if(p.like&&p.lod<2){ sitShow(p); continue; }
     const s=crowdPick(p.u>.5&&p.twin?p.twin:p.who,p.lod,p.near>1); if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(p.v,s.n*28); s.n++;   // the twin wears clothes that were draped on somebody who stands
   }
-  mediaStep(); frontStep(pl,e,k,dt); for(const s of S){ s.mesh.visible=s.n>0; s.g.instanceCount=s.n; if(s.n){ s.b.updateRange.offset=0; s.b.updateRange.count=s.n*28; s.b.needsUpdate=true; } }
+  sitDraw(); mediaStep(); frontStep(pl,e,k,dt); for(const s of S){ s.mesh.visible=s.n>0; s.g.instanceCount=s.n; if(s.n){ s.b.updateRange.offset=0; s.b.updateRange.count=s.n*28; s.b.needsUpdate=true; } }
 }
-function crowdShow(on){ CROWD.on=on; for(const p of CROWD.all) if(p.coach&&p.man) p.man.rig.g.visible=on&&p.man.rig.g.visible; if(CROWD.root) CROWD.root.traverse(o=>{ if(o.userData.person) o.visible=on; }); for(const s of CROWD.sets) if(!on) s.mesh.visible=false; for(const m of FANS.mesh) m.visible=on; }
+function crowdShow(on){ CROWD.on=on; for(const p of CROWD.all) if((p.coach||p.chair&&!p.man?.onCourt)&&p.man) p.man.rig.g.visible=on&&p.man.rig.g.visible; if(CROWD.root) CROWD.root.traverse(o=>{ if(o.userData.person) o.visible=on; }); for(const s of CROWD.sets) if(!on) s.mesh.visible=false; for(const m of FANS.mesh) m.visible=on; }
 function crowdInit(scene){
   const V3=(x,y,z)=>new THREE.Vector3(x,y,z); CROWD.root=new THREE.Group(); scene.add(CROWD.root);
   CROWD.U={map:{value:null},tBones:{value:null},uTime:{value:0},uBall:{value:V3(0,1,14)},uHead:{value:V3(0,1.2,0)},uSky:{value:V3(.33,.35,.41)},uGround:{value:V3(.16,.12,.09)},uKey:{value:V3(.98,.90,.78)},uGlow:{value:V3(.30,.21,.13)},uFolk:{value:V3(1.30,1.22,1.12)},uRow:{value:V3(1.0,.85,0)},fogColor:{value:scene.fog.color},fogNear:{value:scene.fog.near},fogFar:{value:scene.fog.far}};
