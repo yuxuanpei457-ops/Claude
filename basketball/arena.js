@@ -256,20 +256,20 @@ function arenaBuild(scene){
   for(const s of [-1,1]) for(let j=0;j<9;j++){ lamp(.55,1.1,s*17.5,12.6,j*4.6-4.4); lamp(.4,.8,s*20.4,14.4,j*4.6-2.1); }
   for(const z of [-10.6,38.6]) for(let i=-3;i<=3;i++) lamp(1.1,.55,i*4.4,12.6,z);
   scene.add(new THREE.Mesh(hoopMerge(L),lm));
-  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=showMat({map:t1},1.2,1), m2=showMat({map:t2},1.15), body=std('#0d0e13',.62,.1), F=[], S=[];
+  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=showMat({map:t1},1.2,1), m2=showMat({map:t2},1.15), body=solidMat(), dark=l=>solidGeo(l.map(g=>[g,'#0d0e13',.62,.1])), F=[], S=[];
   // a display w long and h high on a dark case, face towards ry; k: how much of the picture one metre holds
   const board=(w,h,x,y,z,ry,at)=>{ const p=new THREE.PlaneGeometry(w-.10,h-.13), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,at+u.getX(i)*(w-.1)/14.4*(.77/(h-.13))); p.translate(0,y+.01,.095); const c=hoopBox(w,h,.15,0,y,0), r=hoopPad(w+.02,.07,.19,.03,0,y+h/2,0,.022,1,2); const J=[]; for(let q=-Math.floor(w/2/1.6);q<=w/2/1.6;q++){ const X=q*1.6; if(Math.abs(X)>w/2-.12) continue; J.push([hoopPad(.05,.082,.202,.012,X,y+h/2,0,.008,1,2),F],[hoopBox(.012,.06,.012,X,y-h/2+.032,.077),F]); }   // clips over the rail, one for each cabinet of the display
     for(const [g,l] of [[p,S],[c,F],[r,F],...J]){ g.rotateY(ry); g.translate(x,0,z); l.push(g); } };
   for(const [z,ry] of [[-2.75,0],[30.75,Math.PI]]) for(const x of [-4.92,4.92]) board(8.15,.9,x,.45,z,ry,(x<0)===(z<14)?0:.5);   // left and right of the stand
   const s0=S.length, f0=F.length; board(26,.9,9.6,.45,14,-Math.PI/2,0); const nearS=S.splice(s0), nearF=F.splice(f0);   // in front of the near seats: left out when the camera looks over it from behind, or its back would cover the feet at the near line (gfxRender)
-  const add=(g,m)=>{ const o=new THREE.Mesh(g,m); o.name='boards'; scene.add(o); GFX.mid.push(o); return o; }; add(hoopMerge(S),m1); add(hoopMerge(F),body); GFX.nearBoard=[add(hoopMerge(nearS),m1),add(hoopMerge(nearF),body)];
+  const add=(g,m)=>{ const o=new THREE.Mesh(g,m); o.name='boards'; scene.add(o); GFX.mid.push(o); return o; }; add(hoopMerge(S),m1); add(dark(F),body); GFX.nearBoard=[add(hoopMerge(nearS),m1),add(dark(nearF),body)];
   { const p=new THREE.PlaneGeometry(30,.70), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,u.getX(i)*30/22.4); p.rotateY(Math.PI/2); p.translate(-BOWL.X-BOWL.d+.43+.03,.58,14); add(p,m2); }   // along the front of the far stands
-  stageBuild(scene); hallBuild(CROWD.root,glow,t2); const tb=new THREE.Mesh(hoopBox(.6,.68,6.9,-8.98,.36,14),std('#0b0c10',.9)); tb.castShadow=true; scene.add(tb); courtBuild(showMat({map:t1},1.1,1));   // scorer's table and benches (crowd.js)
+  stageBuild(scene); hallBuild(CROWD.root,glow,t2); const tb=new THREE.Mesh(solidGeo([[hoopBox(.6,.68,6.9,-8.98,.36,14),'#0b0c10',.9]]),body); tb.castShadow=true; scene.add(tb); courtBuild(showMat({map:t1},1.1,1));   // scorer's table and benches (crowd.js)
   renderer.domElement.addEventListener('webglcontextrestored',()=>setTimeout(fanAgain,50));
 }
 
 // ---------- the scoreboard over mid-court ----------
-let boardLedMat=null; const CUBE={c:null,t:null,key:'',g:null};
+const CUBE={c:null,t:null,key:'',g:null};
 function cubeArt(){   // one side: the two teams, the score, the clock
   const g=CUBE.c.getContext('2d'), W=768, H=384, live=game.mode==='game'; if(live&&STAGE.card&&!CLIP.on){ stageCard(g,W,H); return; } g.fillStyle='#07080c'; g.fillRect(0,0,W,H);
   const half=(x,a,b,T,sign,s,lead)=>{ const q=g.createLinearGradient(0,0,0,H); q.addColorStop(0,a); q.addColorStop(1,b); g.fillStyle=q; g.fillRect(x,0,232,H); g.fillStyle='rgba(255,255,255,.05)'; for(let i=0;i<5;i++){ g.beginPath(); g.moveTo(x+i*60,0); g.lineTo(x+i*60+24,0); g.lineTo(x+i*60-60,H); g.lineTo(x+i*60-84,H); g.fill(); } g.save(); g.beginPath(); g.rect(x,0,232,H); g.clip(); sign(g,x+116,78,118); g.restore(); if(live){ fitText(g,String(s),x+26,162,180,138,{wide:1.1}); } fitText(g,T.name,x+66,326,100,36,{han:1,col:'#f2e6cf'}); if(lead){ g.fillStyle='#e8b54a'; g.fillRect(x,H-8,232,8); } };
@@ -288,13 +288,11 @@ function cubeBuild(scene){
   const inn=new THREE.CylinderGeometry(3.92,3.92,.66,40,1,true); inn.scale(-1,1,1); inn.translate(0,-2.55,0); B.push(inn); for(const x of [-2.6,0,2.6]) for(const z of [-2.6,0,2.6]) G.push(hoopBox(.5,.04,.5,x,-1.83,z)); for(const r of [1.05,1.75]){ const q=new THREE.TorusGeometry(r,.05,4,40); q.rotateX(Math.PI/2); q.translate(0,-1.84,0); G.push(q); } for(let i=0;i<8;i++){ const q=hoopBox(.07,.03,.95,0,-1.84,2.45); q.rotateY((i+.5)*Math.PI/4); G.push(q); }
   put(hoopMerge(D),new THREE.MeshStandardMaterial({color:new THREE.Color('#0d0f14').convertSRGBToLinear(),roughness:.8,envMapIntensity:.25,side:THREE.DoubleSide})); put(hoopMerge(S),clipMat(glowMat({map:CUBE.t},1.05))); put(hoopMerge(B),glowMat({map:t},1.0)); put(hoopMerge(G),glowMat({},1).clone()).material.color.setRGB(.55,.80,1.15);
   jg.traverse(o=>{ if(o.isMesh) o.name='scoreboard'; });
-  boardLedMat=new THREE.MeshBasicMaterial({color:0x1c1f27});   // the strip round the glass: red when the shot clock is out
-  const bw=BOARD.x1-BOARD.x0, by=(BOARD.y0+BOARD.y1)/2, bh=BOARD.y1-BOARD.y0; for(const H of HOOPM) H.boardGroup.add(new THREE.Mesh(hoopMerge([hoopBox(bw+.02,.022,.04,0,BOARD.y1+.005,BOARD.z-.015),hoopBox(.022,bh,.04,BOARD.x0-.005,by,BOARD.z-.015),hoopBox(.022,bh,.04,BOARD.x1+.005,by,BOARD.z-.015)]),boardLedMat));
 }
 const _cube={f:null,m:null,s:null};
 function cubeUpdate(){ showUpdate();
   if(!CUBE.g) return; GFX.U.uFloorT.value=performance.now()/1000%3600; if(!_cube.f){ _cube.f=new THREE.Frustum(); _cube.m=new THREE.Matrix4(); _cube.s=new THREE.Sphere(new THREE.Vector3(0,14.6,14),8); }
-  const red=game.mode==='game'&&(game.shotClock<=.05||game.over&&game.dead>0); boardLedMat.color.set(red?0xff1a10:0x1c1f27);
+  const red=game.mode==='game'&&(game.shotClock<=.05||game.over&&game.dead>0); SOLID.U.uLed.value.set(red?0xff1a10:0x1c1f27);
   camera3.updateMatrixWorld(); if(!_cube.f.setFromProjectionMatrix(_cube.m.multiplyMatrices(camera3.projectionMatrix,camera3.matrixWorldInverse)).intersectsSphere(_cube.s)) return;   // painted only while somebody can see it
   const key=game.mode==='game'?game.score.join(':')+'|'+Math.ceil(game.shotClock)+'|'+(game.full?Math.ceil(game.gameClock)+'q'+game.quarter:'')+'|'+STAGE.cardN+CLIP.on:'p'+CLIP.on; if(key!==CUBE.key){ CUBE.key=key; cubeArt(); }
 }

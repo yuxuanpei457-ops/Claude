@@ -60,16 +60,17 @@ const FLR_GLOSS={
       gl_FragColor=vec4(sqrt(min((stands(P,R)*uStand*.74+vec3(1.,.95,.86)*lamps(P,R)*uLamp)*.25,vec3(1.))),sqrt(min(h*2.,1.))); }`};
 
 // ---------- the floor ----------
-const FLR_VS='varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform mat4 uReflM,uShM; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xz; vR=(uReflM*w).xyw; vS=(uShM*vec4(w.x,.012,w.z,1.)).xyz-vec3(0.,0.,.0004); w=viewMatrix*w; vF=-w.z; gl_Position=projectionMatrix*w; }';
-const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform sampler2D tWood,tWoodS,tMark,tLine,tRefl,tGlo,tSoft,tShadow; uniform vec3 cLane,cApron,uFloor,uEye,uKey,uRest,uFog,uGx,uGz; uniform vec4 uSoftBox; uniform vec2 uPool,uFogD; uniform float uFloorT,uRefl,uShN;
-  #ifdef SHOW
-  ${SHOWUP_GLSL}
-  #endif
-  float tap(vec2 u){ return step(vS.z,dot(texture2D(tShadow,u),vec4(5.93718141e-8,1.51991844e-5,3.89099121e-3,.99609375))); }   // three.js packs the depth into four bytes
+const KEY_GLSL=`uniform sampler2D tShadow; uniform float uShN; float tap(vec2 u){ return step(vS.z,dot(texture2D(tShadow,u),vec4(5.93718141e-8,1.51991844e-5,3.89099121e-3,.99609375))); }   // three.js packs the depth into four bytes
   float key(){   // the outline of the shadow, soft over four points of its map. Six of the sixteen are asked first; only where they differ, the rest
     vec2 u=vS.xy; if(vS.z>1.||max(abs(u.x-.5),abs(u.y-.5))>.5) return 1.; float d=1./uShN; vec2 f=fract(u*uShN+.5); u-=f*d;
     float A=tap(u+vec2(-d,-d)),B=tap(u+vec2(2.*d,-d)),C=tap(u+vec2(-d,2.*d)),D=tap(u+vec2(2.*d,2.*d)),E=tap(u),F=tap(u+vec2(d,d)),n=A+B+C+D+E+F; if(n<.5) return 0.; if(n>5.5) return 1.;
-    return (E+F+tap(u+vec2(d,0.))+tap(u+vec2(0.,d))+mix(tap(u+vec2(-d,0.)),tap(u+vec2(2.*d,0.)),f.x)+mix(tap(u+vec2(-d,d)),tap(u+vec2(2.*d,d)),f.x)+mix(tap(u+vec2(0.,-d)),tap(u+vec2(0.,2.*d)),f.y)+mix(tap(u+vec2(d,-d)),tap(u+vec2(d,2.*d)),f.y)+mix(mix(A,B,f.x),mix(C,D,f.x),f.y))/9.; }
+    return (E+F+tap(u+vec2(d,0.))+tap(u+vec2(0.,d))+mix(tap(u+vec2(-d,0.)),tap(u+vec2(2.*d,0.)),f.x)+mix(tap(u+vec2(-d,d)),tap(u+vec2(2.*d,d)),f.x)+mix(tap(u+vec2(0.,-d)),tap(u+vec2(0.,2.*d)),f.y)+mix(tap(u+vec2(d,-d)),tap(u+vec2(d,2.*d)),f.y)+mix(mix(A,B,f.x),mix(C,D,f.x),f.y))/9.; }`;   // vS: the place in the shadow map
+const FLR_VS='varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform mat4 uReflM,uShM; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xz; vR=(uReflM*w).xyw; vS=(uShM*vec4(w.x,.012,w.z,1.)).xyz-vec3(0.,0.,.0004); w=viewMatrix*w; vF=-w.z; gl_Position=projectionMatrix*w; }';
+const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform sampler2D tWood,tWoodS,tMark,tLine,tRefl,tGlo,tSoft; uniform vec3 cLane,cApron,uFloor,uEye,uKey,uRest,uFog,uGx,uGz; uniform vec4 uSoftBox; uniform vec2 uPool,uFogD; uniform float uFloorT,uRefl;
+  #ifdef SHOW
+  ${SHOWUP_GLSL}
+  #endif
+  ${KEY_GLSL}
   void main(){ vec2 p=vP,gx=dFdx(p),gy=dFdy(p),fp=max(abs(gx)+abs(gy),1e-4),m=vec2(p.x,p.y-14.),b=abs(m); float qy=14.-b.y;
     vec4 wd=texture2D(tWood,p*vec2(.43402778,.21701389)); float tilt=wd.a-.5,sm=textureLod(tWoodS,p*vec2(.18867925,.10309278)+.13,1.).g-.5; vec3 al=wd.rgb*wd.rgb; float grain=dot(al,vec3(.758,.781,.963))+.1215,g1=.70+.32*grain; al*=(1.01+.42*sm)*(1.+.20*tilt);   // no two boards alike
     vec4 D=texture2D(tLine,(vec2(b.x,qy+.16)*${FLR_M}.+.5)*vec2(${(1/FLR_W).toFixed(9)},${(1/FLR_H).toFixed(9)})),f=max(fwidth(D),1e-4),c=clamp(.5-(D-.5)/f,0.,1.); al*=mix(vec3(.80,.70,.61),vec3(1.),c.z);
@@ -111,8 +112,8 @@ function floorGloss(rn,cam){   // before the main picture, once the stands and t
     const o=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:u,vertexShader:FLR_GLOSS.vs,fragmentShader:FLR_GLOSS.fs,depthTest:false,depthWrite:false,toneMapped:false})); o.frustumCulled=false; FLR.g=new THREE.Scene(); FLR.g.add(o); FLR.cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
     FLR.L=[]; FLR.sky=[]; scene.traverse(o=>{ if(o.isDirectionalLight) FLR.L.push(o); else if(o.isHemisphereLight) FLR.sky.push(o); }); }
   if(!FLR.rt||FLR.rt.width!==w||FLR.rt.height!==h){ if(FLR.rt) FLR.rt.dispose(); FLR.rt=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false}); FLR.rt.texture.generateMipmaps=false; }
-  const e=FLR.env, R=U.uRest.value.set(e[0],e[1],e[2]).multiplyScalar(.9835), u=FLR.u; for(const s of FLR.sky){ const c=s.color, i=s.intensity; R.x+=c.r*i; R.y+=c.g*i; R.z+=c.b*i; }
-  FLR.L.forEach((l,i)=>{ if(i>2) return; const d=u.uLd.value[i].copy(l.position).sub(l.target.position).normalize(), c=u.uLc.value[i].set(l.color.r,l.color.g,l.color.b).multiplyScalar(l.intensity*Math.max(0,d.y)); if(l===K) U.uKey.value.copy(c); else R.add(c); });
+  const e=FLR.env, R=U.uRest.value.set(e[0],e[1],e[2]).multiplyScalar(.9835), u=FLR.u; for(const s of FLR.sky){ const c=s.color, g=s.groundColor, i=s.intensity; R.x+=c.r*i; R.y+=c.g*i; R.z+=c.b*i; SOLID.U.uSky.value.set(c.r,c.g,c.b).multiplyScalar(i); SOLID.U.uGnd.value.set(g.r,g.g,g.b).multiplyScalar(i); }
+  FLR.L.forEach((l,i)=>{ if(i>2) return; const d=u.uLd.value[i].copy(l.position).sub(l.target.position).normalize(), c=u.uLc.value[i].set(l.color.r,l.color.g,l.color.b).multiplyScalar(l.intensity); SOLID.U.uLd.value[i].copy(d); SOLID.U.uLc.value[i].copy(c); c.multiplyScalar(Math.max(0,d.y)); if(l===K) U.uKey.value.copy(c); else R.add(c); });
   U.uEye.value.setFromMatrixPosition(cam.matrixWorld); const m=U.uReflM.value.elements; { const y=U.uEye.value.y, k=y/(y+13); U.uGx.value.set(m[0],m[1],m[3]).multiplyScalar(k); U.uGz.value.set(m[8],m[9],m[11]).multiplyScalar(k); } const s=K.shadow; U.uShM.value=s.matrix; U.uShN.value=s.mapSize.x; U.tShadow.value=s.map?s.map.texture:null;
   u.uInv.value=cam.projectionMatrixInverse; u.uCam.value=cam.matrixWorld; rn.setRenderTarget(FLR.rt); rn.render(FLR.g,FLR.cam); U.tGlo.value=FLR.rt.texture; GFX.ground.material=U.uOn.value>.5||!FLR.n++?FLR.show:FLR.play;   // the very first picture uses the other one as well, so that both are ready
 }
