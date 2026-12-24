@@ -464,7 +464,7 @@ function poseHuman(p,dt,tp,P){
     { const a=Q[th+1].angleTo(L.q), l=motSoft(a,.95); if(a>l+1e-4){ _qa1.copy(L.q).invert().multiply(L.qt); L.q.copy(Q[th+1]).slerp(Q[th+2],l/a); L.qt.copy(L.q).multiply(_qa1); } }   // no captured foot is bent further than an ankle bends: otherwise it turns over on its way
     { const a=L.q.angleTo(L.qt), l=motSoft(a,.70); if(a>l+1e-4) L.qt.copy(_qa1.copy(L.q).slerp(L.qt,l/a)); }   // nor its toes further than toes bend
     L.pole.copy(L.hip).add(L.an).multiplyScalar(-.5).add(L.kn); { const f=_c1.set(0,0,1).applyQuaternion(Q[th]), a=L.pole.dot(f); L.pole.addScaledVector(f,.05*h+Math.max(0,-a)); }   // the knee points where the front of the thigh points, also when the leg is straight, and never backwards
-    if(m.st>.004){ const e=m.sG.w*h-(L.an.x-hip.x)*sd; if(e>0) L.an.x+=sd*e*m.st; _qa1.setFromAxisAngle(_up,sd*.10*m.st); L.q.premultiply(_qa1); L.qt.premultiply(_qa1); }
+    if(m.st>.004){ const e=m.sG.w*h-(L.an.x-hip.x)*sd; if(e>0) L.an.x+=sd*e*m.st; _qa1.setFromAxisAngle(_up,sd*.10*m.st); L.q.premultiply(_qa1); L.qt.premultiply(_qa1); } gaitWide(p,m,i,L,hip,h,kd);
     if(kS){ const d=((L.an.x-hip.x)*ux+(L.an.z-hip.z)*uz)*kS; L.an.x+=ux*d; L.an.z+=uz*d; }
     if(wl>.001){ const f=i?P.fR:P.fL; L.an.lerp(_c1.set(f.x,f.y+rest[th+2].y*h,f.z),wl); _qa1.setFromAxisAngle(_up,sd*.1).multiply(_qa2.setFromAxisAngle(S.X,p.fall>0?-.8:.6)); L.q.slerp(_qa1,wl); L.qt.slerp(_qa1,wl); L.pole.lerp(_c1.set(sd*.2,p.fall>0?1:.2,1),wl); }   // his legs swing down under him, they are heavier than the hands that grab the ring
     L.to.copy(off[th+3]).multiplyScalar(h).applyQuaternion(L.q).add(L.an);

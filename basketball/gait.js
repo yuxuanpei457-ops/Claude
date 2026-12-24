@@ -377,16 +377,27 @@ function gaitMass(p,m,py,hip,dt){
 }
 // ---------- he comes down with his whole weight: the knees take the speed out of him, the chest goes down with them, and he pushes himself up again ----------
 function gaitLand(p,m,y,air,dt,Q,hip){
-  if(!(dt>0)){ hip.y-=m.ld||0; return; } const L=m.la||(m.la={y:0,v:0,u:0,air:false,a:0}); m.ld=m.ld||0;
-  if(air){ if(L.air) L.v+=((y-L.y)/dt-L.v)*(1-Math.exp(-dt*40)); else L.v=0; L.a+=dt; } else if(L.air){ if(L.a>.12) L.u+=clamp(-L.v,.8,3.4)*(p.fall>0?.85:m.act==='jump'?.30:m.act==='dunk'?.25:m.act==='shoot'?.45:m.act==='layup'?.30:m.act?.50:.80); L.a=0; } L.air=air; L.y=y;
+  if(!(dt>0)){ hip.y-=m.ld||0; return; } const L=m.la||(m.la={y:0,v:0,u:0,air:false,a:0}); m.ld=m.ld||0; if(air&&rblOn(p)) m.rbA=game.time; const cl=gaitClasp(p,m,air,dt);
+  if(air){ if(L.air) L.v+=((y-L.y)/dt-L.v)*(1-Math.exp(-dt*40)); else L.v=0; L.a+=dt; } else if(L.air){ if(L.a>.12) L.u+=clamp(-L.v,.8,3.4)*(p.fall>0?.85:RBL.on&&game.time-(m.rbA??-9)<.12?RBL.sink:m.act==='jump'?.30:m.act==='dunk'?.25:m.act==='shoot'?.45:m.act==='layup'?.30:m.act?.50:.80); L.a=0; } L.air=air; L.y=y;
   if(p.state==='jump'&&m.act==='jump'&&!air&&m.jt<m.jp) hip.y-=(p.jw0>.1?.050:.040)*p.h*(1-smooth(((m.jD||0)-.12)/.12))*Math.sin(Math.PI*clamp(m.jt/m.jp,0,1)**.8)**2;   // down first, then up; who is low already pushes at once
   const w=air?16:p.fall>0?9:6.8, e=Math.exp(-w*dt), j=L.u+w*m.ld; m.ld=clamp(e*(m.ld+j*dt),0,.17*p.h); L.u=e*(L.u-j*w*dt); hip.y-=m.ld;   // captured men land with the chest upright: the knees and the hips give, 15 to 25 cm in a tenth of a second
-  if(L.c===undefined) L.c=1; motFollow(L,'c',m.act==='shoot'?.6:1.2,10,dt); const a=m.ld*L.c; if(a>.004){ hip.z-=m.ld*.35; for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_gq.setFromAxisAngle(SK.X,a*f)); }
+  if(L.c===undefined) L.c=1; motFollow(L,'c',m.act==='shoot'?.6:1.2,10,dt); const a=m.ld*L.c+cl*RBL.tuck[2]; if(a>.004){ hip.z-=m.ld*.35+cl*.02*p.h; for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_gq.setFromAxisAngle(SK.X,a*f)); }
+}
+// Up for a rebound: both legs push, the shins fold back while he is on his way up, and when he has the ball and tears it down to his chest he closes up like a clasp knife: knees and hips come together over it. He comes down on
+// two feet wider than his shoulders and sinks deep over them, so that nobody pushes him off his place. p.rb={t0: when he took off, at: when he expects to have the ball, got: when he really had it, or 0}
+// w: how far each foot is from the middle at least (body heights); up: how much more the shins fold than in any other jump, and how much less one of them; t: when in the jump they begin to come forward again, and over how much of it; tuck: how much the knees come up (y, z, body heights) and the chest goes down (rad) once he has the ball; in, out: how fast that comes and goes; sink: how much of his speed the knees take out of him
+const RBL={on:true,w:.150,up:[1.25,.72],t:[.30,.56,.36],tuck:[.070,.055,.20],in:13,out:7,sink:1.0};
+const rblOn=p=>RBL.on&&p.state==='jump'&&p.jumpKind==='reb';
+function gaitWide(p,m,i,L,hip,h,dt){   // his feet come apart while he is in the air, and that is how he lands
+  const F=m.feet[i], on=rblOn(p)&&((p.y||0)>.01||p.vy>0)?1:0; if(F.wd===undefined) F.wd=0; if(!on&&F.wd<.003) return; motFollow(F,'wd',on,on?8:5,dt); const sd=i?-1:1, e=RBL.w*h-(L.an.x-hip.x)*sd; if(e>0) L.an.x+=sd*e*smooth(F.wd);
+}
+function gaitClasp(p,m,air,dt){   // 0..1: he has the ball and closes up over it
+  const o=m.rb||(m.rb={k:0}), rb=p.rb, on=air&&rblOn(p)&&(rb?rb.got>0:game.ball.holder===p)&&motAir(p)[1]>.10?1:0; if(!on&&o.k<.003){ o.k=0; if(o.fv) o.fv.k=0; return 0; } motFollow(o,'k',on,on?RBL.in:RBL.out,dt); return o.k;
 }
 function gaitAir(p,m,i,L,h,F,dt){   // nobody hangs in the air like a board: the shins fold back on the way up and reach for the floor on the way down
   const fold=(k,v)=>{ L.an.y+=(.075+.05*v)*h*k; L.an.z-=(.060+.06*v)*h*k; L.q.premultiply(_gq.setFromAxisAngle(SK.X,.45*k)); L.qt.premultiply(_gq); };   // caught in the air for a dunk: the legs go over into that, they do not start again
-  if(p.state!=='jump'&&p.state!=='oop'){ F.ak=(F.ak||0)*Math.exp(-12*dt); if(F.ak>.01) fold(F.ak,F.av||0); return; } const [t,l]=motAir(p), T=t+l, a=p.jw0>0?0:Math.min(m.jp||.12,T*.3), u=clamp((t-a)/(T-a),0,1), k=smooth(u/.38)*(1-smooth((u-.50)/.38)), one=i===(p.idx&1)?1:.55, v=clamp(((p.gr?Math.hypot(p.gr.vx,p.gr.vz):0)-1)/3,0,1);
-  F.ak=k*one; F.av=v; if(k>=.002) fold(F.ak,v);
+  if(p.state!=='jump'&&p.state!=='oop'){ F.ak=(F.ak||0)*Math.exp(-12*dt); if(F.ak>.01) fold(F.ak,F.av||0); return; } const [t,l]=motAir(p), T=t+l, a=p.jw0>0?0:Math.min(m.jp||.12,T*.3), u=clamp((t-a)/(T-a),0,1), rb=rblOn(p), k=smooth(u/(rb?RBL.t[0]:.38))*(1-smooth((u-(rb?RBL.t[1]:.50))/(rb?RBL.t[2]:.38))), one=(i===(p.idx&1)?1:rb?RBL.up[1]:.55)*(rb?RBL.up[0]:1), v=clamp(((p.gr?Math.hypot(p.gr.vx,p.gr.vz):0)-1)/3,0,1);
+  F.ak=k*one; F.av=v; if(k>=.002) fold(F.ak,v); const cl=rb&&m.rb?m.rb.k*smooth((l-.03)/.22):0; if(cl>.002){ L.an.y+=RBL.tuck[0]*h*cl; L.an.z+=RBL.tuck[1]*h*cl; }
 }
 function gaitJumper(p,L,F,h,rest,py,i){   // a jump shot: the legs snap straight off the floor, hang loose at the top, one a little more than the other, and reach for the floor again. Held in one pose all the way he went up and down like a board
   const [t,l]=motAir(p), u=clamp(t/Math.max(.1,t+l),0,1), g=smooth(py/.10), ex=smooth(u/.10)*(1-smooth((u-.20)/.26))*g, k=smooth((u-.20)/.30)*(1-smooth((u-.60)/.30))*g*(i===(p.idx&1)?.72:.46), r=smooth((u-.62)/.30)*g;
