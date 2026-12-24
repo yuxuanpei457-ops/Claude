@@ -106,6 +106,7 @@ function gaitSoon(p,G,W,t,S){
   _gs.ax=k?sx/k:0; _gs.az=k?sz/k:0; return _gs;
 }
 const WALK=1;   // walking, his foot reaches as far ahead as the time asks for that it carries him; (less, and he walks along in front of his feet, always about to fall)
+const XOV={n:.080,g:.120,r:.13};
 const TGT=30, PUSH={h:.051,fw:.24,out:.18,inn:.06,st:1,T:.62,D:.42,sg:.11,dr:.12,D1:.62};   // h: height of his centre of mass over 9.81 (body heights); how far that may shift a step: forwards and back, outwards, inwards
 // How quick his steps are. Real people who walk, set off easily or come to a stop do it with one or two whole steps (captured: one to two and a half a second below 2 m/s); only who throws himself forward or
 // stops dead takes quick short ones. side: seconds for two steps to the side of a man who does not guard (the captured slide is that of a guard in his stance); soon: how far ahead he looks for the speed of his next step (s); br: from which braking on (m/s2), and how much of it when he is slow; lag: how far the body may be ahead of the foot it stands on (body heights); bad: how badly he may stand
@@ -115,7 +116,7 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
   const G=m.ga||(m.ga={on:false,mv:false,ph:0,T:1,D:.65,v:0,A:0,psi:0,k:'F',m:'N',w:{F:1,B:0,SL:0,SR:0},f:[0,1].map(()=>({st:true,x:0,z:0,yaw:0,lx:0,lz:0,lyaw:0,tx:0,tz:0,w:0,up:0})),t:0,land:0,dl:0,hu:0,sT:0});
   G.m=g==='D'?'D':g==='G'?'G':'N'; G.kd=dt; if(G.m==='D'){ const t=p.state==='move'?0:1; if(G.cw===undefined) G.cw=t; motFollow(G,'cw',t,t?6:14,dt); let n=9; for(const o of opponents(p)){ const x=o.x-px, z=o.z-pz, l=Math.hypot(x,z); if(l<n&&!(o.fall>0)&&x*vx+z*vz>-.4*l*sp) n=l; } if(G.pr===undefined) G.pr=0; motFollow(G,'pr',smooth((2.1-n)/1.0),5,dt); } else { G.cw=undefined; G.cn=false; G.pr=0; }   // pr: a defender is on him: he goes low and leans in, instead of trotting along upright
   const put=G.on&&(p.put||Math.hypot(px-G.px,pz-G.pz)>.6); G.px=px; G.pz=pz;
-  const run=smooth((G.v-1.7)/1.3), wide=G.k==='S'?(G.m==='G'?.165:.150):lerp(.050,.018,run), stand=lerp(clamp(m.sG.w,.095,.19),wide,G.A), stag=G.m==='D'?.05:G.m==='G'?.035:.02;
+  const run=smooth((G.v-1.7)/1.3), wide=G.k==='S'?(G.m==='G'?lerp(.165,XOV.g,smooth((G.v-2)/1)):lerp(.150,XOV.n,smooth((G.v-1.4)/1))):lerp(.050,.018,run), stand=lerp(clamp(m.sG.w,.095,.19),wide,G.A), stag=G.m==='D'?.05:G.m==='G'?.035:.02;
   const zm=lerp(.115,gaitTab(GAIT_Z[G.k],G.v),G.A);
   const home=(i,o,y,ps)=>{ const sd=i?-1:1, a=y+ps*G.A, x=sd*stand*h, z=zm*HLm+(1-G.A)*(i===(p.num&1)?stag:-stag)*h, C=Math.cos(a), S=Math.sin(a); o.x=x*C+z*S; o.z=-x*S+z*C; return o; };
   if(!G.on||put){   // he comes out of a jump, a shot, a dribble move: the feet are where that left them
@@ -161,7 +162,7 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
         if(f.nw||!(f.sn-->0)){ const S=T*D, q=gaitSoon(p,G,W,left,S); f.sn=2; f.qx=px+q.x; f.qz=pz+q.z; const e=S*S/6-PUSH.h*h; let ux=q.ax*e, uz=q.az*e, a=ux*c-uz*s, b=ux*s+uz*c; const sd=i?-1:1, L=(a*sd>0?PUSH.out:PUSH.inn)*h, F=PUSH.fw*h; a=L*Math.tanh(a/L); b=F*Math.tanh(b/F); f.ux=q.vx*S*.5+a*c+b*s; f.uz=q.vz*S*.5-a*s+b*c; f.sl=Math.hypot(a,b); }
         X0=f.qx; Z0=f.qz; rx=o.x+f.ux; rz=o.z+f.uz; }
       else { X0=px+(vx+lx)*.5*left; Z0=pz+(vz+lz)*.5*left; rx=o.x+lx*T*D*.5; rz=o.z+lz*T*D*.5; if(sp>.8&&G.k!=='S'){ const b=clamp((sp-ws-.5)/2.5,0,1)*.11*h/sp; rx+=vx*b; rz+=vz*b; } }   // he pulls up: the foot comes down in front of him and stops him
-      const r=Math.hypot(rx,rz), M=Math.max((lerp(.17,.28,smooth(Math.max(sp-.5,0)/3))+(G.k==='S'?.13:0))*h,G.k==='F'?WALK*smooth((D-.52)/.08)*(.5*sp*T*D+.03*h):0); if(r>M){ rx*=M/r; rz*=M/r; } let X=X0+rx, Z=Z0+rz;
+      const r=Math.hypot(rx,rz), M=Math.max((lerp(.17,.28,smooth(Math.max(sp-.5,0)/3))+(G.k==='S'?XOV.r:0))*h,G.k==='F'?WALK*smooth((D-.52)/.08)*(.5*sp*T*D+.03*h):0); if(r>M){ rx*=M/r; rz*=M/r; } let X=X0+rx, Z=Z0+rz;
       { const O=G.f[1-i], dx=X-O.x, dz=Z-O.z, l=Math.hypot(dx,dz), m=Math.max((G.k==='S'?.47+.055*sp:.44+.05*sp)*h,smooth((.58-D)/.12)*Math.hypot(vx+lx,vz+lz)*.5*T*.56)+(p.state==='idle'?PUSH.st*(f.sl||0)*smooth((.62-D)/.16):0); if(O.st&&l>m){ X=O.x+dx*m/l; Z=O.z+dz*m/l; } }   // no step so long that he sinks into a split; running, he flies from one foot to the other, and the steps are as long as his speed makes them
       { const o=flowReach(m,i,X-X0,Z-Z0,left,yaw,f.yaw,h); X-=o.x; Z-=o.z; }
       const w0=f.nw||f.dy===undefined; if(f.nw){ f.tx=X; f.tz=Z; f.tu=f.tv=0; f.nw=false; } else { const n=f.bk?12:TGT, e=Math.exp(-n*dt), k=f.bk?1:1-smooth((w-.72)/.16), one=(t,v,X)=>{ const E=f[t]-X, j=f[v]+n*E; f[t]+=(X+e*(E+j*dt)-f[t])*k; f[v]=e*(f[v]-n*j*dt)*k; }; one('tx','tu',X); one('tz','tv',Z); }   // he changes his mind about where it will come down: the foot swings over there, it does not jump
