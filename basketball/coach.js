@@ -126,7 +126,7 @@ function brPlay(){ const P=BR.plan, L=P&&P.off.plays; if(!L||!L.length) return p
 function brScheme(){ const P=BR.plan; return game.size===1?'man':P?P.def.scheme:pickCpuScheme0(); }
 function brStart(type){   // the right man should have the ball when a play begins. true: he does not have it yet, the ball goes to him first
   const h=game.ball.holder, S=BR.due||BR.next; if(BR.due){ BR.due=null; BR.spec=S; return false; } BR.next=null; BR.spec=null; if(!S||S.play!==type||type==='motion') return false; BR.spec=S;
-  let q=brNum(1,S.ball); const hunt=BR.plan&&brNum(0,BR.plan.off.hunt); if(!q&&type==='iso'&&hunt){ const m=manOf(hunt); if(m&&m.team===1) q=m; }
+  let q=brNum(1,S.ball); const hunt=BR.plan&&brNum(0,BR.plan.off.hunt); if(!q&&type==='iso'&&hunt){ const m=manOf(hunt); if(m&&m.team===1) q=m; } if(!q&&DF.on&&h&&h.a.handle<70&&type!=='offscreen'){ const g=brFive(1).filter(o=>o!==h&&o.state==='idle'&&!(o.fall>0)).sort((a,c)=>c.a.handle-a.a.handle)[0]; if(g&&g.a.handle>h.a.handle+8) q=g; }   // a big man does not run the play himself: he gives the ball to somebody who can dribble
   if(!q||q===h||game.needClear||game.shotClock<13) return false; BR.feed={p:q,S,t:game.time+3.2}; endPlay(); return true;
 }
 function brPartner(h,type,def){   // who sets the screen (or, off the ball, who shoots)
@@ -173,8 +173,8 @@ function brDecide(p,dh,pl){   // the man with the ball weighs a shot, every pass
   if(c<6.5&&dh<10){ p.mode='drive'; return true; }
   p.mode='probe'; const a=clamp(Math.atan2(p.x-RIM.x,Math.max(p.z-RIM.z,1))+rand(-.55,.55),-1.15,1.15), r=rand(7.1,8.4); p.tx=RIM.x+Math.sin(a)*r; p.tz=clamp(RIM.z+Math.cos(a)*r,2.5,11); p.decT=rand(.3,.5); return true;
 }
-function brShield(p){   // while he waits he does not dribble under the nose of his guard: a step away from him, along the line
-  const n=nearestOpp(p); if(!n.p||n.d>1.55||p.z>11.6) return false; let x=(p.x-n.p.x)/(n.d||1), z=(p.z-n.p.z)/(n.d||1); if(p.z>10.4&&z>0) z*=.2; if(Math.abs(p.x)>6.2&&x*p.x>0) x*=.1; const l=Math.hypot(x,z)||1, s=p.driveSide*.55; setDesire(p,p.x+(x/l-z/l*s)*1.5,Math.min(p.z+(z/l+x/l*s)*1.5,11.6),false); p.desire.mag=Math.min(p.desire.mag,.8); return true; }
+function brShield(p){   // while he waits he does not dribble under the nose of his guard: a step away from him, along the line. But he does not let himself be pushed out to half court: a metre behind the line he stays where he is
+  const n=nearestOpp(p); if(!n.p||n.d>1.55||p.z>11.6||DF.on&&distHoop(p)>8.1) return false; let x=(p.x-n.p.x)/(n.d||1), z=(p.z-n.p.z)/(n.d||1); if(p.z>10.4&&z>0) z*=.2; if(Math.abs(p.x)>6.2&&x*p.x>0) x*=.1; const l=Math.hypot(x,z)||1, s=p.driveSide*.55; setDesire(p,p.x+(x/l-z/l*s)*1.5,Math.min(p.z+(z/l+x/l*s)*1.5,11.6),false); p.desire.mag=Math.min(p.desire.mag,.8); return true; }
 function brBest(p,pl,c){   // the best pass there is: what the other man's shot is worth when the ball gets there, less what it costs if it is picked off
   let best=null; for(const t of teammates(p)){ if(t.state!=='idle'||t.inbounder||t.fall>0) continue; const d=Math.hypot(t.x-p.x,t.z-p.z), clear=laneClear(p,t); if(!clear&&(d<7.5||tmFaced(p,t))||d>13) continue; if(c<d/15+.5) continue;
     let near=9; for(const o of opponents(p)){ const k=distToSeg(o,p,t); if(k<near) near=k; } const risk=(near<.75?.2:near<1?.11:near<1.35?.05:.02)+(d>8?.04:0)+(clear?0:.1), oop=oopOK(p,t)&&t.a.dunk>=70;
@@ -191,8 +191,8 @@ function brGuard(p,man,holder,tx,tz){   // the place that defenseAI has found, m
   const P=BR.plan; if(!P) return null; const on=holder===man, hx=RIM.x-man.x, hz=RIM.z-man.z, hd=Math.hypot(hx,hz)||1, lead=on?.17:.12; let x=tx+man.vx*lead, z=tz+man.vz*lead;
   if(on){ if(P.def.shade!=='none'&&hd>3){ const s=P.def.shade==='right'?1:-1; x+=s*Math.abs(hz)/hd*.24; }
     if(hd<4.2){ const k=clamp((4.2-hd)/2,0,1)*.35; x+=(RIM.x+hx/hd*-.9-x)*k*.4; z+=(RIM.z-hz/hd*.9-z)*k*.4; } }
-  else if(holder){ const D=brNum(0,P.def.double); if(D===holder&&distHoop(holder)<8.8&&holder.z<11&&!game.needClear&&game.defScheme[1]!=='trap'&&brDoubler(holder)===p){ const own=guardOf(holder), ox=own?own.x-holder.x:0, oz=own?own.z-holder.z:1, l=Math.hypot(ox,oz)||1, s=(p.x-holder.x)*-oz+(p.z-holder.z)*ox>=0?1:-1; return {x:holder.x-oz/l*.95*s,z:holder.z+ox/l*.95*s,role:'ball'}; } }
-  if(!on&&holder){ const g=brGap(man), sh=(man.a.three>=74||g<.6)&&hd>4.6, mx=(sh?1.7:3.3)*g, dx=x-man.x, dz=z-man.z, l=Math.hypot(dx,dz); if(l>mx){ x=man.x+dx/l*mx; z=man.z+dz/l*mx; } }   // a shooter is not left alone for help that others can give
+  else if(holder){ const D=brNum(0,P.def.double); if(D===holder&&distHoop(holder)<8.8&&holder.z<11&&!game.needClear&&game.defScheme[1]!=='trap'&&brDoubler(holder)===p){ const own=guardOf(holder), ox=own?own.x-holder.x:0, oz=own?own.z-holder.z:1, l=Math.hypot(ox,oz)||1, s=(p.x-holder.x)*-oz+(p.z-holder.z)*ox>=0?1:-1; dfTrapOn(p,holder); return {x:holder.x-oz/l*.95*s,z:holder.z+ox/l*.95*s,role:'ball'}; } }
+  if(!on&&holder&&!DF.on){ const g=brGap(man), sh=(man.a.three>=74||g<.6)&&hd>4.6, mx=(sh?1.7:3.3)*g, dx=x-man.x, dz=z-man.z, l=Math.hypot(dx,dz); if(l>mx){ x=man.x+dx/l*mx; z=man.z+dz/l*mx; } }   // a shooter is not left alone for help that others can give
   return {x,z};
 }
 function brHelp(p,h){   // the ring needs somebody: the one who gives up least by leaving his man
@@ -211,8 +211,8 @@ function brRead(p,type){   // how much less a dribble move fools them.
   return way+clamp((n-2)*.045,0,.26)*(n/(all||1)>.4?1:.55);
 }
 function brSteal(p,h,dt){   // he reaches in when the ball is really to be had: on his side, no safe dribble under way, and not when a foul costs free throws
-  const b=game.ball, pd=Math.hypot(h.x-p.x,h.z-p.z), bd=Math.hypot(b.x-p.x,b.z-p.z), P=BR.plan, g=P?P.def.gamble:.5; if(b.holder!==h||pd>1.4||bd>1.2||h.state==='move'&&h.mv&&/bt|spin/.test(h.mv.type)||p.pf>=(game.full?4:5)) return false;
-  const free=bd<pd, bonus=inBonus(1), help=brFive(1).some(q=>q!==p&&distHoop(q)<distHoop(h)); return Math.random()<dt*(free?.62:.12)*(.45+g*1.1)*DIFF[game.diff].aggr*(bonus?.5:1)*(help?1:.6)*(h.stumbleT>0?2:1);
+  const b=game.ball, pd=Math.hypot(h.x-p.x,h.z-p.z), bd=Math.hypot(b.x-p.x,b.z-p.z), P=BR.plan, g=P?P.def.gamble:.5; if(b.holder!==h||pd>1.4||bd>1.2||DF.on&&!dfReach(p,h)||h.state==='move'&&h.mv&&/bt|spin/.test(h.mv.type)||p.pf>=(game.full?4:5)) return false;
+  const free=bd<pd, bonus=inBonus(1), help=brFive(1).some(q=>q!==p&&distHoop(q)<distHoop(h)); return Math.random()<dt*(free?.62:.12)*(.45+g*1.1)*DIFF[game.diff].aggr*(bonus?.5:1)*(help?1:.6)*(h.stumbleT>0?2:1)*(DF.on&&h.state==='move'?2.4:1);   // whoever plays with the ball right in front of him gives him his chance
 }
 function brFoul(p,h){   // behind, the end is near and they can run the clock out: a foul stops it
   if(game.ball.holder!==h||!game.full||game.quarter<4||game.gameClock>20||game.gameClock>game.shotClock+.5||h.inbounder||p.pf>=5||h.state!=='idle') return false; const d=game.score[0]-game.score[1]; if(d<1||d>6||Math.hypot(h.x-p.x,h.z-p.z)>1.25) return false; commonFoul(p,h,'reach'); return true;
