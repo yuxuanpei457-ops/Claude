@@ -5,8 +5,14 @@
 
 // ---------- the dribble ----------
 // The captured men now and then keep the ball on the hand for half a second, which in a game looks as if it floated along with him. It stays there this long at most.
-const HD_DR={stand:.15,walk:.14,run:.12,lo:.21,hi:.26};   // lo, hi: how long it is away from the hand
-function hdHold(p,sp){ const k=1+.10*Math.sin((p.num||0)*2.3); return k*(sp<1.6?lerp(HD_DR.stand,HD_DR.walk,sp/1.6):lerp(HD_DR.walk,HD_DR.run,clamp((sp-1.6)/2.6,0,1))); }
+// Three men with a ball: one who stands there with nobody near takes his time, waist high and with the ball long on his hand; one who runs pushes it out in front of him and catches up with it;
+// one who has a defender on him pounds it hard, quick and low. hold: on the hand at most, min: at least, push: how long he pushes, lo, hi: away from it (seconds), top: how high he lets it come (1 = his hips).
+const HD_DR={stand:{hold:.26,min:.15,push:.17,lo:.28,hi:.34,top:1.00},walk:{hold:.17,min:.09,push:.14,lo:.23,hi:.29,top:.96},run:{hold:.11,min:.07,push:.12,lo:.27,hi:.34,top:1.05},press:{hold:.07,min:.03,push:.095,lo:.16,hi:.20,top:.74}};
+function hdBeat(p,m,sp,dt){   // which of the three he is now, one passing into the other
+  const B=m.beat||(m.beat={pr:0,sp:0,hold:.15,min:.08,push:.14,lo:.21,hi:.26,top:.96}), n=p.ref?null:nearestOpp(p), pr=n&&n.p&&!(n.p.fall>0)?smooth((2.3-n.d)/1.0):0; motFollow(B,'pr',pr,7,dt); motFollow(B,'sp',sp,9,dt);
+  const a=HD_DR.stand, b=HD_DR.walk, c=HD_DR.run, d=HD_DR.press, s=B.sp, u=clamp(s/1.6,0,1), v=clamp((s-1.6)/2.6,0,1), q=clamp(B.pr,0,1)*(1-.45*v), k=1+.10*Math.sin((p.num||0)*2.3); for(const x of _hbK) B[x]=lerp(s<1.6?lerp(a[x],b[x],u):lerp(b[x],c[x],v),d[x],q); B.hold*=k; return B;
+}
+const _hbK=['hold','min','push','lo','hi','top'];
 
 // ---------- everybody's own jump shot ----------
 // Places of the ball are seen from the middle between the shoulders, in body heights: [towards the shooting hand, up, front].
@@ -39,6 +45,8 @@ function hdVar(p){   // how this one shot looks
   if(c==='catch'){ V.pk[1]=Math.max(-.115,V.pk[1]+.14); V.pk[2]+=.025; V.ln-=.03; V.tw*=.3; } else if(c==='pull'){ V.pk[0]+=.070; V.pk[1]-=.060; V.pk[2]-=.015; V.ln+=.05; V.tw+=.14; } else if(c==='set') V.pk[1]=Math.max(V.pk[1],Math.min(-.17,V.pk[1]+.07)); else if(c==='back'){ V.pk[0]+=.045; V.pk[1]-=.03; V.st[1]+=.020; V.st[2]-=.030; V.en[2]-=.040; V.ln+=.17; V.tw+=.08; V.fol*=1.25; }
   if(p.fade){ V.st[0]+=.015; V.st[1]+=.030; V.st[2]-=.040; V.en[1]+=.004; V.en[2]-=.070; V.ln+=c==='back'?.10:.26; V.fol*=1.2; V.gh='off'; } if(hot&&c!=='ft'){ V.st[1]+=.035; V.st[2]-=.010; }
   { const x=p.hdL||0; V.r=c==='ft'||Math.abs(x)<.7?0:clamp(x*.035,-.10,.10); }   // drifting to one side: the shoulders go with it
+  if(c!=='ft'){ const x=rn(11), k=.75+.25*rn(12);   // how he gets the ball ready: dug up from the hip on his shooting side, straight up without much of a dip, deep down in front with the chest over it, or as he always does
+    if(x>.50){ V.pk[0]+=.050*k; V.pk[1]-=.035*k; V.pk[2]-=.020*k; V.tw+=.10*k; V.ts+=.02; } else if(x>.05){ V.pk[1]=Math.min(-.10,V.pk[1]+.085*k); V.pk[2]+=.025*k; V.tw-=.05*k; V.ts-=.05; } else if(x>-.40){ V.pk[0]-=.015*k; V.pk[1]-=.060*k; V.pk[2]+=.030*k; V.ln-=.07*k; V.ts+=.03; } V.te=clamp(S.te+.03*rn(13),V.ts+.03,.90); }
   const j=c==='ft'?.3:1; V.pk[0]+=.016*rn(2)*j; V.pk[1]+=.026*rn(3)*j; V.st[0]+=.010*rn(4)*j; V.st[1]+=.012*rn(5)*j; V.st[2]+=.008*rn(6)*j; V.en[0]+=.022*rn(7)*j; V.en[2]+=.012*rn(8)*j; V.tw+=.05*rn(9)*j; V.st[1]=Math.min(V.st[1],.262); V.st[2]=Math.max(V.st[2],.075); if(rn(10)>.62&&!p.fade) V.gh=S.gh==='off'?'up':'off'; return p.hdV=V;
 }
 
