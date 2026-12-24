@@ -35,7 +35,7 @@ function calmPush(p,A){   // how hard a man off the ball pushes himself off and 
 // far: from how many metres to go on he turns to run (attack: jogging, sprinting); v: or when he has been faster than this for `hold` seconds (attack, defence); near, stop: from here on he turns back (metres to go in attack, how slow in defence); back: up to this distance
 // he goes straight back without turning round; side: how far a helper turns from the ball towards his man; open: how far his chest opens to a way he shuffles (not when he guards the ball); dwell: a decision stands at least so long (attack, defence: nobody slides sideways or backwards faster than three and a half metres a second, he opens his hips and runs); see: how long he takes to notice, and how much that differs;
 // look: running he keeps his chest open to what he watches by so much (jogging, sprinting; rad), unless that is nearly behind him (from this angle on); lead: he turns so many seconds before he runs that way; k: how quickly he follows his man, and the way he runs (per second)
-const FACE={far:[3.2,2.0],v:[3.6,3.8],hold:[.25,.16],near:.9,stop:2.6,slow:2.0,back:3.2,side:.80,open:[.20,0],look:[.75,.30,2.3],dwell:[.65,.50],see:[.10,.22],lead:.22,k:[6,14],ball:[2.5,1.4,.14,.55],loose:[.20,1.1]};
+const FACE={far:[3.2,2.0],v:[3.6,3.6],hold:[.25,.12],near:.9,stop:2.9,slow:2.0,back:3.2,side:.80,open:[.20,0],look:[.75,.30,2.3],dwell:[.65,.40],see:[.10,.22],lead:.22,k:[6,14],ball:[2.5,1.4,.14,.55],loose:[.20,1.1]};
 function calmFace(p,sp,dt){
   const b=game.ball, F=p.fc||(p.fc={go:false,t:0,f:0,h:null,n:0,d:p.yaw,a:0,x:0,z:0}), T=p.goTo, D=T&&game.time-T.t<.1?Math.hypot(T.x-p.x,T.z-p.z):0, W=p.desire, off=p.team===game.off, live=b.state==='held'||b.state==='pass'; F.t+=dt;
   const h0=live?b.holder||b.passTo||b:b.state==='shot'?'rim':b; if(!F.h) F.h=h0; if(h0!==F.h){ F.n+=dt; if(F.n>FACE.see[0]+FACE.see[1]*((p.num*7+p.idx*3)%10)/10){ F.h=h0; F.n=0; } } else F.n=0;
@@ -58,7 +58,7 @@ function calmBall(p,sp,t,dt){   // the same for a man with the ball whom nobody 
 }
 // How hard he turns round, and how fast at the most [rad/s2, rad/s]. Captured men take .57 s for half a right angle and .85 s for a whole one: whoever only wants to have another look turns no faster than that. Who guards the ball or has to
 // run after his man is quicker, and only a man who has just been left behind throws himself round. The man under your thumb goes by other numbers (FLT.yaw)
-const TURN={look:[9,3.0], run:[16,3.8], guard:[26,4.8], late:[46,6.6]};
+const TURN={look:[9,3.0], run:[16,3.8], guard:[34,5.4], late:[58,7.2]};
 function calmTurn(p){
   const b=game.ball, h=b.holder; if(!CLM.on||!CLM.face||isUser(p)||p.team>1||game.mode!=='game') return null; if(b.state==='dead') return TURN.look;
   if(h===p) return p.fb&&p.fb.go?TURN.guard:TURN.run; if(p.closeT>0||p.stumbleT>0||b.state==='loose'||b.passTo===p) return TURN.late; const F=p.fc, go=F&&F.go; if(p.team===game.off) return go&&p.desire.sprint?TURN.guard:go?TURN.run:TURN.look;
