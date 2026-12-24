@@ -248,9 +248,10 @@ function gaitCalm(m,i,L,off,h,rt,on,near,put,dt,px,py,pz,c,s){
   K.vx=(x+K.ex-X)/dt; K.vy=(y+K.ey-Y)/dt; K.vz=(z+K.ez-Z)/dt; K.tx=x; K.ty=y; K.tz=z; const a=x+K.ex-px, b=z+K.ez-pz;  q.set(a*c-b*s,y+K.ey-py,a*s+b*c);
   if(on&&K.o<1&&m.ga&&m.ga.on&&m.ga.f[i].st){ const f=m.ga.f[i], F=m.feet[i]; f.x+=K.ex; f.z+=K.ez; F.lx+=K.ex; F.lz+=K.ez; F.ox+=K.ex; F.oz+=K.ez; K.tx+=K.ex; K.tz+=K.ez; K.ex=K.ez=0; }   // a foot that comes down a little beside its place stays there: the plan goes to the foot, the foot is not dragged over the floor to the plan
 }
-const TUCK=[1.45,1.15];   // hip to ankle, in lengths of the shin or thigh: where the leg begins to resist, and what it never goes below (a knee bent by about 113 degrees)
-function gaitTuck(L,H,L1,L2){   // running, he does not fold the leg flat against his thigh: it would have to be flung open again in a tenth of a second
-  const l=(L1+L2)/2, D1=TUCK[0]*l, D0=TUCK[1]*l, d=_gv.subVectors(L.an,H), a=d.length(); if(a>=D1||a<1e-3) return; L.an.copy(H).addScaledVector(d,(D0+(D1-D0)*Math.exp((a-D1)/(D1-D0)))/a);
+const TUCK=[1.45,1.15,.30,.75];   // hip to ankle, in lengths of the shin or thigh: where the leg begins to resist, and what it never goes below (a knee bent by about 113 degrees); how much higher the foot may be for every metre it is away from under the hip, and from which share of that height on it is held back
+function gaitTuck(L,H,L1,L2,y0){   // running, he does not fold the leg flat against his thigh: it would have to be flung open again in a tenth of a second. y0: how high the ankle is with the foot on the floor
+  const l=(L1+L2)/2, D1=TUCK[0]*l, D0=TUCK[1]*l, d=_gv.subVectors(L.an,H); { const C=Math.max(.04*l,H.y-y0-D0+TUCK[2]*Math.hypot(d.x,d.z)), x=(L.an.y-y0)/C, q=1-TUCK[3]; if(x>TUCK[3]){ L.an.y=y0+C*(TUCK[3]+q*(1-Math.exp(-(x-TUCK[3])/q))); d.y=L.an.y-H.y; } }   // the lower the hips, the lower the heel comes through under them, as in the first steps of a sprint: lifted as high as by a man who runs upright it met the hip, and was thrown round it half a metre in one picture
+  const a=d.length(); if(a>=D1||a<1e-3) return; L.an.copy(H).addScaledVector(d,(D0+(D1-D0)*Math.exp((a-D1)/(D1-D0)))/a);
 }
 // The same for the knee. In the air the shin gives way a little to it; a foot on the floor stays where it is, and the knee only turns about the line from the hip to the ankle.
 const KNEE={a:125,w:28,f:.04,m:.09,l:1,u:.6,g:.012,gv:2.6};   // f: over which last part of the step the shin gives way less and less; l, u: how much it does so in the push-off, and from which part of the time on the floor on
