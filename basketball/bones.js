@@ -59,19 +59,20 @@ function bnChar(C,F){ bnRest(C.B,F); for(const n in C.geo) if(C.geo[n].attribute
 // ---------- how hard every muscle works ----------
 // Read from the movement itself: a joint that opens fast is pushed open by the muscle behind it, a bent knee under a foot on the floor carries the body. Quick to come, slow to go.
 const _bnA=new THREE.Vector3(), _bnB=new THREE.Vector3();
-function bnState(R){ return R.bn||(R.bn={act:new Float32Array(BN.list.length),ang:new Float32Array(4),vel:new Float32Array(4),on:false,hip:{x:0,y:0,z:0,vx:0,vy:0,vz:0,fy:1,fx:0,cold:true},s:Array.from({length:6},()=>({x:0,y:0,z:0,px:0,py:0,pz:0,vx:0,vy:0,vz:0,dx:0,dy:0,dz:0,ex:0,ey:0,ez:0}))}); }
+function bnState(R){ return R.bn||(R.bn={act:new Float32Array(BN.list.length),ang:new Float32Array(4),vel:new Float32Array(4),on:false,arms:{x:0,y:0,z:0,vx:0,vy:0,vz:0,tx:0,ty:0,tz:0,fy:0,fz:0,to:[0,0],at:[0,0],v:[0,0],need:[1,1],hold:[1,1]},hip:{x:0,y:0,z:0,vx:0,vy:0,vz:0,fy:1,fx:0,cold:true},s:Array.from({length:6},()=>({x:0,y:0,z:0,px:0,py:0,pz:0,vx:0,vy:0,vz:0,dx:0,dy:0,dz:0,ex:0,ey:0,ez:0}))}); }
 function bnWork(R,h,dt){
   const S=bnState(R), P=R.p66; if(!(dt>0)) return; if(R.lv===2||dt>.12){ S.on=false; return; }
   const first=!S.on, up=1-Math.exp(-dt/.045), dn=1-Math.exp(-dt/.17), lp=1-Math.exp(-dt/.03), bend=(a,b,c)=>{ _bnA.copy(P[b]).sub(P[a]).normalize(); _bnB.copy(P[c]).sub(P[b]).normalize(); return Math.acos(clamp(_bnA.dot(_bnB),-1,1)); }, act=S.act, C=x=>x<0?0:x>1?1:x;
   // what the floor has to give: his weight, and more when he goes up, stops falling, starts or brakes. In times his own weight
   const G=R.g.position, yaw=R.g.rotation.y, c=Math.cos(yaw), q=Math.sin(yaw), H=S.hip, hx=G.x+c*P[1].x+q*P[1].z, hy=G.y+P[1].y, hz=G.z-q*P[1].x+c*P[1].z, ux=(hx-H.x)/dt, uy=(hy-H.y)/dt, uz=(hz-H.z)/dt; if(first||ux*ux+uy*uy+uz*uz>400){ H.fy=1; H.fx=0; H.cold=true; }
-  else { if(!H.cold){ H.fy+=(clamp(1+(uy-H.vy)/dt/9.81,0,4)-H.fy)*lp; H.fx+=(clamp(Math.hypot(ux-H.vx,uz-H.vz)/dt/9.81,0,2)-H.fx)*lp; } H.cold=false; H.vx=ux; H.vy=uy; H.vz=uz; } H.x=hx; H.y=hy; H.z=hz;
+  else { if(!H.cold){ H.fy+=(clamp(1+(uy-H.vy)/dt/9.81,0,4)-H.fy)*lp; H.fx+=(clamp(Math.hypot(ux-H.vx,uz-H.vz)/dt/9.81,0,2)-H.fx)*lp; } H.cold=false; H.vx=ux; H.vy=uy; H.vz=uz; } H.x=hx; H.y=hy; H.z=hz; bnArms(S,R,dt,c,q,first);
   const on=[0,1].map(s=>{ const f=(s?60:54)+5; return C(1-(P[f].y+G.y-R.B.rest66[f].y*h)/.07); }), F=(H.fy+.5*H.fx)/Math.max(1,on[0]+on[1]);
   for(let s=0;s<2;s++){ const a=s?32:10, l=s?60:54, o=s*14, e=bend(a+2,a+4,a+6), k=bend(l,l+2,l+4); if(first){ S.ang[s]=e; S.ang[2+s]=k; S.vel[s]=S.vel[2+s]=0; }
     S.vel[s]+=(clamp((e-S.ang[s])/dt,-25,25)-S.vel[s])*lp; S.vel[2+s]+=(clamp((k-S.ang[2+s])/dt,-25,25)-S.vel[2+s])*lp; S.ang[s]=e; S.ang[2+s]=k; const we=S.vel[s], wk=S.vel[2+s];
     const load=on[s]*F, heel=C((P[l+4].y-P[l+5].y-(R.B.rest66[l+4].y-R.B.rest66[l+5].y)*h)/(.09*h/2)), raise=C(((P[a+4].y-P[a+2].y)/(R.B.len[(s?11:7)+1]*h||.3)+.7)/1.2);
     const w={sho:raise*.8+C(Math.abs(we)/14)*.3, bi:.30*C(e/2)+.80*C(we/9), tri:.15*C(1-e/1.6)+.95*C(-we/9), fore:.25*C(e/2)+.75*C(Math.abs(we)/10), quad:1-Math.exp(-load*(.10+.90*Math.sin(Math.min(k,1.57))))+.5*C(-wk/11), ham:.75*C(wk/11)+.22*load, calf:1-Math.exp(-load*(.12+.88*heel))+.3*C(wk/12)};
     for(let i=0;i<14;i++){ const n=BN.list[o+i].n, t=C(w[n]||0), x=o+i; act[x]+=(t-act[x])*(first?1:t>act[x]?up:dn); } }
+  { const u=R.C&&R.C.M&&R.C.M.pull; if(u) u.value.set(Math.max(act[21],act[22],act[23]),Math.max(act[7],act[8],act[9]),Math.max(act[24],act[26]),Math.max(act[10],act[12])); }   // and so clearly the muscles stand out under the skin
   // the chest fills with the breath the face already takes (face.js)
   { const F=R.face, b=F?F.br||0:0; act[BN.list.length-1]=F?(.22+.78*b)*(.5+.5*Math.sin(F.ph||0)):.1; }
   // soft tissue: three weights on every side, on short springs
@@ -82,6 +83,31 @@ function bnWork(R,h,dt){
     for(let j=0;j<N;j++){ o.dx+=(-K.w*K.w*o.x-2*K.z*K.w*o.dx-ax*K.k)*t; o.dy+=(-K.w*K.w*o.y-2*K.z*K.w*o.dy-ay*K.k)*t; o.dz+=(-K.w*K.w*o.z-2*K.z*K.w*o.dz-az*K.k)*t; o.x+=o.dx*t; o.y+=o.dy*t; o.z+=o.dz*t; }
     const f=1/(1+Math.hypot(o.x,o.y,o.z)/K.max); o.ex=(c*o.x-q*o.z)*f; o.ey=o.y*f; o.ez=(q*o.x+c*o.z)*f; }
   S.on=true;
+}
+// ---------- the shoulder girdle ----------
+// In the captured games the collarbones are nailed to the chest, and a man whose shoulders never come along moves like a doll. Here the shoulder goes with the arm: forwards when it reaches or swings
+// forwards or across the body, back when the elbow goes back. And because two arms are heavy, it sinks when he lands or brakes and floats up when he falls. An arm that swings freely goes along as a whole. A hand
+// that has something to do (on the ball, on an opponent, reaching for a pass) stays exactly where it was: the elbow makes up for it, on the same side as before, and an arm that is stretched out already holds its shoulder where it is.
+const GIRD={fwd:.32,back:.27,over:.17,out:.05,q:28,w:23,z:.52,drop:.42,up:.10,down:.15};   // radians for an arm straight forwards, straight back, across the body, to the side; how quickly the shoulder follows (1/s); the weight of the arms on the collarbones: spring (1/s), damping, share, limits in radians
+const _bnG=[0,1].map(()=>({cl:new THREE.Quaternion(),up:new THREE.Quaternion(),fo:new THREE.Quaternion(),S:new THREE.Vector3(),E:new THREE.Vector3(),W:new THREE.Vector3()})), _bnVs=Array.from({length:6},()=>new THREE.Vector3()), _bnQs=Array.from({length:3},()=>new THREE.Quaternion());
+function bnBusy(p,s){ const m=p.mo; return !m||!m.bL||p.vb||p.gs||p.rc&&p.rc[s]||p.fall>0?1:Math.min(1,Math.max((s?m.bR:m.bL).w,m.dk?m.dk.w[s]:0,m.th?m.th[s].w:0)); }   // how much a hand has to be at its place
+function bnGirdle(p,R,pos,Q,s){   // the collarbone, shoulder, upper arm, elbow, forearm and hand of one side as they are drawn
+  const o=_bnG[s], c=s?10:6, sd=s?-1:1, S=pos[c+1], E=pos[c+2], W=pos[c+3], [u,d,n,e,f,g]=_bnVs, [iq,tq,dq]=_bnQs, H=bnState(R).arms, T=R.bn.on?H:null; o.cl.copy(Q[c]); o.up.copy(Q[c+1]); o.fo.copy(Q[c+2]); o.S.copy(S); o.E.copy(E); o.W.copy(W); const y=T?T.hold[s]:H.need[s]; H.need[s]=bnBusy(p,s);
+  u.subVectors(E,S); const l1=u.length(); f.subVectors(W,E); const l2=f.length(); if(!(l1>1e-3&&l2>1e-3)) return o; g.copy(u).multiplyScalar(1/l1).applyQuaternion(iq.copy(Q[3]).invert()); const x=g.x*sd, z=g.z;
+  const L=d.subVectors(S,pos[c]).length()||.1, r=H.to[s]=(z>0?GIRD.fwd:GIRD.back)*z+GIRD.over*Math.max(0,-x)-GIRD.out*Math.max(0,x)*(1-Math.abs(z)), a=T?T.at[s]+clamp(T.fz/L,-.10,.10):r, b=T?clamp(T.fy/L,-GIRD.down,GIRD.up):0; if(Math.abs(a)+Math.abs(b)<1e-4) return o;
+  // turned about the inner end of the collarbone, as seen from the chest. A shoulder that comes nearer to a hand that stays would push the elbow of a stretched or a folded arm far out: there it holds still
+  tq.setFromAxisAngle(_bnY,-sd*a).multiply(dq.setFromAxisAngle(_bnZ,sd*b)).premultiply(Q[3]).multiply(iq); n.copy(d).applyQuaternion(tq).add(pos[c]);
+  const d0=g.subVectors(W,S).length()||1e-6, j=d0/(l1+l2), st=y*bnStep(.60,.97,j); g.multiplyScalar(1/d0); e.subVectors(n,S); const k=(1-st*Math.abs(e.dot(g))/(e.length()||1))*(1-.7*y*(1-bnStep(.30,.55,j))); if(k<1){ tq.set(tq._x*k,tq._y*k,tq._z*k,1-(1-Math.abs(tq._w))*k*k).normalize(); n.copy(d).applyQuaternion(tq).add(pos[c]); }
+  // the elbow: bent as far as shoulder and hand want it, to the side to which it leant before
+  o.W.addScaledVector(e.subVectors(n,S),1-y); e.copy(u).addScaledVector(g,-u.dot(g)); d.subVectors(o.W,n); const d1=d.length()||1e-6, D=Math.min(lerp(d1,d0,st),Math.max(d0,(l1+l2)*.9985)); d.multiplyScalar(1/d1); n.copy(o.W).addScaledVector(d,-D); const t=(l1*l1-l2*l2+D*D)/(2*D), h=Math.sqrt(Math.max(0,l1*l1-t*t)), el=e.length();
+  if(el>1e-5) e.multiplyScalar(h/el).applyQuaternion(dq.setFromUnitVectors(g,d)); o.S.copy(n); o.E.copy(n).addScaledVector(d,t).add(e); o.cl.premultiply(tq);
+  u.multiplyScalar(1/l1); d.subVectors(o.E,o.S).normalize(); o.up.premultiply(dq.setFromUnitVectors(u,d)); f.multiplyScalar(1/l2); d.subVectors(o.W,o.E).normalize(); o.fo.premultiply(dq.setFromUnitVectors(f,d)); return o;
+}
+const _bnY=new THREE.Vector3(0,1,0), _bnZ=new THREE.Vector3(0,0,1);
+function bnArms(S,R,dt,c,q,first){   // the weight of the arms: hangs behind the chest on a spring. fy: how far it is below (-) or above, fz: in front of the chest
+  const A=S.arms, P=R.p66[5], G=R.g.position, x=G.x+c*P.x+q*P.z, y=G.y+P.y, z=G.z-q*P.x+c*P.z; if(first||Math.hypot(x-A.tx,y-A.ty,z-A.tz)>.5){ A.x=A.tx=x; A.y=A.ty=y; A.z=A.tz=z; A.vx=A.vy=A.vz=A.fy=A.fz=0; for(let s=0;s<2;s++){ A.at[s]=A.to[s]; A.v[s]=0; A.hold[s]=A.need[s]; } return; }
+  const N=Math.max(1,Math.ceil(dt*180)), t=dt/N, w=GIRD.w*GIRD.w, k=2*GIRD.z*GIRD.w, ux=(x-A.tx)/dt, uy=(y-A.ty)/dt, uz=(z-A.tz)/dt; for(let i=1;i<=N;i++){ const f=i/N; A.vx+=(w*(A.tx+(x-A.tx)*f-A.x)+k*(ux-A.vx))*t; A.vy+=(w*(A.ty+(y-A.ty)*f-A.y)+k*(uy-A.vy))*t; A.vz+=(w*(A.tz+(z-A.tz)*f-A.z)+k*(uz-A.vz))*t; A.x+=A.vx*t; A.y+=A.vy*t; A.z+=A.vz*t; for(let s=0;s<2;s++){ A.v[s]+=(GIRD.q*GIRD.q*(A.to[s]-A.at[s])-2*GIRD.q*A.v[s])*t; A.at[s]+=A.v[s]*t; } }   // the shoulder comes a moment after the arm that takes it along
+  A.tx=x; A.ty=y; A.tz=z; const Q=R.q66[5], fx=2*(Q._x*Q._z+Q._w*Q._y), fz=1-2*(Q._x*Q._x+Q._y*Q._y), l=Math.hypot(fx,fz)||1, ox=(A.x-x)*c-(A.z-z)*q, oz=(A.x-x)*q+(A.z-z)*c; A.fy=(A.y-y)*GIRD.drop; A.fz=(ox*fx+oz*fz)/l*GIRD.drop; for(let s=0;s<2;s++) A.hold[s]+=(A.need[s]-A.hold[s])*(1-Math.exp(-dt*(A.need[s]>A.hold[s]?14:7)));
 }
 function bnMatrices(R,h){   // the matrices of the new bones, from the 66 that are there
   const M=R.sk.boneMatrices, inv=R.B.inv, S=R.bn, live=S&&S.on, far=R.lv===2, q=_bnQ, Z=BN.size[R.C&&R.C.key]||1;

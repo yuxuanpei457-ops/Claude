@@ -34,7 +34,7 @@ function mediaStaff(add){
   CROWD.C.guard=['guard',3,MEDIA.guard.row,MEDIA.N];
   const shirt=['#23262d','#3b4048','#1c2a44','#4b4f3e','#17181c','#59606b','#2b2e36'], low=['#23262e','#2b3a52','#6a6458','#1b1c21','#3a3f4a','#23262e','#4d4a40'], vest=['#1d2026','#20242c','#3a3d33'];
   [[-6.3,0],[-4.6,0],[4.7,0],[6.3,0],[-5.2,1],[-6.6,1],[5.6,1]].forEach(([x,end],i)=>{ const k=[0,1,2,0,2,0,1][i], p=crowdPerson({x,y:0,z:end?29.42:-1.42,ry:Math.atan2(-x*.45,6)*(end?-1:1)+(end?Math.PI:0),who:MEDIA.who[k],clip:'cam'+(k*3+[0,1,2,2,0,1,0][i]),stay:1,tint:shirt[i],low:low[i],mirror:1,head:0,near:1.6,dim:1.42,scale:1}); p.v[15]=.17+r()*.05; p.vest=vest[i%3]; A.push(p); P.push(p); });
-  for(const [x,z] of [[-9.55,-1.95],[-9.55,29.95]]){ const p=crowdPerson({x,y:0,z,ry:Math.atan2(-x,14-z)+(x>0?.3:-.3),who:27,clip:'guard',stay:1,tint:'#b3a41e',low:'#1f2229',mirror:1,head:.4,near:1.6,dim:1.42}); p.v[15]=.12; A.push(p); }   // stewards in the far corners
+  for(const [x,z] of [[-9.55,-1.95],[-9.55,29.95]]){ const p=crowdPerson({x,y:0,z,ry:Math.atan2(-x,14-z)+(x>0?.3:-.3),who:27,clip:'guard',stay:1,tint:'#1d2536',low:'#1b1c21',mirror:1,head:.4,near:1.6,dim:1.42}); p.v[15]=.12; A.push(p); }   // stewards in the far corners
   MEDIA.list=P; mediaGear(P); for(const who of MEDIA.who) mediaVest(who,P.filter(p=>p.who===who));
 }
 const mediaLin=(h,k=1)=>new THREE.Color(h).convertSRGBToLinear().multiplyScalar(k);
@@ -70,13 +70,30 @@ function mediaVest(who,P){   // a waistcoat, cut out of what the person wears: t
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('aN',new THREE.Float32BufferAttribute(nor,4)); g.setAttribute('aC',new THREE.Float32BufferAttribute(col,4)); g.setAttribute('aW',new THREE.BufferAttribute(new Uint8Array(wei),4,false)); g.setIndex(idx); mediaDraw(g,P,(a,o,q)=>{ const c=mediaLin(q.vest,1.25); a[o+16]=c.r; a[o+17]=c.g; a[o+18]=c.b; });
 }
 
+// ---------- the armchairs behind the benches ----------
+function vipChair(){   // sand leather on a dark foot: a deep seat, a back that leans, two arms, a gold line round the back
+  const K=courtKit(), C='#bfa98a', sh=y=>.30+.70*smooth(clamp((y-.12)/.72,0,1)), pad=(w,h,d,r,b,y,z,rx,c=C)=>{ const g=hoopPad(w,h,d,r,0,0,0,b,1,1); g.rotateX(rx); g.translate(0,y,z); K.put(g,c,sh); };
+  pad(.47,.50,.12,.06,.040,.385,.015,-Math.PI/2); pad(.47,.46,.10,.09,.040,.640,-.285,-.16); pad(.49,.48,.05,.10,.012,.636,-.316,-.16,'#8f7440'); K.put(hoopBox(.42,.05,.42,0,.300,0),'#1b1c22',.5); K.put(hoopBox(.10,.28,.30,0,.14,-.02),'#1b1c22',.4);
+  for(const s of [-1,1]){ const g=hoopPad(.060,.26,.40,.03,s*.262,.42,-.03,.018,1,1); K.put(g,'#5b4a3c',sh); } return K.make();
+}
+function vipBuild(root,led){   // led: the material of the band of moving pictures
+  const X=-BOWL.X-1.27, z0=BOWL.cz-(BOWL.Z-BOWL.R), L=2*(BOWL.Z-BOWL.R), put=(g,m,n)=>{ const o=new THREE.Mesh(g,m); o.layers.set(L_STANDS); if(n) o.name=n; root.add(o); return o; }, K=courtKit(), [y0,y1]=VIP.led, W=VIP.wall, zc=BOWL.cz;
+  // the wall: panels of dark red cloth between slim gold posts, lighter towards the band above them; a rail of steel on top
+  const warm=y=>.30+.95*smooth(clamp((y-VIP.y)/(y0-VIP.y),0,1)); K.at(0,0,0); K.put(hoopBox(.06,W-VIP.y,L,X,(W+VIP.y)/2,zc),'#1a1c24',.8); const n=24; for(let i=0;i<n;i++){ const g=hoopPad(L/n-.05,y0-VIP.y-.06,.05,.03,0,0,0,.018,1,2), s=g.attributes.position; g.rotateY(Math.PI/2); g.translate(X+.05,(y0+VIP.y)/2,z0+L/n*(i+.5)); K.put(g,'#6d1826',warm); }
+  K.put(hoopBox(.02,.03,L,X+.075,y0-.022,zc),'#caa35a',1.5); K.put(hoopBox(.02,.03,L,X+.075,y1+.022,zc),'#caa35a',1.5); K.put(hoopBox(.13,.045,L,X+.01,W+.022,zc),'#c9ced8',1.25); put(K.make(),standMaterial('#ffffff',{VCOL:1}));
+  { const p=new THREE.PlaneGeometry(L,y1-y0), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,u.getX(i)*L/19.2); p.rotateY(Math.PI/2); p.translate(X+.072,(y0+y1)/2,zc); put(p,led); }
+  // light: a line on the edge of the step and one under the rail
+  const e=glowMat({fog:false}); e.color.setRGB(1.05,.80,.46); put(hoopMerge([hoopBox(.012,.026,L,X+.853,VIP.y-.018,zc),hoopBox(.012,.018,L,X+.078,W-.012,zc)]),e);
+}
+
 // ---------- the front rows from close by ----------
-// Up to the third row people are drawn as bodies as soon as they fill more than a sixth of the height of the picture. Their pictures leave the seat at the same distance (uNearD).
-const FRONT={list:[],on:.17,D:{value:0},props:null,n:0};
+// Up to the third row people are drawn as bodies as soon as they fill more than a sixth of the height of the picture, those in the armchairs, next to the benches, already at half of that: during
+// the game they are bodies like the substitutes in front of them. Their pictures leave the seat at the same distance (uNearD).
+const FRONT={list:[],on:[.17,.085],D:{value:new THREE.Vector2()},props:null,n:0};
 function frontAdd(l,o,ups){ FRONT.list.push({l,o}); }
 function frontMake(){   // once everybody has a seat
   const C=CROWD.C, P=CROWD.F.meta.people, UP=['arms_up','joy','stand_clap','fists'], L=FRONT.list; for(const f of L){ const [x,y,z,ry,w,ph,s,dim,a,b,c,hair,d,e,g]=f.l, who=FANS.who[w], p=P[who], way=f.o.way, own=way>1?FANS.poses.find(q=>q.who===who&&q.way===FAN_WAYS[way-2]):null, fit=(LADY[who]?p[8].filter(n=>CALM_SIT.includes(n)):p[8]).filter(n=>n!==p[6]), sit=own?['',0,own.row,1]:C[way?fit[w%fit.length]||p[6]:p[6]], cl=C[w%2?'clap1':'clap0'], up=C[UP[w%4]];
-    f.who=who; f.twin=p[7]; f.ph=ph; f.hold=own&&own.hold; f.x=x; f.y=y+.7; f.z=z; f.lod=1; f.c=f.u=0; f.v=new Float32Array([x,y,z,ry, sit[2],sit[3],cl[2],cl[3], up[2],up[3],0,0, s,f.l[15]<0?-1:1,ph*sit[3]*5,.9+ph*.2, a,b,c,hair, hair,0,dim*1.12,own?(way===2?.5:0):.7, d,e,g,1]); }
+    f.who=who; f.vip=Math.abs(f.l[15])>64?1:0; f.twin=p[7]; f.ph=ph; f.hold=own&&own.hold; f.x=x; f.y=y+.7; f.z=z; f.lod=1; f.c=f.u=0; f.v=new Float32Array([x,y,z,ry, sit[2],sit[3],cl[2],cl[3], up[2],up[3],0,0, s,f.l[15]<0?-1:1,ph*sit[3]*5,.9+ph*.2, a,b,c,hair, hair,0,dim*2,own?(way===2?.5:0):.7, d,e,g,1]); }
   for(const f of L) for(const l of [0,1]) for(const w of [f.who,f.twin]) crowdPick(w,l,false);   // unpacked now, not in the middle of a replay
   // phones, cups and popcorn as three small things that can be drawn many times
   FRONT.props={}; const mk=(k,f)=>{ const K=courtKit(); K.at(0,0,0); f(K); const m=new THREE.InstancedMesh(K.make(),standMaterial('#ffffff',{VCOL:1}),48); m.count=0; m.visible=false; m.frustumCulled=false; m.name='fans'; m.layers.set(L_STANDS); CROWD.root.add(m); FRONT.props[k]=m; };
@@ -86,8 +103,8 @@ function frontMake(){   // once everybody has a seat
 }
 const _fr={m:new THREE.Matrix4(),q:new THREE.Quaternion(),p:new THREE.Vector3(),s:new THREE.Vector3(),y:new THREE.Vector3(0,1,0)};
 function frontStep(pl,e,k,dt){   // from crowdUpdate, after the people at the court
-  const R=FRONT, O=R.props; if(!O) return; const D=k/R.on, bt=FANS.U.uBeat.value.y, lv=CROWD.cheer; R.D.value=D; for(const n in O) O[n].count=0; R.n=0;
-  for(const f of R.list){ if(e.x>BOWL.X-.3&&f.x>BOWL.X-.6) continue; const d=Math.hypot(f.x-e.x,f.y-e.y,f.z-e.z); if(d>=D||d<.9) continue;   // the near side is cut away when the camera hangs over it
+  const R=FRONT, O=R.props; if(!O) return; const N=R.D.value.set(k/R.on[0],k/R.on[1]), bt=FANS.U.uBeat.value.y, lv=CROWD.cheer; for(const n in O) O[n].count=0; R.n=0;
+  for(const f of R.list){ if(e.x>BOWL.X-.3&&f.x>BOWL.X-.6) continue; const d=Math.hypot(f.x-e.x,f.y-e.y,f.z-e.z); if(d>=(f.vip?N.y:N.x)||d<.9) continue;   // the near side is cut away when the camera hangs over it
     let out=false; for(let i=0;i<6;i++){ const q=pl[i]; if(q.normal.x*f.x+q.normal.y*f.y+q.normal.z*f.z+q.constant<-1.1){ out=true; break; } } if(out) continue;
     const h=(f.ph*7.3)%1, u=smooth(clamp((lv-(.45+f.ph*1.25))/.30,0,1)), c=(lv>=.10+h*.55&&!(f.hold&&f.hold.kind==='phone'))||bt>.02&&h<=bt?1:0, g=1-Math.exp(-dt*6); f.c+=(c-f.c)*g; f.u+=(u-f.u)*g; const v=f.v; v[11]=f.u; v[10]=f.c*(1-f.u); const H=k/d; f.lod=H>(f.lod?.34:.30)?0:1;
     const s=crowdPick(f.u>.5&&f.twin?f.twin:f.who,f.lod,false); if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(v,s.n*28); s.n++; R.n++;

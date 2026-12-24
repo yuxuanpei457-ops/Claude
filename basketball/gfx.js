@@ -10,7 +10,7 @@ const GFX_TIERS=[
   {name:'流畅',dpr:1.3,shadow:1536,post:0,bg:.55,bias:.52,cost:.31,folds:false},
   {name:'省电',dpr:1,shadow:1024,post:0,bg:0,bias:.42,cost:.20,folds:false}];
 // tier, T: the level in use; scale: how much of that level's fineness the picture is drawn with (1: all of it); want: the level the player asked for (-1: the game decides); fps: pictures a second he asked for (0: as many as there can be); moving: textures that change during the game
-const GFX={clear:null,ratio:0,scale:1,near:.1,far:[],mid:[],moving:[],tier:0,T:GFX_TIERS[0],want:-1,fps:0,show:true,floor:0,rt:{},w:0,h:0,U:null,key:null,post:null};
+const GFX={leds:[],clear:null,ratio:0,scale:1,near:.1,far:[],mid:[],moving:[],tier:0,T:GFX_TIERS[0],want:-1,fps:0,show:true,floor:0,rt:{},w:0,h:0,U:null,key:null,post:null};
 // far: what is always as soft as the stands, though the floor mirrors it; mid: boards round the court, soft only behind a face close by
 const L_BOTH=0, L_STANDS=1, L_MAIN=2, L_CAST=3;   // layers: seen in the floor too / the soft background / only in the main picture / what throws a shadow
 
@@ -65,7 +65,7 @@ function gfxForm(scene){   // people are added and exchanged during loading; now
   if(FORM.n-->0&&FORM.rigs===SOFT.rigs.size) return; FORM.n=60; FORM.rigs=SOFT.rigs.size; scene.traverse(o=>{ if(o.isSkinnedMesh) for(const m of [].concat(o.material)) if(m.isMeshStandardMaterial&&!FORM.seen.has(m)){ FORM.seen.add(m); m.envMapIntensity*=FORM.k; } });
 }
 // The second light stands on the camera's side, across from the main one, so that a jersey turned away from that keeps its colour and its number. For close shots it moves beside the lens and gets weaker, as every crew does it.
-// A big hall has air in it: what is far away gets paler and cooler, not darker. That sets the seats back behind the players, whose jerseys have the same colours. a: how much of it; from close by the blur does the same work
+// A big hall has air in it: what is far away gets paler and cooler, not darker. That sets the seats back behind the players, whose jerseys have the same colours. a: how much of it; from close by the blur does the same work. Screens and bands of light (GFX.leds) shine through it: in the picture of the stands they carry no alpha, so they keep their full colour
 function gfxAir(a){ const U=GFX.back&&GFX.back.material.uniforms; if(!U) return; const h=SHOWN.on?clamp(GFX.U.uLamp.value/SHOWN.base.lamp,0,1):1; a*=h; U.sat.value=1-.20*a; U.air.value.set(.052*a,.059*a,.074*a,1-.11*a); }   // h: with the lamps out there is nothing to light it up
 const FILL={at:new THREE.Vector3(13,7,-6),to:new THREE.Vector3(0,1,7),v:new THREE.Vector3()};
 function gfxFill(cam,x,z){   // returns by how much its strength changes
@@ -168,14 +168,14 @@ function gfxRender(rn,scene,cam,fx,fz){
   foldRender(rn); gfxShadows(rn,scene,cam,fx,fz); GFX.U.uPool.value.set(fx,fz); SOFT.eye=cam.position; softRender(rn,ballMesh); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH);
   lookMirror(rn,cam);   // what the floor shows (look.js)
   for(const o of GFX.far) o.layers.set(L_STANDS); if(near) for(const o of GFX.mid) o.layers.set(L_STANDS);
-  if(R.g&&!GFX.flat){ standsCut(cam); cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); R.g.depthBuffer=false; const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; gfxQuad(rn,R.gb.texture,R.fa,.010,.030,14); gfxQuad(rn,R.fa.texture,R.fb,.007,.022,14); GFX.U.tStand.value=R.fb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }   // depthBuffer: only the colours are brought from the four samples to one
+  if(R.g&&!GFX.flat){ standsCut(cam); cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); gfxNear(cam,GFX.near); rn.setClearColor(0x000000,1); for(const m of GFX.leds) m.opacity=0; rn.render(scene,cam); for(const m of GFX.leds) m.opacity=1; rn.setClearColor(0x000000,0); gfxNear(cam,.1); R.g.depthBuffer=false; const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; gfxQuad(rn,R.gb.texture,R.fa,.010,.030,14); gfxQuad(rn,R.fa.texture,R.fb,.007,.022,14); GFX.U.tStand.value=R.fb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }   // depthBuffer: only the colours are brought from the four samples to one
   else if(GFX.near>.1&&!GFX.flat){ cam.layers.set(L_STANDS); screen(); GFX.hold=true; gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); GFX.hold=false; cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; over=true; }   // into the same picture, the game over it
   else { cam.layers.set(L_BOTH); cam.layers.enable(L_STANDS); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; }
   floorGloss(rn,cam);   // lamps and stands in the lacquer (floor.js)
   humLevel(0); screen(); rn.autoClearColor=!over; rn.render(scene,cam); rn.autoClearColor=true; if(P) P.finish(rn); scene.background=bg; GFX.back.visible=false; scene.autoUpdate=true; GFX.fill.intensity=lamp; GFX.rim.intensity=edge;
 }
 function gfxInit(rn,scene){
-  const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null},air:{value:new THREE.Vector4(0,0,0,1)},sat:{value:1}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; uniform vec4 air; uniform float sat; void main(){ vec3 c=texture2D(t,vUv).rgb; gl_FragColor=vec4(mix(vec3(dot(c,vec3(.3,.55,.15))),c,sat)*air.w+air.rgb,1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=1.9; gfxLast(scene); GFX.ready=true;
+  const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null},air:{value:new THREE.Vector4(0,0,0,1)},sat:{value:1}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; uniform vec4 air; uniform float sat; void main(){ vec4 c=texture2D(t,vUv); gl_FragColor=vec4(mix(c.rgb,mix(vec3(dot(c.rgb,vec3(.3,.55,.15))),c.rgb,sat)*air.w+air.rgb,c.a),1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=1.3; gfxLast(scene); GFX.ready=true;
 }
 
 // ---------- quality level ----------
