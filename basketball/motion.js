@@ -350,7 +350,7 @@ function motHigh(p){   // how high he is drawn: the legs push first, then he lea
 function motFollow(o,k,to,w,dt){   // a value goes after its target without ever changing speed at once (critically damped, w: how eagerly)
   const V=o.fv||(o.fv={}), v=V[k]||0, q=o[k]-to, j=v+q*w, e=Math.exp(-w*dt); V[k]=e*(v-j*w*dt); return o[k]=to+e*(q+j*dt);
 }
-const PRE=.2, N2R=20;   // from when in the swing on he goes down for the place where the foot will land
+const PRE=.2, N2R=20, FUP=5;   // from when in the swing on he goes down for the place where the foot will land
 // ---------- balance ----------
 // A shooter stays over his feet. The captured ones bend back like a bow, with the hips in front and the feet behind them and out to the side; here the trunk comes up until it is as
 // upright as with a man who lands where he took off, and the legs hang below it. Falling back on purpose he leans, but no further than he can hold; on the run a little is natural.
@@ -392,7 +392,7 @@ function poseHuman(p,dt,tp,P){
   else if(m.fl){ const F=m.fl; F.t+=kd; const y=F.H-(.5+4.905*F.t)*F.t-hip.y; if(F.t<F.T+.12&&(y>0||py>0)&&!(p.fall>0)&&(st==='dunk'||st==='idle'||st==='move')){ R.g.position.y+=Math.max(0,y)-py; py=Math.max(0,y); air=py>.02; } else m.fl=null; }
   // ---- legs as captured
   const root=_c3.addVectors(off[14],off[18]).multiplyScalar(-.5*h).applyQuaternion(Q[0]).add(hip), ux=m.ux=v>.4?lvx/v:m.ux||0, uz=m.uz=v>.4?lvz/v:m.uz||0, kS=mm?m.sc-1:0; let need=0, n2=0;
-  const put=m.wx!==undefined&&Math.hypot(px-m.wx,pz-m.wz)>.5; m.wx=px; m.wz=pz;   // he was put somewhere else: no step leads there
+  const put=m.wx!==undefined&&(p.put||Math.hypot(px-m.wx,pz-m.wz)>.5); m.wx=px; m.wz=pz;   // he was put somewhere else: no step leads there
   for(let i=0;i<2;i++){ const L=_f[i], th=i?18:14, F=m.feet[i], sd=i?-1:1;
     L.hip.copy(off[th]).multiplyScalar(h).applyQuaternion(Q[0]).add(root); L.kn.copy(off[th+1]).multiplyScalar(h).applyQuaternion(Q[th]).add(L.hip); L.an.copy(off[th+2]).multiplyScalar(h).applyQuaternion(Q[th+1]).add(L.kn); L.q.copy(Q[th+2]); L.qt.copy(Q[th+3]); L.hn.set(1,0,0).applyQuaternion(Q[th]);
     { const a=Q[th+1].angleTo(L.q), l=motSoft(a,.95); if(a>l+1e-4){ _qa1.copy(L.q).invert().multiply(L.qt); L.q.copy(Q[th+1]).slerp(Q[th+2],l/a); L.qt.copy(L.q).multiply(_qa1); } }   // no captured foot is bent further than an ankle bends: otherwise it turns over on its way
@@ -405,7 +405,7 @@ function poseHuman(p,dt,tp,P){
     // the foot that carries him stays where it is on the floor; the rest of the time it follows the capture
     const gf=gaitFeet(m), gt=!!gf&&!air&&wp<.5; const con=gt?gf[i].st:!air&&wp<.5&&(m.act||mm)&&motContact(m,i), wx=px+L.to.x*c+L.to.z*s, wz=pz-L.to.x*s+L.to.z*c, tele=F.ox!==undefined&&(put||Math.hypot(F.ox-wx,F.oz-wz)>1.1*h); if(tele||F.ox===undefined){ F.lock=false; F.ex=F.ez=0; F.k=1; F.ox=wx; F.oz=wz; F.cool=false; F.up=0; }
     if(tele||F.vx===undefined){ F.vx=F.vz=F.ex=F.ez=F.ux=F.uz=0; }
-    if(!con) F.cool=false; const cvx=kd>0&&F.px!==undefined&&!tele?(wx-F.px)/kd:0, cvz=kd>0&&F.px!==undefined&&!tele?(wz-F.pz)/kd:0, fy=yaw+angDiff(0,2*Math.atan2(L.q.y,L.q.w)); F.px=wx; F.pz=wz; let gy=0; if(gt||F.fl>.004&&!tele) gaitFlat(gt?gf[i]:_ffree,F,L,off[th+3],fy-yaw,kd); else F.fl=0; if(gt) gy=gaitFoot(p,m,i,L,F,rest[th+3].y*h,Math.max(m.hip.y,m.ga&&m.ga.on&&m.ga.hy||0)*HL-hip.y,kd,h); else {
+    if(!con) F.cool=false; const cvx=kd>0&&F.px!==undefined&&!tele?(wx-F.px)/kd:0, cvz=kd>0&&F.px!==undefined&&!tele?(wz-F.pz)/kd:0, fy=yaw+(gt?gaitDir(L.q,F.fl):angDiff(0,2*Math.atan2(L.q.y,L.q.w))); F.px=wx; F.pz=wz; let gy=0; if(gt||F.fl>.004&&!tele) gaitFlat(gt?gf[i]:_ffree,F,L,off[th+3],fy-yaw,put?1:kd); else F.fl=0; if(gt) gy=gaitFoot(p,m,i,L,F,rest[th+3].y*h,Math.max(m.hip.y,m.ga&&m.ga.on&&m.ga.hy||0)*HL-hip.y,kd,h); else {
     if(F.gm===true&&!F.lock&&!tele&&kd>0){ F.ex=F.ox-wx+cvx*kd; F.ez=F.oz-wz+cvz*kd; F.ux=clamp(F.vx-cvx,-8,8); F.uz=clamp(F.vz-cvz,-8,8); }   // out of a planned step: the foot goes on from where it is
     // it lands where its own speed takes it, and leaves with the speed it has: what differs from the capture fades out
     if(con&&!F.lock&&(!F.cool||F.k>=1)&&Math.hypot(F.vx,F.vz)<2.8){ F.lock=true; F.lx=F.ox+F.vx/FOOT.y1; F.lz=F.oz+F.vz/FOOT.y1; touchFoot(p,F); F.ex=F.ox-F.lx; F.ez=F.oz-F.lz; F.ux=F.vx; F.uz=F.vz; F.yaw=fy+(F.tw||0); if(p===game.user&&v>1.2&&kd>0) sStep(Math.min(1,v/6),{x:F.lx,y:0,z:F.lz}); }
@@ -419,7 +419,7 @@ function poseHuman(p,dt,tp,P){
       if(!nw&&kd>0){ const d=angDiff(F.fy,fy+F.tw), l=20*kd; if(Math.abs(d)>l){ const e=Math.sign(d)*l-d; F.tw+=e; F.te+=e; } }   // and no foot turns round faster than a foot can
       F.fy=fy+F.tw; if(gt) F.yaw=F.fy; if(Math.abs(F.tw)>.003){ _qa1.setFromAxisAngle(_up,F.tw); L.q.premultiply(_qa1); L.qt.premultiply(_qa1); _qa1.setFromAxisAngle(_up,F.tw*.45); L.pole.applyQuaternion(_qa1); } }
     // height: the sole meets the floor
-    const rt=rest[th+3].y*h; let ty=L.to.y; if(F.gm!==gt){ if(F.oy!==undefined){ m.yo[i]=F.oy-(gt?gy:ty); if(m.fv&&0) m.fv=null; } F.gm=gt; } if(gt){ ty=gy; motFollow(m.yo,i,0,30,kd); ty+=m.yo[i]; F.ah=0; } else { const w=con?rt-ty:Math.max(0,rt*.96-ty); if(F.ah&&F.lock){ m.yo[i]+=F.ah; F.ah=0; } motFollow(m.yo,i,air?Math.max(0,rt*.9-py-ty):w,con?FOOT.yc:25,kd); ty+=m.yo[i]; if(!F.lock&&F.up){ F.ah=.055*h*F.up*Math.sin(Math.PI*F.k)**2; ty+=F.ah; } else F.ah=0; }
+    const rt=rest[th+3].y*h; let ty=L.to.y; if(F.gm!==gt){ if(F.oy!==undefined){ m.yo[i]=F.oy-(gt?gy:ty); if(m.fv&&0) m.fv=null; } F.gm=gt; } if(gt){ ty=gy; motFollow(m.yo,i,0,30,kd); ty+=m.yo[i]; if(F.oy!==undefined&&!put&&kd>0) ty=Math.min(ty,Math.max(F.oy,rt)+FUP*kd); F.ah=0; } else { const w=con?rt-ty:Math.max(0,rt*.96-ty); if(F.ah&&F.lock){ m.yo[i]+=F.ah; F.ah=0; } motFollow(m.yo,i,air?Math.max(0,rt*.9-py-ty):w,con?FOOT.yc:25,kd); ty+=m.yo[i]; if(!F.lock&&F.up){ F.ah=.055*h*F.up*Math.sin(Math.PI*F.k)**2; ty+=F.ah; } else F.ah=0; }
     const dx=ox-px, dz=oz-pz; L.to.set(dx*c-dz*s,ty,dx*s+dz*c); F.oy=ty;
     L.an.copy(_c1.copy(off[th+3]).multiplyScalar(-h).applyQuaternion(L.q)).add(L.to);
     if(!air){ const hl=_c1.set(0,-rest[th+2].y*h,-.026*h).applyQuaternion(L.q).add(L.an).y; const cl=.002+(gt&&F.cl||0)*.8; if(hl<cl) L.an.y-=hl-cl; } else gaitAir(p,m,i,L,h); }
@@ -439,7 +439,8 @@ function poseHuman(p,dt,tp,P){
   pos[0].copy(_c3.addVectors(off[14],off[18]).multiplyScalar(-.5*h).applyQuaternion(Q[0])).add(hip);
   for(let i=0;i<2;i++){ const L=_f[i], th=i?18:14, mx=(B.len[th+1]+B.len[th+2])*h*.972; _c1.copy(off[th]).multiplyScalar(h).applyQuaternion(Q[0]).add(pos[0]); const gf=gaitFeet(m), g=gf&&!air&&wp<.5?gf[i]:null; if(g) gaitHeel(g,L,off[th+3],_c1.x,_c1.y,_c1.z,mx,h,m.feet[i],kd); const on=m.feet[i].lock||wp>.5, lt=on||!g||!m.ga||!m.ga.on?0:g.left||0, dh2=(_c1.x+lvx*lt-L.an.x)**2+(_c1.z+lvz*lt-L.an.z)**2, lim=L.an.y+Math.sqrt(Math.max(.01,mx*mx-dh2)), o=Math.max(0,_c1.y-lim); (m.nd||(m.nd=[0,0]))[i]=on?o:0; if(g&&!g.st&&g.rx!==undefined&&g.w>PRE){ const dx=g.rx, dz=g.rz, tx=dx*c-dz*s+L.an.x-L.to.x-_c1.x, tz=dx*s+dz*c+L.an.z-L.to.z-_c1.z; n2=Math.max(n2,Math.max(0,_c1.y-rest[th+2].y*h-Math.sqrt(Math.max(.01,mx*mx-tx*tx-tz*tz)))*smooth((g.w-PRE)/(.95-PRE))); }
     need=Math.max(need,on?o:g&&!g.st?o*smooth((g.w-.5)/.45):0); }   // for a foot that is about to land far out he goes down beforehand, not when it is there
-  if(m.n2===undefined) m.n2=0; motFollow(m,'n2',n2,N2R,kd); need=Math.max(need,m.n2);
+  if(m.n2===undefined) m.n2=0; if(put){ m.n2=n2; m.drop=Math.min(Math.max(need,n2),.12*h); if(m.fv) m.fv.n2=m.fv.drop=0; }   // put somewhere else he stands there at once
+  motFollow(m,'n2',n2,N2R,kd); need=Math.max(need,m.n2);
   need=Math.min(need,.12*h); motFollow(m,'drop',need,need>m.drop?46:13,kd); if(m.drop<0){ m.drop=0; m.fv.drop=0; } pos[0].y-=m.drop;
   const fk=i=>pos[i].copy(off[i]).multiplyScalar(h).applyQuaternion(Q[par[i]]).add(pos[par[i]]);
   fk(1); fk(2); fk(3); fk(4);
