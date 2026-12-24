@@ -59,7 +59,12 @@ function bowlBuild(root){
 const CROWD_HAIR='vec3 hair(float h){ return h*mix(vec3(1.,.76,.58),vec3(1.),smoothstep(.2,.8,h)); }';
 const CROWD_VERT=`
 #include <common>
-attribute vec4 aN; attribute vec4 aW; attribute vec4 iPos,iClip,iCheer,iVar,iTint,iMisc,iLow;
+attribute vec4 aN; attribute vec4 aW;
+#ifdef CREW
+uniform vec4 uMan[CREW*7]; vec4 iPos,iClip,iCheer,iVar,iTint,iMisc,iLow;
+#else
+attribute vec4 iPos,iClip,iCheer,iVar,iTint,iMisc,iLow;
+#endif
 #ifdef VCOL
 attribute vec4 aC;
 #endif
@@ -80,6 +85,9 @@ void addClip(vec2 C,float t,float w){
 #endif
 }
 void main(){
+#ifdef CREW
+  { int k=int(aW.w+.5)*7; iVar=uMan[k+3]; if(iVar.x<.01){ gl_Position=vec4(2.,2.,2.,1.); return; } iPos=uMan[k]; iClip=uMan[k+1]; iCheer=uMan[k+2]; iTint=uMan[k+4]; iMisc=uMan[k+5]; iLow=uMan[k+6]; }   // sitter.js: aW.w says which man of the row this is
+#endif
   r0=r1=r2=vec4(0.); float t=uTime*15.*iVar.w+iVar.z, wC=iCheer.z, wS=iCheer.w, wI=max(0.,1.-wS-wC);   // how much of sitting, clapping and standing: see crowdUpdate
   if(wI>0.) addClip(iClip.xy,t,wI); if(wC>0.) addClip(iClip.zw,t,wC); if(wS>0.) addClip(iCheer.xy,t,wS);
   vec4 p=vec4(position,1.); vec3 q=vec3(dot(r0,p),dot(r1,p),dot(r2,p)), n=vec3(dot(r0.xyz,aN.xyz),dot(r1.xyz,aN.xyz),dot(r2.xyz,aN.xyz));
@@ -92,8 +100,16 @@ void main(){
 #else
   vUv=uv;
 #endif
+#ifdef CREW
+  vFlag=0.; vTint=vec3(1.);
+#else
   vTint=aW.w<.5?vec3(1.):aW.w<1.5?iTint.rgb:aW.w<2.5?iLow.rgb:aW.w<3.5?hair(iTint.a):aW.w<4.5?vec3(iMisc.x):vec3(.15,.40,.40);
+#endif
+#ifdef CREW
+  vAo=iMisc.z*aN.w;
+#else
   vAo=iMisc.z*(iPos.y>.2?mix(uRow.x,uRow.y,smoothstep(.5,6.,iPos.y))*mix(.5,1.,smoothstep(.15,.85,w.y-iPos.y)):1.);   // the lamps are aimed at the court: the rows sink into the dark
+#endif
 #ifdef BAKE
   { vec3 e=w-iPos.xyz; vCell=vec2(e.x,dot(e,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]))); vBox=vec4(iMisc.xyz,iLow.x); vCut=vec2(iLow.w,(aW.x==5.?aW.z/255.:0.)+(aW.y==5.?1.-aW.z/255.:0.)); }   // where he is in his picture: see arena.js
 #endif
@@ -113,6 +129,7 @@ ${CROWD_AIR}
 ${CROWD_LIGHT}
 uniform sampler2D map; uniform vec3 uFolk,fogColor; uniform float fogNear,fogFar;
 varying vec3 vN,vP,vTint; varying vec2 vUv; varying vec4 vC; varying float vAo,vFlag;
+float sitLamp(vec3 n,vec3 l){ return max((dot(n,l)+.12)/1.12,0.); }
 void main(){
 #ifdef VCOL
   vec3 a=vC.rgb*vC.rgb*mix(vec3(1.),vTint,clamp(2.-vC.a*2.,0.,1.));
@@ -120,8 +137,13 @@ void main(){
   vec4 t=texture2D(map,vUv,-.5); vec3 a=t.rgb; a=a*(a*(a*.305306011+.682171111)+.012522878); a*=mix(vec3(1.),vTint,clamp(2.-t.a*2.,0.,1.));   // the soft shadows are in the picture, only the turn of the body towards the lamps is left to do
 #endif
   if(vFlag>2.5) a=a*vec3(1.20,1.02,.90)+step(vFlag,3.5)*vec3(.016,.012,.010);   // the lamps are warm on a face, and black hair still shows its shape
-  vec3 l=vec3(0.,13.,clamp(vP.z,3.,25.))-vP; float d=dot(l,l), far=distance(cameraPosition,vP); float off=max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3),seat=step(0.,off); a*=uFolk*folk(normalize(vN),l*inversesqrt(d),dot(normalize(vN),(cameraPosition-vP)/far),1.-seat)*((230./(100.+d))*vAo*(1.25+2.2*smoothstep(6.,15.,vP.y)));   // the upper tiers have lamps of their own
+  float far=distance(cameraPosition,vP);
+#ifdef CREW
+  vec3 n=normalize(vN), v=(cameraPosition-vP)/far; float f=1.-max(dot(n,v),0.); a*=uFolk*.82*vAo*(vec3(.40,.40,.42)*(.72+.40*n.y)+vec3(2.45,2.38,2.29)*sitLamp(n,vec3(.243,.777,.583))+vec3(.76,.80,.85)*sitLamp(n,vec3(.673,.311,-.673))+vec3(2.34,2.47,2.60)*sitLamp(n,vec3(-.624,.528,-.577))*(1.-.35*f))*(1.-.35*f*f); a/=1.+1.2*max(0.,dot(a,vec3(.35,.5,.15))-.34); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3);   // the lamps of the players (gfxLights)
+#else
+  vec3 l=vec3(0.,13.,clamp(vP.z,3.,25.))-vP; float d=dot(l,l); float off=max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3),seat=step(0.,off); a*=uFolk*folk(normalize(vN),l*inversesqrt(d),dot(normalize(vN),(cameraPosition-vP)/far),1.-seat)*((230./(100.+d))*vAo*(1.25+2.2*smoothstep(6.,15.,vP.y)));   // the upper tiers have lamps of their own
   if(seat>.5) a=crowdSoft(mix(vec3(dot(a,vec3(.25,.62,.13))),a,mix(.90,.78,crowdAir(off))),far); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*crowdAir(off));
+#endif
   #include <tonemapping_fragment>
   #include <encodings_fragment>
   #include <dithering_fragment>
@@ -246,8 +268,8 @@ function crowdLeg(B,h,a,A,out,up){   // puts the ankle of a leg (a: its hip join
 // When a camera comes close to a bench, everybody on the chairs it can see is as real as the men on the court: those who are out of the game, and between them men who are on no roster. They have the head and the body of
 // somebody who is not in the same picture, with the skin, hair, number and height of another. Next to the coach sit an assistant in a suit like his and a man of the staff in the shirt of the team.
 const SUBS={men:new Map(),t:0}, SUB_MEN=[
-  {1:{as:'coach1',tone:'ref1',h:1.86},2:{as:'jiangbei',on:'ref0',tone:'ref0',hair:'#5a3a22',h:1.83,shirt:[.60,.026,.055]},3:{as:'luyuan',tone:'leiming',shoe:'maxiao',num:24,h:2.0},5:{as:'hanxiao',hair:'#6b4a2c',shoe:'gaoxiang',num:13,h:1.93},7:{as:'ouyang',tone:'luyuan',shoe:'songyu',num:32,h:2.06}},
-  {1:{as:'coach0',tone:'jiangbei',hair:'#33241a',h:1.84},2:{as:'ref1',tone:'luyuan',h:1.82,shirt:[.050,.090,.30]},3:{as:'maxiao',tone:'heqing',shoe:'chengfeng',num:15,h:2.02},5:{as:'gaoxiang',tone:'jiangbei',shoe:'luyuan',num:11,h:1.95},7:{as:'heqing',tone:'maxiao',shoe:'baotie',num:34,h:2.05}},
+  {1:{as:'coach1',tone:'ref1',h:1.86},2:{as:'jiangbei',on:'ref0',tone:'ref0',hair:'#5a3a22',h:1.83,shirt:[.60,.026,.055]},3:{as:'luyuan',tone:'leiming',shoe:'maxiao',num:24,h:2.0},5:{as:'hanxiao',hair:'#6b4a2c',shoe:'gaoxiang',num:13,h:1.93},7:{as:'ouyang',tone:'luyuan',shoe:'songyu',num:32,h:2.06},9:{as:'ref0',on:'coach1',tone:'jiangbei',h:1.96},10:{as:'chengfeng',on:'ref0',tone:'ref1',h:1.80,shirt:[.60,.026,.055]}},
+  {1:{as:'coach0',tone:'jiangbei',hair:'#33241a',h:1.84},2:{as:'ref1',tone:'luyuan',h:1.82,shirt:[.050,.090,.30]},3:{as:'maxiao',tone:'heqing',shoe:'chengfeng',num:15,h:2.02},5:{as:'gaoxiang',tone:'jiangbei',shoe:'luyuan',num:11,h:1.95},7:{as:'heqing',tone:'maxiao',shoe:'baotie',num:34,h:2.05},9:{as:'songyu',on:'coach0',tone:'ref0',h:1.98},10:{as:'leiming',on:'ref1',tone:'luyuan',h:1.83,shirt:[.050,.090,.30]}},
   {20:{as:'baotie',on:'ref0',tone:'coach0',hair:'#8d8880',h:1.84,shirt:[.045,.048,.056]},21:{as:'leiming',on:'coach1',tone:'luyuan',h:1.82},22:{as:'heqing',on:'ref0',tone:'ref1',h:1.80,shirt:[.045,.048,.056]},23:{as:'ouyang',on:'coach0',tone:'ref1',h:1.86},24:{as:'luyuan',on:'ref1',tone:'maxiao',h:1.79,shirt:[.045,.048,.056]},25:{as:'hanxiao',on:'ref1',tone:'ref0',hair:'#9a7446',h:1.85,shirt:[.045,.048,.056]}}];   // the third list: the people at the scorer's table. on: whose clothes he wears
 function subWho(p){   // who belongs on this chair: [key, his entry in the roster] or somebody who has a place in the game already
   const t=p.team, i=p.chair, T=TEAMS[t]; if(i>19) return ['2|'+i,null]; const L=game.full&&p.seat>=0&&game.bench&&game.bench[t]; if(L&&L[p.seat]) return L[p.seat]; const d=game.full?null:{4:T.bench[0],8:T.bench[1],5:T.players[3],7:T.players[4]}[i]; return d||SUB_MEN[t][i]?[t+'|'+i+(d?'r':''),d]:null;   // three against three: the rest of the team sits here
@@ -263,15 +285,15 @@ function subMake(p,d){
   }
   if(!R) return null; if(R.meshes.cloth) R.meshes.cloth.onBeforeRender=()=>{ const S=FOLD.slot, n=CROWD.all.find(q=>q.team===t&&q.man&&S.includes(q.man.rig)), r=n?n.man.rig:S.find(q=>q&&q.meshes.kit); if(r) R.meshes.cloth.material.userData.tile.copy(r.meshes.kit.material.userData.tile); };   // the folds of a man who sits near him, as they are when the picture is drawn
   R.who=m; m.rig=R; R.g.visible=false; scene.add(R.g); if(R.cast) R.cast.visible=false; subLight(R);
-  const has=(BENCH.who[t][p.chair]||[])[3]; if(has===1){ const T=BENCH.towel||(BENCH.towel=[]), q=new THREE.SkinnedMesh(T[t]||(T[t]=towelGeo(R.C,BENCH.cols[t][0])),R.meshes.gear.material); q.bindMode='detached'; q.bind(R.sk,new THREE.Matrix4()); q.receiveShadow=true; q.frustumCulled=false; R.g.add(q); }
+  const has=(BENCH.who[t][p.chair]||[])[3]; if(has===1&&R.meshes.cloth){ const T=BENCH.towel||(BENCH.towel=[]), q=new THREE.SkinnedMesh(T[t]||(T[t]=towelGeo(R.C,BENCH.cols[t][0])),R.meshes.gear.material); q.bindMode='detached'; q.bind(R.sk,new THREE.Matrix4()); q.receiveShadow=true; q.frustumCulled=false; R.g.add(q); }
   if(has===2){ const [b,g]=BENCH.board, q=new THREE.Mesh(g,BENCH.ownMat||(BENCH.ownMat=standMaterial('#ffffff',{VCOL:1}))); q.scale.setScalar(m.h/1.74); q.frustumCulled=false; R.g.add(q); R.own=[b,q]; } return m;
 }
 function subLight(R){   // on the bench a man is drawn from the middle list of triangles (nowhere more than 1.6 mm from the full model) and throws the plain shadow, however near the camera is; on the court nothing changes for him
   const sits=()=>!R.who.onCourt, cap=(k,f)=>{ let v=R[k]; Object.defineProperty(R,k,{configurable:true,enumerable:true,get:()=>v,set:x=>{ v=sits()?f(x):x; }}); }; R.light=true; cap('lv',x=>Math.max(1,x)); cap('px',x=>Math.min(LOD.cast,x)); cap('fine',()=>false);
 }
 function subStep(dt){   // from crowdUpdate: they are made one by one, on the title screen or while nobody plays
-  if((SUBS.t-=dt)>0||typeof game==='undefined'||typeof HUM==='undefined'||!HUM.ready||!GFX.T.folds) return; SUBS.t=.3; const b=game.ball, title=game.mode==='menu'; if(!title&&(game.mode!=='game'||INTRO.t>=INTRO.T&&b&&b.state!=='dead')) return;
-  for(const p of CROWD.all) if(p.chair>0&&(!title||p.chair<4||p.chair>19)){ const w=subWho(p); if(Array.isArray(w)&&!SUBS.men.has(w[0])){ SUBS.men.set(w[0],subMake(p,w[1])); return; } } SUBS.t=2;   // who sits on the other chairs depends on the kind of game
+  if((SUBS.t-=dt)>0||typeof game==='undefined'||typeof HUM==='undefined'||!HUM.ready||!GFX.T.folds) return; const b=game.ball, title=game.mode==='menu'; SUBS.t=title?.15:.3; if(!title&&(game.mode!=='game'||INTRO.t>=INTRO.T&&b&&b.state!=='dead')) return;
+  for(const first of [true,false]) for(const p of CROWD.all) if(p.chair>0&&(p.chair<4||p.chair>19)===first){ const w=subWho(p); if(!w) continue; const own=!Array.isArray(w), m=own?w:SUBS.men.get(w[0]); if(!own&&!SUBS.men.has(w[0])){ SUBS.men.set(w[0],subMake(p,w[1])); return; } if(m&&m.rig&&m.rig.human&&!m.onCourt&&!SIT.men.has(sitKey(w))&&sitTake(sitKey(w),m.rig,m.h)) return; } SUBS.t=2;   // who sits on the other chairs depends on the kind of game: they come last
 }
 function benchStep(p,dt,ball,cam){   // true: he is drawn as a full person
   const near=typeof game!=='undefined'&&typeof HUM!=='undefined'&&HUM.ready&&CROWD.on&&Math.hypot(cam.position.x-p.x,cam.position.z-p.z)<8.5&&_crowdF.f.intersectsSphere(_ck.s.set(_ck.a.set(p.x,1,p.z),1.1)), w=near?subWho(p):null, s=Array.isArray(w)?GFX.T.folds&&SUBS.men.get(w[0]):w, R=s&&s.rig, on=R&&R.human&&!s.onCourt;
@@ -372,18 +394,18 @@ const _crowdF={m:null,f:null};
 function crowdUpdate(dt,cam,ball,cheer){
   if(!CROWD.ready) return;
   if(!_crowdF.m){ _crowdF.m=new THREE.Matrix4(); _crowdF.f=new THREE.Frustum(); } cam.updateMatrixWorld(); _crowdF.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); _crowdF.f.setFromProjectionMatrix(_crowdF.m); standsSee(_crowdF.f); if(!CROWD.on) return;   // without spectators the hall is still there
-  const U=CROWD.U; CROWD.t+=dt; CROWD.cheer+=clamp(cheer-CROWD.cheer,-dt*.9,dt*2.4); U.uTime.value=CROWD.t; U.uBall.value.copy(ball); fanMood(dt,ball); stairStep(dt); subStep(dt);
+  const U=CROWD.U; CROWD.t+=dt; CROWD.cheer+=clamp(cheer-CROWD.cheer,-dt*.9,dt*2.4); U.uTime.value=CROWD.t; U.uBall.value.copy(ball); fanMood(dt,ball); stairStep(dt); subStep(dt); sitStep(dt);
   const pl=_crowdF.f.planes, e=cam.position, k=1.3/(2*Math.tan(cam.fov*Math.PI/360))*(.5+.5*CROWD.bias), S=CROWD.sets; for(const s of S) s.n=0; const side=typeof game==='undefined'?0:game.cheerT||0;
   for(const p of CROWD.all){
     if(p.tc<9){ const h=p.team<0?CROWD.cheer:p.team===side?CROWD.cheer*1.25:0; p.c=clamp(p.c+(h>p.tc?dt*3.4:-dt*1.7),0,1); p.u=clamp(p.u+(h>p.tu?dt*p.ru:-dt*p.ru*.55),0,1); const u=p.u*p.u*(3-2*p.u); p.v[10]=p.c*(1-u); p.v[11]=u; if(p.team>=0){ p.v[0]=p.x+Math.sin(p.v[3])*.26*u; p.v[2]=p.z+Math.cos(p.v[3])*.26*u; } }   // a bench only gets up for its own team, and steps forward
     if(p.coach){ const o=p.coach, a=Math.atan2(ball.x-p.x,ball.z-p.z)-o.ry, w=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-.75,.75); if(Math.abs(w-o.a)>.35) o.go=1; else if(Math.abs(w-o.a)<.06) o.go=0; if(o.go) o.a+=clamp(w-o.a,-dt*.8,dt*.8); p.v[3]=o.ry+o.a;   // he turns with the play, now with his hands on his hips, now with his arms down, and claps for his team
       if((o.at-=dt)<0){ o.at=4+Math.random()*9; o.to=o.to?0:1; } o.w+=clamp(o.to-o.w,-dt*1.2,dt*1.2); const h=CROWD.cheer>.35&&p.team===side?1:0; p.u=clamp(p.u+(h?dt*1.6:-dt*1.1),0,1); const u=p.u*p.u*(3-2*p.u), q=o.w*o.w*(3-2*o.w); p.v[11]=u; p.v[10]=q*(1-u); }
-    p.out=true; if(p.coach&&coachStep(p,dt,ball)||p.chair>0&&benchStep(p,dt,ball,cam)) continue;
+    p.out=true; p.sits=false; if(p.coach&&coachStep(p,dt,ball)||p.chair>0&&benchStep(p,dt,ball,cam)) continue;
     let out=false; for(let i=0;i<6;i++){ const q=pl[i]; if(q.normal.x*p.x+q.normal.y*p.y+q.normal.z*p.z+q.constant<-1.0){ out=true; break; } } if(out) continue;
-    const d=Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z); if(d<1.6) continue; p.out=false; const h=k/d, a=p.lod===0?.24:.28, b=p.lod>=0&&p.lod<2?.062:.072; p.lod=h>a?0:h>b?1:2;
+    const d=Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z); if(d<1.6) continue; p.out=false; const h=k/d, a=p.lod===0?.24:.28, b=p.lod>=0&&p.lod<2?.062:.072; p.lod=h>a?0:h>b?1:2; if(p.like&&p.lod<2){ sitShow(p); continue; }
     const s=crowdPick(p.u>.5&&p.twin?p.twin:p.who,p.lod,p.near>1); if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(p.v,s.n*28); s.n++;   // the twin wears clothes that were draped on somebody who stands
   }
-  mediaStep(); frontStep(pl,e,k,dt); for(const s of S){ s.mesh.visible=s.n>0; s.g.instanceCount=s.n; if(s.n){ s.b.updateRange.offset=0; s.b.updateRange.count=s.n*28; s.b.needsUpdate=true; } }
+  sitDraw(); mediaStep(); frontStep(pl,e,k,dt); for(const s of S){ s.mesh.visible=s.n>0; s.g.instanceCount=s.n; if(s.n){ s.b.updateRange.offset=0; s.b.updateRange.count=s.n*28; s.b.needsUpdate=true; } }
 }
 function crowdShow(on){ CROWD.on=on; for(const p of CROWD.all) if((p.coach||p.chair&&!p.man?.onCourt)&&p.man) p.man.rig.g.visible=on&&p.man.rig.g.visible; if(CROWD.root) CROWD.root.traverse(o=>{ if(o.userData.person) o.visible=on; }); for(const s of CROWD.sets) if(!on) s.mesh.visible=false; for(const m of FANS.mesh) m.visible=on; }
 function crowdInit(scene){
