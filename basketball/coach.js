@@ -212,7 +212,7 @@ function brRead(p,type){   // how much less a dribble move fools them.
 }
 function brSteal(p,h,dt){   // he reaches in when the ball is really to be had: on his side, no safe dribble under way, and not when a foul costs free throws
   const b=game.ball, pd=Math.hypot(h.x-p.x,h.z-p.z), bd=Math.hypot(b.x-p.x,b.z-p.z), P=BR.plan, g=P?P.def.gamble:.5; if(b.holder!==h||pd>1.4||bd>1.2||DF.on&&!dfReach(p,h)||h.state==='move'&&h.mv&&/bt|spin/.test(h.mv.type)||p.pf>=(game.full?4:5)) return false;
-  const free=bd<pd, bonus=inBonus(1), help=brFive(1).some(q=>q!==p&&distHoop(q)<distHoop(h)); return Math.random()<dt*(free?.62:.12)*(.45+g*1.1)*DIFF[game.diff].aggr*(bonus?.5:1)*(help?1:.6)*(h.stumbleT>0?2:1)*(DF.on&&h.state==='move'?2.4:1);   // whoever plays with the ball right in front of him gives him his chance
+  const free=bd<pd, bonus=inBonus(1), help=brFive(1).some(q=>q!==p&&distHoop(q)<distHoop(h)); return Math.random()<dt*(free?.62:.12)*(.45+g*1.1)*DIFF[game.diff].aggr*(bonus?.5:1)*(help?1:.6)*(h.stumbleT>0?2:1)*(DF.on&&h.state==='move'?2.4:1)*(DF.on?dfDig(p,h):1);   // whoever plays with the ball right in front of him gives him his chance
 }
 function brFoul(p,h){   // behind, the end is near and they can run the clock out: a foul stops it
   if(game.ball.holder!==h||!game.full||game.quarter<4||game.gameClock>20||game.gameClock>game.shotClock+.5||h.inbounder||p.pf>=5||h.state!=='idle') return false; const d=game.score[0]-game.score[1]; if(d<1||d>6||Math.hypot(h.x-p.x,h.z-p.z)>1.25) return false; commonFoul(p,h,'reach'); return true;
