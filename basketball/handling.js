@@ -201,4 +201,5 @@ function lgOut(x,y,z,h,R,bias,bz0,S=_lg){   // how far a ball (or a hand) of rad
 function lgHard(x,y,z,h,W,mx){   // when giving way softly is not enough: no deeper than the cloth of the shorts gives; result in _lgO
   const a=lgOut(x,y,z,h,BALL_R-.012*h,W[0],W[1]), l=Math.hypot(a.x,a.z); if(l>mx){ a.x*=mx/l; a.z*=mx/l; }
 }
-function lgWay(o,i){ return o.via===2?[0,0]:o.via===1?(o.z>-.06?[(o.hd?-1:1)*.9,-.3]:[0,-.9]):o.c1!==o.hd&&o.ph===2?[0,.9]:[(i?-1:1)*.9,.35]; }
+function lgGap(i){ return _lgN[i][2].z>_lgN[1-i][2].z?-1:1; }   // on which side of that leg there is room for a ball between his feet to come out
+function lgWay(o,i){ return o.via===2?(o.ph===2&&o.up?[(i?-1:1)*.4,lgGap(i)*.9]:[0,0]):o.via===1?(o.z>-.06?[(o.hd?-1:1)*.9,-.3]:o.z>-.2?[0,-.9]:[(o.hd?1:-1)*.5,0]):o.c1!==o.hd&&o.ph===2?[0,.9]:[(i?-1:1)*.9,.35]; }
