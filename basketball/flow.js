@@ -101,7 +101,7 @@ function flowTurn(K,R,A,dt,free,far){   // R: where it wants to be, in the world
 }
 function flowTrunk(p,m,Q,hip,px,pz,yaw,dt,put){
   if(!FLT.on) return; const S=m.fs||(m.fs={k:Array.from({length:6},()=>({})),x:0,z:0,vx:0,vz:0,tx:0,tz:0,t:-9,flip:!!game.flip}), late=!(game.time-S.t<.12)||game.time<S.t; S.t=game.time;
-  if(S.flip!==!!game.flip){ S.flip=!!game.flip; S.off=true; } const free=put||late||S.off?2:p.fall>0||p.hang>0?1:0; if(dt>0) S.off=false; S.free=free; _flY.setFromAxisAngle(_flUp,yaw); const c=Math.cos(yaw), s=Math.sin(yaw);
+  if(S.flip!==!!game.flip){ S.flip=!!game.flip; S.off=true; } const free=put||late||S.off?2:p.fall>0||p.hang>0||blkSwing(p)?1:0; if(dt>0) S.off=false; S.free=free; _flY.setFromAxisAngle(_flUp,yaw); const c=Math.cos(yaw), s=Math.sin(yaw);
   for(let j=0;j<4;j++){ const R=_flA.copy(_flY).multiply(Q[j]); if(j===3) _fl4.copy(Q[3]).invert(); flowTurn(S.k[j],R,FLT.turn,dt,free,FLT.far[j]); Q[j].copy(_flI.copy(_flY).invert()).multiply(R); }
   _fl4.premultiply(Q[3]); for(let j=6;j<14;j++) Q[j].premultiply(_fl4);   // the arms hang on the chest
   // where the hips are over the floor
@@ -120,12 +120,15 @@ function flowStride(G,dt,put){ if(!G||!G.on){ if(G) G.ub=undefined; return; } co
 function flowUp(p,m,q,py,need,soon,h,dt,put,hard){   // the same for their height: a crouch, a landing, the push off the floor. q: the place of the hips in the body's frame, py: how high he is in the air; need: how much lower they have to go for both feet to reach the floor, soon: and in a moment. Gives back how much lower they are now
   const S=m.fs, D=m.dn||(m.dn={u:0,d:0,f:0}), Y=py+q.y; need=Math.min(need,.12*h); soon=Math.min(soon,.12*h); if(put||S&&S.free===2){ D.f=soon; D.u=D.d=Math.max(need,soon); if(D.fv) D.fv.d=D.fv.f=0; }
   let d=0; if(FLT.on&&S){ if(S.free===2||S.ty===undefined){ S.y=S.ty=Y; S.vy=S.ay=0; S.oy=null; }
-    else if(dt>0){ if(S.free){ const y0=S.y; if(!S.oy){ S.oy={x:0,y:S.y-S.ty,z:0}; S.ov={x:0,y:clamp(S.vy-(Y-S.ty)/dt,-3,3),z:0}; } flowFade(S.oy,S.ov,dt); S.y=Y+S.oy.y; S.vy=(S.y-y0)/dt; S.ay=0; S.ty=Y; } else { S.oy=null; if(py>.02) S.dn=0; else if(S.dn===0) S.dn=Math.max(0,-S.vy); else if(S.dn>0) S.dn=Math.max(0,S.dn-dt*14); const hd=smooth(((S.dn||0)-3.7)/1.5), W=lerp(FLT.rise,25,hd), vt=clamp((Y-S.ty)/dt,-9,FLT.leap), e=S.y-S.ty, k=Math.exp(-W*dt), j=S.vy-vt+W*e, a=(vt+k*(S.vy-vt-j*W*dt)-S.vy)/dt-(py>.02?9.81:0), A=lerp(FLT.up,78,hd); S.ay+=(clamp(a,-A,A)-S.ay)*(1-Math.exp(-dt/lerp(FLT.jerk,.012,hd))); S.vy+=S.ay*dt; S.y+=S.vy*dt;
+    else if(dt>0){ const gd=S.gd; S.gd=py>.02?1:gd===1?2:0; if(S.free){ const y0=S.y;   // gd: he touches down in this picture (1) or did in the last one (2): the floor stops the man, not the hips, and those come down on his knees even when he goes on to fall
+      if(!S.oy||gd===2||gd===1&&!(py>.02)){ S.oy={x:0,y:S.y-S.ty,z:0}; S.ov={x:0,y:clamp(S.vy-(Y-S.ty)/dt,-3,3),z:0}; } flowFade(S.oy,S.ov,dt); S.y=Y+S.oy.y; S.vy=(S.y-y0)/dt; S.ay=0; S.ty=Y; } else { S.oy=null; if(py>.02) S.dn=0; else if(S.dn===0) S.dn=Math.max(0,-S.vy); else if(S.dn>0) S.dn=Math.max(0,S.dn-dt*14); const hd=smooth(((S.dn||0)-3.7)/1.5), W=lerp(FLT.rise,25,hd), vt=clamp((Y-S.ty)/dt,-9,FLT.leap), e=S.y-S.ty, k=Math.exp(-W*dt), j=S.vy-vt+W*e, a=(vt+k*(S.vy-vt-j*W*dt)-S.vy)/dt-(py>.02?9.81:0), A=lerp(FLT.up,78,hd); S.ay+=(clamp(a,-A,A)-S.ay)*(1-Math.exp(-dt/lerp(FLT.jerk,.012,hd))); S.vy+=S.ay*dt; S.y+=S.vy*dt;
         const d=S.y-Y, M=(d>0?.04:m.act&&m.act!=='load'?.20:.08)*h; if(Math.abs(d)>M){ const y=S.y-S.vy*dt; S.y=Y+Math.sign(d)*M; S.vy=(S.y-y)/dt; } } S.ty=Y; }
     d=S.y-Y; }
   // down for a foot that is far away, in good time and without a bump; what is still missing the heel makes up for
   if(dt>0) motFollow(D,'f',soon,22,dt); const to=clamp(Math.max(need,D.f)+d,0,.15*h); if(dt>0){ const up=to<D.u; D.u+=(to-D.u)*(1-Math.exp(-dt*(up?FLT.sink[2]:FLT.sink[0]))); motFollow(D,'d',D.u,to>D.d?FLT.sink[1]:FLT.sink[3],dt); const lo=Math.min(hard??need,.12*h)+d-.034*h; if(D.d<lo){ D.d+=(lo-D.d)*(1-Math.exp(-70*dt)); if(D.u<lo) D.u=lo; } if(D.d<0) D.d=0; }
-  m.drop=D.d-d; q.y+=d-D.d; if(S) S.h=py+q.y; return d;
+  m.drop=D.d-d; q.y+=d-D.d;
+  if(p.fall>0){ const c=.060*h, w=.022*h, u=(py+q.y-c)/w; if(u<4){ const e=w*(Math.log(1+Math.exp(u))-u); q.y+=e; d+=e; } }   // the captured man fell onto something soft. On this floor he sits on it, not in it
+  if(S) S.h=py+q.y; return d;
 }
 function flowReach(m,i,dx,dz,left,yaw,fy,h){   // a step goes no further out than his leg reaches from the height the hips can be at when the foot comes down: he takes a shorter one, instead of dropping onto it. dx, dz: from the hips to the ball of the foot; gives back by how much that is too far
   const o=_fl3.set(0,0,0), J=m.hj, D=m.dn; if(!FLT.on||!J||!D||!(J.L>0)) return o; const x=dx-Math.sin(fy)*J.l-(i?-J.x:J.x)*Math.cos(yaw), z=dz-Math.cos(fy)*J.l+(i?-J.x:J.x)*Math.sin(yaw), n=Math.hypot(x,z), dn=Math.min(FLT.deep*h,Math.max(D.d,0)+FLT.sit*left*left), H=J.y[i]-dn-J.a, R=Math.sqrt(Math.max(.01,J.L*J.L-H*H)); if(n>R) o.set(x*(1-R/n),0,z*(1-R/n)); return o;

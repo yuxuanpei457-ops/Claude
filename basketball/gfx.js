@@ -10,14 +10,14 @@ const GFX_TIERS=[
   {name:'流畅',dpr:1.3,shadow:1536,post:0,bg:.55,bias:.52,cost:.31,folds:false},
   {name:'省电',dpr:1,shadow:1024,post:0,bg:0,bias:.42,cost:.20,folds:false}];
 // tier, T: the level in use; scale: how much of that level's fineness the picture is drawn with (1: all of it); want: the level the player asked for (-1: the game decides); fps: pictures a second he asked for (0: as many as there can be); moving: textures that change during the game
-const GFX={clear:null,ratio:0,scale:1,near:.1,far:[],mid:[],moving:[],tier:0,T:GFX_TIERS[0],want:-1,fps:0,show:true,floor:0,rt:{},w:0,h:0,U:null,key:null,post:null};
+const GFX={leds:[],clear:null,ratio:0,scale:1,near:.1,far:[],mid:[],moving:[],tier:0,T:GFX_TIERS[0],want:-1,fps:0,show:true,floor:0,rt:{},w:0,h:0,U:null,key:null,post:null};
 // far: what is always as soft as the stands, though the floor mirrors it; mid: boards round the court, soft only behind a face close by
 const L_BOTH=0, L_STANDS=1, L_MAIN=2, L_CAST=3;   // layers: seen in the floor too / the soft background / only in the main picture / what throws a shadow
 
 // ---------- film curve ----------
-// a small toe for deep blacks, straight in the middle so skin and jerseys keep their colour, a soft shoulder for lamps and white cloth
+// a small toe for deep blacks, straight in the middle so skin and jerseys keep their colour, a long shoulder: white cloth and the shine on a shoulder keep their shape under all these lamps
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 c ) {
-  c*=toneMappingExposure; c=c*c/(c+.020)*1.02; vec3 s=.56+.44*(1.-exp(-(max(c,vec3(.56))-.56)/.44)); c=mix(c,s,step(.56,c)); float l=dot(c,vec3(.2126,.7152,.0722));
+  c*=toneMappingExposure; c=c*c/(c+.020)*1.02; vec3 s=max(c-.5,0.); c=min(c,.5)+s*.5/(s+.5); float l=dot(c,vec3(.2126,.7152,.0722));
   c=mix(vec3(l),c,1.12); c=mix(c,c*c*(3.-2.*c),.16); c*=mix(vec3(.88,.97,1.12),vec3(1.01,1.,.985),smoothstep(.0,.36,l)); return clamp(c,0.,1.); }`);
 
 // Where something keeps the main light off a side that faces it (a raised arm over the chest, the chin over the neck, the jersey over the shorts), that thing also hides part of the hall: the other light gets weaker there too.
@@ -54,8 +54,9 @@ const SHOWUP_GLSL=`${HOUSE_GLSL} uniform float uOn; uniform vec4 uHalf,uLogo,uSp
 function gfxLights(scene){
   const col=(r,g,b)=>new THREE.Color(r,g,b), dir=(c,i,p,t)=>{ const l=new THREE.DirectionalLight(c,i); l.position.set(...p); l.target.position.set(...t); scene.add(l.target); scene.add(l); l.layers.enableAll(); return l; };
   const hemi=new THREE.HemisphereLight(col(.80,.88,1),col(.54,.42,.32),.14); hemi.layers.enableAll(); scene.add(hemi);
-  const key=dir(col(1,.972,.935),2.2,[5,16,19],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=2.4;
-  GFX.fill=dir(col(.90,.94,1),1.15,[13,7,-6],[0,1,7]); dir(col(.90,.95,1),1.6,[-13,12,-3],[0,1,9]);   // from the camera side; from behind, for the edges
+  const key=dir(col(1,.972,.935),2.45,[5,16,19],[0,0,7]); key.castShadow=true; const c=key.shadow.camera; c.left=-11; c.right=11; c.top=11; c.bottom=-11; c.near=4; c.far=40; key.shadow.bias=-.0004; key.shadow.normalBias=.012; key.shadow.radius=2.4;
+  GFX.fill=dir(col(.90,.94,1),.85,[13,7,-6],[0,1,7]); GFX.rim=dir(col(.90,.95,1),2.6,[-13,12,-3],[0,1,9]);   // from the camera side; from behind, for the edges
+  key.userData.floor=.90; GFX.fill.userData.floor=1.35; GFX.rim.userData.floor=.62;   // the men are lit with more contrast than the floor under them: strong from above and behind, little from the front, so that they stand out from the seats. The floor takes this share of each
   GFX.key=key; GFX.hemi=hemi; return key;
 }
 // One side of a body bright, the other in shade: that is what gives a shoulder or a calf its volume from the stands. So people get less of the light that comes from everywhere than the hall does.
@@ -64,10 +65,12 @@ function gfxForm(scene){   // people are added and exchanged during loading; now
   if(FORM.n-->0&&FORM.rigs===SOFT.rigs.size) return; FORM.n=60; FORM.rigs=SOFT.rigs.size; scene.traverse(o=>{ if(o.isSkinnedMesh) for(const m of [].concat(o.material)) if(m.isMeshStandardMaterial&&!FORM.seen.has(m)){ FORM.seen.add(m); m.envMapIntensity*=FORM.k; } });
 }
 // The second light stands on the camera's side, across from the main one, so that a jersey turned away from that keeps its colour and its number. For close shots it moves beside the lens and gets weaker, as every crew does it.
+// A big hall has air in it: what is far away gets paler and cooler, not darker. That sets the seats back behind the players, whose jerseys have the same colours. a: how much of it; from close by the blur does the same work. Screens and bands of light (GFX.leds) shine through it: in the picture of the stands they carry no alpha, so they keep their full colour
+function gfxAir(a){ const U=GFX.back&&GFX.back.material.uniforms; if(!U) return; const h=SHOWN.on?clamp(GFX.U.uLamp.value/SHOWN.base.lamp,0,1):1; a*=h; const s=1-.20*a, w=1-.11*a; U.air.value.set(.052*a,.059*a,.074*a); U.k.value.set(s*w-1,(1-s)*w); }   // h: with the lamps out there is nothing to light it up
 const FILL={at:new THREE.Vector3(13,7,-6),to:new THREE.Vector3(0,1,7),v:new THREE.Vector3()};
 function gfxFill(cam,x,z){   // returns by how much its strength changes
   const l=GFX.fill, w=2*Math.hypot(cam.position.x-x,cam.position.y-1,cam.position.z-z)*Math.tan(cam.fov*Math.PI/360)*cam.aspect, k=SHOWUP.uOn.value>.5?0:1-smooth(clamp((w-6)/7,0,1));
-  l.position.copy(FILL.at).lerp(FILL.v.set(cam.position.x,cam.position.y+1.2,cam.position.z),k); l.target.position.copy(FILL.to).lerp(FILL.v.set(x,1.3,z),k); l.target.updateMatrixWorld(); l.updateMatrixWorld(); return -.55*k;
+  l.position.copy(FILL.at).lerp(FILL.v.set(cam.position.x,cam.position.y+1.2,cam.position.z),k); l.target.position.copy(FILL.to).lerp(FILL.v.set(x,1.3,z),k); l.target.updateMatrixWorld(); l.updateMatrixWorld(); GFX.rim.intensity*=1-.40*k; gfxAir(1-.6*k); return -.30*k;
 }
 const _gl={r:null,u:null,f:null,m:null};
 function gfxShadowFollow(x,z,size=22){   // the sharp part of the shadow map stays where the game is; whole texels only, so edges do not crawl. size: how much of the floor it covers, in metres
@@ -93,7 +96,7 @@ function softInit(){
     fragmentShader:`varying vec3 vA,vB,vK; varying vec2 vR,vS,vQ;
     void main(){ vec3 F=vec3(vQ.x,0.,vQ.y),u=vB-vA; float t=clamp(dot(F-vA,u)/max(dot(u,u),1e-6),0.,1.); vec3 P=mix(vA,vB,t); float d=length(F.xz-P.xz),r=mix(vR.x,vR.y,t);
       if(vK.x+vK.y+vK.z>.5){ float s=mix(vS.x,vS.y,t)*1.5, i=smoothstep(-s,s,r+d)+smoothstep(-s,s,r-d)-1.; gl_FragColor=vec4(vK*max(i,0.),0.); }
-      else { float y=max(P.y,.012),m=.10+min(.95,1.9*max(vA.y,vB.y)); gl_FragColor=vec4(0.,0.,0.,min(1.,.72*r*y/(d*d+y*y))*smoothstep(m,m*.45,d)); } }`});
+      else { float y=max(P.y,.034),m=.10+min(.95,1.9*max(vA.y,vB.y)); gl_FragColor=vec4(0.,0.,0.,min(1.,.86*r*y/(d*d+y*y))*smoothstep(m,m*.45,d)); } }`});
   const o=new THREE.Mesh(g,m); o.frustumCulled=false; SOFT.scene=new THREE.Scene(); SOFT.scene.add(o); SOFT.cam=new THREE.Camera(); SOFT.geo=g; SOFT.rt=new THREE.WebGLRenderTarget(640,1152,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false}); SOFT.rt.texture.generateMipmaps=false;
 }
 function softRender(rn,ball){
@@ -161,18 +164,18 @@ function gfxRender(rn,scene,cam,fx,fz){
   for(const H of HOOPM) if(H.root) H.root.visible=H.root!==GFX.clear;   // clear: a basket in the way of the camera
   const P=rn.capabilities.isWebGL2?GFX.post:null, screen=()=>rn.setRenderTarget(P?P.target(rn):null);
   if(!GFX.ready||GFX.plain){ cam.layers.enableAll(); screen(); rn.render(scene,cam); if(P) P.finish(rn); return; }
-  scene.updateMatrixWorld(); scene.autoUpdate=false; cam.updateMatrixWorld(); gfxTargets(rn); gfxForm(scene); const lamp=GFX.fill.intensity; GFX.fill.intensity+=gfxFill(cam,fx,fz); humNear(rn,cam); gfxUploads(rn); const R=GFX.rt, bg=scene.background; let over=false; scene.background=null; rn.setClearColor(0x000000,0);
+  scene.updateMatrixWorld(); scene.autoUpdate=false; cam.updateMatrixWorld(); gfxTargets(rn); gfxForm(scene); const lamp=GFX.fill.intensity, edge=GFX.rim.intensity; GFX.fill.intensity+=gfxFill(cam,fx,fz); humNear(rn,cam); gfxUploads(rn); const R=GFX.rt, bg=scene.background; let over=false; scene.background=null; rn.setClearColor(0x000000,0);
   foldRender(rn); gfxShadows(rn,scene,cam,fx,fz); GFX.U.uPool.value.set(fx,fz); SOFT.eye=cam.position; softRender(rn,ballMesh); const near=GFX.soft>5; for(const o of GFX.far) o.layers.set(L_BOTH); for(const o of GFX.mid) o.layers.set(L_BOTH);
   lookMirror(rn,cam);   // what the floor shows (look.js)
   for(const o of GFX.far) o.layers.set(L_STANDS); if(near) for(const o of GFX.mid) o.layers.set(L_STANDS);
-  if(R.g&&!GFX.flat){ standsCut(cam); cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); R.g.depthBuffer=false; const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; gfxQuad(rn,R.gb.texture,R.fa,.010,.030,14); gfxQuad(rn,R.fa.texture,R.fb,.007,.022,14); GFX.U.tStand.value=R.fb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }   // depthBuffer: only the colours are brought from the four samples to one
+  if(R.g&&!GFX.flat){ standsCut(cam); cam.layers.set(L_STANDS); rn.setRenderTarget(R.g); gfxNear(cam,GFX.near); rn.setClearColor(0x000000,1); for(const m of GFX.leds) m.opacity=0; rn.render(scene,cam); for(const m of GFX.leds) m.opacity=1; rn.setClearColor(0x000000,0); gfxNear(cam,.1); R.g.depthBuffer=false; const s=GFX.soft*R.g.height/660; gfxQuad(rn,R.g.texture,R.gb,s/R.g.width,s/R.g.height,near?40:14); cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.material.uniforms.t.value=R.gb.texture; GFX.back.visible=true; gfxQuad(rn,R.gb.texture,R.fa,.010,.030,14); gfxQuad(rn,R.fa.texture,R.fb,.007,.022,14); GFX.U.tStand.value=R.fb.texture; GFX.U.uVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); GFX.U.uStand.value=1; }   // depthBuffer: only the colours are brought from the four samples to one
   else if(GFX.near>.1&&!GFX.flat){ cam.layers.set(L_STANDS); screen(); GFX.hold=true; gfxNear(cam,GFX.near); rn.render(scene,cam); gfxNear(cam,.1); GFX.hold=false; cam.layers.set(L_BOTH); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; over=true; }   // into the same picture, the game over it
   else { cam.layers.set(L_BOTH); cam.layers.enable(L_STANDS); cam.layers.enable(L_MAIN); GFX.back.visible=false; GFX.U.uStand.value=0; }
   floorGloss(rn,cam);   // lamps and stands in the lacquer (floor.js)
-  humLevel(0); screen(); rn.autoClearColor=!over; rn.render(scene,cam); rn.autoClearColor=true; if(P) P.finish(rn); scene.background=bg; GFX.back.visible=false; scene.autoUpdate=true; GFX.fill.intensity=lamp;
+  humLevel(0); screen(); rn.autoClearColor=!over; rn.render(scene,cam); rn.autoClearColor=true; if(P) P.finish(rn); scene.background=bg; GFX.back.visible=false; scene.autoUpdate=true; GFX.fill.intensity=lamp; GFX.rim.intensity=edge;
 }
 function gfxInit(rn,scene){
-  const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,vUv).rgb,1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=1.3; gfxLast(scene); GFX.ready=true;
+  const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null},air:{value:new THREE.Vector3()},k:{value:new THREE.Vector2()}},vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec2 vUv; uniform sampler2D t; uniform vec3 air; uniform vec2 k; void main(){ vec4 c=texture2D(t,vUv); gl_FragColor=vec4(c.rgb*(1.+c.a*k.x)+c.a*(dot(c.rgb,vec3(.3,.55,.15))*k.y+air),1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=1.3; gfxLast(scene); GFX.ready=true;
 }
 
 // ---------- quality level ----------

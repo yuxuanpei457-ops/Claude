@@ -68,15 +68,18 @@ function tmBoards(p){   // where he goes while a shot is up, or null: he goes fo
   const s=Math.sign(p.x)||(p.idx%2?1:-1), last=i===L.length-1; if(att) return game.full?{x:s*(last?1.2:3.4),z:last?13:10.6}:{x:s*2.6,z:8.8};
   return last?{x:s*5.4,z:game.full?9.2:7.6}:{x:clamp(p.x,-3.4,3.4),z:clamp(p.z,3.4,5.6)};
 }
-// What a shot from here is worth once the guards have closed out: they will be nearer when the ball leaves his hand than they are when he makes up his mind.
-function tmEP(p,lead=.42){
+// What a shot from here is worth once the guards have closed out: they will be nearer when the ball leaves his hand than they are when he makes up his mind. His own guard comes round to the front and goes up with him, unless he has been fooled just now.
+function tmEP(p,lead=.55){
   const d=distHoop(p); if(d<2.6) return shotEP(p,p.x,p.z); const ux=(RIM.x-p.x)/d, uz=(RIM.z-p.z)/d; let best=0, sum=0;
-  for(const q of game.players){ if(q.team===p.team||q.team>1||q.fall>0) continue; const dx=q.x-p.x, dz=q.z-p.z, D=Math.hypot(dx,dz)||.01; if(D>6) continue; const vr=-(dx*q.vx+dz*q.vz)/D, own=manOf(q)===p, go=q.biteT>0||q.stumbleT>0||q.screenedT>0?0:own?clamp(vr+2,0,4.8):clamp(vr,0,4.5), r=Math.max(.8,D-go*lead); if(r>ZONE_R) continue;
-    const ang=Math.acos(clamp((dx*ux+dz*uz)/D,-1,1)); let k=ang<=ZONE_HALF?1-r/ZONE_R*.78:r<ZONE_BACK?(1-r/ZONE_BACK)*.62:0; k*=(1-ang/Math.PI*.35)*(.7+q.a.def/300)*(1+(q.h-p.h)*1.1)*(own?1.2:1); if(q.biteT>0||q.stumbleT>0) k*=.3; k=Math.max(0,k); sum+=k; best=Math.max(best,k); }
+  for(const q of game.players){ if(q.team===p.team||q.team>1||q.fall>0) continue; const dx=q.x-p.x, dz=q.z-p.z, D=Math.hypot(dx,dz)||.01; if(D>6.5) continue; const vr=-(dx*q.vx+dz*q.vz)/D, own=manOf(q)===p, go=q.biteT>0||q.stumbleT>0||q.screenedT>0?0:own?clamp(vr+2,0,5.8):clamp(vr,0,5), r=Math.max(.8,D-go*lead); if(r>ZONE_R) continue;
+    const ang=Math.max(0,Math.acos(clamp((dx*ux+dz*uz)/D,-1,1))-(own&&go>0?1.6*lead:0)); let k=ang<=ZONE_HALF?1-r/ZONE_R*.78:r<ZONE_BACK?(1-r/ZONE_BACK)*.62:0; k*=(1-ang/Math.PI*.35)*(.7+q.a.def/300)*(1+(q.h-p.h)*1.1)*(own?1.2+.2*smooth((1.6-D)/.4):1); const out=Math.max(q.biteT,q.stumbleT); if(out>0) k*=lerp(.95,.3,clamp((out-lead+.35)/.5,0,1)); k=Math.max(0,k); sum+=k; best=Math.max(best,k); }
   const sc=best+(sum-best)*.4; let l=0; while(l<4&&sc>=CONTEST_EDGES[l+1]) l++; const L=CONTEST[l], N=CONTEST[Math.min(4,l+1)], cf0=L.mul+(N.mul-L.mul)*(l<4?clamp((sc-CONTEST_EDGES[l])/(CONTEST_EDGES[l+1]-CONTEST_EDGES[l]),0,1):0);
   const three=isThree(p.x,p.z), ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set, rating=three?p.a.three:d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2, cf=1+(dfJump(cf0)-1)*ss.cmul, win=dfTouch(L.win), tk=1+.55*tiredK(p,.6), s1=jumperSigma(rating,d,0,cf,win)*tk, s2=jumperSigma(rating,d,.06,cf,win)*tk;
   return (makeP(s1,s1*.55)+makeP(s2,s2*.55))/2*ptsFor(p.x,p.z);
 }
+// Is it good enough to take it now? Early on only a good shot is, towards the end of the 24 seconds nearly every one. After a step back too he looks first whether his guard is really gone.
+const TM_BAR=[[14,1.02],[8,.97],[5,.90],[2.6,.72],[1.3,.4]];
+function tmGood(p){ const c=Math.min(game.shotClock,game.full||!game.sudden?Math.max(game.gameClock,.1):99); let bar=0; for(const [t,v] of TM_BAR) if(c>t){ bar=v; break; } return tmEP(p)>=bar; }
 // The ring is not left alone: when the man with the ball gets past his guard, the one who stands best for it steps into his way in front of the ring.
 function tmHelp(p,h){   // where he has to go, or null: it is not his job
   const d=distHoop(h); if(d>6.2||h.team===p.team) return null; const g=guardOf(h), vr=((RIM.x-h.x)*h.vx+(RIM.z-h.z)*h.vz)/(d||1); if(vr<1&&d>3.2) return null;
