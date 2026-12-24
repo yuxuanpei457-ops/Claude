@@ -1709,11 +1709,11 @@ function contactFoul(a,c,nx,nz){
   if((a._cT&&now-a._cT<0.9)||(c._cT&&now-c._cT<0.9)) return;
   for(const [s,d] of [[a,c],[c,a]]){
     if(s.team!==game.off) continue;
-    const ux=(s.x-d.x), uz=(s.z-d.z), ul=Math.hypot(ux,uz)||1, close=((d.vx-s.vx)*ux+(d.vz-s.vz)*uz)/ul;   // defender's speed into the offensive player
+    const ux=(s.x-d.x), uz=(s.z-d.z), ul=Math.hypot(ux,uz)||1, close=(DF.on?d.vx*ux+d.vz*uz:(d.vx-s.vx)*ux+(d.vz-s.vz)*uz)/ul, tall=DF.on&&d.dfV>now-.9&&d.dfV<=now&&close<1.1;   // defender's speed into the offensive player; tall: he went straight up where he stood, that is no foul whoever runs into him
     const act=(s.state==='shoot'||s.state==='layup'||s.state==='dunk')&&(b.holder===s||(b.shooter===s&&now-b.releaseT<0.15));
     if(act){
       a._cT=c._cT=now;
-      if(close>1.1||d.y>0.15||d.state==='steal'){ if(Math.random()<(s.state==='shoot'?0.16:0.2)*(d.state==='jump'&&d.jumpKind==='block'?(close>1.1?0.7:0.3):1)){ registerFoul(d,'shoot'); game.shotFoul={d,o:s,pts:s.state==='shoot'?ptsFor(s.shotX,s.shotZ):inPts()}; } }
+      if((close>1.1||d.y>0.15||d.state==='steal')&&!tall){ if(Math.random()<(s.state==='shoot'?0.16:0.2)*(d.state==='jump'&&d.jumpKind==='block'?(close>1.1?0.7:0.3):1)){ registerFoul(d,'shoot'); game.shotFoul={d,o:s,pts:s.state==='shoot'?ptsFor(s.shotX,s.shotZ):inPts()}; } }
       return;
     }
     if(b.holder===s&&(s.state==='idle'||s.state==='move')&&Math.hypot(s.vx,s.vz)>2.4){
@@ -2113,13 +2113,13 @@ function defenseAI(p,dt){
         for(const q of game.teams[p.team]){ if(q===own||q.fall>0) continue; const d=Math.hypot(q.x-holder.x,q.z-holder.z); if(d<cd){cd=d;closest=q;} }
         if(closest===p){ const ox=own?own.x-holder.x:0, oz=own?own.z-holder.z:1, ol=Math.hypot(ox,oz)||1; tx=holder.x-oz/ol*0.9; tz=holder.z+ox/ol*0.9; dfTrapOn(p,holder); }
       }
-      if(holder&&sch!=='press'&&sch!=='trap'){ const B=tmBack(p,holder,man,tx,tz); if(B){ tx=B.x; tz=B.z; p.defRole='help'; } }
+      if(holder&&sch!=='press'&&sch!=='trap'){ const B=tmBack(p,holder,man,tx,tz); if(B&&!(DF.on&&WALL.on&&!hasBall&&dfPlan(p.team).low===p)){ tx=B.x; tz=B.z; p.defRole='help'; } }
       if(holder&&!hasBall&&!DF.on){ const H=brain?brHelp(p,holder):tmHelp(p,holder); if(H){ tx=H.x; tz=H.z; p.defRole='ball'; p.reactT=Math.min(p.reactT,0.1); } }   // the guard is beaten: help in front of the ring
     }
     if(brain&&man){ const q=p.defRole==='ball'&&holder!==man?null:brGuard(p,man,holder,tx,tz); if(q){ tx=q.x; tz=q.z; if(q.role) p.defRole=q.role; } }
     p.tx=tx; p.tz=tz;
   }
-  if((p.lane3D||0)>1.7){ p.tx=(p.x>=0?1:-1)*3.1; p.tz=Math.max(p.tz,2); }   // step out: defensive three seconds
+  if((p.lane3D||0)>1.7){ p.tx=(p.x>=0?1:-1)*(DF.on&&WALL.on&&DFT[p.team].low===p?2.66:3.1); p.tz=Math.max(p.tz,2); }   // step out: defensive three seconds
   if(!man) p.defRole='zone';
   const onMan=man&&holder===man, md=man?Math.hypot(man.x-p.x,man.z-p.z):9;
   // closeout: your man just caught it and you are far off -> sprint, then chop the feet with a hand high
@@ -2138,7 +2138,7 @@ function defenseAI(p,dt){
     else { p.handUpT=0.9; p.contestOn=shooter; setDesire(p,shooter.x,shooter.z,false); p.desire.mag=Math.min(p.desire.mag,0.5); } }
   if(p.contestT>=0){
     p.contestT-=dt;
-    if(p.contestT<0){ const s=p.contestOn; p.contestT=-1; if(s){ const dx=s.x-p.x,dz=s.z-p.z,l=Math.hypot(dx,dz)||1; doJump(p,'block',dx/l*Math.min(1.6,l),dz/l*Math.min(1.6,l)); } }
+    if(p.contestT<0){ const s=p.contestOn; p.contestT=-1; if(s){ const dx=s.x-p.x,dz=s.z-p.z,l=Math.hypot(dx,dz)||1; { const V=dfTall(p,s); doJump(p,'block',dx/l*Math.min(1.6,l)*V,dz/l*Math.min(1.6,l)*V); } } }
   }
   if(brain){ if(holder&&!brFoul(p,holder)&&p.stealCool<=0&&brSteal(p,holder,dt)) attemptSteal(p,holder); }
   else if(holder&&p.stealCool<=0&&Math.hypot(holder.x-p.x,holder.z-p.z)<1.2&&(!DF.on||dfReach(p,holder))){
