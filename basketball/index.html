@@ -3824,7 +3824,7 @@ function targetPose(p){
     const bl=toL((hb||b).x-p.x,(hb||b).z-p.z), bd=Math.hypot(bl.x,bl.z)||1, bs=bl.x>=0?1:-1;
     const reachTo=(l,len,y)=>V(clamp(l.x/((Math.hypot(l.x,l.z))||1)*len,-0.55*S,0.55*S),y,Math.max(0.12,l.z/((Math.hypot(l.x,l.z))||1)*len));
     const put=(side,a,o)=>{ if(side>0){ hL=a; hR=o; } else { hR=a; hL=o; } };
-    if(p.handUpT>0||(man&&(man.state==='shoot'||man.state==='layup')&&Math.hypot(man.x-p.x,man.z-p.z)<2.6)){   // contest: one arm straight up, the other out for balance
+    if(p.handUpT>0||(man&&(man.state==='shoot'||man.state==='layup')&&!blkDone(man)&&Math.hypot(man.x-p.x,man.z-p.z)<2.6)){   // contest: one arm straight up, the other out for balance
       put(bs,V(bs*0.12*S,1.27*h-crouch*0.5,0.3),V(-bs*0.42*S,0.62*h-crouch,0.2)); chest.z+=0.03*h;
     } else if(role==='close'){   // closeout: high hand at the ball, weight back, short choppy steps
       put(bs,V(bs*0.14*S,1.12*h-crouch,0.4),V(-bs*0.4*S,0.6*h-crouch,0.25)); chest.z-=0.03*h;
