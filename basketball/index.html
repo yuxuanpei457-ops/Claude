@@ -929,7 +929,7 @@ function startJumper(p,user){
   const ss=hdStyle(p,SHOT_STYLES[p.shot]||SHOT_STYLES.set);
   const quick=p.sbWindow>0, y0=ballLocal(p).y;
   Object.assign(p,{state:'shoot',t:quick?0.05:0,jumped:false,released:false,userShot:user,pump:null});
-  { const left=window.motBallLeft?motBallLeft(p):0; p.shotW=left>0?clamp(left,0.03,0.24):0; } p.gather=ss.gather+p.shotW; p.jumpV=(2.45+p.a.dunk*0.004)*(1-0.1*tiredK(p,0.55)); drain(p,3.5);
+  { const left=window.motBallLeft?motBallLeft(p):0; p.shotW=left>0?clamp(left,0.03,0.24):0; } p.gather=ss.gather+p.shotW; p.jumpV=(ss.jv||2.45+p.a.dunk*0.004)*(1-0.1*tiredK(p,0.55)); drain(p,3.5);
   p.idealT=p.gather+ss.rel*p.jumpV/G;
   p.shotY0=y0;
   // fadeaway: user pulls the stick away from the rim, or a fade shooter feels a close defender
@@ -989,7 +989,7 @@ function launch(p,pos,v,pts){
   const b=game.ball;
   b.holder=null; b.state='shot'; b.shooter=p; b.pts=pts; b.releaseT=game.time; b.touched=false; b.rimHit=false; b.scored=false;
   b.fromShot=true; b.blockTried=[]; b.lastTeam=p.team; b.noClear=game.needClear&&game.mode==='game';
-  b.x=pos.x;b.y=pos.y;b.z=pos.z;b.vx=v.vx;b.vy=v.vy;b.vz=v.vz;b.wx=v.wx;b.wy=v.wy;b.wz=v.wz;
+  b.x=b.sx=pos.x;b.y=b.sy=pos.y;b.z=b.sz=pos.z;b.vx=v.vx;b.vy=v.vy;b.vz=v.vz;b.wx=v.wx;b.wy=v.wy;b.wz=v.wz;   // s: where it was a step ago. Not where the rules had it in his hands: the picture in between would show it standing still
   b.ftShot=false; b.slam=false; b.green=false; b.how=null; b.three=pts===3; b.sx0=pos.x; b.sz0=pos.z; if(b.three){ p.try3=(p.try3||0)+1; rxShot(true); }
   // heave rule: a miss from 36 feet or more in the last 3 seconds of the first three quarters is not charged to the shooter
   b.heave=game.mode==='game'&&game.full&&game.quarter<=3&&game.gameClock<=3&&Math.hypot(pos.x-RIM.x,pos.z-RIM.z)>=10.97;
@@ -1367,7 +1367,7 @@ function doPassNow(p,t,type){
   if(!wound) passAim(p,t,type);
   const rl=passRelLocal(p), st=localToWorld(p,rl.x,rl.y,rl.z);
   const sx=st.x, sy=type==='bounce'?1.0:type==='lob'||type==='oop'?1.7:1.3, sz=st.z;
-  b.x=sx;b.y=sy;b.z=sz;b.wx=b.wy=b.wz=0;
+  b.x=b.sx=sx;b.y=b.sy=sy;b.z=b.sz=sz;b.wx=b.wy=b.wz=0;
   let err=(100-p.a.pass)*0.006;
   if(type==='oop'){
     const dh=distHoop(t)||1, ax=RIM.x+(t.x-RIM.x)/dh*0.55, az=RIM.z+Math.abs((t.z-RIM.z)/dh)*0.55, cy=3.25;
@@ -4138,7 +4138,8 @@ function updateCrowd(dt){ crowdUpdate(dt,camera3,ballMesh.position,game.cheer||0
 function placeBall(dt){   // held: exactly in the drawn hand; let go: it carries on from there
   const b=game.ball, q=b.holder&&b.holder.vb, bo=MOT.bo||(MOT.bo={x:0,y:0,z:0,h:null}), pm=ballMesh.position; pm.set(b.rx??b.x,b.ry??b.y,b.rz??b.z);
   if(q){ const h=b.holder, y=h.ryaw??h.yaw, c=Math.cos(y), sn=Math.sin(y); pm.set((h.rx??h.x)+q.x*c+q.z*sn,(h.mo?h.rig.g.position.y:h.ry??h.y)+q.y,(h.rz??h.z)-q.x*sn+q.z*c); bo.x=bo.y=bo.z=0; }
-  else { if(bo.h&&MOT.bw){ bo.x=clamp(MOT.bw.x-pm.x,-0.5,0.5); bo.y=clamp(MOT.bw.y-pm.y,-0.5,0.5); bo.z=clamp(MOT.bw.z-pm.z,-0.5,0.5); } const e=Math.exp(-Math.max(0,dt)*14); bo.x*=e; bo.y*=e; bo.z*=e; pm.x+=bo.x; pm.y+=bo.y; pm.z+=bo.z; }
+  else { if(bo.h&&MOT.bw){ const t=clamp(dt,0,.05); bo.x=clamp(MOT.bw.x+b.vx*t-pm.x,-0.5,0.5); bo.y=clamp(MOT.bw.y+b.vy*t-pm.y,-0.5,0.5); bo.z=clamp(MOT.bw.z+b.vz*t-pm.z,-0.5,0.5); }   // out of the hand it flies on from where it was seen last, at once and at full speed; what is missing to its course fades in
+    const e=Math.exp(-Math.max(0,dt)*14); bo.x*=e; bo.y*=e; bo.z*=e; pm.x+=bo.x; pm.y+=bo.y; pm.z+=bo.z; }
   bo.h=b.holder; const w=MOT.bw||(MOT.bw={x:0,y:0,z:0}); w.x=pm.x; w.y=pm.y; w.z=pm.z;
 }
 function syncScene(dt){
