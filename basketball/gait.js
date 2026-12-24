@@ -134,7 +134,7 @@ const TGT=30, PUSH={h:.051,fw:.24,out:.18,wide:.32,inn:.06,st:1,T:.62,D:.42,sg:.
 const CAD={side:[[0,1.2],[1,1.0],[1.6,.82],[2.4,.62],[3,.5],[4.5,.38]], soon:.25, br:[1.8,5.2], brs:.3, lag:[.11,.18], bad:[.17,.20,.6], hu:1.1, off:.5};
 function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R without
   const h=p.h, HLm=p.rig.B.rest[14].y*h, R=p.gr, px=p.rx??p.x, pz=p.rz??p.z, yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw), vx=R?R.vx:p.vx, vz=R?R.vz:p.vz, sp=Math.hypot(vx,vz), W=motWant(p), ws=Math.hypot(W.x,W.z);
-  const G=m.ga||(m.ga={on:false,mv:false,ph:0,T:1,D:.65,v:0,A:0,psi:0,k:'F',m:'N',w:{F:1,B:0,SL:0,SR:0},f:[0,1].map(()=>({st:true,x:0,z:0,yaw:0,lx:0,lz:0,lyaw:0,tx:0,tz:0,w:0,up:0})),t:0,land:0,dl:0,hu:0,sT:0});
+  const G=m.ga||(m.ga={on:false,mv:false,ph:0,T:1,D:.65,v:0,A:0,psi:0,k:'F',m:'N',w:{F:1,B:0,SL:0,SR:0},f:[0,1].map(()=>({st:true,x:0,z:0,yaw:0,lx:0,lz:0,lyaw:0,tx:0,tz:0,tu:0,tv:0,w:0,up:0})),t:0,land:0,dl:0,hu:0,sT:0});
   G.m=g==='D'?'D':g==='G'?'G':'N'; G.kd=dt; if(G.m==='D'){ const t=p.state==='move'?0:1; if(G.cw===undefined) G.cw=t; motFollow(G,'cw',t,t?6:14,dt); let n=9; for(const o of opponents(p)){ const x=o.x-px, z=o.z-pz, l=Math.hypot(x,z); if(l<n&&!(o.fall>0)&&x*vx+z*vz>-.4*l*sp) n=l; } if(G.pr===undefined) G.pr=0; motFollow(G,'pr',smooth((2.1-n)/1.0),5,dt); } else { G.cw=undefined; G.cn=false; G.pr=0; }   // pr: a defender is on him: he goes low and leans in, instead of trotting along upright
   const put=G.on&&(p.put||Math.hypot(px-G.px,pz-G.pz)>.6); G.px=px; G.pz=pz;
   { const y=m.hj&&!m.up?(m.hj.y[0]+m.hj.y[1])/2/HLm:G.hs||.9; if(G.hs===undefined) G.hs=y; motFollow(G,'hs',y,4,dt); }

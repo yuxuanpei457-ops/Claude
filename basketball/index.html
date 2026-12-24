@@ -2172,6 +2172,7 @@ function reboundAI(p,dt){
   if(!overCyl&&b.vy<0&&hd<1.1&&b.y>reach-0.05&&b.y<reach+0.75&&p.y===0){   // everybody reacts in his own time
     if(!p.rebAt) p.rebAt=game.time+0.12*((Math.floor((b.releaseT||0)*97)+p.idx*7+p.team*5)%11/11)*(1.3-p.a.reb*0.006);
     if(game.time>=p.rebAt){ p.rebAt=0; doJump(p,'reb',(b.x-p.x)*1.2,(b.z-p.z)*1.2); } } else p.rebAt=0;
+  blkChase(p);   // a ball that was smashed away: he runs to where it will be (block.js)
 }
 
 // ===== simulation =====
@@ -2322,7 +2323,7 @@ function moveAcc(p,dx,dz){   // how hard he can push off: most from a stand, les
 }
 // A move with the ball, a jump, a reach for it, the last steps of a lay-up push him harder than running does. Still it is one man on a wooden floor: no shoe holds much more than one and a half times his weight, the push
 // has to build up first, and in the air there is nothing to push against. [the most (m/s2), how quickly he answers (per second), how suddenly (m/s3)]; air: the little that is left of it in the air; edge: how hard he brakes in front of the line, by himself and at the very most
-const FORCE={bite:[11,13,150],jump:[14,20,420],steal:[15,18,400],layup:[14,18,330],dunk:[14,18,330],oop:[16,18,380],shoot:[12,18,320],land:[12,22,480],dive:[26,32,1100],jab:[12,20,330],inout:[15,20,420],cross:[17,22,500],btl:[15,20,420],btb:[16,20,440],hesi:[13,18,320],spin:[14,18,340],stepback:[18,24,620],air:8,edge:[8,13]};
+const FORCE={bite:[11,13,150],jump:[14,20,420],steal:[15,18,400],layup:[14,18,330],dunk:[14,18,330],oop:[16,18,380],shoot:[12,18,320],land:[12,22,480],dive:[26,32,1100],race:[7.6,12,110],jab:[12,20,330],inout:[15,20,420],cross:[17,22,500],btl:[15,20,420],btb:[16,20,440],hesi:[13,18,320],spin:[14,18,340],stepback:[18,24,620],air:8,edge:[8,13]};
 // A man weighs a hundred kilos: the push of his legs builds up and dies away, it is not there at once and gone at once. He is at speed after two or three steps and needs as many to stop
 function moveHeavy(p,ex,ez,A,dt,F){
   const w=F?F[1]:moveBand(p)[0], J=F?F[2]:moveBand(p)[1]; let ax=p.pax||0, az=p.paz||0;
@@ -2361,7 +2362,7 @@ function movePlayer(p,dt){
         const fx=Math.sin(p.yaw), fz=Math.cos(p.yaw), dot=p.desire.x*fx+p.desire.z*fz;
         k=dot<-0.3?0.78:dot<0.5?0.9:1; // backpedal / slide slower than running forward
       }
-      tvx=p.desire.x*p.desire.mag*maxSp*k; tvz=p.desire.z*p.desire.mag*maxSp*k; p.wantSp=maxSp*k; { const q=ownRoom(p,tvx,tvz); tvx=q.x; tvz=q.z; } if(p.passS){ const q=hdPassStep(p); if(q){ tvx+=q.x; tvz+=q.z; F=FORCE.jab; } }
+      tvx=p.desire.x*p.desire.mag*maxSp*k; tvz=p.desire.z*p.desire.mag*maxSp*k; p.wantSp=maxSp*k; { const q=ownRoom(p,tvx,tvz); tvx=q.x; tvz=q.z; } if(p.passS){ const q=hdPassStep(p); if(q){ tvx+=q.x; tvz+=q.z; F=FORCE.jab; } } if(p.race&&game.time-p.race.t<.05) F=FORCE.race;
     }
     else if(p.state==='layup'||p.state==='dunk'){ tvx=p.lv.x; tvz=p.lv.z; F=FORCE[p.state]; }
     else if(p.state==='oop'&&p.oop){ const o=p.oop, rem=Math.max(0.2,o.T-(game.time-o.t0)), dx=o.ax-p.x, dz=o.az-p.z, dd=Math.hypot(dx,dz)||1, v=Math.min(7.5,dd/rem); tvx=dx/dd*v; tvz=dz/dd*v; F=FORCE.oop; }
