@@ -209,7 +209,7 @@ function gaitRise(p,m,A,dt,S){
     const P=two?(up[0]!==up[1]?(up[0]?1:0):d[0]>d[1]?1:0):O[0].y<O[1].y?0:1, N=1-P, c=clamp(.30*J,.07,.14), e=J-c; S.P=P; S.O=O; S.two=two;
     const stay=!two&&!up[P]&&gaitOff1(p,m,O[P],P,J)<.32*h, r=(A.T.o.take-A.T.o.start)/(J*30), v1=gaitPlace(p,A.T,A.T.o.take-1,A.mir)[N]; S.V=[(O[N].x-v1.x)*30*clamp(r,1,1.5),(O[N].z-v1.z)*30*clamp(r,1,1.5)];   // stay: the foot he stands on is the one he jumps from, in the right place. V: how fast the free foot moves past him as he jumps
     const e1=Math.max(e,Math.min(J-.03,.17)), Q=stay?[]:!two&&up[N]&&!up[P]&&J<.29?[[P,0,e1,J]]:two?[[N,0,.52*J,J],[P,Math.min(.24*J,e*.4),e,J]]:up[P]&&J<.46||J<.27&&!p.euro&&!up[N]?[[P,0,e1,J]]:up[P]?[[P,0,.22*J,.42*J],[N,.16*J,.52*J,e],[P,.42*J,e,J]]:[[N,0,.42*J,e],[P,.22*J,e,J]];
-    if(!two) Q.push([N,Q.length>1?e-.04:up[N]||stay?0:Math.min(.10,e*.6),J,J,true]); S.q=Q;   // foot, up, down, until when it carries him; the last entry: the free knee goes up with the capture
+    if(!two) Q.push([N,Q.length>1?e-.04:up[N]||stay?0:Math.min(.10,e*.6),J,J,true]); for(const i of [0,1]) if(up[i]){ const q=Q.find(q=>q[0]===i); if(q) q[1]=0; } S.q=Q;   // foot, up, down, until when it carries him; the last entry: the free knee goes up with the capture
     for(let i=0;i<2;i++){ const f=S.f[i], F=m.feet[i]; f.x=F.ox; f.z=F.oz; f.yaw=F.fy??yw; f.st=true; f.w=0; f.s=null; f.h0=0; f.up=false; f.hi=0; }
   }
   if(!(dt>0)) return; S.t+=dt; const now=S.t, rx=p.rx??p.x, rz=p.rz??p.z;
