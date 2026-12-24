@@ -370,6 +370,8 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 <script src="coach.js?v=44"></script>
 <script src="crowd.js?v=44"></script>
 <script src="gfx.js?v=44"></script>
+<script src="floor.js?v=44"></script>
+<script src="hall.js?v=44"></script>
 <script src="flow.js?v=44"></script>
 <script src="hz.js?v=44"></script>
 <script src="look.js?v=44"></script>
@@ -2715,7 +2717,7 @@ function init3D(){
   const hA=new THREE.Group(); scene.add(hA); HOOPM.push(buildHoop(hA)); HOOPM[0].root=hA;
   const hB=new THREE.Group(); hB.rotation.y=Math.PI; hB.position.z=28; scene.add(hB); HOOPM.push(buildHoop(hB)); HOOPM[1].root=hB;
   buildBall(); lookBeams(); cubeBuild(scene); showInit(); loadPeople();
-  try{ const pm=new THREE.PMREMGenerator(renderer); scene.environment=pm.fromScene(buildEnvScene(),0.035).texture; pm.dispose(); }catch(e){ console.warn(e); }
+  try{ const pm=new THREE.PMREMGenerator(renderer); const r=pm.fromScene(buildEnvScene(),0.035); scene.environment=hallLight(renderer,r.texture); r.dispose(); pm.dispose(); }catch(e){ console.warn(e); }
   marksBuild(simRoot);
   gfxCasters(scene);
 }
