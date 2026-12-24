@@ -46,12 +46,14 @@ function tmThink(team){   // once for the whole team, three times a second
   if(!pl&&!game.needClear&&h&&h.z<10.6&&now>TM.swapT){ TM.swapT=now+rand(2.6,4.8);   // away from the ball two men change places, so that their guards have something to do
     const away=men.filter(p=>!p.act&&p.tmK&&!p.tmK.in&&p.tmK.x*B.x<=0&&Math.hypot(p.tmK.x-p.x,p.tmK.z-p.z)<1); for(let i=0;i<away.length;i++) for(let j=0;j<away.length;j++){ const p=away[i], q=away[j]; if(p===q||!p.tmK.c||q.tmK.c||p.tmK.x*q.tmK.x<0||p.act||q.act) continue; const d=Math.hypot(p.tmK.x-q.tmK.x,p.tmK.z-q.tmK.z); if(d>6.5) continue; const a=p.tmK, c=q.tmK, s=Math.sign(a.x); p.tmK=c; q.tmK=a; p.act={k:'swap',t0:now,x:s*7.05,z:(a.z+c.z)/2}; q.act={k:'swap',t0:now,x:s*5.0,z:(a.z+c.z)/2}; i=99; break; } }
 }
+const tmFetch=h=>{ if(!DF.on||!game.full||!h||h.a.handle>=72||h.z<13.2||game.inb) return null; let b=null; for(const q of teammates(h)) if(q.state==='idle'&&!(q.fall>0)&&!isUser(q)&&q.a.handle>h.a.handle+8&&(!b||q.a.handle>b.a.handle)) b=q; return b; };   // a big man with the ball in his own half: the one who comes to get it from him and brings it up
 function tmOff(p,dt){   // a man without the ball while his team attacks (nobody has called a play for him): sets p.desire
   const b=game.ball, h=b.holder, now=game.time; if(TM.off!==p.team||TM.flip!==game.flip||now>=TM.at||TM.at>now+1) tmThink(p.team);
   if(p.act&&p.act.k==='cut'&&!p.spot) p.act=null; const A=p.act; if(A){ const dx=A.x-p.x, dz=A.z-p.z, d=Math.hypot(dx,dz), t=now-A.t0;
     if(A.k==='cut'){ if(d<.7||t>2.6||h&&distHoop(h)<3.6){ tmEnd(p); TM.at=0; } else { setDesire(p,A.x,A.z,true); return; } }
     else if(d<(A.k==='shake'?.45:.9)||t>(A.k==='shake'?1:1.6)){ p.act=null; if(A.k==='shake') p.popT=now+1.1; } else { setDesire(p,A.x,A.z,false); return; } }
   const k=p.tmK; if(!k){ setDesire(p,p.x,p.z,false); return; }
+  if(game.full&&h&&h!==p&&h.z>13.2&&tmFetch(h)===p){ const n=nearestOpp(h), s=n.p&&n.d<3?(n.p.x>h.x?-1:1):Math.sign(p.x-h.x)||1, x=clamp(h.x+s*3.2,-6.2,6.2); setDesire(p,x,Math.max(h.z-1.6,12.4),true); return; }
   if(game.full&&p.z>11.5&&k.z<10){   // up the floor: the wings run wide, the big man straight at the ring
     const fast=now-game.transT<5||h&&p.z>h.z-1, x=Math.abs(k.x)>4.5?Math.sign(k.x)*6.6:k.in?clamp(k.x,-1.4,1.4):Math.sign(k.x||p.x||1)*3.3; setDesire(p,x,Math.max(k.z,p.z-6),fast); return; }
   if(now>(p.tmOT||0)&&h){   // he looks for the place from which the ball can come to him: a step to the side is often enough
@@ -66,15 +68,18 @@ function tmBoards(p){   // where he goes while a shot is up, or null: he goes fo
   const s=Math.sign(p.x)||(p.idx%2?1:-1), last=i===L.length-1; if(att) return game.full?{x:s*(last?1.2:3.4),z:last?13:10.6}:{x:s*2.6,z:8.8};
   return last?{x:s*5.4,z:game.full?9.2:7.6}:{x:clamp(p.x,-3.4,3.4),z:clamp(p.z,3.4,5.6)};
 }
-// What a shot from here is worth once the guards have closed out: they will be nearer when the ball leaves his hand than they are when he makes up his mind.
-function tmEP(p,lead=.42){
+// What a shot from here is worth once the guards have closed out: they will be nearer when the ball leaves his hand than they are when he makes up his mind. His own guard comes round to the front and goes up with him, unless he has been fooled just now.
+function tmEP(p,lead=.55){
   const d=distHoop(p); if(d<2.6) return shotEP(p,p.x,p.z); const ux=(RIM.x-p.x)/d, uz=(RIM.z-p.z)/d; let best=0, sum=0;
-  for(const q of game.players){ if(q.team===p.team||q.team>1||q.fall>0) continue; const dx=q.x-p.x, dz=q.z-p.z, D=Math.hypot(dx,dz)||.01; if(D>6) continue; const vr=-(dx*q.vx+dz*q.vz)/D, own=manOf(q)===p, go=q.biteT>0||q.stumbleT>0||q.screenedT>0?0:own?clamp(vr+2,0,4.8):clamp(vr,0,4.5), r=Math.max(.8,D-go*lead); if(r>ZONE_R) continue;
-    const ang=Math.acos(clamp((dx*ux+dz*uz)/D,-1,1)); let k=ang<=ZONE_HALF?1-r/ZONE_R*.78:r<ZONE_BACK?(1-r/ZONE_BACK)*.62:0; k*=(1-ang/Math.PI*.35)*(.7+q.a.def/300)*(1+(q.h-p.h)*1.1)*(own?1.2:1); if(q.biteT>0||q.stumbleT>0) k*=.3; k=Math.max(0,k); sum+=k; best=Math.max(best,k); }
+  for(const q of game.players){ if(q.team===p.team||q.team>1||q.fall>0) continue; const dx=q.x-p.x, dz=q.z-p.z, D=Math.hypot(dx,dz)||.01; if(D>6.5) continue; const vr=-(dx*q.vx+dz*q.vz)/D, own=manOf(q)===p, go=q.biteT>0||q.stumbleT>0||q.screenedT>0?0:own?clamp(vr+2,0,5.8):clamp(vr,0,5), r=Math.max(.8,D-go*lead); if(r>ZONE_R) continue;
+    const ang=Math.max(0,Math.acos(clamp((dx*ux+dz*uz)/D,-1,1))-(own&&go>0?1.6*lead:0)); let k=ang<=ZONE_HALF?1-r/ZONE_R*.78:r<ZONE_BACK?(1-r/ZONE_BACK)*.62:0; k*=(1-ang/Math.PI*.35)*(.7+q.a.def/300)*(1+(q.h-p.h)*1.1)*(own?1.2+.2*smooth((1.6-D)/.4):1); const out=Math.max(q.biteT,q.stumbleT); if(out>0) k*=lerp(.95,.3,clamp((out-lead+.35)/.5,0,1)); k=Math.max(0,k); sum+=k; best=Math.max(best,k); }
   const sc=best+(sum-best)*.4; let l=0; while(l<4&&sc>=CONTEST_EDGES[l+1]) l++; const L=CONTEST[l], N=CONTEST[Math.min(4,l+1)], cf0=L.mul+(N.mul-L.mul)*(l<4?clamp((sc-CONTEST_EDGES[l])/(CONTEST_EDGES[l+1]-CONTEST_EDGES[l]),0,1):0);
-  const three=isThree(p.x,p.z), ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set, rating=three?p.a.three:d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2, cf=1+(cf0-1)*ss.cmul, tk=1+.55*tiredK(p,.6), s1=jumperSigma(rating,d,0,cf,L.win)*tk, s2=jumperSigma(rating,d,.06,cf,L.win)*tk;
+  const three=isThree(p.x,p.z), ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set, rating=three?p.a.three:d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2, cf=1+(dfJump(cf0)-1)*ss.cmul, win=dfTouch(L.win), tk=1+.55*tiredK(p,.6), s1=jumperSigma(rating,d,0,cf,win)*tk, s2=jumperSigma(rating,d,.06,cf,win)*tk;
   return (makeP(s1,s1*.55)+makeP(s2,s2*.55))/2*ptsFor(p.x,p.z);
 }
+// Is it good enough to take it now? Early on only a good shot is, towards the end of the 24 seconds nearly every one. After a step back too he looks first whether his guard is really gone.
+const TM_BAR=[[14,1.02],[8,.97],[5,.90],[2.6,.72],[1.3,.4]];
+function tmGood(p){ const c=Math.min(game.shotClock,game.full||!game.sudden?Math.max(game.gameClock,.1):99); let bar=0; for(const [t,v] of TM_BAR) if(c>t){ bar=v; break; } return tmEP(p)>=bar; }
 // The ring is not left alone: when the man with the ball gets past his guard, the one who stands best for it steps into his way in front of the ring.
 function tmHelp(p,h){   // where he has to go, or null: it is not his job
   const d=distHoop(h); if(d>6.2||h.team===p.team) return null; const g=guardOf(h), vr=((RIM.x-h.x)*h.vx+(RIM.z-h.z)*h.vz)/(d||1); if(vr<1&&d>3.2) return null;

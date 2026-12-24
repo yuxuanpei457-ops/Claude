@@ -54,7 +54,7 @@ function fanBake(rn){
   const N=FANS.size, NT=FANS.tall, k=1/FANS.px, c=Math.cos(FANS.tilt), s=Math.sin(FANS.tilt), sc=new THREE.Scene(), cam=new THREE.OrthographicCamera(0,N*k,0,-NT*k,1,200), by={}, junk=[];
   cam.position.set(0,s*100,c*100); cam.lookAt(0,0,0); cam.updateMatrixWorld();
   const all=fanShots(); for(const q of all) (by[q[0]]||(by[q[0]]=[])).push(q);
-  const mat=m=>new THREE.ShaderMaterial({defines:{STAND_SIDE:'false',BAKE:m},uniforms:CROWD.U,vertexShader:CROWD_VERT,fragmentShader:FAN_BAKE,side:THREE.DoubleSide,toneMapped:false}), M=[mat(0),mat(1)], O=[];
+  const mat=m=>new THREE.ShaderMaterial({defines:{BAKE:m},uniforms:CROWD.U,vertexShader:CROWD_VERT,fragmentShader:FAN_BAKE,side:THREE.DoubleSide,toneMapped:false}), M=[mat(0),mat(1)], O=[];
   for(const who in by){ const S=crowdSet(CROWD.F,+who,0,true), g=S.g, L=by[who], a=new Float32Array(L.length*28);
     L.forEach(([,clip,f,v,up,cell],i)=>{ const [x,y,w,h,base]=fanCell(up,cell), X=(x+w/2)*k+fanSide(v), Y=-(y+h)*k+base; a.set([X,Y*c,-Y*s,-FANS.views[v],clip[2],clip[3],clip[2],clip[3],clip[2],clip[3],0,0,1,1,f,0,1,1,1,1,w*k/2,fanSide(v),h*k-base,0,base,1,1,1],i*28); });
     const b=new THREE.InstancedInterleavedBuffer(a,28,1); CROWD_IN.forEach((n,i)=>g.setAttribute(n,new THREE.InterleavedBufferAttribute(b,4,i*4))); g.instanceCount=L.length; S.mesh.parent.remove(S.mesh); const o=new THREE.Mesh(g,M[0]); o.frustumCulled=false; sc.add(o); O.push(o); junk.push(g); }
@@ -65,20 +65,21 @@ function fanBake(rn){
 }
 const FAN_BAKE=`
 #include <common>
+${CROWD_LIGHT}
 uniform sampler2D map; varying vec3 vN,vP,vTint; varying vec2 vUv,vCell; varying vec4 vC,vBox; varying float vAo,vFlag;
 void main(){
   if(abs(vCell.x+vBox.y)>vBox.x-.03||vCell.y>vBox.z-.03||vCell.y<-vBox.w+.02) discard;   // nobody reaches into the picture of his neighbour
   vec4 t=texture2D(map,vUv,-.5); float w=clamp(2.-t.a*2.,0.,1.);
   vec3 a=t.rgb; a=a*(a*(a*.305306011+.682171111)+.012522878); vec3 n=normalize(vN);
 #if BAKE==0
-  a*=.62+.52*clamp(dot(n,vec3(0.,.80,.60))*.72+.28,0.,1.)+.10*pow(1.-max(n.z,0.),3.); gl_FragColor=vec4(sqrt(clamp(a,0.,1.)),1.);
+  a*=folk(n,vec3(.20,.76,.62),n.z); gl_FragColor=vec4(sqrt(clamp(a,0.,1.)),1.);
 #else
   gl_FragColor=vec4(vFlag>.5&&vFlag<1.5?w:0.,vFlag>1.5&&vFlag<2.5?w:0.,vFlag>2.5?w:0.,1.);
 #endif
 }`;
 const FAN_VERT=`
 #include <common>
-attribute vec4 iP,iA,iT,iL; uniform float uTime,uLevel,uShowT,uWave; uniform float uNearD; uniform vec2 uRow2,uBeat; varying vec2 vUv; varying vec3 vT,vB; varying float vS,vL,vD;
+attribute vec4 iP,iA,iT,iL; uniform float uTime,uLevel,uShowT,uWave; uniform vec2 uNearD,uRow2,uBeat; varying vec2 vUv; varying vec3 vT,vB; varying float vS,vL,vD;
 vec4 cell(float i,vec4 K){ float r=floor(i/K.z+.001); return vec4((i-r*K.z)*K.x,K.w+r*K.y,K.xy); }
 void main(){
   // iP: place, facing. iA: number of the person, his chance (0..1), size, how dark his row is
@@ -86,7 +87,7 @@ void main(){
   vec2 d=cameraPosition.xz-iP.xz; float D=length(d), a=atan(d.x,d.y)-iP.w; a=mod(a+PI,PI2)-PI; float m=a<0.?-1.:1., b=abs(a)+(fract(ph*31.)-.5)*.30, v=b<.30?0.:b<.91?1.:2.; if(v<.5&&iL.w<0.) m=-m;   // from the front half of them are mirror images
   float f=up>.5?mod(floor(t*6.5),float(CHEER*2-2)):mod(floor(t*7.5),float(CLAP)); if(way==float(PHONE)) cl=0.; float ch=step(.02,uBeat.y)*step(fract(ph*7.3),uBeat.y); if(ch>.5){ cl=1.; if(up<.5) f=min(floor(fract(uBeat.x+fract(ph*13.7)*.10)*float(CLAP)),float(CLAP)-1.); } if(up>.5&&f>float(CHEER)-.5) f=float(CHEER*2-2)-f;
   float i=up>.5?iA.x*float(NUP)+f*3.+v:iA.x*float(NSIT)+(cl>.5?float(NIDLE)+f:way)*3.+v; vec4 K=up>.5?vec4(KUP):vec4(KSIT), c=cell(i,K); float base=up>.5?BUP:BSIT;
-  vec2 q=position.xy, w=c.zw/PXM; float s=iA.z*(D<2.4||abs(iL.w)>32.&&distance(cameraPosition,iP.xyz+vec3(0.,.7,0.))<uNearD?0.:1.);   // from close by the front rows are bodies (courtside.js)
+  vec2 q=position.xy, w=c.zw/PXM; float s=iA.z*(D<2.4||abs(iL.w)>32.&&distance(cameraPosition,iP.xyz+vec3(0.,.7,0.))<(abs(iL.w)>64.?uNearD.y:uNearD.x)?0.:1.);   // from close by the front rows are bodies (courtside.js)
   vec3 R=vec3(d.y,0.,-d.x)/max(D,.01);
   float dx=((q.x-.5)*w.x-(v<.5?0.:v<1.5?.10:.17))*m, y=q.y*w.y-base; dx*=.95+.12*fract(ph*17.9); dx+=(sin(t*.7)*.022+(fract(ph*23.3)-.5)*.10)*max(y-.5,0.); y*=mix(1.,.86+.14*on,up); y+=ch*(1.-up)*.035*abs(sin(uBeat.x*PI))+up*abs(sin(t*4.2))*.05*fract(ph*3.7);
   vec3 P=iP.xyz+(R*dx+vec3(0.,y,0.))*s; vUv=vec2(c.x+q.x*c.z,float(TALL)-c.y-(1.-q.y)*c.w)/vec2(float(SIZE),float(TALL));
@@ -110,16 +111,17 @@ function fanSeat(){   // everybody in the stands, sorted into the four sides of 
   F.U={uNearD:FRONT.D,tA:{value:F.A},tB:{value:F.B},uTime:U.uTime,uLevel:{value:0},uBeat:{value:new THREE.Vector2()},uWave:SHOW.uWave,uShowT:SHOW.uShowT,uRow2:{value:new THREE.Vector2(1.38,2.45)},uSat:{value:.72},uFolk:{value:new THREE.Vector3(2.30,2.25,2.28)},fogColor:U.fogColor,fogNear:{value:45},fogFar:{value:170}};
   const mat=new THREE.ShaderMaterial({defines:{SIZE:F.size,TALL:F.tall,NIDLE:F.nIdle,PHONE:2+FAN_WAYS.indexOf('phone'),PXM:F.px+'.',CHEER:F.cheer,CLAP:F.clap,NUP:F.nUp,NSIT:F.nSit,KUP:v4(F.up),KSIT:v4(F.sit),BUP:F.up.base,BSIT:F.sit.base},uniforms:F.U,vertexShader:FAN_VERT,fragmentShader:FAN_FRAG,side:THREE.DoubleSide});
   let last={};   // no two neighbours alike
-  FRONT.list.length=0; const add=(x,y,z,ry,dim,tier,row=9)=>{ const vip=dim>1.045; let o=crowdLook(vip), n=0, l; while(n++<6&&(o.i===last.i&&o.way===last.way||o.i===last.i&&n<4||o.shirt===last.shirt)) o=crowdLook(vip); last=o; const k=tier+(Math.abs(x)/BOWL.X>Math.abs(z-BOWL.cz)/BOWL.Z?(x>0?'r':'l'):(z>BOWL.cz?'f':'b')); (G.get(k)||G.set(k,[]).get(k)).push(l=[x,y,z,ry+(R()-.5)*.3,o.i,vip?R()*.42:R(),o.s,vip?1.12:dim,...o.a,...o.b]); if(row<3){ l[15]+=Math.sign(l[15])*32; frontAdd(l,o); } };
-  bowlSeats((x,y,z,ry,r)=>{ if(R()>.04+r*.005) add(x,y,z,ry,1.05-r*.012,0,r); }); TIERS.forEach((T,i)=>tierSeats(T,(x,y,z,ry,r)=>{ if(R()>.08) add(x,y,z,ry,(i?1.10:1.0)-r*.02,i+1); }));
+  FRONT.list.length=0; const add=(x,y,z,ry,dim,tier,row=9)=>{ const vip=dim>1.045; let o=crowdLook(vip), n=0, l; while(n++<6&&(o.i===last.i&&o.way===last.way||o.i===last.i&&n<4||o.shirt===last.shirt)) o=crowdLook(vip); last=o; const k=tier+(Math.abs(x)/BOWL.X>Math.abs(z-BOWL.cz)/BOWL.Z?(x>0?'r':'l'):(z>BOWL.cz?'f':'b')); (G.get(k)||G.set(k,[]).get(k)).push(l=[x,y,z,ry+(R()-.5)*.3,o.i,vip?R()*.42:R(),o.s,vip?1.12:dim,...o.a,...o.b]); if(row<3){ l[15]+=Math.sign(l[15])*(row?32:64); frontAdd(l,o); } };
+  bowlSeats((x,y,z,ry,r)=>{ if(R()>.008+r*.002) add(x,y,z,ry,1.05-r*.012,0,r); }); TIERS.forEach((T,i)=>tierSeats(T,(x,y,z,ry,r)=>{ if(R()>.08) add(x,y,z,ry,(i?1.10:1.0)-r*.02,i+1); }));
   for(const L of G.values()){ const g=new THREE.InstancedBufferGeometry(), a=new Float32Array(L.length*16), box=new THREE.Box3(), p=new THREE.Vector3(); L.sort((p,q)=>p[1]-q[1]); L.forEach((l,i)=>{ a.set(l,i*16); box.expandByPoint(p.set(l[0],l[1]+1,l[2])); });
     g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,1,0,0,1,1,0,0,1,0],3)); g.setIndex([0,1,2,0,2,3]); const b=new THREE.InstancedInterleavedBuffer(a,16,1); ['iP','iA','iT','iL'].forEach((n,i)=>g.setAttribute(n,new THREE.InterleavedBufferAttribute(b,4,i*4))); g.instanceCount=L.length; g.boundingSphere=box.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius+=1.5;
     const o=new THREE.Mesh(g,mat); o.name='fans'; o.layers.set(L_STANDS); o.visible=CROWD.on; CROWD.root.add(o); F.mesh.push(o); }
 }
-const FAN_HOME=['#a3182a','#c4202f','#8c1424','#d13a35','#e9e6e0','#f1eee8','#1b1c21','#6e7178','#7a1a26'], FAN_WEAR=['#e9e6e0','#23262d','#2c3f63','#4a6fa0','#8fa9c4','#2f6b66','#4f6b48','#78804f','#c79a35','#d9b36a','#b5623c','#7c3a52','#8d7aa8','#c98a9a','#8f9299','#5a4636','#c9b79c','#a3182a','#3f8a8a','#dfe4ea'], FAN_LEGS=['#23262e','#4c6b93','#2b3a52','#7d98b8','#a08f72','#5b5f55','#c2b59a','#3a3f4a'];
+// What they wear: more than half of the hall in the colours of the home side, the others quiet: dark blue, black, grey, denim, sand. A loud colour now and then. At the court, evening dress
+const FAN_HOME=['#a3182a','#c4202f','#8c1424','#b51d2e','#f1eee8','#ece9e3','#17181c','#7a1a26','#c4202f'], FAN_WEAR=['#ece9e3','#dfe4ea','#23262d','#17181c','#22304e','#2c3f63','#4a6fa0','#8fa9c4','#8f9299','#5b6068','#c9b79c','#a8845a','#5a4636','#3c4452','#a3182a','#7c2a38'], FAN_LOUD=['#c79a35','#2f6b66','#7a5a88','#b5623c','#4f6b48'], FAN_VIP=['#17181c','#f1eee8','#23262d','#dfe4ea','#22304e','#7a1a26','#c9b79c','#8f9299','#c4202f','#ece9e3','#3a2a22'], FAN_LEGS=['#23262e','#4c6b93','#2b3a52','#7d98b8','#a08f72','#5b5f55','#c2b59a','#3a3f4a'];
 function crowdLook(vip){   // a spectator: who it is and what he wears
-  const r=Math.random, F=CROWD.F.meta, pick=a=>a[(r()*a.length)|0], lin=(h,k)=>new THREE.Color(h).convertSRGBToLinear().multiplyScalar(k); let who=8, t=r()*FANS.odds; for(const k of FANS.who){ who=k; if((t-=FOLK[k][2])<0) break; } if(vip) who=[9,11,15,17,15,17,11][(r()*7)|0];
-  const W=FOLK[who], k=.80+r()*.32, shirt=pick(PRINT[who]?(r()<.68?FAN_HOME:FAN_WEAR):r()<.35?W[0]:FAN_WEAR), c=lin(shirt,1.3*k), d=lin(pick(r()<.6?W[1]:FAN_LEGS),1.4*k); let way=0, u=r(); while(way<FAN_ODDS.length-1&&(u-=FAN_ODDS[way])>0) way++;
+  const r=Math.random, F=CROWD.F.meta, pick=a=>a[(r()*a.length)|0], lin=(h,k)=>new THREE.Color(h).convertSRGBToLinear().multiplyScalar(k); let who=8, t=r()*FANS.odds; for(const k of FANS.who){ who=k; if((t-=FOLK[k][2])<0) break; } if(vip) who=[13,11,9,15,17,19,13,12,17,15,19][(r()*11)|0];
+  const W=FOLK[who], k=.80+r()*.32, shirt=pick(vip?FAN_VIP:r()<.07?FAN_LOUD:r()<(PRINT[who]?.82:.42)?FAN_HOME:FAN_WEAR), c=lin(shirt,1.3*k), d=lin(pick(r()<.6?W[1]:FAN_LEGS),1.4*k); let way=0, u=r(); while(way<FAN_ODDS.length-1&&(u-=FAN_ODDS[way])>0) way++;
   return {i:FANS.who.indexOf(who),way,shirt,s:(.92+r()*.15)*(who===18?.82:who===19?.86:1),a:[...[c.r,c.g,c.b].map(v=>v*Math.min(1,1.05/Math.max(c.r,c.g,c.b))),.76+r()*.44],b:[d.r,d.g,d.b,(way+1)*(!PRINT[who]&&r()<.5?-1:1)]};
 }
 function fanMake(rn){
@@ -134,7 +136,7 @@ const TIERS=[{o:10.9,d:.83,y:9.95,h:.62,rows:9},{o:17.6,d:.83,y:17.6,h:.74,rows:
 function tierSeats(TIER,cb){ for(let r=0;r<TIER.rows;r++) for(const [len,at,kind] of bowlSegs(TIER.o+r*TIER.d)) for(const [a,b] of bowlBlocks(kind,len)){ const n=Math.floor((b-a)/.60); for(let i=0;i<n;i++){ const p=at(a+(b-a)/n*(i+.5)); cb(p[0],TIER.y+r*TIER.h,p[1],p[2],r); } } }
 function tierBuild(root){
   const pos=[], nor=[], idx=[], quad=(a,b,c,d,n)=>{ const o=pos.length/3; pos.push(...a,...b,...c,...d); for(let i=0;i<4;i++) nor.push(...n); idx.push(o,o+1,o+2,o,o+2,o+3); };
-  for(const TIER of TIERS) for(let r=0;r<TIER.rows;r++){ const o0=TIER.o+r*TIER.d-.43, y=TIER.y+r*TIER.h, A=bowlSegs(o0), B=bowlSegs(o0+TIER.d); A.forEach(([la,fa,kind],s)=>{ const [lb,fb]=B[s], n=kind==='corner'?6:1; for(let i=0;i<n;i++){ const p=fa(la*i/n), q=fa(la*(i+1)/n), P=fb(lb*i/n), Q=fb(lb*(i+1)/n);
+  for(const TIER of TIERS) for(let r=0;r<TIER.rows;r++){ const o0=TIER.o+r*TIER.d-.43, y=TIER.y+r*TIER.h, A=bowlSegs(o0), B=bowlSegs(o0+TIER.d); A.forEach(([la,fa,kind],s)=>{ const [lb,fb]=B[s], n=6; for(let i=0;i<n;i++){ const p=fa(la*i/n), q=fa(la*(i+1)/n), P=fb(lb*i/n), Q=fb(lb*(i+1)/n);
     quad([p[0],y-TIER.h,p[1]],[p[0],y,p[1]],[q[0],y,q[1]],[q[0],y-TIER.h,q[1]],[Math.sin(p[2]),0,Math.cos(p[2])]); quad([p[0],y,p[1]],[P[0],y,P[1]],[Q[0],y,Q[1]],[q[0],y,q[1]],[0,1,0]); } }); }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setIndex(idx); const m=new THREE.Mesh(g,standMaterial('#474f64')); m.layers.set(L_STANDS); root.add(m);
 }
@@ -142,7 +144,7 @@ function seatRows(root){   // folding seats of the lower stands, as far as one s
   const pos=[], nor=[], idx=[], face=(a,b,c,d,n)=>{ const o=pos.length/3; pos.push(...a,...b,...c,...d); for(let i=0;i<4;i++) nor.push(...n); idx.push(o,o+1,o+2,o,o+2,o+3); }, W=.235;
   face([-W,.40,-.23],[W,.40,-.23],[W*.86,.90,-.31],[-W*.86,.90,-.31],[0,.16,.99]); face([-W*.86,.90,-.31],[W*.86,.90,-.31],[W*.86,.88,-.36],[-W*.86,.88,-.36],[0,1,0]); face([-W,.41,.24],[W,.41,.24],[W,.39,-.23],[-W,.39,-.23],[0,1,0]); face([-W,.33,.23],[W,.33,.23],[W,.41,.24],[-W,.41,.24],[0,0,1]);
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setIndex(idx);
-  const S=[]; const V=[]; bowlSeats((x,y,z,ry,r)=>(r?S:V).push([x,y,z,ry])); for(const [S1,col] of [[S,'#7a1e2a'],[V,'#b9ab92']]){ const S=S1, m=new THREE.InstancedMesh(g,standMaterial(col,{SEAT:1}),S.length), d=new THREE.Object3D(); S.forEach((s,i)=>{ d.position.set(s[0],s[1],s[2]); d.rotation.y=s[3]; d.updateMatrix(); m.setMatrixAt(i,d.matrix); }); m.frustumCulled=false; m.layers.set(L_STANDS); root.add(m); }
+  const S=[], V=[], N=[]; bowlSeats((x,y,z,ry,r)=>(r?S:x>BOWL.X-.1?N:V).push([x,y,z,ry])); const arm=vipChair(), sand=standMaterial('#ffffff',{VCOL:1}); for(const [L,k,mat] of [[S,g,standMaterial('#561320',{SEAT:1})],[V,arm,sand],[N,arm,sand]]){ const m=new THREE.InstancedMesh(k,mat,L.length), d=new THREE.Object3D(); L.forEach((s,i)=>{ d.position.set(s[0],s[1],s[2]); d.rotation.y=s[3]; d.updateMatrix(); m.setMatrixAt(i,d.matrix); }); m.frustumCulled=false; m.layers.set(L_STANDS); root.add(m); if(L===N) GFX.nearBoard.push(m); }   // N: under the television camera, which looks over them (gfxRender)
 }
 
 // ---------- boards with moving pictures ----------
@@ -180,7 +182,7 @@ const glowMat=(o,k=1)=>new THREE.MeshBasicMaterial(Object.assign({color:new THRE
 // When the home side scores, everything that shows a moving picture joins in: bars in the colour of the team run along the boards for two seconds, and a wave of light goes over the seats.
 const SHOW={uShow:{value:new THREE.Vector4(.86,.035,.05,0)},uShowT:{value:0},uWave:{value:0}}, SHOW_AT={at:0,to:0,left:0};
 function showMat(o,k,reps=2){   // reps: how often the words stand on one length of the picture
-  const m=glowMat(o,k); m.onBeforeCompile=s=>{ s.uniforms.uShow=SHOW.uShow; s.uniforms.uShowT=SHOW.uShowT; s.uniforms.uWord=WORD_U.uWord; s.uniforms.tWord=wordTex(); s.uniforms.uReps={value:reps}; s.fragmentShader='uniform sampler2D tWord; uniform vec3 uWord; uniform float uReps; uniform vec4 uShow; uniform float uShowT;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  const m=glowMat(o,k); GFX.leds.push(m); m.onBeforeCompile=s=>{ s.uniforms.uShow=SHOW.uShow; s.uniforms.uShowT=SHOW.uShowT; s.uniforms.uWord=WORD_U.uWord; s.uniforms.tWord=wordTex(); s.uniforms.uReps={value:reps}; s.fragmentShader='uniform sampler2D tWord; uniform vec3 uWord; uniform float uReps; uniform vec4 uShow; uniform float uShowT;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   { float b=fract(vUv.x*6.-vUv.y*.35-uShowT*1.3), e=smoothstep(.0,.05,b)*smoothstep(.62,.30,b), w=smoothstep(.02,.06,b)*smoothstep(.12,.08,b); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.40,.40)+uShow.rgb*(.12+.80*e)+vec3(1.,.62,.26)*w*.8,uShow.a);
     if(uWord.y>.003){ vec2 q=vec2(vUv.x*uReps,1.-(uWord.x+1.-clamp(vUv.y,.02,.98))*.125); float m=texture2D(tWord,q).r; vec3 c=uShow.rgb*(.16+.50*e)+mix(uShow.rgb,vec3(1.,.96,.88),.88)*m*uWord.z; diffuseColor.rgb=mix(diffuseColor.rgb,c,min(1.,uWord.y)*min(1.,uShow.a*1.1)); } }`); }; return m;
 }
@@ -256,14 +258,14 @@ function arenaBuild(scene){
   for(const s of [-1,1]) for(let j=0;j<9;j++){ lamp(.55,1.1,s*17.5,12.6,j*4.6-4.4); lamp(.4,.8,s*20.4,14.4,j*4.6-2.1); }
   for(const z of [-10.6,38.6]) for(let i=-3;i<=3;i++) lamp(1.1,.55,i*4.4,12.6,z);
   scene.add(new THREE.Mesh(hoopMerge(L),lm));
-  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=showMat({map:t1},1.2,1), m2=showMat({map:t2},1.15), body=solidMat(), dark=l=>solidGeo(l.map(g=>[g,'#0d0e13',.62,.1])), F=[], S=[];
+  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), m1=showMat({map:t1},1.2,1), body=solidMat(), dark=l=>solidGeo(l.map(g=>[g,'#0d0e13',.62,.1])), F=[], S=[];
   // a display w long and h high on a dark case, face towards ry; k: how much of the picture one metre holds
   const board=(w,h,x,y,z,ry,at)=>{ const p=new THREE.PlaneGeometry(w-.10,h-.13), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,at+u.getX(i)*(w-.1)/14.4*(.77/(h-.13))); p.translate(0,y+.01,.095); const c=hoopBox(w,h,.15,0,y,0), r=hoopPad(w+.02,.07,.19,.03,0,y+h/2,0,.022,1,2); const J=[]; for(let q=-Math.floor(w/2/1.6);q<=w/2/1.6;q++){ const X=q*1.6; if(Math.abs(X)>w/2-.12) continue; J.push([hoopPad(.05,.082,.202,.012,X,y+h/2,0,.008,1,2),F],[hoopBox(.012,.06,.012,X,y-h/2+.032,.077),F]); }   // clips over the rail, one for each cabinet of the display
     for(const [g,l] of [[p,S],[c,F],[r,F],...J]){ g.rotateY(ry); g.translate(x,0,z); l.push(g); } };
   for(const [z,ry] of [[-2.75,0],[30.75,Math.PI]]) for(const x of [-4.92,4.92]) board(8.15,.9,x,.45,z,ry,(x<0)===(z<14)?0:.5);   // left and right of the stand
   const s0=S.length, f0=F.length; board(26,.9,9.6,.45,14,-Math.PI/2,0); const nearS=S.splice(s0), nearF=F.splice(f0);   // in front of the near seats: left out when the camera looks over it from behind, or its back would cover the feet at the near line (gfxRender)
   const add=(g,m)=>{ const o=new THREE.Mesh(g,m); o.name='boards'; scene.add(o); GFX.mid.push(o); return o; }; add(hoopMerge(S),m1); add(dark(F),body); GFX.nearBoard=[add(hoopMerge(nearS),m1),add(dark(nearF),body)];
-  { const p=new THREE.PlaneGeometry(30,.70), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,u.getX(i)*30/22.4); p.rotateY(Math.PI/2); p.translate(-BOWL.X-BOWL.d+.43+.03,.58,14); add(p,m2); }   // along the front of the far stands
+  vipBuild(CROWD.root,showMat({map:t2,fog:false},1.40));   // armchairs, the wall behind them and its band of light (courtside.js)
   stageBuild(scene); hallBuild(CROWD.root,glow,t2); const tb=new THREE.Mesh(solidGeo([[hoopBox(.6,.68,6.9,-8.98,.36,14),'#0b0c10',.9]]),body); tb.castShadow=true; scene.add(tb); courtBuild(showMat({map:t1},1.1,1));   // scorer's table and benches (crowd.js)
   renderer.domElement.addEventListener('webglcontextrestored',()=>setTimeout(fanAgain,50));
 }
