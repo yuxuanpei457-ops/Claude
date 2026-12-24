@@ -196,9 +196,12 @@ function blkHero(){   // the ball is in the seats and the whistle has gone: he l
   if(!g) rxHand(d,1,{loc:true,ch:1,firm:true,path:'wag',nx:0,ny:.05,nz:1,pole:[.6,-.8,-.1],w:1,up:.26,dn:.42,hand:'point',t1:game.time+1.75});   // no, no, no: not in here
   for(const m of M) m.re={k:m===M[0]?'mate':'glad',r:Math.random(),w:rand(.1,.45)};
 }
-function blkKnock(p,A,i,S,h,c,s){   // the blow goes through the ball into the hand that was just letting go of it: it is thrown back, and the arm with it
-  const H=p.bkH; if(!H) return; const u=blkNow()-H.t; if(u>.6||u<-.1||p.fall>0){ p.bkH=null; return; } const k=smooth(u/.07)*(1-smooth((u-.11)/.42))*Math.min(1.1,H.v)*smooth((A.W.y-S.y+.06*h)/(.16*h))*h; if(!(k>.002)) return;
-  A.W.x+=(H.x*c-H.z*s)*.27*k; A.W.z+=(H.x*s+H.z*c)*.27*k; A.W.y-=(.07+.14*Math.max(0,-H.y))*k;
+function blkKnock(p,A,i,S,h,c,s){   // the blow goes through the ball into the hand that was just letting go of it: it is thrown back, and the arm with it. Then both arms come down: there is no shot left to look after
+  const H=p.bkH; if(!H) return; const now=blkNow(), u=now-H.t, sd=i?-1:1; if(u>1.6||u<-.1||p.fall>0){ p.bkH=null; return; }
+  const k=smooth(u/.07)*(1-smooth((u-.11)/.42))*Math.min(1.1,H.v)*smooth((A.W.y-S.y+.06*h)/(.16*h))*h; if(k>.002){ A.W.x+=(H.x*c-H.z*s)*.27*k; A.W.z+=(H.x*s+H.z*c)*.27*k; A.W.y-=(.07+.14*Math.max(0,-H.y))*k; }
+  const w=H.w||(H.w=[0,0]), q=H.q||(H.q=[now,now]), st=p.state, on=u>.06&&u<1.3&&game.ball.holder!==p&&(st==='idle'||st==='shoot'||st==='layup'||st==='dunk'), dt=clamp(now-q[i],0,.05); q[i]=now; w[i]=clamp(w[i]+(on?dt/.36:-dt/.22),0,1);
+  const r=smooth(w[i])*smooth((A.W.y-S.y+.22*h)/(.24*h)); if(!(r>.002)) return; const d=_swv[0].copy(A.W).sub(S), l=d.length()||1, t=_swv[1].set(sd*(.225+.03*p.y)*h,.70*h,.23*h).sub(S), n=t.length()||1, m=_swv[2];
+  motSlerp(d.multiplyScalar(1/l),t.multiplyScalar(1/n),r,m); A.W.copy(S).addScaledVector(m,lerp(l,n,r)); A.pole.normalize().lerp(t.set(sd*.75,-.55,-.35),r).normalize();
 }
 { const calm=faceMood; faceMood=function(p,F,t){ const W=calm(p,F,t), u=p.team<2?blkU(p):null, d=p.bkP2; if(u!==null&&u>-.2&&p.bsw.kind!=='tip'&&p.state==='jump'){ W[FX.effort]=Math.max(W[FX.effort],1); W[FX.open]=Math.max(W[FX.open],.25+.65*smooth((u+.06)/.10)); W[FX.press]*=.2; } else if(d&&t-d.t<1.5&&t>=d.t&&!(p.fall>0)){ const k=1-smooth((t-d.t-.8)/.7); W[FX.effort]=Math.max(W[FX.effort],.75*k); W[FX.open]=Math.max(W[FX.open],.85*k); W[FX.press]*=1-k; } return W; }; }   // it is written on his face
 function blkFlip(p){ STK.h.length=0; const W=p.bsw; if(W){ W.x=-W.x; W.z=28-W.z; W.D.x=-W.D.x; W.D.z=-W.D.z; } const H=p.bkH; if(H){ H.x=-H.x; H.z=-H.z; } if(p.bkD){ p.bkD.x=-p.bkD.x; p.bkD.z=-p.bkD.z; } }   // the teams change ends (flipWorld)
