@@ -125,7 +125,7 @@ function motSink(p,m,T){   // the moment of a take in which the captured man is 
 }
 function motAction(p,m){
   const st=p.state, B=MOT.byTag, F=30;
-  if(p.fall>0){ if(!(m.fallD>=p.fall)){ m.fallD=p.fall; m.fallF=claFallAt(m); } const t=m.fallD-p.fall, f0=m.fallF||5, a=(18.5-f0)/30, u=(t-a)/Math.max(.3,m.fallD-a); return t<a?{T:B.fall[0],f:f0+30*t,mir:p.idx&1,k:'fall'}:{T:B.rise[0],f:12+92*Math.pow(u,1.12),mir:p.idx&1,k:'rise'}; } m.fallD=0;   // his feet go from under him; he sits up and gets back into his stance
+  if(p.fall>0){ if(!(m.fallD>=p.fall)){ m.fallD=p.fall; m.fallT=0; } const t=m.fallD-p.fall, f=claFallAt(p,m,t), a=m.fallT+.05, u=(t-a)/Math.max(.3,m.fallD-a); return f>=0?{T:B.fall[0],f,mir:p.idx&1,k:'fall'}:{T:B.rise[0],f:12+92*Math.pow(u,1.12),mir:p.idx&1,k:'rise'}; } m.fallD=0;   // his feet go from under him; he sits up and gets back into his stance
   if(st==='shoot'&&p.pump&&p.shotTake){ const o=p.shotTake.o; return {T:p.shotTake,f:lerp(o.start+3,o.take-4,hdFakeUp(p.pump.t)),mir:hdLeft(p)?1:0,k:'shoot'}; }   // only a fake: up on straight legs, and down again
   if(st==='shoot'){ const T=p.ftShot||m.ft&&m.act&&p.t>.02?B.free[0]:p.fade?B.shot[0]:(p.shotTake||(p.shotTake=B[hdSig(p).tk||'shot'][0])), o=T.o, mir=hdLeft(p)?1:0; m.ft=!!p.ftShot||(m.ft&&p.t>.02);
     const g=p.gather||.35, rel=p.released&&p.relAtT!==undefined?p.relAtT:Math.max(g+.06,(isUser(p)&&p.userShot?p.idealT:p.aiRelease)||g+.2), lead=rel-g, take=o.take!==undefined?o.take:o.rel-lead*F; let f;
