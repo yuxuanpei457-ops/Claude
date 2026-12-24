@@ -848,7 +848,7 @@ const CONTEST=[
 const CONTEST_EDGES=[0,0.15,0.38,0.62,0.88,1.3];
 function contestInfo(p,x,z){
   const hx=RIM.x-x,hz=RIM.z-z,hl=Math.hypot(hx,hz)||1, ux=hx/hl, uz=hz/hl;
-  let best=0,sum=0,who=[];
+  let best=0,sum=0,who=[]; const under=DF.on?1-smooth((hl-0.5)/1.0):0;
   for(const d of game.players){
     if(d.team===p.team||d.fall>0) continue;
     const dx=d.x-x,dz=d.z-z,dr=Math.hypot(dx,dz), dd=Math.max(0,dr-(dr>0.01&&p.state!=='layup'&&p.state!=='dunk'?0.11*smooth((-(Math.sin(d.yaw)*dx+Math.cos(d.yaw)*dz)/dr-0.45)/0.4)*(1-smooth((dr-0.95)/0.45)):0)); if(dr>ZONE_R) continue;   // a man who looks the shooter in the face stands a head further off (faceRoom), his hand is just as near
@@ -856,8 +856,9 @@ function contestInfo(p,x,z){
     let k;
     if(ang<=ZONE_HALF) k=1-dd/ZONE_R*0.78;            // in front of the shooter: strongest when close and square
     else if(dd<ZONE_BACK) k=(1-dd/ZONE_BACK)*0.62;    // trailing contest from beside / behind
-    else continue;
-    k*=(1-ang/Math.PI*0.35)*(0.7+d.a.def/300)*(1+(d.h-p.h)*1.1);
+    else if(under>0) k=0; else continue;
+    if(under>0&&ang>ZONE_HALF) k=Math.max(k,under*0.8*(1-dd/ZONE_R*0.78));   // right under the ring there is no behind: a hand from any side is in the way
+    k*=(1-ang/Math.PI*0.35*(1-under))*(0.7+d.a.def/300)*(1+(d.h-p.h)*1.1);
     if(d.y>0.12||d.state==='jump') k*=1.45;           // hand up in the air
     else if(d.handUpT>0) k*=1.2;                      // standing contest, arm straight up
     if(d.biteT>0||d.stumbleT>0) k*=0.3;               // fooled by a move
@@ -875,14 +876,14 @@ function contestAt(p,x,z){ return contestInfo(p,x,z).cf; }
 // Shot meter: letting go inside the green zone always scores, whatever the contest; outside it the shot falls back to the normal make chance.
 // The zone is as wide as the room he has: wide open it is six times as wide as under a hand in his face, and it moves while the meter runs, as the defender comes up to him or is left behind.
 // GREEN: [contest score, seconds before and after the perfect moment]. A better shooter gets a little more, a long, fading or tired shot a little less.
-const GREEN=[[0,0.066],[0.15,0.056],[0.38,0.040],[0.62,0.026],[0.88,0.016],[1.3,0.010]];
+const GREEN=[[0,0.066],[0.15,0.054],[0.38,0.035],[0.62,0.022],[0.88,0.014],[1.3,0.009]];
 // RANGE: [metres to the rim, how much of the zone is left]. At the line it is the usual width; every metre further back takes a big bite out of it, and from his own half there is hardly anything to hit.
 const RANGE=[[2.6,1.25],[5,1.12],[7.3,.95],[8,.80],[9,.52],[10,.32],[11.5,.16],[14.3,.045],[18,.018],[28,.010]];
 function greenRange(d){ if(d<=RANGE[0][0]) return RANGE[0][1]; for(let i=1;i<RANGE.length;i++) if(d<=RANGE[i][0]){ const a=RANGE[i-1], b=RANGE[i]; return lerp(a[1],b[1],(d-a[0])/(b[0]-a[0])); } return RANGE[RANGE.length-1][1]; }
 function greenFor(p,score){
   let i=1; while(i<GREEN.length-1&&score>GREEN[i][0]) i++;
   const a=GREEN[i-1], b=GREEN[i], w=lerp(a[1],b[1],clamp((score-a[0])/(b[0]-a[0]),0,1)), d=distHoop(p), lay=p.state==='layup', r=lay?(p.floater?(p.a.inside+p.a.mid)/2:p.a.inside):isThree(p.x,p.z)?p.a.three:d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2;
-  return Math.max(0.009,w*lerp(0.84,1.14,clamp((r-50)/40,0,1))*(p.fade?0.85:1)*(1-0.25*tiredK(p,0.6))*[1.25,1,0.85][game.diff??1])*(lay?1:greenRange(d));
+  return Math.max(0.009,w*lerp(0.84,1.14,clamp((r-50)/40,0,1))*(p.fade?0.85:1)*(1-0.25*tiredK(p,0.6))*[1.25,1,0.85][game.diff??1])*(typeof hdWin==='function'?hdWin(p):1)*(lay?1:greenRange(typeof hdReachD==='function'?hdReachD(p,d):d));
 }
 function greenLive(p,dt){   // the zone on the screen is the zone that counts
   const m=p.meter, ci=contestInfo(p,p.x,p.z), w=greenFor(p,ci.score); m.level=ci.level; m.win=m.win===undefined?w:m.win+(w-m.win)*(1-Math.exp(-dt*(w<m.win?20:11)));
@@ -1421,7 +1422,8 @@ function resolveSteal(d){
   if(h.state==='move'&&(h.mv.type==='btb'||h.mv.type==='btl'||h.mv.type==='spin')) pr*=0.2;
   pr*=bd>pd?0.6:1.2;                                  // ball shielded behind the body vs. exposed on the near side
   pr+=0.1*tiredK(h,0.5)-0.08*tiredK(d,0.5);
-  const foul=Math.random()<0.035+(pd<0.7?0.035:0);
+  let ex=0; if(DF.on){ ex=dfOpenBall(d,h,pd,bd); pr=dfPoke(d,h,pd,ex); }   // the ball has to be on his side (defense.js)
+  const foul=Math.random()<(DF.on?0.025+0.055*(1-ex):0.035)+(pd<0.7?0.035:0);
   if(foul){ d.stealRes='foul'; commonFoul(d,h,'reach'); return; }
   if(Math.random()<clamp(pr,0.02,0.7)){ d.stealRes='hit'; pokeSteal(d,h); }
   else { sSwipe(0.5); }
@@ -1907,6 +1909,7 @@ function userControl(p,dt){
   if(p.state==='layup') layTiming(p);
   const w=screenToWorld(input.jx,input.jz);
   p.desire.x=w.x; p.desire.z=w.z; { const run=input.mag>(p.desire.sprint?.74:.9); p.desire.mag=run?Math.max(.96,input.mag):input.mag; p.desire.sprint=run; }   // once he runs, the thumb has to come back a good way before he stops running
+  if(p.team!==game.off) dfAssist(p);   // guarding the ball: he keeps up with his man (defense.js)
   if(b.state==='pass'&&b.passTo===p&&(input.mag<0.3||passMissed(p,b))){ const cp=passCatchPoint(b); if(cp) setDesire(p,cp.x,cp.z,Math.hypot(cp.x-p.x,cp.z-p.z)>1.2); }   // a pass is coming to you: step to it unless you are steering; a thumb that is still on the stick from before the pass does not take him away from the ball
   const mv=input.move; input.move=null;
   const to=b.state==='pass'&&b.passTo&&b.passTo.team===p.team?b.passTo:null, q=b.state==='dead'?null:to||(b.holder===p?p:null);   // while a pass is in the air the buttons already speak to the man who gets it
@@ -2102,7 +2105,7 @@ function defenseAI(p,dt){
       if(sch==='trap'&&holder&&!hasBall&&distHoop(holder)<9&&!game.needClear){
         const own=guardOf(holder); let closest=null,cd=1e9;
         for(const q of game.teams[p.team]){ if(q===own||q.fall>0) continue; const d=Math.hypot(q.x-holder.x,q.z-holder.z); if(d<cd){cd=d;closest=q;} }
-        if(closest===p){ const ox=own?own.x-holder.x:0, oz=own?own.z-holder.z:1, ol=Math.hypot(ox,oz)||1; tx=holder.x-oz/ol*0.9; tz=holder.z+ox/ol*0.9; }
+        if(closest===p){ const ox=own?own.x-holder.x:0, oz=own?own.z-holder.z:1, ol=Math.hypot(ox,oz)||1; tx=holder.x-oz/ol*0.9; tz=holder.z+ox/ol*0.9; dfTrapOn(p,holder); }
       }
       if(holder&&sch!=='press'&&sch!=='trap'){ const B=tmBack(p,holder,man,tx,tz); if(B){ tx=B.x; tz=B.z; p.defRole='help'; } }
       if(holder&&!hasBall&&!DF.on){ const H=brain?brHelp(p,holder):tmHelp(p,holder); if(H){ tx=H.x; tz=H.z; p.defRole='ball'; p.reactT=Math.min(p.reactT,0.1); } }   // the guard is beaten: help in front of the ring
@@ -2118,7 +2121,7 @@ function defenseAI(p,dt){
   p.wasOn=onMan; if(p.closeT>0){ p.closeT-=dt; if(!onMan||md<1.35) p.closeT=0; }
   // beaten off the dribble: open the hips and run to recover instead of sliding
   const beaten=onMan&&distHoop(man)<distHoop(p)-0.25&&md<3;
-  if(!(onMan?dfGuard(p,man,sch):holder&&b.state==='held'&&dfHelp(p,holder))){   // the man with the ball: step by step in front of him (defense.js)
+  if(!(onMan?dfGuard(p,man,sch):holder&&b.state==='held'&&(dfHelp(p,holder)||dfTrap(p,holder)))){   // the man with the ball: step by step in front of him (defense.js)
   setDesire(p,p.tx,p.tz,Math.hypot(p.tx-p.x,p.tz-p.z)>1.4||beaten||(p.closeT>0&&md>(brain?1.9:2.7)));
   if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); } }
   roundScreen(p);
@@ -2132,7 +2135,7 @@ function defenseAI(p,dt){
     if(p.contestT<0){ const s=p.contestOn; p.contestT=-1; if(s){ const dx=s.x-p.x,dz=s.z-p.z,l=Math.hypot(dx,dz)||1; doJump(p,'block',dx/l*Math.min(1.6,l),dz/l*Math.min(1.6,l)); } }
   }
   if(brain){ if(holder&&!brFoul(p,holder)&&p.stealCool<=0&&brSteal(p,holder,dt)) attemptSteal(p,holder); }
-  else if(holder&&p.stealCool<=0&&Math.hypot(holder.x-p.x,holder.z-p.z)<1.2){
+  else if(holder&&p.stealCool<=0&&Math.hypot(holder.x-p.x,holder.z-p.z)<1.2&&(!DF.on||dfReach(p,holder))){
     const ag=(p.team===1?dd.aggr:0.8)*(sch==='press'?1.6:sch==='trap'?1.8:1);
     if(Math.random()<dt*0.3*(p.a.def/85)*ag) attemptSteal(p,holder);
   }
@@ -2275,7 +2278,7 @@ function updateYaw(p,dt){
   else if(CLM.on&&CLM.face&&!isUser(p)&&game.mode==='game'&&!(b.state==='pass'&&b.passTo===p)) t=calmFace(p,sp,dt);
   else if(b.state==='shot'||b.state==='loose'||(b.state==='pass'&&b.passTo===p)) t=Math.atan2(b.x-p.x,b.z-p.z);
   else if(p.team!==game.off){
-    const m=manOf(p); const tgt=m&&Math.hypot(m.x-p.x,m.z-p.z)<4?m:(b.holder||b);
+    const m=dfEyes(p)||manOf(p); const tgt=m&&Math.hypot(m.x-p.x,m.z-p.z)<4?m:(b.holder||b);
     t=Math.atan2(tgt.x-p.x,tgt.z-p.z); p.runD=sp>(p.runD?3.7:4.4); if(p.runD) t=Math.atan2(p.vx,p.vz);
   } else { t=Math.atan2(b.x-p.x,b.z-p.z); if(sp>.8){ const mv=Math.atan2(p.vx,p.vz); const a=angDiff(t,mv), back=smooth((Math.abs(a)-2)/.5)*(1-smooth((sp-1.6)/1)); t+=a*smooth((sp-.8)/.9)*(1-back); } }
   { const f=blkFace(p,sp); t=f!==null?f:calmYaw(p,t,sp,dt); }
@@ -2297,9 +2300,9 @@ function hoopCollide(p){
   }
 }
 function moveAcc(p,dx,dz){   // how hard he can push off: most from a stand, less the faster he already runs; braking and cutting take a little more
-  const v=Math.hypot(p.vx,p.vz), l=Math.hypot(dx,dz)||1, k=v>0.3?(dx*p.vx+dz*p.vz)/(l*v):1, us=isUser(p), df=!us&&dfHot(p), on=df||!us&&p.team!==game.off&&manOf(p)===game.user&&game.ball.holder===game.user;
+  const v=Math.hypot(p.vx,p.vz), l=Math.hypot(dx,dz)||1, k=v>0.3?(dx*p.vx+dz*p.vz)/(l*v):1, us=isUser(p), df=dfHot(p), on=df||!us&&p.team!==game.off&&manOf(p)===game.user&&game.ball.holder===game.user;
   if(game.ball.state==='dead'&&!(us&&input.mag>.12)) return !CLM.on||p.desire.sprint?k>0?3.6:5.5:k>0?2.2:3;   // nothing is at stake: he sets off and pulls up easily
-  const hot=p.desire.sprint||game.ball.holder===p||p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.state!=='held', A1=(us?(MOVE.user+MOVE.start*Math.max(0,1-v/3))*lerp(MOVE.easy,1,smooth((l-1.2)/3)):p.ref?6:laneLate(p)?MOVE.onb:p.team!==game.off?(df?DF.push[dfLv(p)]:on?MOVE.onb:hot?MOVE.near:MOVE.far):hot?MOVE.off:MOVE.idle)+(p.a?p.a.speed*0.012:0), A=calmPush(p,A1);   // a defender is on his toes; the one you control obeys the thumb
+  const hot=p.desire.sprint||game.ball.holder===p||p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.state!=='held', A1=(us?Math.max(df?DF.push[1]:0,(MOVE.user+MOVE.start*Math.max(0,1-v/3))*lerp(MOVE.easy,1,smooth((l-1.2)/3))):p.ref?6:laneLate(p)?MOVE.onb:p.team!==game.off?(df?DF.push[dfLv(p)]:on?MOVE.onb:hot?MOVE.near:MOVE.far):hot?MOVE.off:MOVE.idle)+(p.a?p.a.speed*0.012:0), A=calmPush(p,A1);   // a defender is on his toes; the one you control obeys the thumb
   return k>0?A*(1-0.5*k*Math.min(1,v/7.5)):A*(1-(us?0.12:on?0.3:0.18)*k);
 }
 // A move with the ball, a jump, a reach for it, the last steps of a lay-up push him harder than running does. Still it is one man on a wooden floor: no shoe holds much more than one and a half times his weight, the push
@@ -2509,12 +2512,12 @@ function updateBall(dt){
       const hd=Math.hypot(b.x-d.x,b.z-d.z), air=d.y>0.05, top=d.h*1.25+d.y+(air?0.15:0), reachR=air||d.state==='steal'?0.85:0.62;
       if(hd>reachR||b.y>top||b.y<0.22) continue;
       b.passTried.push(d);   // one chance per defender per pass
-      let pr={chest:0.22,precise:0.12,bounce:0.15,lob:0.14,oop:0.26}[pt]*(d.a.def/80)*clamp(1.5-hs/20,0.5,1);
+      let pr=(DF.on?DF.pass:{chest:0.22,precise:0.12,bounce:0.15,lob:0.14,oop:0.26})[pt]*(d.a.def/80)*clamp(1.5-hs/20,0.5,1);
       if(pt==='bounce'&&b.y<0.65) pr*=d.h>2.0?0.45:0.7;                                   // big men struggle to get down to it
       const toB=((b.x-d.x)*Math.sin(d.yaw)+(b.z-d.z)*Math.cos(d.yaw))/(hd||1); if(toB<0) pr*=0.4;   // ball came from behind him
       if(d.biteT>0||d.screenedT>0||d.stumbleT>0) pr*=0.35;
       pr*=1-0.3*tiredK(d,0.5);
-      if(b.passFrom===game.user&&!game.auto){ const dl=distToSeg(d,b.passFrom,b.passTo||b); pr*=dl<0.35?0.75:0.45; }   // your passes: only a defender squarely in the lane really gets to it
+      if(b.passFrom===game.user&&!game.auto){ const dl=distToSeg(d,b.passFrom,b.passTo||b); pr*=DF.on?dl<0.35?0.9:0.55:dl<0.35?0.75:0.45; }   // your passes: only a defender squarely in the lane really gets to it
       if(Math.random()<pr){
         if(Math.random()<0.55&&game.time-b.passT>0.1){ gain(d,'intercept'); }   // right in front of the passer he can only get a hand on it
         else { b.state='loose'; b.tipT=game.time; b.lastTeam=d.team; b.bouncePass=false; b.vx=b.vx*-0.25+rand(-1.5,1.5); b.vz=b.vz*-0.25+rand(-1.5,1.5); b.vy=rand(0.5,2); sPoke(); floatText('碰掉了!',d.x,d.h+0.5,d.z,'#36d27a',16); game.crossed=false; }
