@@ -10,7 +10,7 @@ const GAIT_SRC={
   B:[['06_07',102,131,0,.55],['141_31',26,41,0,.42]],
   S:[['@low_slide',43,62,0,.60]] };   // S: to his right; the last number is where the right foot comes down
 // seconds for two steps and the share of them a foot is on the floor, by speed (hip heights a second)
-const GAIT_T={ F:[[0,1.16],[1,1.12],[1.45,1.04],[1.8,.92],[2.4,.77],[3.1,.72],[3.9,.69],[4.7,.63],[5.6,.59],[7,.53]], S:[[0,.80],[1,.70],[1.6,.60],[3,.47],[4.5,.40]], B:[[0,1.05],[1,.92],[1.6,.76],[3,.53],[4.5,.44]] };
+const GAIT_T={ F:[[0,1.16],[1,1.12],[1.45,1.04],[1.8,.92],[2.4,.77],[3.1,.72],[3.9,.69],[4.7,.63],[5.6,.59],[7,.53]], S:[[0,.72],[1,.60],[1.6,.52],[3,.43],[4.5,.38]], B:[[0,1.05],[1,.92],[1.6,.76],[3,.53],[4.5,.44]] };
 const GAIT_D={ F:[[0,.67],[1,.64],[1.45,.62],[1.8,.55],[2.4,.43],[3.1,.36],[3.9,.33],[4.7,.30],[5.6,.275],[7,.25]], S:[[0,.68],[1,.64],[1.6,.60],[3,.52],[4.5,.46]], B:[[0,.68],[1,.63],[1.6,.57],[3,.45],[4.5,.38]] };
 // how far in front of the hips the ball of the foot is half way through its time on the floor (hip heights)
 const GAIT_Z={ F:[[0,.10],[1,.07],[1.6,.02],[2.4,-.045],[3.5,-.07],[5.5,-.045]], S:[[0,.10],[4,.10]], B:[[0,.08],[1.5,.05],[3,.03]] };
@@ -43,7 +43,7 @@ function gaitWarp(c,u,D){
 function gaitTake(c,u,q,h,w){   // adds a stride to q and h with weight w (w=1: the first one)
   const K=GAIT.K, x=((u%1)+1)%1*K, k=Math.min(K-1,Math.floor(x)), t=x-k, a=k*88, Q=c.q;
   for(let j=0;j<22;j++){ const o=a+j*4, p=o+88, X=Q[o]+(Q[p]-Q[o])*t, Y=Q[o+1]+(Q[p+1]-Q[o+1])*t, Z=Q[o+2]+(Q[p+2]-Q[o+2])*t, W=Q[o+3]+(Q[p+3]-Q[o+3])*t, r=q[j]; if(w>=1) r.set(X,Y,Z,W).normalize(); else { const s=(r.x*X+r.y*Y+r.z*Z+r.w*W<0?-1:1)*w, i=1-w; r.set(r.x*i+X*s,r.y*i+Y*s,r.z*i+Z*s,r.w*i+W*s).normalize(); } }
-  const H=c.h, g=i=>H[k*3+i]+(H[k*3+3+i]-H[k*3+i])*t, y=c.y+(g(1)-c.y)*.8; if(w>=1) h.set(g(0),y,g(2)); else { h.x+=(g(0)-h.x)*w; h.y+=(y-h.y)*w; h.z+=(g(2)-h.z)*w; }
+  const H=c.h, g=i=>H[k*3+i]+(H[k*3+3+i]-H[k*3+i])*t, y=c.y+(g(1)-c.y)*.66; if(w>=1) h.set(g(0),y,g(2)); else { h.x+=(g(0)-h.x)*w; h.y+=(y-h.y)*w; h.z+=(g(2)-h.z)*w; }
 }
 const GAIT_W={N:[1,1,1,1,1],D:[.85,.45,.15,0,0],G:[.9,.55,.35,.25,.2]};   // how much of the hips, belly, chest, arms and head of the stride he takes on: with the ball, or guarding, they have other work
 function gaitPose(m,q,hip,off){   // lays the stride over the pose he has without it (standing, or dribbling); off: so many seconds from now
@@ -51,10 +51,11 @@ function gaitPose(m,q,hip,off){   // lays the stride over the pose he has withou
   for(const g of ['F','B','SL','SR']){ const w=smooth(G.w[g]); if(!(w>.004)) continue; n+=w; const k=w/n;
     if(g==='F'||g==='B'){ const L=GAIT[g]; let i=0; while(i<L.length-2&&v>L[i+1].v) i++; const a=L[i], b=L[i+1]; let t=clamp((v-a.v)/(b.v-a.v),0,1); if(g==='F'&&i===2) t=smooth((v-1.75)/.75); if(n===w){ gaitTake(a,gaitWarp(a,u-Math.floor(u),D),_gA,_gh,1); if(t>.01) gaitTake(b,gaitWarp(b,u-Math.floor(u),D),_gA,_gh,t); } else { gaitTake(a,gaitWarp(a,u-Math.floor(u),D),_gA,_gh,k*(1-t)/(1-k*t)); if(t>.01) gaitTake(b,gaitWarp(b,u-Math.floor(u),D),_gA,_gh,k*t); } }
     else { const c=GAIT.S[g==='SL'?0:1]; gaitTake(c,gaitWarp(c,u-Math.floor(u),D),_gA,_gh,k); } }
+  if(G.m!=='G'){ const s=smooth(G.w.SL)+smooth(G.w.SR); if(s>.004){ const k=Math.min(1,s/n); _gh.y+=.095*k; _gq.setFromAxisAngle(SK.X,-.18*k); for(let i=0;i<14;i++) _gA[i].premultiply(_gq); } }   // the captured side step is that of a man who guards: anybody else goes to the side nearly as tall as he goes forwards
   if(Math.abs(G.psi)>.002){ const w=G.psi, t=(f,a,b)=>{ _gq.setFromAxisAngle(_up,w*f); for(let i=a;i<b;i++) _gA[i].premultiply(_gq); }; t(1,0,1); t(1,14,22); t(.62,1,2); t(.38,2,3); t(.20,3,4); t(.20,6,14); t(.08,4,5); const x=_gh.x, z=_gh.z; _gh.x=x*Math.cos(w)+z*Math.sin(w); _gh.z=-x*Math.sin(w)+z*Math.cos(w); }
   if(G.w.F>.01){ const a=.075*G.w.F*smooth((v-1.6)/1.2)*(1-smooth((v-3.6)/1.6)); if(a>.002){ _gq.setFromAxisAngle(SK.X,a); for(let i=1;i<14;i++) _gA[i].premultiply(_gq); } }   // at a jog the captured men stand up very straight
   const W=GAIT_W[G.m], A=G.A, on=(k,a,b)=>{ const w=A*W[k]; if(w>.002) for(let i=a;i<b;i++) q[i].slerp(_gA[i],w); }; on(0,0,1); on(1,1,2); on(2,2,4); on(4,4,6); on(3,6,14); for(let i=14;i<22;i++) q[i].slerp(_gA[i],A);
-  const y=hip.y; hip.lerp(_gh,A); if(off===0){ G.hy=hip.y; G.lo=G.m==='D'?Math.max(0,hip.y-y)*.65:0; } hip.y-=G.lw||0;   // a dribbler stays as low as his move wants him
+  const y=hip.y; hip.lerp(_gh,A); if(off===0){ G.hy=hip.y; const z=smooth((v-.5)/1.4)*A; G.lo=G.m==='D'?Math.max(0,hip.y-y)*.65+.045*z:G.m==='G'?0:.014*z; } hip.y-=G.lw||0;   // a dribbler stays as low as his move wants him
 }
 // ---------- the drawn body follows the course of the game like something heavy: it never changes speed from one picture to the next ----------
 function gaitRoot(p,now){
@@ -71,7 +72,7 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
   const h=p.h, HLm=p.rig.B.rest[14].y*h, R=p.gr, px=p.rx??p.x, pz=p.rz??p.z, yaw=p.ryaw??p.yaw, c=Math.cos(yaw), s=Math.sin(yaw), vx=R?R.vx:p.vx, vz=R?R.vz:p.vz, sp=Math.hypot(vx,vz), W=motWant(p), ws=Math.hypot(W.x,W.z);
   const G=m.ga||(m.ga={on:false,mv:false,ph:0,T:1,D:.65,v:0,A:0,psi:0,k:'F',m:'N',w:{F:1,B:0,SL:0,SR:0},f:[0,1].map(()=>({st:true,x:0,z:0,yaw:0,lx:0,lz:0,lyaw:0,tx:0,tz:0,w:0,up:0})),t:0,land:0,dl:0,hu:0,sT:0});
   G.m=g==='D'?'D':g==='G'?'G':'N'; const put=G.on&&Math.hypot(px-G.px,pz-G.pz)>.6; G.px=px; G.pz=pz;
-  const run=smooth((G.v-1.7)/1.3), wide=G.k==='S'?(G.m==='G'?.150:.118):lerp(.050,.018,run), stand=lerp(clamp(m.sG.w,.095,.19),wide,G.A), stag=G.m==='D'?.05:G.m==='G'?.035:.02;
+  const run=smooth((G.v-1.7)/1.3), wide=G.k==='S'?(G.m==='G'?.165:.150):lerp(.050,.018,run), stand=lerp(clamp(m.sG.w,.095,.19),wide,G.A), stag=G.m==='D'?.05:G.m==='G'?.035:.02;
   const zm=lerp(.115,gaitTab(GAIT_Z[G.k],G.v),G.A);
   const home=(i,o,y,ps)=>{ const sd=i?-1:1, a=y+ps*G.A, x=sd*stand*h, z=zm*HLm+(1-G.A)*(i===(p.num&1)?stag:-stag)*h, C=Math.cos(a), S=Math.sin(a); o.x=x*C+z*S; o.z=-x*S+z*C; return o; };
   if(!G.on||put){   // he comes out of a jump, a shot, a dribble move: the feet are where that left them
@@ -126,7 +127,7 @@ const CLEAR=.045;
 const FREE=.8;   // how much of the middle of a swing is the captured one
 function gaitFoot(p,m,i,L,F,rt,dy,kd,h){
   const f=gaitFeet(m)[i], A=m.ga&&m.ga.on?m.ga.A:0, k=kd>0?1/kd:0; let X=f.x, Z=f.z;
-  if(!f.st&&m.ga&&m.ga.on&&A>.3){ const q=FREE*A*(smooth((f.w-.10)/.38)*smooth((.90-f.w)/.40)); X+=clamp(F.px-X,-.3*h,.3*h)*q; Z+=clamp(F.pz-Z,-.3*h,.3*h)*q; }   // half way he swings it as the captured man did: thigh and shin stay in time
+  if(!f.st&&m.ga&&m.ga.on&&A>.3){ const q=FREE*A*(1-.45*(m.ga.w.SL+m.ga.w.SR))*smooth(m.ga.v/1.7)*(smooth((f.w-.10)/.38)*smooth((.90-f.w)/.40)); X+=clamp(F.px-X,-.3*h,.3*h)*q; Z+=clamp(F.pz-Z,-.3*h,.3*h)*q; }   // half way he swings it as the captured man did: thigh and shin stay in time
   F.vx=F.ox!==undefined?clamp((X-F.ox)*k,-14,14):0; F.vz=F.oz!==undefined?clamp((Z-F.oz)*k,-14,14):0; F.ox=X; F.oz=Z; F.lock=f.st; F.yaw=f.yaw; F.lx=X; F.lz=Z; F.ex=F.ez=F.ux=F.uz=0; F.k=1; F.up=0; F.ah=0; F.cool=false;
   F.cl=0; if(f.st) return rt; const w=f.w; F.cl=f.hi>0&&f.hi<.1?0:CLEAR*h*smooth(Math.hypot(f.tx-f.lx,f.tz-f.lz)/(.45*h))*smooth(w/.26)*smooth((1-w)/.24); const e=f.up?smooth(w/.85):smooth(w/.22)*(f.hi>0&&f.hi<.1?1-smooth((w-.25)/.75):smooth((1-w)/.30)); return rt+Math.max(.26*h*(1-Math.exp(-Math.max(0,L.to.y+dy-rt)/(.26*h)))*e,(f.hi>0&&f.hi<.1?f.hi:A<.6?.030:.022)*h*Math.sin(Math.PI*w)**2,(m.ga&&m.ga.on?.016*clamp(m.ga.v/3.5,.3,1):.016)*h*smooth(Math.min(1,w/.13,(1-w)/.13)),F.cl,(f.h0||0)*(1-w)*(1-w)*(1+2*w));   // the longer the step, the clearer the foot comes off the floor: nobody skates
 }
