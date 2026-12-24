@@ -648,7 +648,7 @@ function resetP(p,x,z){
     jumped:false,released:false,meter:null,decT:0.6,holdT:0,mv:null,biteT:0,fall:0,down:0,screenSet:false,screenedT:0,
     euro:null,firstStep:0,combo:0,isoSpot:null,inbounder:false,lane3:0,lane3D:0,ftShot:false,jw:0,jw0:0});
   p.yaw=p.team===game.off?Math.atan2(RIM.x-x,RIM.z-z):Math.atan2(x-RIM.x,z-RIM.z);
-  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.ldT=0; p.kb=p.cj=p.clft=p.stg=null; p.bsw=p.bkD=null; p.clP=p.clS=p.clD=p.clL=p.clQ=p.clLt=0; p.pb=null; p.pbT=0; p.clashT=p.clW=-9; p.clO=null; if(p.mo) p.mo.cl=null; p.fc=p.fb=null; rxClear(p);
+  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.ldT=0; p.kb=p.cj=p.clft=p.stg=p.clw=null; p.bsw=p.bkD=null; p.clP=p.clS=p.clD=p.clL=p.clQ=p.clLt=0; p.pb=null; p.pbT=0; p.clashT=p.clW=-9; p.clO=null; if(p.mo) p.mo.cl=null; p.fc=p.fb=null; rxClear(p);
 }
 function giveBall(p){ const b=game.ball; b.holder=p; b.state='held'; b.fromShot=false; b.scored=false; b.touched=false; b.passTo=null; b.lastTeam=p.team; p.holdT=0; }
 function resetAssign(){ for(const t of [0,1]) game.assign[t]=game.teams[t].map((p,i)=>game.teams[1-t][i]); brMatch(); }
@@ -665,7 +665,7 @@ function flipWorld(){
   for(const p of game.players.concat(game.refs||[])){
     fx(p); p.vx=-p.vx; p.vz=-p.vz; p.pvx=-(p.pvx||0); p.pvz=-(p.pvz||0); p.accX=-(p.accX||0); p.accZ=-(p.accZ||0);
     p.yaw+=Math.PI; if(p.syaw!==undefined) p.syaw+=Math.PI; if(p.ryaw!==undefined) p.ryaw+=Math.PI; if(p.jy!==undefined) p.jy+=Math.PI; if(p.tj){ p.tj.x=-p.tj.x; p.tj.z=-p.tj.z; } p.bk=p.bkp=null; blkFlip(p); if(p.yh) p.yh.y=null; if(p.fc){ p.fc.x=-p.fc.x; p.fc.z=-p.fc.z; p.fc.d+=Math.PI; } if(p.fb) p.fb.d+=Math.PI; if(p.mo&&p.mo.bq) p.mo.bq.t=-9; if(p.jv){ p.jv.x=-p.jv.x; p.jv.z=-p.jv.z; }
-    for(const v of [p.lv,p.lvF,p.biteV,p.euro,p.stealV,p.ldV,p.kb,p.cj,p.clft]) if(v){ v.x=-v.x; v.z=-v.z; } if(p.stealPt){ p.stealPt.x=-p.stealPt.x; p.stealPt.z=L-p.stealPt.z; }
+    for(const v of [p.lv,p.lvF,p.biteV,p.euro,p.stealV,p.ldV,p.kb,p.cj,p.clft,p.clw]) if(v){ v.x=-v.x; v.z=-v.z; } if(p.stealPt){ p.stealPt.x=-p.stealPt.x; p.stealPt.z=L-p.stealPt.z; }
     if(p.mv){ const m=p.mv; m.fx=-m.fx; m.fz=-m.fz; m.lx=-m.lx; m.lz=-m.lz; m.vx=-m.vx; m.vz=-m.vz; m.yaw0+=Math.PI; }
     if(p.feet) for(const f of p.feet){ f.px=-f.px; f.pz=L-f.pz; if(f.sw){ const w=f.sw; w.fx=-w.fx; w.fz=L-w.fz; w.tx=-w.tx; w.tz=L-w.tz; w.rx0=-w.rx0; w.rz0=-w.rz0; if(w.ox!==undefined){ w.ox=-w.ox; w.oz=L-w.oz; } } }   // a foot in mid-swing keeps swinging through the change of ends
     if(p.lay&&p.lay.f) for(const f of p.lay.f){ f.x0=-f.x0; f.z0=L-f.z0; if(f.px!==null){ f.px=-f.px; f.pz=L-f.pz; } }
@@ -1545,7 +1545,7 @@ function laneLive(){ const b=game.ball, h=b.holder; return game.mode==='game'&&!
 function laneCount(p,dt){
   if(!inLane(p)||p.fall>0||!laneLive()){ p.lane3=p.lane3D=0; return; }
   const h=game.ball.holder, act=!!h&&(h.state==='shoot'||h.state==='layup'||h.state==='dunk'), leaving=!inLane({x:p.x+p.vx*.3,z:p.z+p.vz*.3});
-  if(p.team===game.off){ p.lane3D=0; if(!act&&!(leaving&&p.lane3>2.5)) p.lane3+=dt; }
+  if(p.team===game.off){ p.lane3D=0; if(!act&&!(leaving&&p.lane3>2.5)) p.lane3+=p.pb?dt*PB.lane:dt; }
   else { p.lane3=0; if(game.teams[game.off].some(o=>Math.hypot(o.x-p.x,o.z-p.z)<1.35)) p.lane3D=0; else if(!act&&!(leaving&&p.lane3D>2.5)) p.lane3D+=dt; }
 }
 function laneCheck(){   // true: the whistle went
