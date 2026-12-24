@@ -140,10 +140,10 @@ function brHold(p){   // the last shot of a period belongs to us, and a lead is 
 function brWant(p,x,z,e){   // the plan and the score put a little weight on some kinds of shots
   const three=isThree(x,z), d=Math.hypot(x-RIM.x,z-RIM.z), s=BR.plan?BR.plan.off.shots:'balanced', lead=game.score[1]-game.score[0], last=(!game.full||game.quarter>=4)&&game.gameClock<22; let v=e;
   if(three&&s==='three') v+=.07; if(d<3&&s==='rim') v+=.07; if(last&&lead<=-3&&three) v+=.4; if(!game.full&&!game.sudden&&game.score[1]>=19) v=v/(three?3:2)*2; return v; }   // two points away from 21: only going in counts
-const BR_RIM=[1.68,1.4,.95,.84,.72];   // measured: what a lay-up is worth with nobody near, up to a big man in the way
+const BR_RIM=[1.66,1.38,1.06,1.0,.84];   // measured: what a lay-up is worth with nobody near, up to a big man in the way
 function brEP(p,lead){   // the value of his shot from here, corrected by what really happens at the ring and behind the line
   const d=distHoop(p); if(d<2.9){ const lv=contestInfo(p,p.x,p.z).level, run=Math.hypot(p.vx,p.vz)>2.2&&p.a.dunk>=70; let v=BR_RIM[lv]+(run?.2:0); for(const o of opponents(p)) if(o.a.block>70&&o.h>p.h&&Math.hypot(o.x-RIM.x,o.z-RIM.z-.6)<1.5&&!(o.y>.1)) v-=lv>1?0:.15; return v; }
-  return tmEP(p,lead)*(isThree(p.x,p.z)?1.1:.95); }
+  return tmEP(p,lead)*(isThree(p.x,p.z)?1.1:1); }
 function brLane(p){   // how free the way to the ring is: 1 nobody, 0 closed
   const dx=RIM.x-p.x, dz=RIM.z+.4-p.z, l=Math.hypot(dx,dz)||1; let v=1; for(const o of game.players){ if(o.team===p.team||o.team>1||o.fall>0) continue; const ox=o.x-p.x, oz=o.z-p.z, a=(ox*dx+oz*dz)/l; if(a<-.1||a>l+.6) continue; const lat=Math.abs(ox*dz-oz*dx)/l, soft=o.biteT>0||o.stumbleT>0||o.y>.12||o.screenedT>0?.35:1; const near=a<1.9; v-=soft*clamp((near?1.05:1.5)-lat,0,1)*(near?.62:.42); } return clamp(v,0,1); }
 function brDecide(p,dh,pl){   // the man with the ball weighs a shot, every pass and the way to the ring against waiting. true: he has done something
@@ -178,7 +178,7 @@ function brShield(p){   // while he waits he does not dribble under the nose of 
 function brBest(p,pl,c){   // the best pass there is: what the other man's shot is worth when the ball gets there, less what it costs if it is picked off
   let best=null; for(const t of teammates(p)){ if(t.state!=='idle'||t.inbounder||t.fall>0) continue; const d=Math.hypot(t.x-p.x,t.z-p.z), clear=laneClear(p,t); if(!clear&&(d<7.5||tmFaced(p,t))||d>13) continue; if(c<d/15+.5) continue;
     let near=9; for(const o of opponents(p)){ const k=distToSeg(o,p,t); if(k<near) near=k; } const risk=(near<.75?.2:near<1?.11:near<1.35?.05:.02)+(d>8?.04:0)+(clear?0:.1), oop=oopOK(p,t)&&t.a.dunk>=70;
-    let v=brWant(t,t.x,t.z,brEP(t,d/17+.42)); const dt=distHoop(t); if(oop&&nearestOpp(t).d>.9) v=Math.max(v,1.45); if(dt>9.6) v=Math.min(v,.6); v=v*(1-risk)-risk*.5; if(pl&&pl.stage==='roll'&&t===pl.screener) v+=.12; if(pl&&pl.type==='offscreen'&&pl.stage==='cut'&&t===pl.shooter) v+=.12;
+    let v=brWant(t,t.x,t.z,brEP(t,d/17+.55)); const dt=distHoop(t); if(oop&&nearestOpp(t).d>.9) v=Math.max(v,1.45); if(dt>9.6) v=Math.min(v,.6); v=v*(1-risk)-risk*.5; if(pl&&pl.stage==='roll'&&t===pl.screener) v+=.12; if(pl&&pl.type==='offscreen'&&pl.stage==='cut'&&t===pl.shooter) v+=.12;
     if(!best||v>best.v) best={t,v,how:clear?choosePassType(p,t):Math.random()<.5?'lob':'bounce'}; } return best; }
 
 // ----- 3. on the floor: defence -----
