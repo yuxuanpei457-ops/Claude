@@ -389,10 +389,15 @@ function cubeUpdate(){ showUpdate();
 }
 
 // ---------- what is painted on the floor ----------
-function markTex(){   // left half: the emblem in the centre circle; right half, from the top: the words behind the baskets, along the sides. R white, G gold
+function markTex(){   // left half: the emblem in the centre circle; right half, from the top: the words behind the baskets, along the sides, the flame stained into the wood. R white, G gold
   const c=document.createElement('canvas'); c.width=2048; c.height=1024; const g=c.getContext('2d',{willReadFrequently:true}); g.fillStyle='#000'; g.fillRect(0,0,2048,1024);
-  const flame=(k,col)=>{ g.save(); g.translate(512,520); g.scale(k,k); flamePath(g); g.fillStyle=col; g.fill(); g.restore(); };
-  flame(1.12,'#f00'); flame(1.0,'#000'); flame(.93,'#0f0'); g.save(); g.translate(512,628); g.scale(.46,.52); g.translate(-512,-520); flame(1,'#000'); g.restore(); fitText(g,'C3',425,588,174,116,{col:'#f00',wide:1.6});
+  // the badge in the middle circle: the flame of the home side, its tip breaking through the rim, the name across, the hall's name round the edge
+  const flame=(x,y,k,col,kx=k)=>{ g.save(); g.translate(x,y); g.scale(kx,k); flamePath(g); g.fillStyle=col; g.fill(); g.restore(); }, ring=(r,w)=>{ g.strokeStyle='#0f0'; g.lineWidth=w; g.beginPath(); g.arc(512,512,r,0,7); g.stroke(); };
+  const round=(t,mid,W,h,gap,o)=>{ const up=Math.cos(mid)>0?1:-1, C=[...t], k=c=>c==='I'?.52:1, L=C.reduce((q,c)=>q+k(c)*W+gap,-gap); let q=-L/2; for(const c of C){ const a=mid+up*(q+k(c)*W/2)/393; q+=k(c)*W+gap; g.save(); g.translate(512+Math.sin(a)*393,512-Math.cos(a)*393); g.rotate(up>0?a:a+Math.PI); fitText(g,c,-k(c)*W/2,-h/2,k(c)*W,h,Object.assign({col:'#0f0'},o)); g.restore(); } };   // letters along the edge, upright for whoever stands below
+  ring(450,9); ring(336,8); round('赤焰',-.62,84,78,16,{han:1,wide:1.3}); round('球馆',.62,84,78,16,{han:1,wide:1.3}); round('COURTSIDE',Math.PI,60,72,14,{wide:1.5}); for(const s of [-1,1]) flameSign(g,512+s*Math.sin(1.22)*393,512-Math.cos(1.22)*393,84,'#0f0','#000','#0f0');
+  flame(500,512,1.44,'#000'); flame(500,512,1.33,'#f00'); flame(500,512,1.22,'#000'); flame(500,512,1.14,'#0f0'); flame(500,604,.72,'#000',.68); flame(500,662,.44,'#0f0',.40);
+  g.fillStyle='#000'; g.beginPath(); g.moveTo(130,560); g.lineTo(900,560); g.lineTo(880,726); g.lineTo(110,726); g.fill(); g.fillRect(360,726,290,36); g.lineJoin='round'; for(const lw of [52,0]) fitText(g,'BLAZE',122,556,780,172,{col:lw?'#000':'#f00',line:lw?'#000':'',lw,wide:2.1,slant:.16});
+  flame(1240,863,.616,'#f00'); flame(1240,863,.55,'#000'); flame(1240,863,.512,'#0f0'); flame(1240,922,.286,'#000',.253);   // the same flame for the wood round mid-court
   const w=(t,x,y,W,h,o)=>{ fitText(g,t,x,y,W,h,Object.assign({line:'#0f0',lw:15,col:'#f00',wide:1.7},o)); };
   w('BLAZE',1052,62,560,250,{slant:.14}); w('赤焰',1660,84,340,206,{han:1}); g.fillStyle='#0f0'; g.fillRect(1060,340,930,10);
   w('赤焰',1060,470,230,170,{han:1,lw:9}); w('COURTSIDE',1330,484,660,142,{lw:9});
