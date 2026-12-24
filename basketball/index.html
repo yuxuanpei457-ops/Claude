@@ -889,7 +889,7 @@ function greenLive(p,dt){   // the zone on the screen is the zone that counts
   const m=p.meter, ci=contestInfo(p,p.x,p.z), w=greenFor(p,ci.score); m.level=ci.level; m.win=m.win===undefined?w:m.win+(w-m.win)*(1-Math.exp(-dt*(w<m.win?20:11)));
 }
 const meterFill=(p,t)=>Math.max(0,1+(t-p.idealT)/p.meter.span);   // it runs at the same speed for every shot, and only once the ball is in his hands
-function layupSigma(p,cf){return (0.30-0.0024*p.a.inside)*0.6*(DF.on?dfRim(cf):1+(cf-1)*0.85);}
+function layupSigma(p,cf){return (0.30-0.0024*p.a.inside)*0.6*(DF.on?dfRim(cf,p):1+(cf-1)*0.85);}
 function estMake(p,x,z){   // expected make chance for a typical release at this spot, with the current contest and legs
   const d=Math.hypot(x-RIM.x,z-RIM.z), ci=contestInfo(p,x,z);
   if(d<2.6){ const s=layupSigma(p,ci.cf)*(1+0.35*tiredK(p,0.5)); return clamp(erf(0.2/(Math.SQRT2*s))*erf(0.267/(Math.SQRT2*s)),0,0.99); }   // measured with the real ball
