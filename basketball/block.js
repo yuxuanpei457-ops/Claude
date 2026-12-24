@@ -19,11 +19,11 @@ function blkSpot(s){   // where a man who goes up with the ball will let go of i
   if(s.state==='layup'&&s.lay){ const L=s.lay, K=LAYUPS[L.k]||LAYUPS.std, V=s.lvF||s.lv, l=Math.hypot(V.x,V.z)||1, run=s.jumped?0:Math.max(0,L.jt-s.t), air=L.jt+L.rel-Math.max(s.t,L.jt), g=s.euro||s.floater||L.k==='rev'?1:Math.min(.7,1.8/l), r=s.euro?.8:.92;
     x+=V.x*r*run; z+=V.z*r*run; if(s.euro&&run>0){ const a=Math.max(0,.14-s.t), e=-1.9*Math.min(a,run)+2.3*Math.max(0,run-a); x+=s.euro.x*e; z+=s.euro.z*e; } if(s.jumped){ x+=s.lv.x*air; z+=s.lv.z*air; } else { x+=V.x*g*air; z+=V.z*g*air; }
     o.t=run+air; f=BLK.off[L.k]||0; o.y=(BLK.at[L.k]||1.24)*h+blkUp(s,2.9+s.a.dunk*.004+(s.floater?0:K.vy),L.rel); }
-  else if(s.state==='shoot'){ o.t=(isUser(s)&&s.userShot?s.idealT:s.aiRelease)-s.t; f=.235; o.y=1.235*h+Math.max(0,s.jumpV*(s.idealT-s.gather)-4.905*(s.idealT-s.gather)**2); }
+  else if(s.state==='shoot'){ o.t=(isUser(s)&&s.userShot?s.idealT:s.aiRelease)-s.t; f=(s.hdV||hdSig(s)).en[2]+.063; o.y=hdRelH(s)*h+Math.max(0,s.jumpV*(s.idealT-s.gather)-4.905*(s.idealT-s.gather)**2); }
   else if(s.state==='dunk'){ o.t=(s.dkT||0)+(s.dkF||.3)-s.t; const dx=s.x-RIM.x, dz=s.z-RIM.z, l=Math.hypot(dx,dz)||1; o.x=RIM.x+dx/l*.16; o.z=RIM.z+dz/l*.16; o.y=RIM.y+.27; return o; }
   else return null;
-  const dx=RIM.x-x, dz=RIM.z-z, l=Math.hypot(dx,dz)||1, r=s.state==='shoot'?.05*h:0; o.x=x+dx/l*f*h-dz/l*r; o.z=z+dz/l*f*h+dx/l*r;
-  const V=_bkv, b=game.ball; if(o.t<.13&&V.s===s&&V.n>6){ const k=smooth((.13-o.t)/.07), t=Math.max(0,o.t), g=s.state==='layup'?15*t*t:9*t*t; o.x=lerp(o.x,b.x+V.vx*t+dx/l*g,k); o.y=lerp(o.y,b.y+V.vy*t-(s.state==='layup'?13:3)*t*t,k); o.z=lerp(o.z,b.z+V.vz*t+dz/l*g,k); }   // the last moment before it leaves: it goes on the way it moves, slower up and faster to the ring
+  const dx=RIM.x-x, dz=RIM.z-z, l=Math.hypot(dx,dz)||1, r=s.state==='shoot'?(s.hdV||hdSig(s)).en[0]*(hdLeft(s)?-h:h):0; o.x=x+dx/l*f*h-dz/l*r; o.z=z+dz/l*f*h+dx/l*r;
+  const V=_bkv, b=game.ball; if(o.t<.13&&V.s===s&&V.n>6){ const k=smooth((.13-o.t)/.07), t=Math.max(0,o.t), g=(s.state==='layup'?15:26)*t*t; o.x=lerp(o.x,b.x+V.vx*t+dx/l*g,k); o.y=lerp(o.y,b.y+V.vy*t-(s.state==='layup'?13:-4)*t*t,k); o.z=lerp(o.z,b.z+V.vz*t+dz/l*g,k); }   // the last moment before it leaves: it goes on the way it moves, slower up and faster to the ring
   if(s.state==='layup'&&!s.floater){ const ex=o.x-RIM.x, ez=o.z-RIM.z, e=Math.hypot(ex,ez)||1; if(e<.55){ o.x=RIM.x+ex/e*.55; o.z=RIM.z+ez/e*.55; } if(o.z<BOARD.z+.2) o.z=BOARD.z+.2; } return o;
 }
 const blkBusy=s=>s&&(s.state==='shoot'||s.state==='layup'||s.state==='dunk');
