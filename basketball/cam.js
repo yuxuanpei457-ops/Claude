@@ -79,6 +79,34 @@ function camDrive(dt){
 }
 function camShake(){ const B=BUMP; if(!B.on) return; camera3.rotateX(B.p[0]); camera3.rotateY(B.y[0]); camera3.rotateZ(B.r[0]); camera3.fov*=1+B.l[0]; camera3.updateProjectionMatrix(); camera3.updateMatrixWorld(); }
 
+// ---------- the last shot ----------
+// The horn has gone and the ball is still in the air, or it is the one that wins the game: the whole hall holds its breath. The operator closes in on the ball and the ring, the stands behind them get soft, and from the top of its flight the game goes slower, until the ball has dropped through or sprung away.
+// ph: 1 it is on its way, 2 it is over and the picture stays for a moment; k: how far he has closed in (0 to 1), v: how fast, to: how far he wants to; s: how fast the game goes just now; t, dt: s on your watch; r, in: the shot that has been looked at, and whether it is going to drop; soft: how soft the stands were before; ball: how much he goes with the ball, less and less once it has dropped
+// slow: at the slowest, dunk: the same for a man on his way up to the slam that wins it, from so many seconds before it (from); half: half the height of the picture at the ring (m), pad: how much room round the ball, up: the ring stands a little below the middle; hold: how long he stays on the net (s), max: longer than that nobody waits; blur: how soft the stands get, dark: how much the corners of the picture darken
+const LAST={use:true,ph:0,k:0,v:0,to:0,s:1,t:0,dt:0,r:-1,in:false,soft:null,slow:.38,dunk:.5,from:.30,half:1.25,pad:.62,up:.16,hold:.75,max:4.5,blur:4.4,dark:.40,ball:1};
+const _lsR=new THREE.Vector3(), _lsB=new THREE.Vector3(), _lsD=new THREE.Vector3(), _lsQ={};
+function lastWins(p,n){   // do these points win the game? With four quarters: do they turn it, or level it, with the last seconds running
+  const me=game.score[p.team]+n, you=game.score[1-p.team]; return game.full?game.quarter>=4&&game.gameClock<2.2&&me>=you&&me-n<=you:me>=21||game.sudden&&me-game.suddenBase[p.team]>=2;
+}
+function lastOne(){   // is the ball in the air one of those? After the horn any shot that still counts. Before it only one that is going to drop: nobody shall have to fight for a rebound in slow motion
+  const L=LAST, b=game.ball, p=b&&b.shooter; if(!p||b.state!=='shot'||b.ftShot||b.scored||b.slam||game.over) return false; if(game.clockOut) return true; if(!lastWins(p,b.three?3:2)) return false;
+  if(L.r!==b.releaseT){ L.r=b.releaseT; const q=_lsQ, ev={}; for(const k of ['x','y','z','vx','vy','vz','wx','wy','wz']) q[k]=b[k]||0; for(let i=0;i<620&&!ev.through&&q.y>2.3;i++) ballStep(q,PHYS_DT,ev); L.in=!!ev.through; } return L.in||b.green;
+}
+function lastSlow(dt){   // dt: seconds on your watch since the last picture. Gives back how fast the game goes on
+  const L=LAST, b=game.ball, h=b&&b.holder; L.dt=dt; let to=1; if(!L.use||OPR.calm||game.mode!=='game'){ if(L.ph) lastOff(); return L.s=1; }
+  if(!L.ph&&lastOne()){ L.ph=1; L.t=0; } if(L.ph){ L.t+=dt; if(L.ph===1){ const up=b.y>2.45&&Math.hypot(b.x-RIM.x,b.z-RIM.z)<.95; if(!lastOne()||b.touched&&!up||L.t>L.max){ L.ph=2; L.t=b.scored?0:L.hold-.15; } else if(b.vy<0||b.touched) to=L.slow; } }
+  else if(h&&h.state==='dunk'&&!h.released&&h.jumped&&h.dkT+h.dkF-h.t<L.from&&lastWins(h,2)) to=L.dunk;
+  if(to===1&&L.s>.999) return L.s=1; return L.s+=(to-L.s)*(1-Math.exp(-dt/(to<L.s?.09:.14)));
+}
+function lastOff(){ const L=LAST; if(L.soft!==null){ GFX.soft=L.soft; L.soft=null; } L.ph=0; L.k=L.v=L.to=0; }   // whoever takes the picture over finds it as it was
+function lastCam(cam,dt){   // from where he stands, with a longer lens
+  const L=LAST; if(!L.ph) return; if(dt>=.5||game.mode!=='game'||CUT.on){ lastOff(); return; } const to=L.ph===1||L.t<L.hold?1:0, w=to?6.6:5; L.to+=(to-L.to)*(1-Math.exp(-L.dt*9)); const q=L.k-L.to, j=(L.v+w*q)*L.dt, e=Math.exp(-w*L.dt); L.v=(L.v-w*j)*e; L.k=L.to+(q+j)*e; if(!to&&L.k<.002){ lastOff(); return; }
+  const b=game.ball, f=game.flip, A=W/H, R=_lsR.set(f?-RIM.x:RIM.x,RIM.y,f?28-RIM.z:RIM.z), bx=b.rx??b.x, bz=b.rz??b.z, B=_lsB.set(f?-bx:bx,b.ry??b.y,f?28-bz:bz).sub(R), D=_lsD.copy(R).sub(cam.position), d=D.length(); D.divideScalar(d);
+  const l=Math.hypot(D.x,D.z)||1, rx=-D.z/l, rz=D.x/l, g=L.ball=L.ph===1?1:L.ball*Math.exp(-L.dt/.22), u=g*(B.x*rx+B.z*rz), v=g*(B.y>0?B.y:.5*(Math.exp(B.y/.5)-1)), six=(a,c,o)=>Math.pow(a**6+c**6+o**6,1/6), h=six(L.half,Math.abs(v)/2+L.pad,(Math.abs(u)/2+L.pad+.2)/A);   // the ball seen from the ring, to the right and up in his picture; one smooth size out of three
+  { const t=L.soft===null?10:L.dt, w=L.ph===1?12:7; camSpring2('lu',u/2,w,t); camSpring2('lv',v/2+L.up*h,w,t); camSpring2('lh',h,w*.75,t); } R.x+=rx*camS.lu; R.z+=rz*camS.lu; R.y+=camS.lv; cam.getWorldDirection(D).lerp(R.sub(cam.position).normalize(),L.k); const T=Math.tan(cam.fov*Math.PI/360); cam.fov=2*Math.atan(T*Math.pow(camS.lh/d/T,L.k))*180/Math.PI;
+  R.copy(cam.position).add(D); cam.up.set(0,1,0); cam.lookAt(R); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); if(L.soft===null) L.soft=GFX.soft; GFX.soft=lerp(L.soft,L.blur,L.k);
+}
+
 // ---------- free throws ----------
 // Nobody moves, so the camera may leave its place: from behind the man at the line, as every big game shows it. He stands on one side, the ring before him on the other, the rest along the lane. The next ball is seen over
 // his other shoulder; that cut also hides how the ball comes back into his hands. The last one belongs to the game's own camera as soon as it comes down: whoever goes up for the rebound has to see where he is.
@@ -86,7 +114,7 @@ const FTC={on:false,F:null,n:-1,s:1,t:0,p:0,v:0,soft:null,back:4.9,side:1.6,h:1.
 function ftCam(cam,dt){
   const C=FTC, b=game.ball, F=game.ft||(C.on&&game.dead>.36&&!game.over?C.F:null), air=!!F&&b.state==='shot'&&b.ftShot; if(air&&F.left===1&&!F.keep&&b.vy<0) F.wide=true;   // when nobody may go for the ball, the picture stays a moment longer than the shot
   if(!F||F.wide||game.mode!=='game'||INTRO.t<INTRO.T){ if(C.on){ C.on=false; C.F=null; GFX.soft=C.soft; } return; }
-  if(!C.on){ C.on=true; C.soft=GFX.soft; } const n=F.total-F.left; if(C.F!==F||game.ft&&F.nextT<=0&&C.n!==n){ C.F=F; C.n=n; C.s=n%2?-1:1; C.t=0; C.p=C.up; C.v=0; } if(dt>=.5||game.paused) dt=0; C.t+=dt;
+  if(!C.on){ lastOff(); C.on=true; C.soft=GFX.soft; } const n=F.total-F.left; if(C.F!==F||game.ft&&F.nextT<=0&&C.n!==n){ C.F=F; C.n=n; C.s=n%2?-1:1; C.t=0; C.p=C.up; C.v=0; } if(dt>=.5||game.paused) dt=0; C.t+=dt;
   const k=C.back*(1-C.in*smooth(clamp(C.t/3.6,0,1))), x=C.s*C.side*k/C.back, z=6.15+k, T=Math.tan(C.fov*Math.PI/360), yaw=Math.atan2(RIM.x-x,z-RIM.z)-C.s*Math.atan(C.ring*T*W/H);   // from straight at the end line, to the right
   const el=air?Math.atan2(b.y-C.h,Math.hypot(b.x-x,b.z-z)):0, to=air?C.up+clamp(el-C.up-Math.atan(C.top*T),0,.3):C.up, w=7, q=C.p-to, j=(C.v+w*q)*dt, e=Math.exp(-w*dt); C.v=(C.v-w*j)*e; C.p=to+(q+j)*e;
   const f=game.flip?-1:1, P=cutWorld(x,z,FTC.at||(FTC.at={})); cam.position.set(P.x,C.h,P.z); cam.lookAt(P.x+f*Math.sin(yaw)*10,C.h+Math.tan(C.p)*10,P.z-f*Math.cos(yaw)*10); cam.fov=C.fov; cam.aspect=W/H; cam.updateProjectionMatrix(); cam.updateMatrixWorld();

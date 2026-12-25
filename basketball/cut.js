@@ -80,7 +80,7 @@ function cutPlan(kind){
   CUT.shots=L; CUT.k=-1; CUT.u=0; CUT.skip=false; CUT.kind=kind;
 }
 function cutNext(){   // the next picture that has a clear view
-  while(++CUT.k<CUT.shots.length){ const S=CUT.shots[CUT.k][0](); if(!S) continue; CUT.S=S; CUT.u=0; if(!S.who) cutFar(); S.t=S.at(); if(CUT.men===false&&!S.solo) cutMen(true); if(!CUT.on){ CUT.on=true; CUT.soft=GFX.soft; document.body.classList.add('cut'); } return true; } return false;
+  while(++CUT.k<CUT.shots.length){ const S=CUT.shots[CUT.k][0](); if(!S) continue; CUT.S=S; CUT.u=0; if(!S.who) cutFar(); S.t=S.at(); if(CUT.men===false&&!S.solo) cutMen(true); if(!CUT.on){ lastOff(); CUT.on=true; CUT.soft=GFX.soft; document.body.classList.add('cut'); } return true; } return false;
 }
 function cutCam(cam,dt){   // after the game camera has found its place, which it goes on doing: it is where it should be when the picture comes back
   const b=game.ball, over=game.over&&(game.mode==='game'||game.mode==='ended'), dead=b&&(game.mode==='game'&&b.state==='dead'&&game.dead>0||over), sum=game.timeouts?game.timeouts[0]*10+game.timeouts[1]:0;
