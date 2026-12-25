@@ -25,11 +25,18 @@ function rxShow(p,g){   // by its name: with one hand, with both, or with the wh
   if(g==='pump') rxHand(p,0,{loc:true,ch:1,firm:true,x:.17,y:.585,z:.14,nx:-.85,ny:.1,nz:-.5,pole:[.25,-.6,-.8],w:.62,up:.30,dn:.44,hand:'fist',t1:game.time+.90});   // the other fist closes with it
   if(g==='pump') rxHand(p,1,{loc:true,ch:1,firm:true,path:Math.random()<.3?'pump2':'pump',nx:0,ny:0,nz:-1,pole:[.3,-.7,-.7],w:1,up:.26,dn:.42,hand:'fist',t1:game.time+.98});
   else if(g==='chest') rxHand(p,1,{loc:true,ch:1,firm:true,path:'chest',nx:0,ny:0,nz:-1,pole:[.75,-.65,.05],w:1,up:.24,dn:.42,hand:'fist',t1:game.time+.98});
-  else if(g==='three') rxUp(p,1,'three',1.35); else if(g==='crowd') rxBoth(p,'crowd'); else if(g==='up') rxBoth(p,'fists',{T:1.2}); else if(g==='clap') rxPlay(p,'clap');
+  else if(g==='three') rxUp(p,1,'three',1.35); else if(g==='crowd') rxBoth(p,'crowd'); else if(g==='up') rxBoth(p,'fists',{T:1.2}); else if(g==='clap') rxClap(p);
   else if(g==='fists'){ rxPlay(p,'wide',{full:true,rate:.72,hand:'fist'}); rxBoth(p,'fists'); } else if(g==='leap'){ rxPlay(p,'leap',{full:true}); rxBoth(p,'fists',{T:1.4}); } else if(g==='hands'){ rxPlay(p,'damn',{full:true}); rxBoth(p,'head'); } else rxPlay(p,g,{full:true});
 }
 // what the back does with it: [time, bend forward, turn towards the left]
 const RXT={ pump:[[0,0,0],[.28,-.05,.10],[.53,.17,-.05],[.72,.12,-.04],[1.06,0,0]], pump2:[[0,0,0],[.25,-.03,.08],[.41,.13,-.04],[.58,-.01,.07],[.74,.17,-.05],[1.1,0,0]], chest:[[0,0,0],[.24,-.07,.05],[.40,.02,.02],[.55,-.08,.05],[.74,0,0],[1.06,0,0]], fists:[[0,.05,0],[.40,-.10,0],[.70,-.04,0],[.87,-.11,0],[1.45,-.05,0]], crowd:[[0,.10,0],[.32,-.03,0],[.54,.08,0],[.82,-.04,0],[1.04,.07,0],[1.4,-.03,0]] }, _rxt=[0,0];
+// Hands that clap: palm on palm, the left one a little lower and looking up, the right one from above. t: how long one clap takes, n: how many, w: how far each hand swings out. (In the captured clap the hands never part, they shake together: on these men
+// they went through each other by six centimetres.)
+const RXC={ clap:{t:.34,n:6,w:.072}, clap2:{t:.47,n:4,w:.100} };
+for(const k in RXC){ const {t,n,w}=RXC[k], T=RXC[k].T=.24+n*t, B=RXT[k]=[[0,0,0]]; for(const s of [1,-1]){ const L=RXP[s>0?k:k+'L']=[], at=(d,g,nz)=>L.push([d,g*.9,.688+s*.42*g,.200-g*.10,-.9,-s*.42,nz]);   // s: 1 the right hand, -1 the left; g: how far it is from where they meet
+    at(0,w*1.5,.35); for(let i=0;i<n;i++){ const c=.24+i*t; at(c,w,.30); at(c+t*.36,.0022,.02); at(c+t*.46,.0022,.02); } at(T+.1,w*1.4,.35); }
+  for(let i=0;i<n;i++) B.push([.24+i*t,-.02,0],[.24+(i+.42)*t,.035,.012]); B.push([T+.2,0,0]); }
+function rxClap(p){ const k=(+p.num||0)%3&&Math.random()<.75?'clap':'clap2'; for(let i=0;i<2;i++) rxHand(p,i,{loc:true,ch:1,path:i?k:k+'L',nx:-1,ny:0,nz:0,pole:i?[.85,-.50,-.12]:[.60,-.80,-.10],hand:'clap',w:1,up:.24,dn:.42,t1:game.time+RXC[k].T}); }
 function rxTrunk(p){ const q=p.rc&&(p.rc[1]&&p.rc[1].path?p.rc[1]:p.rc[0]), B=q&&RXT[q.path]; if(!B||p.gs&&p.gs.full) return null; motBend(B,game.time-q.t0,_rxt); return _rxt; }
 function rxHand(p,i,q){ const R=p.rc||(p.rc=[null,null]); q.t0=game.time; R[i]=q; }
 function rxUp(p,i,hand,T){ rxHand(p,i,{loc:true,ch:1,x:.115,y:1.21,z:.03,nx:0,ny:.05,nz:1,pole:[.9,-.2,.25],w:1,up:.26,dn:.40,hand,t1:game.time+T}); }
