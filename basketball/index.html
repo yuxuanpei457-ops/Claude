@@ -4008,7 +4008,7 @@ function poseRig(p,dt){
     if(R.blob){ const y=R.g.position.y, k=1/(1+y*1.6); R.blob.position.y=0.008-y; R.blob.material.opacity=k*(p.fall>0?0.6:1); R.blob.scale.set(R.blobH*(0.42+0.25*y),R.blobH*(0.36+0.25*y)*(p.fall>0?1.8:1),1); }
     if(!p.poles) p.poles={L:{...tp.poleL},R:{...tp.poleR},g:0}; if(!p.hand) p.hand={nL:{...tp.nL},nR:{...tp.nR},cL:tp.cL,cR:tp.cR};
     { const kp=dt>0?1-Math.exp(-dt*12):0; for(const [q,t] of [[p.poles.L,tp.poleL],[p.poles.R,tp.poleR],[p.hand.nL,tp.nL],[p.hand.nR,tp.nR]]){ q.x+=(t.x-q.x)*kp; q.y+=(t.y-q.y)*kp; q.z+=(t.z-q.z)*kp; } }
-    poseHuman(p,dt,tp,handsClear(p,P)); return; }
+    poseHuman(p,dt,tp,handsClear(p,P)); if(!goodPose()&&!(p.badT>game.time-1&&p.badT<=game.time)){ p.badT=game.time; badSay('pose of '+p.name+', '+p.state+(p.fall>0?', down':'')); badZero(p); p.mo=p.pose=p.poles=p.hand=p.vb=null; poseRig(p,dt); } return; }
   if(!_q2) _q2=new THREE.Quaternion();
   const proc=p.state==='idle'&&!(p.fall>0)&&(p.y||0)<0.02&&!(p.hang>0);
   p.footW=(p.footW||0)+((proc?1:0)-(p.footW||0))*(dt>0?1-Math.exp(-dt*12):0);
@@ -4322,7 +4322,16 @@ requestAnimationFrame(frame);
 // render-time interpolation between fixed 120 Hz physics steps
 // the rules turn a man at once when a dribble move starts; what is drawn turns into it (yawJ: how far it still has to go)
 function yawEase(p){ const y=16, e=Math.exp(-y/120), j=(p.yawU||0)+p.yawJ*y; p.yawJ=e*(p.yawJ+j/120); p.yawU=e*((p.yawU||0)-j*y/120); if(Math.abs(p.yawJ)<1e-3&&Math.abs(p.yawU)<1e-2) p.yawJ=p.yawU=0; }
-function snapPrev(){ for(const p of game.players){ p.sx=p.x; p.sy=p.y; p.sz=p.z; p.syaw=p.yaw; if(p.yawJ) yawEase(p); } const b=game.ball; if(b){ b.sx=b.x; b.sy=b.y; b.sz=b.z; } }
+// Should a number ever come out as none at all, whatever remembers it is lost: a man without arms for the rest of the game, and a ball that nobody can reach once he has had it. Then he, or the ball, begins afresh, and the game goes on.
+const BAD={n:0,last:''}, badSay=what=>{ BAD.n++; BAD.last=what; if(BAD.n<4) console.error('bad number: '+what); }, goodPose=()=>{ const q=SK.pos; return isFinite(q[0].y+q[3].y+q[5].x+q[9].x+q[13].x+q[17].x+q[21].x); };
+const badZero=(o,d=0)=>{ for(const k in o){ const v=o[k]; if(typeof v==='number'){ if(isNaN(v)) o[k]=0; } else if(v&&typeof v==='object'&&d<2&&!v.isObject3D&&!v.rig&&k!=='rig'&&k!=='a') badZero(v,d+1); } };   // what else he remembers of it
+function badStep(){
+  for(const L of [game.players,game.refs||_noRef]) for(const p of L) if(!isFinite(p.x+p.y+p.z+p.yaw+p.vx+p.vz)){ badSay(p.name+', '+p.state); const x=p.sx, z=p.sz; p.mo=null; badZero(p); if(p.ref){ p.x=isFinite(x)?x:0; p.z=isFinite(z)?z:14; } else resetP(p,isFinite(x)?x:0,isFinite(z)?z:8); }
+  const b=game.ball; if(!b||isFinite(b.x+b.y+b.z+(b.vx||0)+(b.vy||0)+(b.vz||0))) return; badSay('ball, '+b.state); const h=b.holder||b.passTo||game.user||game.players[0]; if(h) badZero(h); for(const k in b) if(typeof b[k]==='number'&&isNaN(b[k])) b[k]=0;
+  b.x=b.sx=b.rx=h?h.x+.5*Math.sin(h.yaw):0; b.y=b.sy=b.ry=1; b.z=b.sz=b.rz=h?h.z+.5*Math.cos(h.yaw):8; b.vx=b.vy=b.vz=0; b.wx=b.wy=b.wz=0; if(b.state==='pass'||b.state==='shot'){ b.state='loose'; b.bouncePass=false; b.tipT=game.time; }
+}
+const _noRef=[];
+function snapPrev(){ badStep(); for(const p of game.players){ p.sx=p.x; p.sy=p.y; p.sz=p.z; p.syaw=p.yaw; if(p.yawJ) yawEase(p); } const b=game.ball; if(b){ b.sx=b.x; b.sy=b.y; b.sz=b.z; } }
 function interp(a){ game.fa=a; for(const p of game.players){ if(p.sx===undefined){p.rx=p.x;p.ry=p.y;p.rz=p.z;p.ryaw=p.yaw;continue;} p.rx=lerp(p.sx,p.x,a); p.ry=lerp(p.sy,p.y,a); p.rz=lerp(p.sz,p.z,a); p.ryaw=p.syaw+angDiff(p.syaw,p.yaw)*a+(p.yawJ||0); if(GAIT.ready) gaitRoot(p,game.time+(a-1)/120); } const b=game.ball; if(b&&b.sx!==undefined){ b.rx=lerp(b.sx,b.x,a); b.ry=lerp(b.sy,b.y,a); b.rz=lerp(b.sz,b.z,a); } }
 function show(id,on){ $(id).classList.toggle('show',on); }
 function goFull(){
