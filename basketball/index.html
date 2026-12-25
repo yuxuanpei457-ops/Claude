@@ -355,43 +355,43 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=49"></script>
-<script src="folds.js?v=49"></script>
-<script src="human.js?v=49"></script>
-<script src="bones.js?v=49"></script>
-<script src="face.js?v=49"></script>
-<script src="gait.js?v=49"></script>
-<script src="motion.js?v=49"></script>
-<script src="handling.js?v=49"></script>
-<script src="touch.js?v=49"></script>
-<script src="clash.js?v=49"></script>
-<script src="post.js?v=49"></script>
-<script src="rebound.js?v=49"></script>
-<script src="block.js?v=49"></script>
-<script src="defense.js?v=49"></script>
-<script src="calm.js?v=49"></script>
-<script src="team.js?v=49"></script>
-<script src="coach.js?v=49"></script>
-<script src="crowd.js?v=49"></script>
-<script src="gfx.js?v=49"></script>
-<script src="floor.js?v=49"></script>
-<script src="hall.js?v=49"></script>
-<script src="flow.js?v=49"></script>
-<script src="hz.js?v=49"></script>
-<script src="look.js?v=49"></script>
-<script src="cam.js?v=49"></script>
-<script src="cut.js?v=49"></script>
-<script src="hoop.js?v=49"></script>
-<script src="courtside.js?v=49"></script>
-<script src="sitter.js?v=49"></script>
-<script src="arena.js?v=49"></script>
-<script src="stage.js?v=49"></script>
-<script src="hud.js?v=49"></script>
-<script src="replay.js?v=49"></script>
-<script src="react.js?v=49"></script>
-<script src="life.js?v=49"></script>
-<script src="sound.js?v=49"></script>
-<script src="news.js?v=49"></script>
+<script src="type.js?v=50"></script>
+<script src="folds.js?v=50"></script>
+<script src="human.js?v=50"></script>
+<script src="bones.js?v=50"></script>
+<script src="face.js?v=50"></script>
+<script src="gait.js?v=50"></script>
+<script src="motion.js?v=50"></script>
+<script src="handling.js?v=50"></script>
+<script src="touch.js?v=50"></script>
+<script src="clash.js?v=50"></script>
+<script src="post.js?v=50"></script>
+<script src="rebound.js?v=50"></script>
+<script src="block.js?v=50"></script>
+<script src="defense.js?v=50"></script>
+<script src="calm.js?v=50"></script>
+<script src="team.js?v=50"></script>
+<script src="coach.js?v=50"></script>
+<script src="crowd.js?v=50"></script>
+<script src="gfx.js?v=50"></script>
+<script src="floor.js?v=50"></script>
+<script src="hall.js?v=50"></script>
+<script src="flow.js?v=50"></script>
+<script src="hz.js?v=50"></script>
+<script src="look.js?v=50"></script>
+<script src="cam.js?v=50"></script>
+<script src="cut.js?v=50"></script>
+<script src="hoop.js?v=50"></script>
+<script src="courtside.js?v=50"></script>
+<script src="sitter.js?v=50"></script>
+<script src="arena.js?v=50"></script>
+<script src="stage.js?v=50"></script>
+<script src="hud.js?v=50"></script>
+<script src="replay.js?v=50"></script>
+<script src="react.js?v=50"></script>
+<script src="life.js?v=50"></script>
+<script src="sound.js?v=50"></script>
+<script src="news.js?v=50"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -4266,16 +4266,16 @@ resize();
 if(has3D) gfxTier(renderer,0);
 
 // ---------- the menu ----------
-// Three players of each side wait at centre court (look.js, COVER). Before the models are here: a flight round the empty arena.
+// Three players of each side wait at centre court (look.js, COVER). Before the models are here: the dark hall before a big game, from high up (coverWait).
 const MENU={on:false,t:0};
 function menuCast(){   // a fresh game that nobody plays yet
   const sz=game.size; newGame('game3'); game.mode='menu'; game.banner=null; game.user=null; game.play=null; game.dead=0; game.ball.holder=null; game.ball.state='dead'; game.size=sz; game.refs.forEach(r=>{ r.rig.g.visible=false; });
   coverCast(); MENU.on=true;
 }
 function menuScene(dt){
-  GFX.near=.1; GFX.clear=null; const t=MENU.t+=dt; if(HUM.ready&&(RH.done||!RH.live)&&!MENU.on&&!startWant) menuCast();
+  GFX.near=.1; GFX.clear=null; MENU.t+=dt; const here=HUM.ready&&(RH.done||!RH.live)&&!startWant; if(here&&!MENU.on&&!COVER.wait) menuCast();   // back from a game: at once
   if(MENU.on){ game.time+=dt; coverCam(camera3,dt); for(const p of game.players) poseRig(p,dt); ballMesh.visible=true; placeBall(dt); marksHide(); }
-  else { camera3.fov=40; camera3.position.set(2+14*Math.cos(t*.12),6.5,7+9*Math.sin(t*.12)); camera3.lookAt(0,1.6,4); }
+  else if(coverWait(camera3,dt,here)){ menuCast(); coverCam(camera3,0); }
   camera3.aspect=W/H; camera3.updateProjectionMatrix(); updateNet(dt); for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; updateCrowd(dt); cubeUpdate();
 }
 function loadTick(){   // how far the download is, and the start that was waiting for it
