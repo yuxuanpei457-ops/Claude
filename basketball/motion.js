@@ -430,12 +430,12 @@ function motUpright(p,m,B,h,Q,dt){
   { const V_=o.fv||(o.fv={}); o.a=tcFol(o.a,V_.a||0,(uprSoft(f,U[0]+ld,U[1]+ld)-f)*o.w,ld?13:24,dt); V_.a=_tcFv; o.b=tcFol(o.b,V_.b||0,(uprSoft(s,U[2],U[3])-s)*o.w,24,dt); V_.b=_tcFv; o.c=tcFol(o.c,V_.c||0,(uprSoft(F,U[4],U[5])-F)*o.w,20,dt); V_.c=_tcFv; o.d=tcFol(o.d,V_.d||0,(uprSoft(S,U[6],U[7])-S)*o.w,20,dt); V_.d=_tcFv; } turn('a','b',1,0); turn('c','d',-1,14);
 }
 // Where his face points. The captured men looked at a hoop of their own, so in a shot or a lay-up only the ring of the game counts. A head goes there as fast as a neck
-// turns it; while the body turns underneath it stays where it was looking; and it stays over the same shoulder until the way over the other one is clearly shorter.
-const GAZE={yaw:13,pit:9,w:12,max:1.1,over:2.5,act:{shoot:1,layup:.9,dunk:.9,load:1,jump:1}};
+// turns it (yaw), and no faster than top (rad/s); while the body turns underneath it stays where it was looking; and it stays over the same shoulder until the way over the other one is clearly shorter.
+const GAZE={yaw:13,top:6.2,pit:9,w:12,max:1.1,over:2.5,act:{shoot:1,layup:.9,dunk:.9,load:1,jump:1}};
 function motGaze(p,m,tp,yaw,dt){
   const w=p.fall>0?.15:m.act?p.gs&&p.gs.k===m.act?p.gs.look??.35:GAZE.act[m.act]??.45:p.state==='steal'?.8:.62;
   let r=tp.gaze===null||tp.gaze===undefined?0:angDiff(yaw,tp.gaze), G=m.gz; if(G&&Math.abs(r)>GAZE.over&&r*G.y<0) r=-r; const tn=m.ht?m.ht.b:0, lo=Math.min(tn,0)-GAZE.max, hi=Math.max(tn,0)+GAZE.max; r=clamp(r,lo,hi);   // as far as the neck goes from where the shoulders are
-  if(!G||p.put) G=m.gz={y:r,p:tp.hp.x,w,b:yaw}; else { G.y=clamp(G.y-angDiff(G.b,yaw),lo-.15,hi+.15); G.b=yaw; { const V_=G.fv||(G.fv={}); G.y=tcFol(G.y,V_.y||0,r,GAZE.yaw,dt); V_.y=_tcFv; G.p=tcFol(G.p,V_.p||0,tp.hp.x,GAZE.pit,dt); V_.p=_tcFv; G.w=tcFol(G.w,V_.w||0,w,GAZE.w,dt); V_.w=_tcFv; } }
+  if(!G||p.put) G=m.gz={y:r,p:tp.hp.x,w,b:yaw}; else { G.y=clamp(G.y-angDiff(G.b,yaw),lo-.15,hi+.15); G.b=yaw; { const V_=G.fv||(G.fv={}); const y0=G.y, mx=GAZE.top*dt; G.y=tcFol(G.y,V_.y||0,r,GAZE.yaw,dt); V_.y=_tcFv; if(Math.abs(G.y-y0)>mx){ G.y=y0+Math.sign(G.y-y0)*mx; V_.y=clamp(V_.y,-GAZE.top,GAZE.top); } G.p=tcFol(G.p,V_.p||0,tp.hp.x,GAZE.pit,dt); V_.p=_tcFv; G.w=tcFol(G.w,V_.w||0,w,GAZE.w,dt); V_.w=_tcFv; } }
   return G;
 }
 function poseHuman(p,dt,tp,P){
@@ -526,6 +526,7 @@ function poseHuman(p,dt,tp,P){
   { const gf=!air&&wp<.5?gaitFeet(m):null; if(gf){ const fs=rn>0?rn*gaitFast(m):0; for(let i=0;i<2;i++) if(!gf[i].st) gaitTuck(_f[i],_c1.copy(off[i?18:14]).multiplyScalar(h).applyQuaternion(Q[0]).add(pos[0]),B.len[i?19:15]*h,B.len[i?20:16]*h,rest[i?20:16].y*h-py,fs); } }
   { const gf=!air&&wp<.5?gaitFeet(m):null; for(let i=0;i<2;i++){ const t=i?21:17; gaitCalm(m,i,_f[i],off[t],h,rest[t].y*h,m.feet[i].lock&&!air,gf&&!gf[i].st?smooth((gf[i].w-.5)/.38):0,put,kd,px,py,pz,c,s); } }
   motOwn(pos,Q,h); lgLegs(m,pos,Q,off,par,B,h,kd); m.P5=pos[5]; m.Q5=Q[5]; m.P3=pos[3]; m.Q3=Q[3];
+  if((st==='layup'||st==='dunk')&&m.hp){ const H=m.hp; H.on=false; H.w[0]=H.w[1]=0; H.tr=9; }   // a pass he thought better of: nobody asks for its hands in here, and what was left of it threw his arms about as soon as he had landed
   const lay=st==='layup'?hdLay(p,m,h,B,Q,pos,has,kd,px,py,pz):null, hsD=p.ref||st==='dunk'||st==='layup'?null:hdShot(p,m,h,B,Q,pos,has,kd), gaD=p.ref?null:hdGather(p,m,h,B,Q,pos,has,kd), psD=p.ref||st==='dunk'||st==='layup'?null:hdPass(p,m,h,B,Q,pos,has,py,kd), rbD=p.ref?null:hdBoard(p,m,h,B,Q,pos,has,c,s,px,py,pz,kd), dk=st==='dunk'?motDunk(p,m,h,c,s,px,py,pz,has)||gaD||motReach(p,m,h,c,s,px,py,pz,kd):lay?lay:st==='layup'&&gaD?gaD:psD&&!hdLive(m)?psD:hsD?hsD:rbD?rbD:p.ref?motToss(p,m,h,c,s,px,py,pz,kd)||motReach(p,m,h,c,s,px,py,pz,kd):(game.jb||m.uh&&m.uh.w>0?motTip(p,m,h,c,s,px,py,pz,kd):null)||motReach(p,m,h,c,s,px,py,pz,kd); m.dk=dk; const TH=touchHands(p,m,h,pos,Q,kd,has); if(st!=='jump'&&st!=='oop') m.upS=0; else if(!m.upS){ const l=(b.x-px)*c-(b.z-pz)*s; m.upS=p.jumpKind==='block'&&p.bkS||(l>=0?1:-1); m.upX=clamp(l,-.3,.3); } const T=motArmsWanted(p,m,tp,P,has,h);
   for(let i=0;i<2;i++){ const sd=i?-1:1, cl=i?10:6, A=_arm[i], bw=i?m.bR:m.bL;
     fk(cl); fk(cl+1); const E=_c1.copy(off[cl+2]).multiplyScalar(h).applyQuaternion(Q[cl+1]).add(pos[cl+1]); A.W.copy(off[cl+3]).multiplyScalar(h).applyQuaternion(Q[cl+2]).add(E); A.hn.set(0,-sd,0).applyQuaternion(Q[cl+1]); A.rel.copy(motFore(cl,pos[cl+1],E,A.W,A.hn,B.len[cl+2]*B.len[cl+3]*h*h)).invert().multiply(Q[cl+3]); motFirm(p,m,A,sd);
