@@ -24,9 +24,9 @@ function stageBuild(scene){
       else if(aA.z<1.5){   // smoke: hangs over the place for a moment
         float b=aB.x*D+.12, a=(T-b)/(1.5+aB.y); if(a<0.||a>1.) return; float w=mix(.25,1.0,sqrt(a)); P=vec3(aA.x+(aB.z-.5)*1.3*a,.8+H*.55*sqrt(a)+aB.w*.7,aA.y+(aB.w-.5)*.9*a)+R*c.x*w+vec3(0.,1.,0.)*c.y*w; float o=.16*smoothstep(0.,.15,a)*(1.-a); vC=vec4(vec3(.36,.35,.36)*o,o); }
       else if(aA.z<2.5){ float o=smoothstep(0.,.06,T)*smoothstep(D+.35,D*.7,T); if(o<=0.) return; o*=.85+.15*sin(T*61.); P=vec3(aA.x+c.x*3.4,.03,aA.y+c.y*3.4); vC=vec4(vec3(1.,.42,.10)*.55*o,0.); }
-      else {   // paper: thrown out under the roof, tumbles down
+      else {   // paper: thrown out under the roof, tumbles down. Right in front of a lens it gets small: one scrap hid the man of the match
         float t=uPaper-aB.x*1.1, v=2.1+aB.y*1.3, y=11.5-v*t-1.2*(1.-exp(-t*3.)); if(t<0.||y<.02&&uPaper>9.) return; y=max(y,.02+aB.z*.02); float fly=step(.05,y), ph=aB.z*40.+t*(3.+5.*aB.w)*fly; vec3 u=normalize(vec3(cos(ph*.7+aB.w*9.),.25*fly,sin(ph*.7+aB.w*9.))), w=normalize(cross(u,mix(vec3(0.,1.,0.),vec3(sin(ph),cos(ph),.3),fly)));
-        P=vec3(aA.x+sin(t*1.3+aB.z*20.)*.55,y,aA.y+cos(t*1.1+aB.w*20.)*.55)+u*c.x*.052+w*c.y*(aB.w>.88?.30:.092); float f=.62+.38*abs(cos(ph)); vec3 col=aB.y<.40?vec3(.88,.07,.12):aB.y<.72?vec3(1.,.72,.22):vec3(.96); float o=smoothstep(10.5,9.,uPaper); vC=vec4(col*f*o,o); }
+        P=vec3(aA.x+sin(t*1.3+aB.z*20.)*.55,y,aA.y+cos(t*1.1+aB.w*20.)*.55); P+=(u*c.x*.052+w*c.y*(aB.w>.88?.30:.092))*smoothstep(1.,3.,distance(P,cameraPosition)); float f=.62+.38*abs(cos(ph)); vec3 col=aB.y<.40?vec3(.88,.07,.12):aB.y<.72?vec3(1.,.72,.22):vec3(.96); float o=smoothstep(10.5,9.,uPaper); vC=vec4(col*f*o,o); }
       gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`,
     fragmentShader:`varying vec2 vQ; varying vec4 vC; varying float vK; void main(){ float a=1.; if(vK<2.5){ float d=dot(vQ,vQ); if(d>1.) discard; a=(1.-d); a*=a; } gl_FragColor=vC*a; }`});
   const o=STAGE.mesh=new THREE.Mesh(g,m); o.name='stage'; o.frustumCulled=false; o.renderOrder=6; o.visible=false; o.layers.set(L_MAIN); STAGE.few=n; STAGE.live=0; scene.add(o); clipInit();

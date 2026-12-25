@@ -83,7 +83,8 @@ const floorLitFS=()=>`varying vec2 vP; varying vec3 vR,vS; uniform sampler2D tWo
     vec3 v=uEye-vec3(p.x,0.,p.y); vec2 ru=vR.xy/vR.z,g=v.xz/v.y; g=(vec2(.182,.286)+g*dot(g,vec2(.182,.286)))*.5; vec3 q=vR+tilt*(uGx*g.x+uGz*g.y);   // every board lies a little differently and shows another part of the lamps
     vec4 G=texture2D(tGlo,q.xy/q.z),so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw),a=texture2D(tRefl,ru+tilt*vec2(.0016,.0030)); vec3 R=a.rgb*a.rgb/max(a.a,.02)+G.rgb*G.rgb*((4.6+3.6*sm)*(1.-a.a));
     float t=1.-v.y*inversesqrt(dot(v,v)),F=.105+.88*t*t*t,gl=(1.-.40*outer)*(.92+.5*sm),pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80)))),V=G.a*G.a*(.5-.38*outer);
-    float o=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(1.-.94*so.a)*(.97*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl));
+    float av=1.-so.a,sh=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(.05+.95*av*av),nl=1.-sh; nl*=nl; sh+=.27*nl*nl*clamp(3.85*av-1.23,0.,1.);
+    float o=sh*(.97*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl));
     #ifdef SHOW
     V*=house(p.y);
     #endif
