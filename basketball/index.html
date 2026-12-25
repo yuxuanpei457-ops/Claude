@@ -355,43 +355,43 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=57"></script>
-<script src="folds.js?v=57"></script>
-<script src="human.js?v=57"></script>
-<script src="bones.js?v=57"></script>
-<script src="face.js?v=57"></script>
-<script src="gait.js?v=57"></script>
-<script src="motion.js?v=57"></script>
-<script src="handling.js?v=57"></script>
-<script src="touch.js?v=57"></script>
-<script src="clash.js?v=57"></script>
-<script src="post.js?v=57"></script>
-<script src="rebound.js?v=57"></script>
-<script src="block.js?v=57"></script>
-<script src="defense.js?v=57"></script>
-<script src="calm.js?v=57"></script>
-<script src="team.js?v=57"></script>
-<script src="coach.js?v=57"></script>
-<script src="crowd.js?v=57"></script>
-<script src="gfx.js?v=57"></script>
-<script src="floor.js?v=57"></script>
-<script src="hall.js?v=57"></script>
-<script src="flow.js?v=57"></script>
-<script src="hz.js?v=57"></script>
-<script src="look.js?v=57"></script>
-<script src="cam.js?v=57"></script>
-<script src="cut.js?v=57"></script>
-<script src="hoop.js?v=57"></script>
-<script src="courtside.js?v=57"></script>
-<script src="sitter.js?v=57"></script>
-<script src="arena.js?v=57"></script>
-<script src="stage.js?v=57"></script>
-<script src="hud.js?v=57"></script>
-<script src="replay.js?v=57"></script>
-<script src="react.js?v=57"></script>
-<script src="life.js?v=57"></script>
-<script src="sound.js?v=57"></script>
-<script src="news.js?v=57"></script>
+<script src="type.js?v=58"></script>
+<script src="folds.js?v=58"></script>
+<script src="human.js?v=58"></script>
+<script src="bones.js?v=58"></script>
+<script src="face.js?v=58"></script>
+<script src="gait.js?v=58"></script>
+<script src="motion.js?v=58"></script>
+<script src="handling.js?v=58"></script>
+<script src="touch.js?v=58"></script>
+<script src="clash.js?v=58"></script>
+<script src="post.js?v=58"></script>
+<script src="rebound.js?v=58"></script>
+<script src="block.js?v=58"></script>
+<script src="defense.js?v=58"></script>
+<script src="calm.js?v=58"></script>
+<script src="team.js?v=58"></script>
+<script src="coach.js?v=58"></script>
+<script src="crowd.js?v=58"></script>
+<script src="gfx.js?v=58"></script>
+<script src="floor.js?v=58"></script>
+<script src="hall.js?v=58"></script>
+<script src="flow.js?v=58"></script>
+<script src="hz.js?v=58"></script>
+<script src="look.js?v=58"></script>
+<script src="cam.js?v=58"></script>
+<script src="cut.js?v=58"></script>
+<script src="hoop.js?v=58"></script>
+<script src="courtside.js?v=58"></script>
+<script src="sitter.js?v=58"></script>
+<script src="arena.js?v=58"></script>
+<script src="stage.js?v=58"></script>
+<script src="hud.js?v=58"></script>
+<script src="replay.js?v=58"></script>
+<script src="react.js?v=58"></script>
+<script src="life.js?v=58"></script>
+<script src="sound.js?v=58"></script>
+<script src="news.js?v=58"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -1119,7 +1119,7 @@ function dunkKnock(p){
   let ux=.65*x/l+.35*(p.dunkUx||0), uz=.65*z/l+.35*(p.dunkUz||0); const n=Math.hypot(ux,uz)||1; ux/=n; uz/=n; const hard=K.v*Math.sqrt(massOf(p)/massOf(d))*(d.y>.05?1.2:1); if(hard<1.8) return null;
   knockBack(d,ux,uz,clamp(.8+.30*hard,1.4,2.7),Math.random()<clamp((hard-2.2)/4,0,.6)); return d;
 }
-function knockBack(d,ux,uz,v,sit){ if(d.state==='steal') d.state='idle'; v=Math.max(v,d.vx*ux+d.vz*uz); d.kb={x:(ux*v-d.vx)/.12,z:(uz*v-d.vz)/.12,t:.12}; d.pax=d.paz=d.ldT=0; const J=d.tj||(d.tj={x:0,z:0,w:0}); J.x+=ux*1.1; J.z+=uz*1.1; d.jvT=0; d.contestT=-1; d.handUpT=0; if(!sit) d.stumbleT=.5; else if(d.y>0) d.down=1.85; else d.fall=1.85; }   // u: the way he is pushed
+function knockBack(d,ux,uz,v,sit){ if(d.state==='steal') d.state='idle'; v=Math.max(v,d.vx*ux+d.vz*uz); d.kb={x:(ux*v-d.vx)/.12,z:(uz*v-d.vz)/.12,t:.12}; d.pax=d.paz=d.ldT=0; const J=d.tj||(d.tj={x:0,z:0,w:0}); J.x+=ux*1.1; J.z+=uz*1.1; d.jvT=0; d.contestT=-1; d.handUpT=0; if(!sit) d.stumbleT=.5; else if(d.y>0) d.down=CLG.time; else d.fall=CLG.time; }   // u: the way he is pushed
 function startDunk(p,kind){
   Object.assign(p,{state:'dunk',t:0,jumped:false,released:false,lvA:null,dkMeet:null,dkOver:null,dkOop:false});
   const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, v=clamp(Math.hypot(p.vx,p.vz),2.4,5.6), c=Math.cos(p.yaw), s=Math.sin(p.yaw), rx=(RIM.x-p.x)*c-(RIM.z-p.z)*s;
@@ -1862,7 +1862,7 @@ function think(p,dt){
   if(game.mode==='practice') return;
   if(b.state==='dead') return;
   if(b.state==='shot'||b.state==='loose'){ if(tipBack(p)) giveWay(p); else if(!dfKeep(p)){ if(!rbGo(p)) reboundAI(p,dt); giveWay(p); } return; }
-  if(b.holder===p){ if(!atHorn(p)) handlerAI(p,dt); return; }
+  if(b.holder===p){ if(!atHorn(p)){ handlerAI(p,dt); calmWill(p,dt); } return; }
   if(rbEarly(p)){ giveWay(p); return; }
   if(p.team===game.off) offBallAI(p,dt); else { defenseAI(p,dt); tipBack(p); blkWatch(p); }
   giveWay(p);
@@ -2144,7 +2144,7 @@ function defenseAI(p,dt){
   const beaten=onMan&&distHoop(man)<distHoop(p)-0.25&&md<3;
   if(!(dfLobRun(p)||dfLaneRun(p)||dfOut(p)||(onMan?dfGuard(p,man,sch):holder&&b.state==='held'&&(dfHelp(p,holder)||dfTrap(p,holder))))){   // the man with the ball: step by step in front of him (defense.js)
   setDesire(p,p.tx,p.tz,Math.hypot(p.tx-p.x,p.tz-p.z)>1.4||beaten||(p.closeT>0&&md>(brain?1.9:2.7)));
-  if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); } }
+  if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); } dfHurry(p,holder); }
   roundScreen(p);
   let shooter=null;
   for(const o of opponents(p)) if((o.state==='shoot'||o.state==='layup'||o.state==='dunk')&&Math.hypot(o.x-p.x,o.z-p.z)<2.4) shooter=o;
@@ -2324,9 +2324,9 @@ function hoopCollide(p){
   }
 }
 function moveAcc(p,dx,dz){   // how hard he can push off: most from a stand, less the faster he already runs; braking and cutting take a little more
-  const v=Math.hypot(p.vx,p.vz), l=Math.hypot(dx,dz)||1, k=v>0.3?(dx*p.vx+dz*p.vz)/(l*v):1, us=isUser(p), df=dfHot(p), on=df||!us&&p.team!==game.off&&manOf(p)===game.user&&game.ball.holder===game.user;
+  const v=Math.hypot(p.vx,p.vz), l=Math.hypot(dx,dz)||1, k=v>0.3?(dx*p.vx+dz*p.vz)/(l*v):1, us=isUser(p), df=dfHot(p), hu=dfHur(p), on=df||!us&&p.team!==game.off&&manOf(p)===game.user&&game.ball.holder===game.user;
   if(game.ball.state==='dead'&&!(us&&input.mag>.12)) return !CLM.on||p.desire.sprint?k>0?3.6:5.5:k>0?2.2:3;   // nothing is at stake: he sets off and pulls up easily
-  const hot=p.desire.sprint||game.ball.holder===p||p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.state!=='held', A1=(us?Math.max(df?DF.push[1]:0,(MOVE.user+MOVE.start*Math.max(0,1-v/3))*lerp(MOVE.easy,1,smooth((l-1.2)/3))):p.ref?6:laneLate(p)?MOVE.onb:p.team!==game.off?(df?DF.push[dfLv(p)]:on?MOVE.onb:hot?MOVE.near:MOVE.far):hot?MOVE.off:MOVE.idle)+(p.a?p.a.speed*0.012:0), A=calmPush(p,A1);   // a defender is on his toes; the one you control obeys the thumb
+  const hot=p.desire.sprint||game.ball.holder===p||p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.state!=='held', A1=(us?Math.max(df?DF.push[1]:0,(MOVE.user+MOVE.start*Math.max(0,1-v/3))*lerp(MOVE.easy,1,smooth((l-1.2)/3))):p.ref?6:laneLate(p)?MOVE.onb:p.team!==game.off?(df?DF.push[dfLv(p)]:hu?k>0?dfHurA(p,dx,dz):HUR.push[dfLv(p)]:on?MOVE.onb:hot?MOVE.near:MOVE.far):hot?MOVE.off:MOVE.idle)+(p.a?p.a.speed*0.012:0), A=hu?A1:calmPush(p,A1);   // a defender is on his toes; the one you control obeys the thumb
   return k>0?A*(1-0.5*k*Math.min(1,v/7.5)):A*(1-(us?0.12:on?0.3:0.18)*k);
 }
 // A move with the ball, a jump, a reach for it, the last steps of a lay-up push him harder than running does. Still it is one man on a wooden floor: no shoe holds much more than one and a half times his weight, the push
@@ -2403,7 +2403,7 @@ function layClear(f,o,dt){
   const nx=qx/d, nz=qz/d, u=(S-d)/.18, v=o.vx*nx+o.vz*nz, a=Math.min(44,16*u*u+(v<0?-v*22*Math.min(1,u):0))*dt; o.vx+=nx*a; o.vz+=nz*a; if(d<R){ const k=Math.min(R-d,1.7*dt); o.x+=nx*k; o.z+=nz*k; }
 }
 function resolveCollisions(dt){   // bodies give: they press harder the closer they get, so two players who meet slow each other down within a step instead of stopping dead
-  pbStep(dt); const P=game.players, now=game.time; for(const p of P){ bodyFront(p,dt); if(p.clP>0) p.clP=p.clP<.002?0:p.clP*Math.exp(-dt*7); if(p.clP>0||p.clQ>0) p.clQ=Math.max(0,(p.clQ||0)+(p.clP-(p.clQ||0))*Math.min(1,dt*(p.clP>(p.clQ||0)?7:4))-(p.clP>0?0:.002)); if(p.clD) claDown(p); if(p.clL) claLand(p); if(p.fall>0||p.clF) claFloor(p); if(p.stg&&p.stg.dn&&!p.stg.sq) claSqueak(p); }
+  pbStep(dt); const P=game.players, now=game.time; for(const p of P){ bodyFront(p,dt); if(p.clP>0) p.clP=p.clP<.002?0:p.clP*Math.exp(-dt*7); if(p.clP>0||p.clQ>0) p.clQ=Math.max(0,(p.clQ||0)+(p.clP-(p.clQ||0))*Math.min(1,dt*(p.clP>(p.clQ||0)?7:4))-(p.clP>0?0:.002)); if(p.clD) claDown(p); if(p.clL) claLand(p); if(p.fall>0||p.clF) claFloor(p,dt); if(p.stg&&p.stg.dn&&!p.stg.sq) claSqueak(p); }
   for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
     const a=P[i],c=P[j], dx=c.x-a.x,dz=c.z-a.z,d=Math.hypot(dx,dz), key=i*16+j; if(d<AHEAD.see&&d>1e-6) bodyAhead(a,c,dx,dz,d,dt); if((a.fall>0)!==(c.fall>0)){ TCV[key]=0; if(d<1.5) layClear(a.fall>0?a:c,a.fall>0?c:a,dt); continue; } if(d>1.0||d<1e-6||Math.abs(a.y-c.y)>1.0){ TCV[key]=0; continue; }
     const dn=a.fall>0||c.fall>0; if(CLA.on&&!dn&&a.team!==c.team&&a.team<2&&c.team<2){ claPair(a,c,key,dt); continue; }   // two opponents: clash.js
@@ -4009,7 +4009,7 @@ function poseRig(p,dt){
     if(R.blob){ const y=R.g.position.y, k=1/(1+y*1.6); R.blob.position.y=0.008-y; R.blob.material.opacity=k*(p.fall>0?0.6:1); R.blob.scale.set(R.blobH*(0.42+0.25*y),R.blobH*(0.36+0.25*y)*(p.fall>0?1.8:1),1); }
     if(!p.poles) p.poles={L:{...tp.poleL},R:{...tp.poleR},g:0}; if(!p.hand) p.hand={nL:{...tp.nL},nR:{...tp.nR},cL:tp.cL,cR:tp.cR};
     { const kp=dt>0?1-Math.exp(-dt*12):0; for(const [q,t] of [[p.poles.L,tp.poleL],[p.poles.R,tp.poleR],[p.hand.nL,tp.nL],[p.hand.nR,tp.nR]]){ q.x+=(t.x-q.x)*kp; q.y+=(t.y-q.y)*kp; q.z+=(t.z-q.z)*kp; } }
-    poseHuman(p,dt,tp,handsClear(p,P)); return; }
+    poseHuman(p,dt,tp,handsClear(p,P)); if(!goodPose()&&!(p.badT>game.time-1&&p.badT<=game.time)){ p.badT=game.time; badSay('pose of '+p.name+', '+p.state+(p.fall>0?', down':'')); badZero(p); p.mo=p.pose=p.poles=p.hand=p.vb=null; poseRig(p,dt); } return; }
   if(!_q2) _q2=new THREE.Quaternion();
   const proc=p.state==='idle'&&!(p.fall>0)&&(p.y||0)<0.02&&!(p.hang>0);
   p.footW=(p.footW||0)+((proc?1:0)-(p.footW||0))*(dt>0?1-Math.exp(-dt*12):0);
@@ -4093,7 +4093,11 @@ function camFrame(C,aspect){   // how far the picture has to move (side, up; in 
   const lead=game.full?.42:.25, man=(o,p)=>{ const m=.45*(game.flip?-1:1), x=p.x+p.vx*lead*.6, z=p.z+p.vz*lead; see(o,x,-.05,z-m); see(o,x,p.h+(p.y||0)+.42,z+m); }, wide=o=>Math.max((o[1]-o[0])/(T*(CAMFIT.l+CAMFIT.r)),(o[3]-o[2])/(Tv*(CAMFIT.t+CAMFIT.b)));
   const zm=camS.zm, aside=(o,p)=>{ const q=[1e9,-1e9,1e9,-1e9], room=C.aside*T*(CAMFIT.l+CAMFIT.r); see(q,p.x+p.vx*lead*.6,.05,p.z+p.vz*lead); const K=camS.ak||(camS.ak=new Map()), k1=smooth((.14-q[2]/(Tv*zm))/.26), k0=K.get(p)??k1, k=k0+(k1-k0)*.045; K.set(p,k); if(!(k>.004)) return;   // slowly, so that the picture does not follow every step
     o[0]=Math.min(o[0],Math.max(q[0]-k*(CAMFIT.l-1+2*CAMFIT.thumb)*T*zm,o[1]-room)); o[1]=Math.max(o[1],Math.min(q[1]+k*(CAMFIT.r+1-2*CAMFIT.btn)*T*zm,o[0]+room)); };
-  const X=rxFocus(); if(X){   // play has stopped: closer to the man it is about, and to those around him as long as they fit
+  const K=camS.slam, X=K?null:rxFocus(); if(K){   // somebody goes up to dunk (cam.js): the ring stands where it belongs, he and the floor below him are in the picture
+    const s=game.flip?-1:1, p=K.p, u1=game.user, r=[1e9,-1e9,1e9,-1e9], L=SLM, far=o=>Math.max(s*(r[0]-(s>0?o[0]:o[1]))/(T*(.84+L.ring)),(o[3]-o[2])/(Tv*(L.t+L.b))), body=(o,q)=>{ see(o,q.x-.4,-.05,q.z+.5); see(o,q.x+.4,-.05,q.z+.5); see(o,q.x,(q.y||0)+q.h+.1,q.z+.5); }; see(r,RIM.x,RIM.y,RIM.z); for(const x of [-.92,.92]) see(e,x,3.97,RIM.z-.38); body(e,p); if(b.state==='pass'){ const t=Math.max(0,b.vy/9.81); see(e,b.x,b.y+.3,b.z); see(e,b.x+b.vx*t,b.y+b.vy*t/2+.3,b.z+b.vz*t); }   // a lob for him: with the top of its flight
+    if(u1&&u1!==p&&!game.auto){ const o=[...e]; body(o,u1); if(far(o)<.90) for(let i=0;i<4;i++) e[i]=o[i]; }
+    const z=clamp(Math.max(far(e),K.zm*L.near),C.zoom,C.zmaxout||1.22); return {x:r[0]-s*L.ring*T*z,y:(e[2]+e[3])/2+(L.b-L.t)/2*Tv*z,z,K}; }
+  if(X){   // play has stopped: closer to the man it is about, and to those around him as long as they fit
     const near=X.near, who=(o,p,k=.62)=>{ const y=p.ry??p.y??0, x=p.x+(p.vx||0)*k, z=p.z+(p.vz||0)*k; see(o,x-.62,y-.08,z); see(o,x+.62,y+p.h+.34,z); see(o,x,y+.5,z-.62); see(o,x,y+.5,z+.62); }, m0=[1e9,-1e9,1e9,-1e9]; who(m0,X.cam[0],0); who(e,X.cam[0]); for(const p of X.cam.slice(1)){ const o=[...e]; who(o,p); if(wide(o)<=near*1.45) for(let i=0;i<4;i++) e[i]=o[i]; }   // he is on the move: the picture goes where he will be
     const now=Math.max(-m0[0]/(T*CAMFIT.l),m0[1]/(T*CAMFIT.r),-m0[2]/(Tv*CAMFIT.b),m0[3]/(Tv*CAMFIT.t)), z=clamp(Math.max(wide(e),now),near,1.05); return {x:(e[0]+e[1])/2,y:(e[2]+e[3])/2,z}; }   // and it closes in only as far as he is in it already
   // A ball in the air stays below the score. The operator knows where a shot will be at its highest, and he starts to tilt when the shooter goes up.
@@ -4117,18 +4121,18 @@ function camFrame(C,aspect){   // how far the picture has to move (side, up; in 
 function updateCamera(dt){
   if(!camera3||!game.ball) return; GFX.near=.1; GFX.clear=null;
   if(window.__camOverride){ const o=window.__camOverride; camera3.position.set(o.p[0],o.p[1],o.p[2]); camera3.lookAt(o.t[0],o.t[1],o.t[2]); camera3.fov=o.fov||30; camera3.aspect=W/H; camera3.updateProjectionMatrix(); return; }
-  const b=game.ball, X0=rxFocus(), f0=X0?X0.cam[0]:b.holder||b;
+  const b=game.ball, K0=camSlam(), X0=K0?null:rxFocus(), f0=K0?K0.p:X0?X0.cam[0]:b.holder||b;
   const k=1-Math.exp(-dt*2.6), aspect=W/H; camDrive(dt);
   const flp=game.flip, f={x:flp?-f0.x:f0.x,z:flp?28-f0.z:f0.z}, hz=flp?28-RIM.z:RIM.z;
   if(game.camMode==='broadcast'||game.camMode==='close'){
     const C=game.camMode==='close'?CAMCFG.close:CAMCFG.broadcast, snap=dt>=.5; if(camS.ty===undefined||camS.zm===undefined){ camS.ty=1.45; camS.zm=1; }
     const place=()=>{ camera3.position.set(camS.fx+C.dist*(1-.07*camS.go),C.h*(1-.15*camS.go),camS.fz+C.zoff); camera3.lookAt(camS.fx-0.5,camS.ty,camS.fz); camera3.updateMatrixWorld(); };
     if(snap){ camS.fz=clamp(f.z*C.w+hz*(1-C.w),3,25); camS.fx=0; camS.ty=1.45; camS.ak=camS.inn=null; }
-    const X=!!rxFocus(); for(let i=snap?6:1;i>0;i--){ place(); camAim(camFrame(C,aspect),C,aspect,dt,snap,f.x,X); }   // one step per picture; after a cut straight to the right place
+    const X=!!(camS.slam||rxFocus()); for(let i=snap?6:1;i>0;i--){ place(); camAim(camFrame(C,aspect),C,aspect,dt,snap,f.x,X); }   // one step per picture; after a cut straight to the right place
     place(); camera3.fov=2*Math.atan(Math.tan(C.hfov*Math.PI/360)*camS.zm*(1-.05*camS.go)/aspect)*180/Math.PI;
   } else {
     // Behind the attack and a little above it, always looking at the basket: the man with the ball stands large in the lower part of the picture, the ring below the score.
-    const C=CAMCFG.behind, turn=dt<.5&&camS.pt!==undefined&&game._bf!==undefined&&game._bf!==flp, snap=dt>=.5||camS.pt===undefined||turn, h=b.holder, u=game.user, sh=b.state==='shot'&&b.shooter&&!b.touched?b.shooter:null, m=X0?X0.cam[0]:sh||h||(b.state==='pass'&&b.passTo)||b, wx=flp?-m.x:m.x, wz=flp?28-m.z:m.z; game._bf=flp;
+    const C=CAMCFG.behind, turn=dt<.5&&camS.pt!==undefined&&game._bf!==undefined&&game._bf!==flp, snap=dt>=.5||camS.pt===undefined||turn, h=b.holder, u=game.user, sh=b.state==='shot'&&b.shooter&&!b.touched?b.shooter:null, m=K0?K0.p:X0?X0.cam[0]:sh||h||(b.state==='pass'&&b.passTo)||b, wx=flp?-m.x:m.x, wz=flp?28-m.z:m.z; game._bf=flp;
     if(turn){ const p=camera3.position, d=camera3.getWorldDirection(_v); camS.sw={t:0,x:p.x-wx,y:p.y,z:p.z-wz,yaw:Math.atan2(d.x,d.z),tan:d.y/Math.max(.1,Math.hypot(d.x,d.z)),fov:camera3.fov}; if(input.mag>0) camS.hold={F:camS.F,R:camS.R,a:Math.atan2(input.jz,input.jx)}; } else if(snap) camS.sw=null;
     const side=!X0&&u&&!game.auto&&u!==m&&Math.abs(u.x-m.x)<9?.30:0, fx=clamp(lerp(m.x,u?u.x:0,side)+(m.vx||0)*.25,-7,7), fz=clamp(m.z+clamp((m.vz||0)*.32,-1.7,1.7),C.zmin,game.full?25.5:C.zmax), q=snap?1:1+clamp((Math.abs(fz-camS.fz)-1.6)*.5,0,1.2), D=snap?10:dt;
     camSpring2('fx',fx*.60,2.6*q,D); camSpring2('fz',fz,2.9*q,D);
@@ -4321,7 +4325,16 @@ requestAnimationFrame(frame);
 const YTN={v:9,T:[.24,.60]};
 function yawTurn(p,j,u){ const E=p.yE||(p.yE={x:0,v:0,D:0,t:0}); E.x=(p.yawJ||0)+j; E.v=(p.yawU||0)+(u||0); E.D=clamp(1.875*Math.abs(E.x)/YTN.v,YTN.T[0],YTN.T[1]); E.t=0; p.yawJ=E.x; p.yawI=(p.yawI||0)+j; p.yawU=E.v; }   // u: a change of speed that is not to be seen either
 function yawEase(p){ const E=p.yE; p.yawI=p.yawJ||0; if(!E||!(E.D>0)) return; E.t+=1/120; const u=E.t/E.D; if(u>=1){ E.D=0; p.yawJ=p.yawU=0; return; } const a=1-u, b=a*a*a; p.yawJ=b*(E.x*(1+3*u+6*u*u)+E.v*E.D*u*(1+3*u)); p.yawU=E.x/E.D*-30*u*u*a*a+E.v*a*a*(1+2*u-15*u*u); }
-function snapPrev(){ for(const p of game.players){ p.sx=p.x; p.sy=p.y; p.sz=p.z; p.syaw=p.yaw; if(p.yawJ||p.yawI) yawEase(p); } const b=game.ball; if(b){ b.sx=b.x; b.sy=b.y; b.sz=b.z; } }
+// Should a number ever come out as none at all, whatever remembers it is lost: a man without arms for the rest of the game, and a ball that nobody can reach once he has had it. Then he, or the ball, begins afresh, and the game goes on.
+const BAD={n:0,last:''}, badSay=what=>{ BAD.n++; BAD.last=what; if(BAD.n<4) console.error('bad number: '+what); }, goodPose=()=>{ const q=SK.pos; return isFinite(q[0].y+q[3].y+q[5].x+q[9].x+q[13].x+q[17].x+q[21].x); };
+const badZero=(o,d=0)=>{ for(const k in o){ const v=o[k]; if(typeof v==='number'){ if(isNaN(v)) o[k]=0; } else if(v&&typeof v==='object'&&d<2&&!v.isObject3D&&!v.rig&&k!=='rig'&&k!=='a') badZero(v,d+1); } };   // what else he remembers of it
+function badStep(){
+  for(const L of [game.players,game.refs||_noRef]) for(const p of L) if(!isFinite(p.x+p.y+p.z+p.yaw+p.vx+p.vz)){ badSay(p.name+', '+p.state); const x=p.sx, z=p.sz; p.mo=null; badZero(p); if(p.ref){ p.x=isFinite(x)?x:0; p.z=isFinite(z)?z:14; } else resetP(p,isFinite(x)?x:0,isFinite(z)?z:8); }
+  const b=game.ball; if(!b||isFinite(b.x+b.y+b.z+(b.vx||0)+(b.vy||0)+(b.vz||0))) return; badSay('ball, '+b.state); const h=b.holder||b.passTo||game.user||game.players[0]; if(h) badZero(h); for(const k in b) if(typeof b[k]==='number'&&isNaN(b[k])) b[k]=0;
+  b.x=b.sx=b.rx=h?h.x+.5*Math.sin(h.yaw):0; b.y=b.sy=b.ry=1; b.z=b.sz=b.rz=h?h.z+.5*Math.cos(h.yaw):8; b.vx=b.vy=b.vz=0; b.wx=b.wy=b.wz=0; if(b.state==='pass'||b.state==='shot'){ b.state='loose'; b.bouncePass=false; b.tipT=game.time; }
+}
+const _noRef=[];
+function snapPrev(){ badStep(); for(const p of game.players){ p.sx=p.x; p.sy=p.y; p.sz=p.z; p.syaw=p.yaw; if(p.yawJ||p.yawI) yawEase(p); } const b=game.ball; if(b){ b.sx=b.x; b.sy=b.y; b.sz=b.z; } }
 function interp(a){ game.fa=a; for(const p of game.players){ if(p.sx===undefined){p.rx=p.x;p.ry=p.y;p.rz=p.z;p.ryaw=p.yaw;continue;} p.rx=lerp(p.sx,p.x,a); p.ry=lerp(p.sy,p.y,a); p.rz=lerp(p.sz,p.z,a); p.ryaw=p.syaw+angDiff(p.syaw,p.yaw)*a+(p.yawJ||p.yawI?lerp(p.yawI||0,p.yawJ||0,a):0); if(GAIT.ready) gaitRoot(p,game.time+(a-1)/120); } const b=game.ball; if(b&&b.sx!==undefined){ b.rx=lerp(b.sx,b.x,a); b.ry=lerp(b.sy,b.y,a); b.rz=lerp(b.sz,b.z,a); } }
 function show(id,on){ $(id).classList.toggle('show',on); }
 function goFull(){
