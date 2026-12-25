@@ -922,7 +922,7 @@ function setDesire(p,tx,tz,sprint){
   const go=live?calmGo(p,d,dx,dz,tv,sprint):null;   // off the ball he stands until his place is really no longer good (calm.js)
   if(go===false||go===null&&d<(rest?0.36:0.14)&&tv<.4){p.desire.mag=0;p.desire.sprint=false;return;}   // who stands well enough stays there: no step for a hand's breadth
   if(live){   // nobody runs at full speed until he is there and then stops dead: he slows down in time, and goes along with a spot that moves
-    const jog=3.2+p.a.speed*.012, run=5.3+p.a.speed*.016, e=go?Math.max(.1,d-p.calm.near+.12):d, s=(go?Math.min(sprint&&d>1.2?run:jog,Math.sqrt(2*CLM.brake*e),Math.max(CLM.k*e,CLM.slow)):Math.min(sprint&&d>1.2?run:jog,Math.sqrt(2*MOVE.brake*d),MOVE.k*d))/(d||1), f=Math.min(1,4.5/(tv||1))*(go?smooth((tv-CLM.run[0])/(CLM.run[1]-CLM.run[0])):1), x=dx*s+T.vx*f, z=dz*s+T.vz*f, l=Math.hypot(x,z); p.desire.sprint=l>jog*1.02; p.desire.x=l?x/l:0; p.desire.z=l?z/l:0; p.desire.mag=Math.min(1,l/(p.desire.sprint?run:jog)); return; }
+    const hot=calmHot(p), bk=hot?CUTS.brake:go?CLM.brake:MOVE.brake, kk=hot?CUTS.k:go?CLM.k:MOVE.k, jog=3.2+p.a.speed*.012, run=5.3+p.a.speed*.016, e=go?Math.max(.1,d-p.calm.near+.12):d, s=(go?Math.min(sprint&&d>1.2?run:jog,Math.sqrt(2*bk*e),Math.max(kk*e,CLM.slow)):Math.min(sprint&&d>1.2?run:jog,Math.sqrt(2*bk*d),kk*d))/(d||1), f=Math.min(1,4.5/(tv||1))*(go?smooth((tv-CLM.run[0])/(CLM.run[1]-CLM.run[0])):1), x=dx*s+T.vx*f, z=dz*s+T.vz*f, l=Math.hypot(x,z); p.desire.sprint=l>jog*1.02; p.desire.x=l?x/l:0; p.desire.z=l?z/l:0; p.desire.mag=Math.min(1,l/(p.desire.sprint?run:jog)); return; }
   p.desire.x=dx/d;p.desire.z=dz/d;p.desire.mag=Math.min(1,d/(isUser(p)?0.9:1.25));p.desire.sprint=!!sprint&&d>1.2;
 }
 
