@@ -395,10 +395,10 @@ function motLoose(m,A,i,sd,free,v,ready,dt){
   if(free>.01){ const o=hdOf(A.rel,sd,_hd); hdTo(o.t,o.e+L.e*free,o.u+L.u*free,sd,A.rel); }
 }
 const _lo1=new THREE.Vector3(), _lo2=new THREE.Vector3();
-// The end of a jump shot: the arm stays up, the wrist has snapped, the fingers hang over the edge of the ring; the other hand stays where the ball left it.
+// The end of a jump shot: the arm stays up, the wrist has snapped, the fingers hang over the edge of the ring; the other hand stays where the ball left it. A shot that has been knocked away (p.bkH, block.js) has no such end.
 const FOL={up:.13,hold:.46,dn:.34};
 function motSnap(p,m,A,i,cl,sd,h,B,pos,Q,dt){
-  const K=m.fo||(m.fo={w:0,v:0,T:0,t:1,D:0,a:0,s:1}); if(!i){ if(p.state==='shoot'&&p.released){ K.rt=p.t-(p.relAtT??p.t); if(m.act==='shoot') K.s=m.mir?0:1; } else if(K.rt<.30&&p.state==='idle'&&p.released&&game.ball.holder!==p) K.rt+=dt; else K.rt=9; const on=K.rt<(p.state==='shoot'?m.ft?.72:FOL.hold:Math.max(.24,(m.hs&&m.hs.fol||.4)-.2))&&!(p.fall>0); motRamp(K,on?1:0,FOL.up,FOL.dn,dt); motFollow(K,'a',on?1:0,on?17:8,dt); } const w=K.w, a=clamp(K.a,0,1); if(!(w>.004)&&!(a>.004)) return;
+  const K=m.fo||(m.fo={w:0,v:0,T:0,t:1,D:0,a:0,s:1}); if(!i){ if(p.state==='shoot'&&p.released){ K.rt=p.t-(p.relAtT??p.t); if(m.act==='shoot') K.s=m.mir?0:1; } else if(K.rt<.30&&p.state==='idle'&&p.released&&game.ball.holder!==p) K.rt+=dt; else K.rt=9; const on=K.rt<(p.state==='shoot'?m.ft?.72:FOL.hold:Math.max(.24,(m.hs&&m.hs.fol||.4)-.2))&&!(p.fall>0)&&!p.bkH; motRamp(K,on?1:0,FOL.up,p.bkH?.16:FOL.dn,dt); motFollow(K,'a',on?1:0,on?17:p.bkH?18:8,dt); } const w=K.w, a=clamp(K.a,0,1); if(!(w>.004)&&!(a>.004)) return;
   const S=pos[cl+1], LL=(B.len[cl+2]+B.len[cl+3])*h, F=_foq.copy(_thI).slerp(Q[3],.35);
   if(i===K.s){ const D=_fo1.set(sd*.10,.80,.56).normalize().applyQuaternion(F), c=_fo2.subVectors(A.W,S), l=c.length()||1; c.multiplyScalar(1/l); const up=clamp((c.y-.45)/.32,0,1), q=a*(.45+.45*(1-up)); motSlerp(c,D,q,_fo3); A.W.copy(S).addScaledVector(_fo3,lerp(l,.955*LL,a*.8)); A.pole.lerp(_fo1.set(sd*.55,-.45,.35),a*.6).normalize(); }
   // seen along the arm: the palm turned to the ring and the wrist bent over
