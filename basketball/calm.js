@@ -35,7 +35,7 @@ function calmPush(p,A){   // how hard a man off the ball pushes himself off and 
 // far: from how many metres to go on he turns to run (attack: jogging, sprinting); v: or when he has been faster than this for `hold` seconds (attack, defence); near, stop: from here on he turns back (metres to go in attack, how slow in defence); back: up to this distance
 // he goes straight back without turning round; side: how far a helper turns from the ball towards his man; open: how far his chest opens to a way he shuffles (not when he guards the ball); dwell: a decision stands at least so long (attack, defence: nobody slides sideways or backwards faster than three and a half metres a second, he opens his hips and runs); see: how long he takes to notice, and how much that differs;
 // look: running he keeps his chest open to what he watches by so much (jogging, sprinting; rad), unless that is nearly behind him (from this angle on); lead: he turns so many seconds before he runs that way; k: how quickly he follows his man, and the way he runs (per second)
-const FACE={far:[3.2,2.0],v:[3.6,3.6],hold:[.25,.12],near:.9,stop:2.9,slow:2.0,back:3.2,side:.80,open:[.20,0],look:[.75,.30,2.3],dwell:[.65,.40],see:[.10,.22],lead:.22,k:[6,14],ball:[2.5,1.4,.14,.55],loose:[.20,1.1]};
+const FACE={far:[3.2,2.0],v:[3.6,3.6],hold:[.25,.12],near:.9,stop:2.9,slow:2.0,back:3.2,side:.80,open:[.20,0],look:[.75,.30,2.3],dwell:[.65,.40],see:[.10,.22],lead:.22,k:[6,14],ball:[3.2,1.9,.20,.80,5],loose:[.20,1.1]};
 function calmFace(p,sp,dt){
   const b=game.ball, F=p.fc||(p.fc={go:false,t:0,f:0,h:null,n:0,d:p.yaw,a:0,x:0,z:0}), T=p.goTo, D=T&&game.time-T.t<.1?Math.hypot(T.x-p.x,T.z-p.z):0, W=p.desire, off=p.team===game.off, live=b.state==='held'||b.state==='pass'; F.t+=dt;
   const h0=live?b.holder||b.passTo||b:b.state==='shot'?'rim':b; if(!F.h) F.h=h0; if(h0!==F.h){ F.n+=dt; if(F.n>FACE.see[0]+FACE.see[1]*((p.num*7+p.idx*3)%10)/10){ F.h=h0; F.n=0; } } else F.n=0;
@@ -65,9 +65,26 @@ function calmGuard(p,t,dir,sp,y,dt){   // t: straight to the man, dir: where he 
   const a=angDiff(G.g,dir), q=Math.abs(a); if(q<2.5) G.s=a<0?-1:1;   // straight back: he keeps the side he has opened to, and does not swing over to the other one with every step
   const m=G.run?GRD.open[1]:lerp(GRD.open[0],GRD.open[2],smooth((q-1.8)/.8)); G.o+=(G.s*Math.min(q,m)*smooth((sp-.8)/1.2)-G.o)*(1-Math.exp(-GRD.k*dt)); return G.g+G.o;
 }
-function calmBall(p,sp,t,dt){   // the same for a man with the ball whom nobody steers: a few dribbles to the side he makes with his chest to the basket (t), he only turns where he runs once he really goes. ball: from how fast on, until how slow, for how long, and how far his chest opens to the side
-  const F=p.fb||(p.fb={go:false,t:9,f:0,d:p.yaw}), K=FACE.ball; if(!(game.time-F.at<.1)){ F.go=sp>K[0]; F.t=9; F.d=sp>.7?Math.atan2(p.vx,p.vz):t; } F.at=game.time; F.t+=dt; if(sp>.5) F.d+=angDiff(F.d,Math.atan2(p.vx+(p.pax||0)*.12,p.vz+(p.paz||0)*.12))*(1-Math.exp(-18*dt)); F.f=sp>K[0]?F.f+dt:0;
-  if(F.go?sp<K[1]&&F.t>.4:F.f>K[2]||sp>K[0]+.8){ F.go=!F.go; F.t=0; } const a=angDiff(t,F.d); return F.go?F.d:t+K[3]*Math.sin(a)*smooth((sp-.5)/1);
+function calmBall(p,sp,t,dt){   // the same for a man with the ball whom nobody steers: a few dribbles to the side he makes with his chest to the basket (t), he only turns where he runs once he really goes, and back as soon as he wants to stop. ball: from how fast on, until how slow, for how long, how far his chest opens to the side, and how quickly (1/s). As long as he only jogs along the arc his hips and legs go where he goes and the chest stays half to the ring: with 2.5 m/s here it swung round by a quarter turn and back at every few steps to the side
+  const F=p.fb||(p.fb={go:false,t:9,f:0,d:p.yaw,o:0}), K=FACE.ball, half=y=>clamp(angDiff(t,y),-K[3],K[3]); if(!(game.time-F.at<.1)){ F.go=sp>K[0]; F.t=9; F.d=sp>.7?Math.atan2(p.vx,p.vz):t; F.o=half(p.yaw); } F.at=game.time; F.t+=dt; if(sp>.5) F.d+=angDiff(F.d,Math.atan2(p.vx+(p.pax||0)*.12,p.vz+(p.paz||0)*.12))*(1-Math.exp(-18*dt)); const on=p.desire.mag>.1; F.f=sp>K[0]&&on?F.f+dt:0;
+  if(F.go?F.t>.4&&(sp<K[1]||!on&&sp<K[0]):on&&(F.f>K[2]||sp>K[0]+.8)){ F.go=!F.go; F.t=0; F.o=half(F.d); } F.o+=(K[3]*Math.sin(angDiff(t,F.d))*smooth((sp-.5)/1)-F.o)*(1-Math.exp(-K[4]*dt)); return F.go?F.d:t+F.o;
+}
+// The man with the ball whom nobody steers thinks four or five times a second, and each time he may think of another place. When he went after every thought, a wish lasted a third of a second: half a step this way, half a step back, and his chest with it.
+// Now he makes up his mind, goes there, stands and looks again. Only the way to the ring he takes at once when it opens. He is asked after every step of his thinking (handlerAI), nothing of what he thinks is changed.
+// same: a wish that differs by less than this (rad) is the same one, he only bends his way; go, rest: for so long at least he goes the way he has chosen, and stands before he goes anywhere else (s); last: a new wish has to last so long until he believes it (s): to the ring, anywhere else; back: one that sends him back (rad) makes him stop first; step: for less than this (m) he does not move at all; late: with so little left on the clock (s) he does what comes to his mind
+const WIL={on:true,same:.9,go:[.6,1.0],rest:[.5,1.1],last:[.10,.28],back:1.75,step:.5,late:3.5};
+function calmWill(p,dt){
+  const b=game.ball, D=p.desire, now=game.time, C=p.wil||(p.wil={at:-9,go:false,a:0,x:null,z:0,mag:0,run:false,T:0,t:0,n:0}), pl=game.play, W=WIL;
+  if(!W.on||!CLM.on||isUser(p)||b.holder!==p||b.state!=='held'||p.state!=='idle'||p.pb||p.passW||game.mode!=='game'||game.dead>0||game.inb||game.needClear||game.shotClock<W.late||pl&&pl.team===p.team&&pl.stage==='set'||p.fall>0||p.stumbleT>0){ C.at=-9; return; }
+  const T=p.goTo, at=T&&T.t===now&&!D.sprint, far=at?Math.hypot(T.x-p.x,T.z-p.z):9; let go=D.mag>.1; if(!(now-C.at<.05)){ C.go=go; C.t=0; C.n=0; C.T=rand(...W.go)*.6; C.a=Math.atan2(D.x,D.z); C.x=null; }   // a dribble move or a pass came between: he goes on from there
+  if(go&&!C.go&&far<W.step) go=false; C.at=now; C.t+=dt; const a=go?Math.atan2(D.x,D.z):C.a, w=angDiff(C.a,a);
+  if(go===C.go&&(!go||Math.abs(w)<W.same)){ C.n=0; if(go){ C.a=a; C.mag=D.mag; C.run=D.sprint; if(at){ C.x=T.x; C.z=T.z; } else C.x=null; } else { D.mag=0; D.sprint=false; } return; }
+  C.n+=dt; const ring=go&&D.sprint;
+  if(!go){ C.go=false; C.t=0; C.n=0; C.T=rand(...W.rest); return; }   // he is there
+  if(!C.go){ if(ring?C.n>W.last[0]:C.t>C.T&&C.n>W.last[0]){ C.go=true; C.t=0; C.n=0; C.T=rand(...W.go); C.a=a; C.x=at?T.x:null; C.z=at?T.z:0; C.mag=D.mag; C.run=D.sprint; return; } D.mag=0; D.sprint=false; return; }
+  if(C.n>W.last[ring?0:1]&&(ring||C.run||C.t>C.T)){ if(Math.abs(w)>W.back){ C.go=false; C.t=0; C.n=0; C.T=rand(...W.rest)*(ring?.3:1); D.mag=0; D.sprint=false; } else { C.t=0; C.n=0; C.T=rand(...W.go); C.a=a; C.x=at?T.x:null; C.z=at?T.z:0; C.mag=D.mag; C.run=D.sprint; } return; }
+  if(C.x!==null){ const dx=C.x-p.x, dz=C.z-p.z, d=Math.hypot(dx,dz); if(d<.35+.12*Math.hypot(p.vx,p.vz)){ C.go=false; C.t=0; C.n=0; C.T=rand(...W.rest); D.mag=0; D.sprint=false; return; } C.a=Math.atan2(dx,dz); }
+  D.x=Math.sin(C.a); D.z=Math.cos(C.a); D.mag=C.mag; D.sprint=C.run;   // not yet: he goes on the way he was going
 }
 // How hard he turns round, and how fast at the most [rad/s2, rad/s]. Captured men take .57 s for half a right angle and .85 s for a whole one: whoever only wants to have another look turns no faster than that. Who guards the ball or has to
 // run after his man is quicker, and only a man who has just been left behind throws himself round. The man under your thumb goes by other numbers (FLT.yaw)
