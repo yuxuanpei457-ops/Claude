@@ -560,11 +560,6 @@ function gaitPath(p,J,T){   // how far the rules will have moved him in T second
 function gaitOff1(p,m,o,i,J){   // how far this foot will be from where he wants to jump off, if it stays where it is for J seconds
   const C=Math.cos(p.yaw), Z=Math.sin(p.yaw), r=gaitPath(p,J,Math.max(0,J)); return Math.hypot(m.feet[i].ox-r[0]-o.x*C-o.z*Z,m.feet[i].oz-r[1]+o.x*Z-o.z*C);
 }
-function gaitNeed(p,J){   // a dunk: seconds he needs on the floor for his last steps, from the way his feet are now; J: what he would take without that
-  const m=p.mo; if(!m||!MOT.ready||!p.rig||m.feet[0].ox===undefined) return 0; const A=motAction(p,m); if(!A||A.T.o.take===undefined) return 0;
-  const h=p.h, O=gaitPlace(p,A.T,A.T.o.take,A.mir), rt=p.rig.B.rest[17].y*h, up=[0,1].map(i=>(m.feet[i].oy||0)-rt>.05*h), v=Math.hypot(p.vx,p.vz); if(A.T.tag==='power') return .30;
-  const P=O[0].y<O[1].y?0:1, F=m.feet[P]; if(!up[P]) return gaitOff1(p,m,O[P],P,J)<.32*h?0:.30; const z=(F.ox-p.x)*Math.sin(p.yaw)+(F.oz-p.z)*Math.cos(p.yaw); return .09+Math.max(0,O[P].z+v*.09-z)/7;   // the foot in the air has to come through first
-}
 function gaitFrom(m,i){   // a new plan takes over a foot in the air: it goes on from where the foot is drawn and as fast as it is drawn. What the drawn foot was behind the old plan, it is not behind the new one
   const K=m.lc&&m.lc[i], F=m.feet[i]; F.fx=F.fz=0; if(F.fv) F.fv.fx=F.fv.fz=0; if(!K||!K.n||F.lock) return; F.ox+=K.ex; F.oz+=K.ez; F.oy=(F.oy||0)+K.ey; F.vx=K.vx; F.vz=K.vz; K.tx+=K.ex; K.ty+=K.ey; K.tz+=K.ez; K.ex=K.ey=K.ez=0; K.ux=K.vx; K.uy=K.vy; K.uz=K.vz;
 }

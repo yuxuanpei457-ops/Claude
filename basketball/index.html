@@ -1117,8 +1117,8 @@ function releaseLayup(p){
 }
 // The kinds of dunks: name for the replay, how long he is in the air at least before the ball goes down (tf), both hands, a turn of the body, how long he holds on to the ring.
 const DUNKS={one:{n:'单臂暴扣',tf:.36,hang:.38},two:{n:'双手暴扣',tf:.38,hang:.44,two:true},toma:{n:'战斧扣篮',tf:.40,hang:.30},pump:{n:'拉杆双手扣',tf:.46,hang:.38,two:true},wind:{n:'大风车扣篮',tf:.50,hang:.26},rev:{n:'反身双手扣',tf:.46,hang:.34,two:true,turn:Math.PI}};
-// at: how high over the ring the ball is when it is let go, down: how fast it goes down then. up: how high his feet are at that moment, so that the arm comes from above the ring (the better he dunks, the higher). arm: from his soles to the ring when he hangs from it with long arms (body heights)
-const DUNK={at:.12,down:7.2,arm:1.13,up:p=>clamp(RIM.y+.18-1.20*p.h+.04+.10*clamp((p.a.dunk-68)/24,0,1),.45,1.10)};
+// T: so much longer than he has to he may take for his last steps (s; the way in which his legs have to be flung about the least, gaitCost). at: how high over the ring the ball is when it is let go, down: how fast it goes down then. up: how high his feet are at that moment, so that the arm comes from above the ring (the better he dunks, the higher). arm: from his soles to the ring when he hangs from it with long arms (body heights)
+const DUNK={T:[0,.05,.10,.15,.20],at:.12,down:7.2,arm:1.13,up:p=>clamp(RIM.y+.18-1.20*p.h+.04+.10*clamp((p.a.dunk-68)/24,0,1),.45,1.10)};
 function pickDunk(p,v){   // the man, his run-up and the room he has decide
   const d=p.a.dunk, big=p.a.reb>80, near=nearestOpp(p).d, W=[['one',big?3:6],['two',big?6:3]];
   if(near<1.5){ if(d>=80) W.push(['toma',4]); } else if(v>2.8){ if(d>=74) W.push(['toma',5]); if(d>=76) W.push(['pump',4]); if(d>=84) W.push(['wind',5],['rev',4]); }   // with somebody at his side he takes the short way
@@ -1141,8 +1141,8 @@ function startDunk(p,kind){
   const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, v=clamp(Math.hypot(p.vx,p.vz),2.4,5.6), c=Math.cos(p.yaw), s=Math.sin(p.yaw), rx=(RIM.x-p.x)*c-(RIM.z-p.z)*s;
   const D=DUNKS[p.dk=DUNKS[kind]?kind:pickDunk(p,v)]; p.dkF=clamp(.95*Math.sqrt(2*DUNK.up(p)/G),D.tf,.52); p.dkTwo=!!D.two; p.dkHand=D.two||!(rx>.3&&p.x<RIM.x-.9)?1:0; p.dkTurn=D.turn?(p.x>RIM.x?1:-1)*D.turn:0;
   // he gathers and takes one or two steps to the take-off spot: the longer the flight, the further out it is. Up off one foot out of a run the other leg needs time to come through (low)
-  const d0=clamp(0.5+v*0.7*p.dkF,1.35,2.2), low=D.two||v<3?.1:.29, top=.58; p.lv={x:ux*v,z:uz*v}; p.dkT=clamp((dh-d0)/v,low,top); p.dkT=clamp(Math.max(p.dkT,window.motBallLeft?motBallLeft(p)+0.1:0,window.gaitNeed?gaitNeed(p,p.dkT):0),low,top);
-  const v1=clamp((dh-clamp(dh-v*p.dkT,1.35,d0)+0.1)/p.dkT,0.8,5.6); p.lv={x:ux*v1,z:uz*v1};   // the ball or his feet need a moment longer: he runs on and jumps a little closer to the ring
+  const d0=clamp(0.5+v*0.7*p.dkF,1.35,2.2), low=D.two||v<3?.1:.29, top=.58, T0=clamp(Math.max((dh-d0)/v,window.motBallLeft?motBallLeft(p)+0.1:0),low,top), go=T=>{ p.dkT=T; const v1=clamp((dh-clamp(dh-v*T,1.35,d0)+0.1)/T,0.8,5.6); p.lv={x:ux*v1,z:uz*v1}; };   // the ball or his feet need a moment longer: he runs on and jumps a little closer to the ring
+  let T1=T0; if(window.gaitCost&&p.mo&&MOT.ready){ let c=1e12; for(const d of DUNK.T){ const T=Math.min(top,Math.max(T0,.14)+d); go(T); const q=gaitCost(p,T,d); if(q<c){ c=q; T1=T; } } } go(T1);
 }
 function slam(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return; if(b.state==='dead'){ deadThrow(p); return; }
