@@ -1,5 +1,6 @@
 // The director. While the ball is dead a broadcast does not stay on the wide picture: it cuts to the man who scored, to the coach, the bench, the crowd, and back before play goes on.
-// It only uses time in which nobody can do anything. Whoever touches the screen is back in the game at once, and .4 s before the ball is his the game camera is there in any case.
+// It only uses time in which nobody can do anything. Whoever touches the screen is back in the game at once. Otherwise the picture stays until the ball is in play again: the wipe (tvWipe) starts a third of
+// a second before that and closes over it, so it is one change of picture and not two. CUT_BACK: no new picture begins later than that before the restart.
 'use strict';
 const CUT={on:false,shots:[],k:0,u:0,wait:0,star:null,key:'',to:null,q:1,kind:'',skip:false,long:false,soft:null,S:null,fx:0,fz:14,use:true,n:0};
 const CUT_BACK=.40;
@@ -71,7 +72,7 @@ function cutNext(){   // the next picture that has a clear view
 }
 function cutCam(cam,dt){   // after the game camera has found its place, which it goes on doing: it is where it should be when the picture comes back
   const b=game.ball, over=game.over&&(game.mode==='game'||game.mode==='ended'), dead=b&&(game.mode==='game'&&b.state==='dead'&&game.dead>0||over), sum=game.timeouts?game.timeouts[0]*10+game.timeouts[1]:0;
-  if(!CUT.use||dt>=.5||!dead||RP.on||game.auto&&!CUT.test||INTRO.t<INTRO.T||!over&&game.dead<=CUT_BACK){ if(!dead){ CUT.key=''; CUT.to=sum; CUT.shots=[]; } cutOff(); return; }
+  if(!CUT.use||dt>=.5||!dead||RP.on>1||game.auto&&!CUT.test||INTRO.t<INTRO.T||!over&&game.dead<=CUT_BACK&&!CUT.on){ if(!dead){ CUT.key=''; CUT.to=sum; CUT.shots=[]; } cutOff(); return; }   // nothing starts that late; but a picture that is on stays until play goes on (or the replay begins): the wipe closes over it and opens on the game
   if(CUT.to===null) CUT.to=sum; const took=CUT.to-sum, E=RX.ev, key=over?'end':game.qBreak?'q':took>0?'t'+sum:E?E.what+E.t0:'';
   if(took>0) CUT.who=took>=10?0:1;
   if(E&&E.what==='score'&&key===E.what+E.t0&&key!==CUT.key&&E.s&&(E.s.y>.04||E.s.hang>0)&&game.dead>1.2) return;   // first he comes down
