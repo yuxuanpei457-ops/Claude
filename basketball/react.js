@@ -70,10 +70,10 @@ function rxWhistle(kind,o={}){   // play is stopped: foul (d did it to q), out, 
   { const h=game.ball.holder; if(h&&h.letGo&&h.re) h.re.w=Math.max(h.re.w||0,h.letGo-game.time+.12); }   // first the ball has to go
   if(!(kind==='foul'&&game.time-(RX.sigT??-9)<2.5)) rxRef(kind,{x:at.x,z:at.z,to:o.to,charge:o.charge});
 }
-function rxEnd(){   // the horn: the winners run to the one who carried them, the others can hardly believe it
-  const t=game.score[0]>game.score[1]?0:1; if(!MOT.ready||!(MOT.byTag.E||[]).length) return; const L=game.teams[t].slice().sort((a,b)=>b.stats.pts-a.stats.pts), s=L.find(p=>rxFree(p))||L[0]; for(const p of game.players) rxClear(p);
+function rxEnd(who){   // the horn, or a free throw that wins it (who made it): the winners run to the one who carried them, the others can hardly believe it
+  const t=game.score[0]>game.score[1]?0:1; if(!MOT.ready||!(MOT.byTag.E||[]).length) return; const L=game.teams[t].slice().sort((a,b)=>b.stats.pts-a.stats.pts), s=who||L.find(p=>rxFree(p))||L[0]; for(const p of game.players) rxClear(p);
   { const h=game.ball.holder; if(h) h.letGo=game.time+(h.team===t?.05:.35); }   // the ball: up into the air, or it is simply dropped
-  RX.five=null; const E=RX.ev={what:'end',s,t0:game.time,big:3,win:true,cam:game.teams[t].slice()}; E.spots=rxSpots(); s.re={k:'hero',g:'leap',r:0}; for(const p of game.players) if(p!==s) p.re={k:p.team===t?'mob':'lost',r:Math.random(),w:rand(0,.4)};
+  RX.five=null; const E=RX.ev={what:'end',s,t0:game.time,big:3,win:true,cam:game.teams[t].slice()}; E.spots=rxSpots(); s.re={k:'hero',g:'leap',r:0}; for(const p of game.players) if(p!==s) p.re={k:p.team===t?'mob':'lost',r:Math.random(),w:rand(0,.4)}; for(const p of L) p.exh=false;   // whoever has won is not tired
 }
 function rxRef(kind,o){   // the signal of the referee who is nearest to it
   const R=(game.refs||[]).filter(r=>r.rig); if(!R.length) return; const r=o&&o.who||R.slice().sort((a,b)=>Math.hypot(a.x-(o?o.x:0),a.z-(o?o.z:0))-Math.hypot(b.x-(o?o.x:0),b.z-(o?o.z:0)))[0]; r.gs=null; r.rc=null; r.sig=null;

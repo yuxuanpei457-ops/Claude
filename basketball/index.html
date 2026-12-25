@@ -1494,7 +1494,7 @@ function onMake(){
     floatText(b.touched?'进了':'空心!',RIM.x,RIM.y+0.6,RIM.z,'#ffd34d',20);
     b.state='dead'; game.retT=0; return;
   }
-  if(b.ftShot){ game.score[s.team]+=1; s.stats.pts+=1; s.stats.ftm++; floatText('罚中 +1',RIM.x,RIM.y+0.6,RIM.z,s.team===0?'#ff8a8a':'#8ab8ff',20); b.state='dead'; checkWin(s.team); ftAfter(true); return; }
+  if(b.ftShot){ game.score[s.team]+=1; s.stats.pts+=1; s.stats.ftm++; floatText('罚中 +1',RIM.x,RIM.y+0.6,RIM.z,s.team===0?'#ff8a8a':'#8ab8ff',20); b.state='dead'; checkWin(s.team); ftAfter(true); if(game.over) rxEnd(s); return; }
   if(b.noClear){ turnover(1-s.team,'未清球，进球无效',1.6); return; }
   scoreFG(s,b.pts,null);
 }
