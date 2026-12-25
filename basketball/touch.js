@@ -55,7 +55,7 @@ function bodyAhead(a,c,dx,dz,d,dt){
 }
 const ROOM={d:1.02,k:3,out:1.1}, _room={x:0,z:0,f:null};
 function ownRoom(p,x,z){   // away from the ball a defender keeps an arm's length from the man he watches: he does not walk into him, and gives way when the man comes closer (x,z: the speed he wants; f: how hard he goes for it, if that is not as usual)
-  const v=_room, b=game.ball; v.x=x; v.z=z; v.f=null; if(p.bmp&&!p.bmp.hit&&game.time-p.bmp.u<.03&&claGives(p)){ v.x=p.bmp.x; v.z=p.bmp.z; v.f=FORCE.jab; return v; } claStand(p,v); if(p.team>1||p.team===game.off||p.box||game.mode!=='game'||b.state!=='held'&&b.state!=='pass') return v;
+  const v=_room, b=game.ball; v.x=x; v.z=z; v.f=null; if(LAY.on&&_layN) layRound(p,v); if(p.rbT<=game.time&&game.time-p.rbT<.04) v.f=rbLegs(p); if(p.bmp&&!p.bmp.hit&&game.time-p.bmp.u<.03&&claGives(p)){ v.x=p.bmp.x; v.z=p.bmp.z; v.f=FORCE.jab; return v; } claStand(p,v); if(p.team>1||p.team===game.off||p.box||game.mode!=='game'||b.state!=='held'&&b.state!=='pass') return v;
   for(const o of game.players){ if(o.team===p.team||o===b.holder||o===b.passTo||o.screenSet||o.fall>0||o.y>.05||o.state!=='idle') continue; const dx=o.x-p.x, dz=o.z-p.z, d=Math.hypot(dx,dz); if(d>1.6||d<.05) continue;
     const nx=dx/d, nz=dz/d, c=(v.x-o.vx)*nx+(v.z-o.vz)*nz-(d-ROOM.d*(p.h+o.h)*.25)*ROOM.k; if(c>0){ const q=Math.min(c,ROOM.out); v.x-=nx*q; v.z-=nz*q; } } return v; }
 function tcGap(a,o){ if(CLA.on&&a.team!==o.team&&a.team<2&&o.team<2) return claGap(a,o)-.05; const dx=(o.rx??o.x)-(a.rx??a.x), dz=(o.rz??o.z)-(a.rz??a.z), d=Math.hypot(dx,dz)||1e-3; return d-bodyGirth(a,dx/d,dz/d)-bodyGirth(o,-dx/d,-dz/d)-faceRoom(a,o,dx/d,dz/d); }   // how much room there is between two bodies
