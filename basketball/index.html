@@ -1566,7 +1566,7 @@ function laneLive(){ const b=game.ball, h=b.holder; return game.mode==='game'&&!
 function laneCount(p,dt){
   if(!inLane(p)||p.fall>0||!laneLive()){ p.lane3=p.lane3D=0; return; }
   const h=game.ball.holder, act=!!h&&(h.state==='shoot'||h.state==='layup'||h.state==='dunk'), leaving=!inLane({x:p.x+p.vx*.3,z:p.z+p.vz*.3});
-  if(p.team===game.off){ p.lane3D=0; if(!act&&!(leaving&&p.lane3>2.5)) p.lane3+=p.pb?dt*PB.lane:dt; }
+  if(p.team===game.off){ p.lane3D=0; if(!act&&!(leaving&&p.lane3>2.5)) p.lane3+=p.pb||DFT[1-p.team].two&&h===p?dt*PB.lane:dt; }
   else { p.lane3=0; if(game.teams[game.off].some(o=>Math.hypot(o.x-p.x,o.z-p.z)<1.35)) p.lane3D=0; else if(!act&&!(leaving&&p.lane3D>2.5)&&!dfRuns(p)) p.lane3D+=dt; }
 }
 function laneCheck(){   // true: the whistle went
@@ -1741,7 +1741,7 @@ function contactFoul(a,c,nx,nz){
     if(b.holder===s&&(s.state==='idle'||s.state==='move')&&Math.hypot(s.vx,s.vz)>2.4){
       a._cT=c._cT=now;
       const dsp=Math.hypot(d.vx,d.vz), into=((s.vx)*(-ux)+(s.vz)*(-uz))/ul, facing=Math.cos(d.yaw)*(-uz/ul)+Math.sin(d.yaw)*(-ux/ul)<0?1:0;
-      if(dsp<0.9&&into>1.8&&distHoop(d)>1.22&&d.y<0.05&&Math.random()<0.07+Math.min(0.06,(into-1.8)*0.03)) { commonFoul(s,d,'charge'); return; }   // set defender outside the restricted area
+      if(dsp<0.9&&into>1.8&&distHoop(d)>1.22&&d.y<0.05&&Math.random()<(0.07+Math.min(0.06,(into-1.8)*0.03))*(DF.on&&HLD.on?HLD.charge:1)) { commonFoul(s,d,'charge'); return; }   // set defender outside the restricted area
       if(close>1.5&&Math.random()<0.045){ commonFoul(d,s,'block'); return; }
       return;
     }
