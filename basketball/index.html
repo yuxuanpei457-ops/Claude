@@ -355,43 +355,43 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=48"></script>
-<script src="folds.js?v=48"></script>
-<script src="human.js?v=48"></script>
-<script src="bones.js?v=48"></script>
-<script src="face.js?v=48"></script>
-<script src="gait.js?v=48"></script>
-<script src="motion.js?v=48"></script>
-<script src="handling.js?v=48"></script>
-<script src="touch.js?v=48"></script>
-<script src="clash.js?v=48"></script>
-<script src="post.js?v=48"></script>
-<script src="rebound.js?v=48"></script>
-<script src="block.js?v=48"></script>
-<script src="defense.js?v=48"></script>
-<script src="calm.js?v=48"></script>
-<script src="team.js?v=48"></script>
-<script src="coach.js?v=48"></script>
-<script src="crowd.js?v=48"></script>
-<script src="gfx.js?v=48"></script>
-<script src="floor.js?v=48"></script>
-<script src="hall.js?v=48"></script>
-<script src="flow.js?v=48"></script>
-<script src="hz.js?v=48"></script>
-<script src="look.js?v=48"></script>
-<script src="cam.js?v=48"></script>
-<script src="cut.js?v=48"></script>
-<script src="hoop.js?v=48"></script>
-<script src="courtside.js?v=48"></script>
-<script src="sitter.js?v=48"></script>
-<script src="arena.js?v=48"></script>
-<script src="stage.js?v=48"></script>
-<script src="hud.js?v=48"></script>
-<script src="replay.js?v=48"></script>
-<script src="react.js?v=48"></script>
-<script src="life.js?v=48"></script>
-<script src="sound.js?v=48"></script>
-<script src="news.js?v=48"></script>
+<script src="type.js?v=49"></script>
+<script src="folds.js?v=49"></script>
+<script src="human.js?v=49"></script>
+<script src="bones.js?v=49"></script>
+<script src="face.js?v=49"></script>
+<script src="gait.js?v=49"></script>
+<script src="motion.js?v=49"></script>
+<script src="handling.js?v=49"></script>
+<script src="touch.js?v=49"></script>
+<script src="clash.js?v=49"></script>
+<script src="post.js?v=49"></script>
+<script src="rebound.js?v=49"></script>
+<script src="block.js?v=49"></script>
+<script src="defense.js?v=49"></script>
+<script src="calm.js?v=49"></script>
+<script src="team.js?v=49"></script>
+<script src="coach.js?v=49"></script>
+<script src="crowd.js?v=49"></script>
+<script src="gfx.js?v=49"></script>
+<script src="floor.js?v=49"></script>
+<script src="hall.js?v=49"></script>
+<script src="flow.js?v=49"></script>
+<script src="hz.js?v=49"></script>
+<script src="look.js?v=49"></script>
+<script src="cam.js?v=49"></script>
+<script src="cut.js?v=49"></script>
+<script src="hoop.js?v=49"></script>
+<script src="courtside.js?v=49"></script>
+<script src="sitter.js?v=49"></script>
+<script src="arena.js?v=49"></script>
+<script src="stage.js?v=49"></script>
+<script src="hud.js?v=49"></script>
+<script src="replay.js?v=49"></script>
+<script src="react.js?v=49"></script>
+<script src="life.js?v=49"></script>
+<script src="sound.js?v=49"></script>
+<script src="news.js?v=49"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -650,7 +650,7 @@ function resetP(p,x,z){
     jumped:false,released:false,meter:null,decT:0.6,holdT:0,mv:null,biteT:0,fall:0,down:0,screenSet:false,screenedT:0,
     euro:null,firstStep:0,combo:0,isoSpot:null,inbounder:false,lane3:0,lane3D:0,ftShot:false,jw:0,jw0:0});
   p.yaw=p.team===game.off?Math.atan2(RIM.x-x,RIM.z-z):Math.atan2(x-RIM.x,z-RIM.z);
-  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.ldT=0; p.kb=p.cj=p.clft=p.stg=p.clw=null; p.bsw=p.bkD=null; p.clP=p.clS=p.clD=p.clL=p.clQ=p.clLt=0; p.pb=null; p.pbT=0; p.dkHit=p.dkBy=null; p.clashT=p.clW=-9; p.clO=null; if(p.mo) p.mo.cl=null; p.fc=p.fb=null; rxClear(p);
+  p.yawV=0; p.sx=x; p.sy=0; p.sz=z; p.syaw=p.yaw; p.followT=0; p.landT=0; p.put=true; p.ldT=0; p.kb=p.cj=p.clft=p.stg=p.clw=p.clU=null; p.bsw=p.bkD=null; p.clP=p.clS=p.clD=p.clL=p.clQ=p.clLt=0; p.pb=null; p.pbT=0; p.dkHit=p.dkBy=null; p.clashT=p.clW=-9; p.clO=null; if(p.mo) p.mo.cl=null; p.fc=p.fb=null; rxClear(p);
 }
 function giveBall(p){ const b=game.ball; b.holder=p; b.state='held'; b.fromShot=false; b.scored=false; b.touched=false; b.passTo=null; b.lastTeam=p.team; p.holdT=0; }
 function resetAssign(){ for(const t of [0,1]) game.assign[t]=game.teams[t].map((p,i)=>game.teams[1-t][i]); brMatch(); }
@@ -668,7 +668,7 @@ function flipWorld(){
   for(const p of game.players.concat(game.refs||[])){
     fx(p); p.vx=-p.vx; p.vz=-p.vz; p.pvx=-(p.pvx||0); p.pvz=-(p.pvz||0); p.accX=-(p.accX||0); p.accZ=-(p.accZ||0);
     p.yaw+=Math.PI; if(p.syaw!==undefined) p.syaw+=Math.PI; if(p.ryaw!==undefined) p.ryaw+=Math.PI; if(p.jy!==undefined) p.jy+=Math.PI; if(p.tj){ p.tj.x=-p.tj.x; p.tj.z=-p.tj.z; } p.bk=p.bkp=null; blkFlip(p); if(p.yh) p.yh.y=null; if(p.fc){ p.fc.x=-p.fc.x; p.fc.z=-p.fc.z; p.fc.d+=Math.PI; } if(p.fb) p.fb.d+=Math.PI; if(p.mo&&p.mo.bq) p.mo.bq.t=-9; if(p.jv){ p.jv.x=-p.jv.x; p.jv.z=-p.jv.z; }
-    for(const v of [p.lv,p.lvF,p.biteV,p.euro,p.stealV,p.ldV,p.kb,p.cj,p.clft,p.clw]) if(v){ v.x=-v.x; v.z=-v.z; } if(p.hg){ const H=p.hg; H.x=-H.x; H.z=L-H.z; H.ex=-H.ex; H.ez=-H.ez; } if(p.stealPt){ p.stealPt.x=-p.stealPt.x; p.stealPt.z=L-p.stealPt.z; }
+    for(const v of [p.lv,p.lvF,p.biteV,p.euro,p.stealV,p.ldV,p.kb,p.cj,p.clft,p.clw,p.clU]) if(v){ v.x=-v.x; v.z=-v.z; } if(p.hg){ const H=p.hg; H.x=-H.x; H.z=L-H.z; H.ex=-H.ex; H.ez=-H.ez; } if(p.stealPt){ p.stealPt.x=-p.stealPt.x; p.stealPt.z=L-p.stealPt.z; }
     if(p.mv){ const m=p.mv; m.fx=-m.fx; m.fz=-m.fz; m.lx=-m.lx; m.lz=-m.lz; m.vx=-m.vx; m.vz=-m.vz; m.yaw0+=Math.PI; }
     if(p.feet) for(const f of p.feet){ f.px=-f.px; f.pz=L-f.pz; if(f.sw){ const w=f.sw; w.fx=-w.fx; w.fz=L-w.fz; w.tx=-w.tx; w.tz=L-w.tz; w.rx0=-w.rx0; w.rz0=-w.rz0; if(w.ox!==undefined){ w.ox=-w.ox; w.oz=L-w.oz; } } }   // a foot in mid-swing keeps swinging through the change of ends
     if(p.lay&&p.lay.f) for(const f of p.lay.f){ f.x0=-f.x0; f.z0=L-f.z0; if(f.px!==null){ f.px=-f.px; f.pz=L-f.pz; } }
@@ -1186,7 +1186,7 @@ function startMove(p,type,side){
 }
 function updateMove(p,dt){
   const m=p.mv, M=MOVES[m.type];
-  m.t+=dt*hdWait(p,m);
+  m.t+=dt*hdWait(p,m)*moveHold(p,m,dt);
   if(m.t>=M.fakeT){
     if(!m.fired){ m.fired=true; fireMove(p); if(p.state!=='move') return; }
     if(m.type==='stepback'&&!m.hop&&m.t>=.20){ m.hop=true; if(p.y===0) p.vy=1.25; }
@@ -2302,7 +2302,7 @@ function updateYaw(p,dt){
     t=Math.atan2(tgt.x-p.x,tgt.z-p.z); p.runD=sp>(p.runD?3.7:4.4); if(p.runD) t=Math.atan2(p.vx,p.vz);
   } else { t=Math.atan2(b.x-p.x,b.z-p.z); if(sp>.8){ const mv=Math.atan2(p.vx,p.vz); const a=angDiff(t,mv), back=smooth((Math.abs(a)-2)/.5)*(1-smooth((sp-1.6)/1)); t+=a*smooth((sp-.8)/.9)*(1-back); } }
   { const f=blkFace(p,sp); t=f!==null?f:calmYaw(p,t,sp,dt); }
-  const air=p.y>.02&&(p.state==='jump'||p.state==='idle'); if(air){ if(p.jy===undefined) p.jy=p.yaw; t=p.jy+(claThrown(p)&&p.thA||clamp(angDiff(p.jy,t),-.5,.5)); } else p.jy=undefined;   // nobody can start to turn in the air: he comes down facing much the same way as he went up
+  const gone=claTossed(p), air=p.y>.02&&(p.state==='jump'||p.state==='idle'||gone); if(air){ if(p.jy===undefined) p.jy=p.yaw; t=p.jy+(gone&&claAway(p)||clamp(angDiff(p.jy,t),-.5,.5)); } else p.jy=undefined;   // nobody can start to turn in the air: he comes down facing much the same way as he went up
   // spring-driven turning (smooth start and stop, no snapping)
   p.yawT=t;
   const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=air?9:p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=air?4:p.state==='steal'?9:p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):isUser(p)?sp<1.5?9:11:8;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
@@ -4168,7 +4168,7 @@ function placeBall(dt){   // held: exactly in the drawn hand; let go: it carries
 }
 function syncScene(dt){
   touchStep(dt);
-  for(const p of game.players) poseRig(p,dt);
+  game.players.forEach((p,i)=>halfPose(p,dt,i,halfOut(p)));   // who is out of the play is posed for every other picture only (hz.js)
   (game.refs||[]).forEach((r,i)=>refPose(r,dt,i));
   const b=game.ball;
   placeBall(dt); blkStreak(dt);
