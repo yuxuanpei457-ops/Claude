@@ -143,3 +143,32 @@ function pixUpdate(d){   // from showUpdate, once a picture: what is on, and the
   P.uT.value=X.t; P.uA.value.set(M.fire,M.ice*M.split,M.run,M.beat); P.uB.value.w=M.gold; P.uC.value.set(Math.floor(beat)%2,1-beat%1); P.uD.value.set(M.red,M.blue,M.split,run); X.U.uTall.value=GFX.rt.g?GFX.rt.g.height:renderer.domElement.height;
   const rn=renderer, old=rn.getRenderTarget(); rn.setRenderTarget(X.rt); rn.render(X.scene,X.cam); rn.setRenderTarget(old);
 }
+
+// ---------- the far side in the floor ----------
+// The lacquer shows the benches, the scorer's table, the armchairs and the band of light behind them, as the floor sees them: from below. None of these people is drawn a second time while the game runs. Now and then, when
+// play has stopped, one picture of them is taken from under the floor, and it hangs upside down in the mirror (LOOK in look.js), where the benches stand. Only the screens move: they are left out of the picture (the band of
+// light in key green) and hang there for themselves.
+const FARSIDE={W:2048,H:128,x:-10.15,z:[-1.6,29.6],top:2.0,rise:.31,far:60,rt:null,cam:null,mesh:null,band:null,table:null,key:null,due:0,n:-1,folk:null,lost:false,U:{t:{value:null},uK:{value:0},uSoft:{value:1}}};   // top: up to this height; rise: how steeply the floor looks up at them; due: seconds until the next picture; n: how many likenesses there were for the last one
+function farTake(rn){
+  const F=FARSIDE, c=F.cam||(F.cam=new THREE.PerspectiveCamera(2,1,F.far-1.95,F.far+5)), [a,b]=F.z, h=F.top*Math.cos(F.rise)+.02, L=b-a, band=VIP.band, front=BENCH.show, led=[band.material,front.material]; if(!F.rt){ F.rt=new THREE.WebGLRenderTarget(F.W,F.H,{minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,stencilBuffer:false}); F.rt.texture.encoding=THREE.sRGBEncoding; F.rt.texture.generateMipmaps=true; F.U.t.value=F.rt.texture; F.key=[0x00ff00,0x020203].map(color=>new THREE.MeshBasicMaterial({color,toneMapped:false,fog:false})); }
+  c.position.set(F.x+F.far*Math.cos(F.rise),F.top/2-F.far*Math.sin(F.rise),(a+b)/2); c.lookAt(F.x,F.top/2,(a+b)/2); c.fov=2*Math.atan(h/2/F.far)*180/Math.PI; c.aspect=L/h; c.updateProjectionMatrix(); c.updateMatrixWorld(); c.fov=40;   // from so far away that nothing gets smaller to the sides; the people are told that it is an ordinary lens, or they would all come in full detail
+  const old=rn.getRenderTarget(), col=rn.getClearColor(new THREE.Color()), al=rn.getClearAlpha(), bg=scene.background, vis=GFX.back.visible, away=CROWD.all.filter(p=>p.coach||p===STUNT.fox).map(p=>[p,p.v[12]]);   // whoever walks about is not in it: the floor shows him by himself (SOFT)
+  for(const [p] of away) p.v[12]=0; if(SHOWN.on) showSet(1,1,1,1,1);   // in full light; a show sets its own again before the picture (showUpdateLights), and the floor gets less of this one then (uK)
+  crowdUpdate(0,c,ballMesh.position,CROWD.cheer); const men=[...SOFT.rigs].filter(R=>R.g.visible); for(const R of men) R.g.visible=false; [band.material,front.material]=F.key; c.layers.set(L_BOTH); c.layers.enable(L_MAIN); c.layers.enable(L_STANDS); GFX.back.visible=false; scene.background=null; rn.setClearColor(0x000000,0); rn.setRenderTarget(F.rt); rn.clear(); rn.render(scene,c);
+  rn.setRenderTarget(old); rn.setClearColor(col,al); scene.background=bg; GFX.back.visible=vis; [band.material,front.material]=led; for(const R of men) R.g.visible=true; for(const [p,k] of away) p.v[12]=k; crowdUpdate(0,camera3,ballMesh.position,CROWD.cheer); if(!F.mesh) farHang(c);
+}
+function farHang(c){   // both pictures into the mirror, to be seen from the court only
+  const F=FARSIDE, [a,b]=F.z, v=new THREE.Vector3(), quad=(P,T,u,order,fs)=>{ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(T,2)); g.setIndex([0,1,2,0,2,3]);
+    const m=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,transparent:true,toneMapped:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,vertexShader:'varying vec2 vU; varying float vY; void main(){ vU=uv; vY=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(position.x,-position.y,position.z,1.); }',
+      fragmentShader:'varying vec2 vU; varying float vY; uniform sampler2D t; uniform float uK,uSoft; uniform vec4 uShow; uniform vec2 uR; float fade(float u){ return exp(-vY*.52)*smoothstep(0.,.04,u)*smoothstep(1.,.96,u); } void main(){ '+fs+' }'})); m.frustumCulled=false; m.renderOrder=order; LOOK.scene.add(m); return m; };
+  const P=[[0,a],[0,b],[F.top,b],[F.top,a]].flatMap(([y,z])=>[F.x,y,z]), T=[]; for(let i=0;i<12;i+=3){ v.set(P[i],P[i+1],P[i+2]).project(c); T.push(v.x*.5+.5,v.y*.5+.5); }
+  F.mesh=quad(P,T,F.U,.5,`vec3 c=texture2D(t,vU,(.6+vY*1.2)*uSoft).rgb; float g=clamp((c.g-max(c.r,c.b)-.07)/.9,0.,1.),a=fade(vU.x)*smoothstep(${F.top.toFixed(2)},${(F.top*.72).toFixed(2)},vY); c.g=min(c.g-g,max(c.r,c.b)*1.2+.02); gl_FragColor=vec4(c*(a*uK),a*(1.-g));`);
+  // the two screens, each in its own place: the band of light, and the front of the scorer's table
+  const screen=(x,z0,z1,y0,y1,k,map,order)=>quad([x,y0,z0,x,y0,z1,x,y1,z1,x,y1,z0],[k,0,0,0,0,1,k,1],{t:{value:map},uShow:SHOW.uShow,uR:{value:map.offset},uSoft:F.U.uSoft},order,`vec3 c=min(texture2D(t,vU+uR,2.2*uSoft).rgb*1.2,1.); c=mix(c,sqrt(uShow.rgb)*(.55+.45*c.g),uShow.a*.9); float a=fade(vU.x*${(1/k).toFixed(5)}); gl_FragColor=vec4(c*a,a);`), l=BOWL.Z-BOWL.R;
+  F.band=screen(-BOWL.X-1.198,BOWL.cz-l,BOWL.cz+l,...VIP.led,2*l/19.2,VIP.band.material.map,.4); F.table=screen(-8.56,10.5,17.5,.09,.71,1,BENCH.show.material.map,.6);
+}
+function farStep(d){   // from showUpdate, once a picture
+  const F=FARSIDE, quiet=game.mode!=='game'||INTRO.t<INTRO.T||game.dead>0&&RP.on===0&&!CUT.on; if(!LOOK.ready||!FANS.ready||!CROWD.ready) return; if(F.mesh){ F.U.uK.value=SHOWN.on?clamp(GFX.U.uLamp.value/SHOWN.base.lamp,.06,1):1; F.U.uSoft.value=GLASS.on?.4:1; } if(F.folk!==CROWD.on){ F.folk=CROWD.on; F.lost=true; }   // with or without spectators
+  F.due-=d; if(RP.on||F.mesh&&!F.lost&&!(quiet&&(F.due<=0||SIT.n!==F.n&&F.due<16))) return; const s=GFX.key.shadow.map; if(!s||s.texture!==GFX.U.tShadow.value) return;   // the level of quality has just changed: the new picture of the shadows is not drawn yet
+  F.lost=false; F.due=20; F.n=SIT.n; farTake(renderer);
+}
