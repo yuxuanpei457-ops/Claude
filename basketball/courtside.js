@@ -602,12 +602,12 @@ function vipBuild(root,led){   // led: the material of the band of moving pictur
 // ---------- the front rows from close by ----------
 // Up to the third row people are drawn as bodies as soon as they fill more than a sixth of the height of the picture, those in the armchairs, next to the benches, already at half of that: during
 // the game they are bodies like the substitutes in front of them. The rows behind (up to the seventh) only when the stands are what the picture is about (cutCrowd in cut.js). Their pictures leave the seat at the same distance (uNearD).
-const FRONT={list:[],on:[.17,.085,.17,.30],D:{value:new THREE.Vector3()},props:null,n:0,most:64,tick:0};
+const FRONT={list:[],on:[.17,.085,.17],D:{value:new THREE.Vector3()},props:null,n:0,most:64,tick:0,few:0};
 function frontAdd(l,o){ FRONT.list.push({l,o}); }
 function frontMake(){   // once everybody has a seat
   const C=CROWD.C, P=CROWD.F.meta.people, L=FRONT.list; for(const f of L){ const [x,y,z,ry,w16,ph,s,dim,a,b,c,sh,d,e,g]=f.l, w=w16%16, hair=Math.floor(sh/2)**2/256, skin=sh%2, who=FANS.who[w], p=P[who], way=f.o.way, own=way>1?FANS.poses.find(q=>q.who===who&&q.way===FAN_WAYS[way-2]):null, fit=(LADY[who]?p[8].filter(n=>CALM_SIT.includes(n)):p[8]).filter(n=>n!==p[6]), sit=own?['',0,own.row,1]:C[way?fit[w%fit.length]||p[6]:p[6]], cl=C[w%2?'clap1':'clap0'], held=Math.floor(w16/16)%16, up=C[held>4?'board':held&&held<4?'wave':held===4?'pump':FAN_UP[who][Math.floor(ph*87.3)%FAN_UP[who].length]], far=Math.abs(f.l[15]);
     f.who=who; f.w=w; f.guest=w16>255; f.vip=far>64&&far<96?1:0; f.deep=far>96; f.held=held; f.clap=cl; f.act='clap'; f.ph=ph; f.hold=own&&own.hold; f.x=x; f.y=y+.7; f.z=z; f.lod=1; f.c=f.u=0; f.v=new Float32Array([x,y,z,ry, sit[2],sit[3],cl[2],cl[3], up[2],up[3],0,0, s,f.l[15]<0?-1:1,ph*sit[3]*5,.9+ph*.2, a,b,c,hair, skin,0,dim*2,own?(way===2?.5:0):.7, d,e,g,1]); }
-  for(const w of new Set(L.map(f=>f.who))) for(const l of [0,1]) crowdPick(w,l,false);   // unpacked now, not in the middle of a replay
+  L.sort((a,b)=>a.deep-b.deep); FRONT.few=L.filter(f=>!f.deep).length; for(const w of new Set(L.map(f=>f.who))) for(const l of [0,1]) crowdPick(w,l,false);   // unpacked now, not in the middle of a replay
   // phones, cups and popcorn as three small things that can be drawn many times
   FRONT.props={}; const mk=(k,f)=>{ const K=courtKit(); K.at(0,0,0); f(K); const m=new THREE.InstancedMesh(K.make(),standMaterial('#ffffff',{VCOL:1}),FRONT.most); m.count=0; m.visible=false; m.frustumCulled=false; m.name='fans'; m.layers.set(L_STANDS); CROWD.root.add(m); FRONT.props[k]=m; };
   mk('phone',K=>K.put(hoopPad(.080,.165,.012,.012,0,0,0,.003,1,3),'#1b1d24').put(hoopBox(.072,.152,.002,0,0,-.0065),'#8fc0f5').put(hoopBox(.026,.026,.004,.020,.058,.0065),'#4a4e58'));
@@ -625,8 +625,8 @@ function frontHand(v,j){   // where the wrist j of one of them is at this moment
 }
 const _fr={m:new THREE.Matrix4(),q:new THREE.Quaternion(),p:new THREE.Vector3(),s:new THREE.Vector3(),y:new THREE.Vector3(0,1,0),a:new THREE.Vector3(),d:new THREE.Vector3(),b:new THREE.Vector3(),e:new THREE.Euler(),bp:null};
 function frontStep(pl,e,k,dt){   // from crowdUpdate, after the people at the court
-  const R=FRONT, O=R.props; if(!O) return; const N=R.D.value.set(k/R.on[0],k/R.on[1],k/R.on[MOOD.close?2:3]), bt=FANS.U.uBeat.value.y, C=CROWD.C; for(const n in O) O[n].count=0; R.n=0; R.tick++;
-  for(const f of R.list){ if(e.x>BOWL.X-.3&&f.x>BOWL.X-.6) continue; const d=Math.hypot(f.x-e.x,f.y-e.y,f.z-e.z); if(d>=(f.deep?N.z:f.vip?N.y:N.x)||d<.9) continue;   // the near side is cut away when the camera hangs over it
+  const R=FRONT, O=R.props; if(!O) return; const N=R.D.value.set(k/R.on[0],k/R.on[1],MOOD.close?k/R.on[2]:0), bt=FANS.U.uBeat.value.y, C=CROWD.C; for(const n in O) O[n].count=0; R.n=0; R.tick++;
+  for(let q=0,m=MOOD.close?R.list.length:R.few;q<m;q++){ const f=R.list[q]; if(e.x>BOWL.X-.3&&f.x>BOWL.X-.6) continue; const d=Math.hypot(f.x-e.x,f.y-e.y,f.z-e.z); if(d>=(f.deep?N.z:f.vip?N.y:N.x)||d<.9) continue;   // the near side is cut away when the camera hangs over it
     let out=false; for(let i=0;i<6;i++){ const q=pl[i]; if(q.normal.x*f.x+q.normal.y*f.y+q.normal.z*f.z+q.constant<-1.1){ out=true; break; } } if(out) continue;
     const h=(f.ph*7.3)%1, o=moodOf(f), v=f.v, fresh=f.at!==R.tick-1, g=fresh?1:1-Math.exp(-dt*6), act=o.feet>.02?'feet':bt>.02&&h<=bt||o.clap>.5?'clap':o.oh>.02?'oh':o.edge>.02?'edge':'', a=act==='feet'?o.feet:act==='clap'?(f.hold&&f.hold.kind==='phone'&&!(bt>.02&&h<=bt)?0:1):act?o[act]:0;   // one thing at a time: what he does now ends before the next begins. fresh: he was not in the last picture, so he is in the middle of it
     f.at=R.tick; if(act&&act!==f.act&&(fresh||f.c<.03)){ f.act=act; const w=act==='clap'?f.clap:act==='feet'?C.stand:FANS.poses.find(q=>q.who===f.who&&q.way===(act==='oh'?'oh':f.ph*19.3%1<.6?'lean':'yell')); v[6]=w.row??w[2]; v[7]=w.row!==undefined?1:w[3]; }
