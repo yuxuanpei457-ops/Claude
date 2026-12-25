@@ -64,7 +64,7 @@ const FLR_GLOSS={
       gl_FragColor=vec4(sqrt(min((stands(P,R)*uStand*.74+vec3(1.,.95,.86)*lamps(P,R)*uLamp)*.25,vec3(1.))),sqrt(min(h*2.,1.))); }`};
 
 // ---------- the floor ----------
-const KEY_GLSL=`uniform sampler2D tShadow; uniform float uShN; float tap(vec2 u){ return step(vS.z,dot(texture2D(tShadow,u).ba,vec2(3.89099121e-3,.99609375))); }   // three.js packs the depth into four bytes; the upper two are exact to half a millimetre
+const KEY_GLSL=()=>GFX.hard?`uniform highp sampler2DShadow tShadow; uniform float uShN; ${SHADOW_LOOK} float key(){ return getShadow(tShadow,vec2(uShN),0.,0.,vec4(vS,1.)); }`:`uniform sampler2D tShadow; uniform float uShN; float tap(vec2 u){ return step(vS.z,dot(texture2D(tShadow,u).ba,vec2(3.89099121e-3,.99609375))); }   // three.js packs the depth into four bytes; the upper two are exact to half a millimetre
   float key(){   // the outline of the shadow, soft over four points of its map. Six of the sixteen are asked first; only where they differ, the rest
     vec2 u=vS.xy; if(vS.z>1.||max(abs(u.x-.5),abs(u.y-.5))>.5) return 1.; float d=1./uShN; vec2 f=fract(u*uShN+.5); u-=f*d;
     float A=tap(u+vec2(-d,-d)),B=tap(u+vec2(2.*d,-d)),C=tap(u+vec2(-d,2.*d)),D=tap(u+vec2(2.*d,2.*d)),E=tap(u),F=tap(u+vec2(d,d)),n=A+B+C+D+E+F; if(n<.5) return 0.; if(n>5.5) return 1.;
@@ -78,7 +78,7 @@ const floorLitFS=()=>`varying vec2 vP; varying vec3 vR,vS; uniform sampler2D tWo
   #ifdef SHOW
   ${HOUSE_GLSL}
   #endif
-  ${KEY_GLSL}
+  ${KEY_GLSL()}
   void main(){ vec2 p=vP,m=vec2(p.x,p.y-14.),b=abs(m); float rail=max(b.x-9.,b.y-16.2),outer=clamp(.5+rail*20.,0.,1.),tilt=texture2D(tWoodS,p*vec2(.43402778,.21701389)).a-.5,sm=textureLod(tWoodS,p*vec2(.18867925,.10309278)+.13,1.).g-.5;
     vec3 v=uEye-vec3(p.x,0.,p.y); vec2 ru=vR.xy/vR.z,g=v.xz/v.y; g=(vec2(.182,.286)+g*dot(g,vec2(.182,.286)))*.5; vec3 q=vR+tilt*(uGx*g.x+uGz*g.y);   // every board lies a little differently and shows another part of the lamps
     vec4 G=texture2D(tGlo,q.xy/q.z),so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw),a=texture2D(tRefl,ru+tilt*vec2(.0016,.0030)); vec3 R=a.rgb*a.rgb/max(a.a,.02)+G.rgb*G.rgb*((4.6+3.6*sm)*(1.-a.a));
