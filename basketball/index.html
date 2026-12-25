@@ -926,7 +926,8 @@ function setDesire(p,tx,tz,sprint){
   p.desire.x=dx/d;p.desire.z=dz/d;p.desire.mag=Math.min(1,d/(isUser(p)?0.9:1.25));p.desire.sprint=!!sprint&&d>1.2;
 }
 
-const dkWants=(p,user,toward,post)=>p.a.dunk>=70&&(user?input.mag>0.85&&toward>0.4:Math.random()<(p.a.dunk-55)/40)&&(post||dfDunk(p));   // post: he has just backed his man out of the way (post.js)
+const dkOpen=p=>{ const x=p.x+p.vx*.11-RIM.x, z=Math.min(p.z,p.z+p.vz*.11); return z>BOARD.z+.10||Math.abs(x*(RIM.z-BOARD.z)/(RIM.z-z))>BOARD.x1+.25; };   // not from behind the board, nor from right under it: there is no way up for him and the ball through the glass
+const dkWants=(p,user,toward,post)=>p.a.dunk>=70&&dkOpen(p)&&(user?input.mag>0.85&&toward>0.4:Math.random()<(p.a.dunk-55)/40)&&(post||dfDunk(p));   // post: he has just backed his man out of the way (post.js)
 function tryShoot(p,user){
   if(p.state!=='idle'||p.passW||game.ball.holder!==p) return;   // nor does a pass that is on its way out of his hands turn into a shot
   const dh=distHoop(p), sp=Math.hypot(p.vx,p.vz);
@@ -1149,7 +1150,7 @@ function hangOn(p){   // his hands are on the front of the ring: there they stay
   const dx=p.x-RIM.x, dz=p.z-RIM.z, l=Math.hypot(dx,dz)||1, H=p.hg||(p.hg={x:0,z:0,F:0,ex:0,ez:0}), v=Math.hypot(p.vx,p.vz), k=v>.1?Math.min(.4*v,1.2)/v:0; H.x=RIM.x+dx/l*RIM.r; H.z=RIM.z+dz/l*RIM.r; H.F=0; H.ex=p.vx*(1-k); H.ez=p.vz*(1-k); p.vx*=k; p.vz*=k; p.vy=Math.min(p.vy,.3);
 }
 function hangStep(p,dt){   // he falls until his arms are long, then they and the ring take up his weight; meanwhile he swings to and fro below his hands like anything that hangs
-  const H=p.hg, e=RIM.y-DUNK.arm*p.h-p.y; H.F=e>0?clamp(210*e-20*p.vy,0,4*G):0; p.vy+=(H.F-G)*dt; p.y=Math.max(.02,p.y+p.vy*dt); const w=G/(.70*p.h), q=2.2; p.vx+=(-(p.x-H.x)*w-p.vx*q)*dt; p.vz+=(-(p.z-H.z)*w-p.vz*q)*dt; p.x+=(p.vx+H.ex)*dt; p.z+=(p.vz+H.ez)*dt; { const b=Math.exp(-22*dt); H.ex*=b; H.ez*=b; } hoopCollide(p);   // ex, ez: the rest of the speed he came with, his arms take it out of him in a tenth of a second
+  const H=p.hg, e=RIM.y-DUNK.arm*p.h-p.y; H.F=e>0?clamp(210*e-20*p.vy,0,4*G):0; p.vy+=(H.F-G)*dt; p.y=Math.max(.02,p.y+p.vy*dt); const w=G/(.70*p.h), q=2.2; p.vx+=(-(p.x-H.x)*w-p.vx*q)*dt; p.vz+=(-(p.z-H.z)*w-p.vz*q)*dt; p.x+=(p.vx+H.ex)*dt; p.z+=(p.vz+H.ez)*dt; { const b=Math.exp(-22*dt); H.ex*=b; H.ez*=b; } hoopCollide(p,dt);   // ex, ez: the rest of the speed he came with, his arms take it out of him in a tenth of a second
   if((p.hang-=dt)<=0){ p.vy=Math.min(p.vy,0); p.lv={x:p.vx,z:p.vz}; p.lvA=null; H.F=0; }   // he lets go and falls from where he hangs, the way he swings just then
 }
 function ringStep(dt){   // the ring gives way on its hinge under a man's weight, snaps back against its stop when he lets go, and quivers. a: how far it is bent down (radians)
@@ -2262,8 +2263,9 @@ function updatePlayer(p,dt){
     p.t+=dt;
     if(!p.jumped&&p.t>=p.dkT){ p.jumped=true; drain(p,7);
       // aim the flight: body ends ~0.5 m in front of the rim centre, ball hand above the rim when the slam happens
-      const tf=p.dkF||0.3, dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, travel=Math.max(0,dh-(p.dkTurn?0.44:0.5)), v=Math.min(6,travel/tf); p.dkY=p.yaw;
-      p.lv={x:ux*v,z:uz*v}; p.lvA={x:p.vx,z:p.vz,t:p.t}; p.dunkUx=ux; p.dunkUz=uz;
+      const tf=p.dkF||0.3, dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, R=p.dkTurn?.44:.5; let ex=-ux*R, ez=-uz*R; if(ez<BOARD.z+.34-RIM.z){ ez=BOARD.z+.34-RIM.z; ex=(p.x<RIM.x?-1:1)*Math.sqrt(R*R-ez*ez); } if(dh<R){ ex=p.x-RIM.x; ez=Math.max(ez,p.z-RIM.z); }   // along the baseline he comes in beside the glass, not through it
+      const lx=RIM.x+ex-p.x, lz=RIM.z+ez-p.z, v=Math.min(1,6*tf/(Math.hypot(lx,lz)||1))/tf; p.dkY=p.yaw;
+      p.lv={x:lx*v,z:lz*v}; p.lvA={x:p.vx,z:p.vz,t:p.t}; p.dunkUx=ux; p.dunkUz=uz;
       p.vy=clamp((DUNK.up(p)+0.5*G*tf*tf)/tf,2.6,4.9)*(1-0.05*tiredK(p,0.5)); }
     if(!p.released&&p.t>=p.dkT+(p.dkF||0.3)) slam(p);
   } else if(p.state==='jump') p.t+=dt;
@@ -2314,14 +2316,15 @@ function updateYaw(p,dt){
   p.yaw+=p.yawV*dt;
 }
 // a player's body vs the ring, backboard and stanchion: the head and shoulders stay out of the cylinder, the chest in front of the glass
-function hoopCollide(p){
-  if(p.y+p.h<RIM.y-0.15) return;
-  const L=courtLen(), hoops=game.full?[[RIM.z,1],[L-RIM.z,-1]]:[[RIM.z,1]];
+function hoopCollide(p,dt){
+  const top=p.y+p.h, H=p.hc||(p.hc={x:0,z:0,t:-9}); if(!(game.time-H.t<.03&&game.time>=H.t)) H.x=H.z=0; H.t=game.time; const kb=smooth((top-(p.state==='dunk'?2.50:2.78))/.30); if(!(kb>0)&&!H.x&&!H.z) return;
+  const L=courtLen(), hoops=game.full?[[RIM.z,1],[L-RIM.z,-1]]:[[RIM.z,1]]; let ex=0, ez=0;
   for(const [rz,dir] of hoops){
-    const bz=rz+(BOARD.z-RIM.z)*dir, dx=p.x-RIM.x, dz=p.z-rz, d=Math.hypot(dx,dz), minD=0.4;
-    if(d<minD&&p.y+p.h*0.85>RIM.y-0.1){ const k=minD/(d||1e-3); p.x=RIM.x+(d>1e-3?dx*k:0); p.z=rz+(d>1e-3?dz*k:minD*dir); }
-    if(Math.abs(p.x)<1.1&&(p.z-bz)*dir<0.3&&(p.z-bz)*dir>-0.6){ p.z=bz+0.3*dir; if(p.vz*dir<0) p.vz=0; }
+    const bz=rz+(BOARD.z-RIM.z)*dir, dx=p.x-RIM.x, dz=p.z-rz, d=Math.hypot(dx,dz), a=(p.z-bz)*dir, m=.3*kb*(1-smooth((Math.abs(p.x-RIM.x)-.80)/.45));
+    if(d<.4&&p.y+p.h*.85>RIM.y-.1){ const k=d>1e-3?.4/d-1:0; ex+=dx*k; ez+=d>1e-3?dz*k:.4*dir; }
+    if(m>0&&Math.abs(a)<m){ const f=a>=-.04?1:-1; ez+=(m-a*f)*f*dir; if(p.vz*f*dir<0) p.vz*=Math.exp(-dt*30); }   // he stays on the side of the glass he is on
   }
+  const w=17; H.x+=(w*w*ex-2*w*H.x)*dt; H.z+=(w*w*ez-2*w*H.z)*dt; p.x+=H.x*dt; p.z+=H.z*dt;   // ring and board make way for nobody, but they do not throw him either
 }
 function moveAcc(p,dx,dz){   // how hard he can push off: most from a stand, less the faster he already runs; braking and cutting take a little more
   const v=Math.hypot(p.vx,p.vz), l=Math.hypot(dx,dz)||1, k=v>0.3?(dx*p.vx+dz*p.vz)/(l*v):1, us=isUser(p), df=dfHot(p), hu=dfHur(p), on=df||!us&&p.team!==game.off&&manOf(p)===game.user&&game.ball.holder===game.user;
@@ -2348,7 +2351,7 @@ function movePlayer(p,dt){
     else if(p.state==='oop'&&p.oop){ const o=p.oop, r=o.T-(game.time-o.t0); if(r>.06){ p.vx=(o.ax-p.x)/r; p.vz=(o.az-p.z)/r; const l=Math.hypot(p.vx,p.vz); if(l>6.5){ p.vx*=6.5/l; p.vz*=6.5/l; } } else { const q=Math.exp(-dt*8); p.vx*=q; p.vz*=q; } }   // he flies on as he ran, and is there when the ball is
     else if(p.state==='move'||p.state==='jump'&&p.jvT>0){ const V=p.state==='move'?p.mv:p.jv, ex=(V===p.mv?V.vx:V.x)-p.vx, ez=(V===p.mv?V.vz:V.z)-p.vz, l=Math.hypot(ex,ez), m=(V===p.mv?1:p.bkD?2.5:1.5)*FORCE.air*dt, k=l>m?m/l:1; if(V===p.jv) p.jvT-=dt; p.vx+=ex*k; p.vz+=ez*k; }
     p.x+=p.vx*dt; p.z+=p.vz*dt;
-    hoopCollide(p);
+    hoopCollide(p,dt);
     if(p.y<=0){ p.y=0; if(p.vy<-1.5) p.landT=0.26; p.vy=0; if(p.state==='shoot'&&p.ftShot&&!p.released&&game.ball.holder===p) releaseShot(p); if(p.state==='shoot'&&p.ftHold&&p.released&&p.t-p.relAtT<.75){} else if(p.state==='shoot'||p.state==='layup'||p.state==='dunk'||p.state==='jump'||p.state==='oop'){ p.state='idle'; p.oop=null; { const k=p.bkD?.88:.5; p.ldV={x:p.vx*k,z:p.vz*k}; p.ldT=p.bkD?.9:.16; } p.pax=p.paz=0; if(p.meter&&!p.meter.res)p.meter=null; } if(p.down>0){ p.fall=p.down; p.down=0; p.ldT=0; p.vx*=.8; p.vz*=.8; } }
   } else {
     if(p.state==='jump'&&p.jw>0&&(p.jw-=dt)<=0){ p.jw=0; p.vy=p.jvy; }
