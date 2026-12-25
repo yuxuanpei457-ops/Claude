@@ -194,7 +194,7 @@ function showInit(){   // once the hall stands and before anything is drawn
 // The haze drifts and is thicker here than there, and a disc with holes that turns in front of the bulb cuts the coloured beams into rays. At the upper end hangs the lamp, a star that flares up when it points at the lens.
 // Haze hides what is behind it as much as it shines (blendDst): however many beams cross, they keep their colours and never burn out to white. Where a beam falls on the seats, whoever sits there is lit in his own colours (uP)
 const SHOW_INK=[[1,.84,.60],[1,.17,.05],[.10,.34,1]];   // the bulbs: white, the red of the Blaze, the blue of the Wolves
-const SHOW_LAMP=i=>[(i%2?-5.5:5.5),15.1,1+(i>>1)*6.5];   // they hang on the two long bars over the court (hallBuild, arena.js)
+const SHOW_LAMP=i=>{ const s=i%2?-1:1, j=i>>1; return j%2?[s*12.4,18.5,1+j*6.5]:[s*5.5,15.1,1+j*6.5]; };   // three pairs hang on the long bars over the court, two under the oval screen (hallBuild, haloBuild, arena.js)
 function showHaze(){   // r: haze, the same at opposite edges. g: what the disc with its six holes lets through, from one edge of the beam to the other, while it turns on by one hole
   const n=64, d=new Uint8Array(n*n*4), O=[[4,.5],[8,.3],[16,.2]].map(([p,k])=>[p,k,Array.from({length:p*p},(_,i)=>{ const h=Math.sin(i*127.1+p*311.7)*43758.5453; return h-Math.floor(h); })]);
   for(let y=0;y<n;y++) for(let x=0;x<n;x++){ let v=0, g=0; for(const [p,k,R] of O){ const u=x/n*p, w=y/n*p, a=Math.floor(u), b=Math.floor(w), s=smooth(u-a), t=smooth(w-b), q=(i,j)=>R[(j%p)*p+i%p]; v+=k*lerp(lerp(q(a,b),q(a+1,b),s),lerp(q(a,b+1),q(a+1,b+1),s),t); }
