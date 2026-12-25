@@ -68,6 +68,9 @@ attribute vec4 iPos,iClip,iCheer,iVar,iTint,iMisc,iLow;
 #ifdef VCOL
 attribute vec4 aC;
 #endif
+#ifdef PLUSH
+attribute vec4 aD; varying vec3 vR; varying vec4 vD;
+#endif
 uniform sampler2D tBones; uniform float uTime; uniform vec3 uBall,uHead,uRow;
 varying vec3 vN,vP,vTint; varying vec2 vUv; varying vec4 vC; varying float vAo,vFlag;
 #ifdef BAKE
@@ -90,7 +93,12 @@ void main(){
 #endif
   r0=r1=r2=vec4(0.); float t=uTime*15.*iVar.w+iVar.z, wC=iCheer.z, wS=iCheer.w, wI=max(0.,1.-wS-wC);   // how much of sitting, clapping and standing: see crowdUpdate
   if(wI>0.) addClip(iClip.xy,t,wI); if(wC>0.) addClip(iClip.zw,t,wC); if(wS>0.) addClip(iCheer.xy,t,wS);
-  vec4 p=vec4(position,1.); vec3 q=vec3(dot(r0,p),dot(r1,p),dot(r2,p)), n=vec3(dot(r0.xyz,aN.xyz),dot(r1.xyz,aN.xyz),dot(r2.xyz,aN.xyz));
+  vec4 p=vec4(position,1.);
+#ifdef PLUSH
+  vR=position; vD=aD; vUv=vec2(aN.w,iMisc.y); p.xyz+=(aN.xyz+vec3(0.,-.45*iMisc.y,0.))*(.022*aC.a*iMisc.y);   // the pile of a plush suit: its skin is drawn again and again, each time a little further out (iMisc.y, mediaStep), and the tips hang down a little
+  if(aW.w>1.5){ float f=t*.2618; p.xyz+=(aW.w-2.)*.01*vec3(.085*sin(f-1.1),.03*sin(2.*f-.7),.04*sin(f-2.)); }   // what is loose on him swings after him, once to and fro in a loop of his dance (24 pictures): the tail, the ears, the flames on his head
+#endif
+  vec3 q=vec3(dot(r0,p),dot(r1,p),dot(r2,p)), n=vec3(dot(r0.xyz,aN.xyz),dot(r1.xyz,aN.xyz),dot(r2.xyz,aN.xyz));
   // the head follows the ball
   float hd=(aW.x==5.?aW.z/255.:0.)+(aW.y==5.?1.-aW.z/255.:0.)+((aW.x==4.?aW.z/255.:0.)+(aW.y==4.?1.-aW.z/255.:0.))*.5, m=iVar.y; q.x*=m; n.x*=m;
   if(hd>0.){ vec4 b=vec4(uHead,1.); vec3 c=vec3(dot(r0,b)*m,0.,dot(r2,b)); float a=atan(uBall.x-iPos.x,uBall.z-iPos.z)-iPos.w; a=mod(a+PI,PI2)-PI; a=clamp(a,-.95,.95)*hd*iMisc.w; float s=sin(a),o=cos(a); vec3 d=q-c; q=c+vec3(d.x*o+d.z*s,d.y,d.z*o-d.x*s); n=vec3(n.x*o+n.z*s,n.y,n.z*o-n.x*s); }
@@ -130,7 +138,22 @@ ${CROWD_LIGHT}
 uniform sampler2D map; uniform vec3 uFolk,fogColor; uniform float fogNear,fogFar;
 varying vec3 vN,vP,vTint; varying vec2 vUv; varying vec4 vC; varying float vAo,vFlag;
 float sitLamp(vec3 n,vec3 l){ return max((dot(n,l)+.12)/1.12,0.); }
+#ifdef PLUSH
+varying vec3 vR; varying vec4 vD; uniform highp sampler3D tPile;
+#endif
 void main(){
+#ifdef PLUSH
+  // Plush (the mascot, courtside.js). Every point has two colours and knows how far it is from the line between them (vD.a, metres): a marking in the fur, frayed by the pile, or where cloth ends (vFlag), with a trim along the edge.
+  // The pile: a cloud of fine grains (tPile, 3 mm, with coarser ones in it) says how tall it stands at each place. On the skin that only makes it a little lighter or darker; each layer drawn over the skin
+  // (vUv.y: how far out, 0 the skin itself) is there where the pile is taller than that, and leans down a little on the way out. vUv.x: how shiny (eyes, nose, shoes)
+  float fur=vC.a, far=distance(cameraPosition,vP), h=vUv.y, cov=1., tall=.5; if(fur>0.){ vec3 g=vR*12.+vec3(0.,h*.30,0.); tall=texture(tPile,g).r*.66+texture(tPile,g*.27+.37).r*.34; } vec3 a=vC.rgb*vC.rgb, b=vD.rgb*vD.rgb;
+  if(vFlag>.5&&vFlag<1.5){ float e=fwidth(vD.a)+1e-5; cov=clamp(.5-vD.a/e,0.,1.); a=mix(a,b,clamp(.5+(vD.a+.009)/e,0.,1.)); } else a=mix(a,b,smoothstep(-.0015,.0015,vD.a+(tall-.5)*.030*fur));
+  if(h>0.){ cov*=smoothstep(-.05,.05,tall-.26-.44*h); a*=mix(.74,1.10,h); } else a*=1.+(tall-.5)*.34*fur;
+  if(cov<.02) discard;
+  vec3 n=normalize(vN), v=(cameraPosition-vP)/far, l=vec3(0.,13.,clamp(vP.z,3.,25.))-vP; float dl=dot(l,l), nv=dot(n,v); l*=inversesqrt(dl);
+  float soft=min(1.,fur*1.6), edge=1.-max(nv,0.); a*=uFolk*(folk(normalize(n+l*(.55*soft)),l,nv,1.)*(1.-.05*soft)+vec3(.30,.27,.24)*(soft*edge*edge))*((230./(100.+dl))*vAo*1.25);   // light goes further round plush than round cloth, and the pile at the edges catches it
+  a+=vUv.x*pow(max(dot(n,normalize(l+v)),0.),48.)*(360./(100.+dl)); gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),cov);
+#else
 #ifdef VCOL
   vec3 a=vC.rgb*vC.rgb*mix(vec3(1.),vTint,clamp(2.-vC.a*2.,0.,1.));
 #else
@@ -143,6 +166,7 @@ void main(){
 #else
   vec3 l=vec3(0.,13.,clamp(vP.z,3.,25.))-vP; float d=dot(l,l); float off=max(abs(vP.x)-10.3,abs(vP.z-14.)-17.3),seat=step(0.,off); a*=uFolk*folk(normalize(vN),l*inversesqrt(d),dot(normalize(vN),(cameraPosition-vP)/far),1.-seat)*((230./(100.+d))*vAo*(1.25+2.2*smoothstep(6.,15.,vP.y)));   // the upper tiers have lamps of their own
   float air=crowdAir(off); if(seat>.5){ a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,mix(.92,.78,air)); a=mix(a*1.08/(1.+1.1*max(0.,dot(a,vec3(.35,.5,.15))-.34)),crowdSoft(a,far),air); } gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*air);   // the armchairs beside the court still have their own colours, the rows above fade into the hall
+#endif
 #endif
   #include <tonemapping_fragment>
   #include <encodings_fragment>
@@ -198,7 +222,8 @@ function crowdClips(F,more){   // captured frames -> matrices relative to the po
   const chain=(from=1)=>{ for(let j=from;j<22;j++) P[j].copy(rest[j]).sub(rest[par[j]]).applyQuaternion(Q[par[j]]).add(P[par[j]]); };
   for(let g=0;g<N+more.length;g++){ const f=g<N?g:more[g-N].from; for(let j=0;j<22;j++){ const o=(f*22+j)*4; Q[j].set(q[o],q[o+1],q[o+2],q[o+3]).normalize(); }
     P[0].copy(rest[0]).sub(mid).applyQuaternion(Q[0]).add(e.set(h[f*3],h[f*3+1],h[f*3+2]).multiplyScalar(hl/8000)); chain(); if(g>=N){ more[g-N].row=g; (more[g-N].make||fanPose)(more[g-N],Q,P,chain); }   // the frames after the captured ones are made from them (arena.js)
-   for(let j=0;j<22;j++){ r.copy(Q[j]).multiply(IB[j]); const x=r.x,y=r.y,z=r.z,w=r.w, bx=bp[j*3],by=bp[j*3+1],bz=bp[j*3+2], d=(g*22+j)*12;
+   const R=g>=N&&more[g-N].rest;   // what is built round the skeleton at rest (the suit of the mascot) wants to be told how to get from there to this picture, not from the pose the people are stored in
+   for(let j=0;j<22;j++){ r.copy(Q[j]); if(!R) r.multiply(IB[j]); const x=r.x,y=r.y,z=r.z,w=r.w, bx=R?rest[j].x:bp[j*3],by=R?rest[j].y:bp[j*3+1],bz=R?rest[j].z:bp[j*3+2], d=(g*22+j)*12;
     const m=[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)], t=[P[j].x,P[j].y,P[j].z];
     for(let i=0;i<3;i++){ D[d+i*4]=m[i*3]; D[d+i*4+1]=m[i*3+1]; D[d+i*4+2]=m[i*3+2]; D[d+i*4+3]=t[i]-m[i*3]*bx-m[i*3+1]*by-m[i*3+2]*bz; }
   } }
@@ -403,8 +428,8 @@ function crowdUpdate(dt,cam,ball,cheer){
     if(p.coach){ const o=p.coach, a=Math.atan2(ball.x-p.x,ball.z-p.z)-o.ry, w=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-.75,.75); if(Math.abs(w-o.a)>.35) o.go=1; else if(Math.abs(w-o.a)<.06) o.go=0; if(o.go) o.a+=clamp(w-o.a,-dt*.8,dt*.8); p.v[3]=o.ry+o.a;   // he turns with the play, now with his hands on his hips, now with his arms down, and claps for his team
       if((o.at-=dt)<0){ o.at=4+Math.random()*9; o.to=o.to?0:1; } o.w+=clamp(o.to-o.w,-dt*1.2,dt*1.2); const h=CROWD.cheer>.35&&p.team===side?1:0; p.u=clamp(p.u+(h?dt*1.6:-dt*1.1),0,1); const u=p.u*p.u*(3-2*p.u), q=o.w*o.w*(3-2*o.w); p.v[11]=u; p.v[10]=q*(1-u); }
     p.out=true; p.sits=false; if(p.coach&&coachStep(p,dt,ball)||p.chair>0&&benchStep(p,dt,ball,cam)) continue;
-    let out=false; for(let i=0;i<6;i++){ const q=pl[i]; if(q.normal.x*p.x+q.normal.y*p.y+q.normal.z*p.z+q.constant<-1.0){ out=true; break; } } if(out) continue;
-    const d=Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z); if(d<1.6) continue; p.out=false; const h=k/d, a=p.lod===0?.24:.28, b=p.lod>=0&&p.lod<2?.062:.072; p.lod=h>a?0:h>b?1:2; if(p.like&&p.lod<2){ sitShow(p); continue; }
+    let out=false; for(let i=0;i<6;i++){ const q=pl[i]; if(q.normal.x*p.x+q.normal.y*p.y+q.normal.z*p.z+q.constant<(p.suit?-1.4:-1)){ out=true; break; } } if(out) continue;
+    const d=Math.hypot(p.x-e.x,p.y-e.y,p.z-e.z); if(d<1.6) continue; p.out=false; const h=k/d, a=p.lod===0?.24:.28, b=p.lod>=0&&p.lod<2?.062:.072; p.lod=h>a?0:h>b?1:2; if(p.like&&p.lod<2){ sitShow(p); continue; } if(p.suit){ p.fine=h>(p.fine?.17:.19); p.lod=p.fine?0:1; continue; }   // the mascot is all suit (mediaStep): the fine one when he is taller than a quarter of the picture
     const s=crowdPick(p.u>.5&&p.twin?p.twin:p.who,p.lod,p.near>1); if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(p.v,s.n*28); s.n++;   // the twin wears clothes that were draped on somebody who stands
   }
   sitDraw(); mediaStep(); frontStep(pl,e,k,dt); for(const s of S){ s.mesh.visible=s.n>0; s.g.instanceCount=s.n; if(s.n){ s.b.updateRange.offset=0; s.b.updateRange.count=s.n*28; s.b.needsUpdate=true; } }
@@ -412,6 +437,6 @@ function crowdUpdate(dt,cam,ball,cheer){
 function crowdShow(on){ CROWD.on=on; for(const p of CROWD.all) if((p.coach||p.chair&&!p.man?.onCourt)&&p.man) p.man.rig.g.visible=on&&p.man.rig.g.visible; if(CROWD.root) CROWD.root.traverse(o=>{ if(o.userData.person) o.visible=on; }); for(const s of CROWD.sets) if(!on) s.mesh.visible=false; for(const m of FANS.mesh) m.visible=on; }
 function crowdInit(scene){
   const V3=(x,y,z)=>new THREE.Vector3(x,y,z); CROWD.root=new THREE.Group(); scene.add(CROWD.root);
-  CROWD.U={map:{value:null},tBones:{value:null},uTime:{value:0},uBall:{value:V3(0,1,14)},uHead:{value:V3(0,1.2,0)},uSky:{value:V3(.33,.35,.41)},uGround:{value:V3(.16,.12,.09)},uKey:{value:V3(.98,.90,.78)},uGlow:{value:V3(.30,.21,.13)},uFolk:{value:V3(1.30,1.22,1.12)},uRow:{value:V3(1.0,.85,0)},fogColor:{value:scene.fog.color},fogNear:{value:scene.fog.near},fogFar:{value:scene.fog.far}};
+  CROWD.U={map:{value:null},tBones:{value:null},uTime:{value:0},uBall:{value:V3(0,1,14)},uHead:{value:V3(0,1.2,0)},uSky:{value:V3(.33,.35,.41)},uGround:{value:V3(.16,.12,.09)},uKey:{value:V3(.98,.90,.78)},uGlow:{value:V3(.30,.21,.13)},uFolk:{value:V3(1.30,1.22,1.12)},uRow:{value:V3(1.0,.85,0)},tPile:{value:null},fogColor:{value:scene.fog.color},fogNear:{value:scene.fog.near},fogFar:{value:scene.fog.far}};
   bowlBuild(CROWD.root); CROWD.mat=crowdMaterial({}); CROWD.matFar=crowdMaterial({VCOL:1,COARSE:1}); crowdLoad();
 }
