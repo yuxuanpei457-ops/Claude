@@ -38,14 +38,33 @@ function hzInfo(){   // the line below the switch
   if(on!==Z.on) return on?'“120 帧（试验）”已记下，退出游戏再打开就生效。':'“120 帧（试验）”已关，退出游戏再打开就恢复原来的画法。';
   return Z.on?Z.n>1?'“120 帧（试验）”开着，画面会稍微粗一点，也更耗电。屏幕有没有真的更顺，要靠你的眼睛判断；如果画面发黑或更卡，把它关掉就好。':'“120 帧（试验）”开着，但手机算不过来，这会儿先按每秒 60 帧画。':'';
 }
-// The two referees are posed for every other picture only, one for the even pictures and one for the odd ones. In between stands what is half-way between his last two poses, so he moves as evenly as everybody else, only one picture late. It saves a twelfth of the work of all bodies, and nobody looks that closely at a referee.
-// far: whoever has been put somewhere else in the meantime (m) or turned round (rad) is not drawn half-way there
-const REFH={on:true,far:.7,turn:.9};
-function refPose(r,dt,i){
-  const R=r.rig, M=R&&R.sk&&R.sk.boneMatrices; if(!M){ poseRig(r,dt); return; } const S=R.hf||(R.hf={k:i&1,t:0,on:false,a:new Float32Array(M.length),b:new Float32Array(M.length),x:0,y:0,z:0,w:0}), g=R.g;
-  if(!REFH.on||!(dt>0)||game.mode!=='game'||game.jb||game.ball.holder===r||CUT.on||!g.visible){ poseRig(r,dt+S.t); S.t=0; S.on=false; return; }   // he tosses the ball up, or the camera stands in front of him
-  S.t+=dt; if(S.on&&++S.k&1){ M.set(S.b); g.position.set(S.x,S.y,S.z); g.rotation.y=S.w; R.sk.dirty=true; return; }
-  poseRig(r,S.t); S.t=0; const t=S.a; S.a=S.b; S.b=t; t.set(M); const x=g.position.x, y=g.position.y, z=g.position.z, w=g.rotation.y, d=angDiff(S.w,w);
-  if(S.on&&Math.hypot(x-S.x,z-S.z)<REFH.far&&Math.abs(d)<REFH.turn){ const a=S.a; for(let j=0;j<M.length;j++) M[j]=(a[j]+t[j])*.5; g.position.set((x+S.x)/2,(y+S.y)/2,(z+S.z)/2); g.rotation.y=S.w+d/2; }
-  S.x=x; S.y=y; S.z=z; S.w=w; S.on=true;
+// Who has nothing to do with the play just then is posed for every other picture only, and so are the two referees: half of them for the even pictures, the others for the odd ones. In between stands what is half-way between the last two poses, so they move as
+// evenly as everybody else, only one picture late (S.late: by how much just now, in pictures). Whoever comes into the play is posed for every picture again and makes up that picture within HALF.T seconds, so nothing jumps. In 5 against 5 six men in ten are out of
+// the play at any moment, in 3 against 3 three in six: a quarter of the work of all bodies. What is drawn of such a man (the bone matrices, R.p66, R.q66, the place of the rig) is all from the same moment, and that is what the replay records.
+// ball, man, rim, cam: in the play is who is nearer than this (m) to the ball, to another man, to the ring while the ball is free, to the camera; wait: so long out of it before he is posed less often (s); far, turn: whoever has been put somewhere else (m) or
+// turned round (rad) in the meantime is not drawn half-way there
+const HALF={on:true,ball:3,man:.9,rim:5.5,cam:6.5,wait:.25,T:.16,far:.7,turn:.9};
+function halfOut(p){   // true: this player has nothing to do with the play just now
+  const b=game.ball, m=p.mo; if(!m||m.act||isUser(p)||b.holder===p||p.state!=='idle'||p.fall>0||p.hang>0||p.y>.01||p.landT>0||p.box||p.pb||p.screenSet||p.catchT>0||p.passW||p.passAnim>0||p.biteT>0||p.gs||b.state==='jb'||b.state==='pass'&&b.passTo===p||motComing(p)) return false;
+  let x=p.x-b.x, z=p.z-b.z; if(x*x+z*z<HALF.ball*HALF.ball) return false; if(!b.holder&&b.state!=='pass'&&b.state!=='dead'){ x=p.x-RIM.x; z=p.z-RIM.z; if(x*x+z*z<HALF.rim*HALF.rim) return false; }
+  for(const o of game.players) if(o!==p){ x=o.x-p.x; z=o.z-p.z; if(x*x+z*z<HALF.man*HALF.man) return false; }
+  const e=camera3.matrixWorld.elements, g=p.rig.g.matrixWorld.elements, y=g[13]+1-e[13]; x=g[12]-e[12]; z=g[14]-e[14]; return x*x+y*y+z*z>HALF.cam*HALF.cam;
 }
+function halfKeep(R,t){ const P=R.p66, Q=R.q66; for(let i=0,o=0;i<66;i++){ const v=P[i], q=Q[i]; t[o++]=v.x; t[o++]=v.y; t[o++]=v.z; t[o++]=q._x; t[o++]=q._y; t[o++]=q._z; t[o++]=q._w; } }
+function halfShow(R,b,a,u){   // what is drawn of him: the pose b, or so far (u) on the way back to the one before it (a)
+  const P=R.p66, Q=R.q66; for(let i=0,o=0;i<66;i++,o+=7){ let x=b[o], y=b[o+1], z=b[o+2], qx=b[o+3], qy=b[o+4], qz=b[o+5], qw=b[o+6];
+    if(u>0){ x+=(a[o]-x)*u; y+=(a[o+1]-y)*u; z+=(a[o+2]-z)*u; const s=a[o+3]*qx+a[o+4]*qy+a[o+5]*qz+a[o+6]*qw<0?-u:u, v=1-u; qx=qx*v+a[o+3]*s; qy=qy*v+a[o+4]*s; qz=qz*v+a[o+5]*s; qw=qw*v+a[o+6]*s; const l=1/Math.sqrt(qx*qx+qy*qy+qz*qz+qw*qw||1); qx*=l; qy*=l; qz*=l; qw*=l; }
+    P[i].set(x,y,z); Q[i].set(qx,qy,qz,qw); }
+}
+function halfPose(o,dt,i,out){   // out: he has nothing to do with the play just now
+  const R=o.rig, M=R&&R.sk&&R.sk.boneMatrices; if(!M||!R.p66){ poseRig(o,dt); return; } const g=R.g, S=R.hf||(R.hf={k:i&1,t:0,ok:false,mix:false,late:0,out:0,a:new Float32Array(M.length),b:new Float32Array(M.length),pa:new Float32Array(462),pb:new Float32Array(462),x:0,y:0,z:0,w:0});
+  if(S.mix){ halfShow(R,S.pb,null,0); S.mix=false; }   // what was drawn half-way goes back to the pose itself
+  if(!HALF.on||!(dt>0)||dt>.1||game.mode!=='game'||CUT.on||!g.visible){ poseRig(o,dt+S.t); S.t=0; S.ok=false; S.late=S.out=0; return; }   // also when the camera stands in front of him
+  S.out=out?S.out+dt:0; S.late=S.out>=HALF.wait?Math.min(1,S.late+dt/HALF.T):Math.max(0,S.late-dt/HALF.T); S.t+=dt;
+  if(S.late>=1&&S.ok&&++S.k&1){ M.set(S.b); g.position.set(S.x,S.y,S.z); g.rotation.y=S.w; R.sk.dirty=true; return; }   // not his picture: the last pose as it is, that is one picture late
+  const T=S.t; poseRig(o,T); S.t=0; let t=S.a; S.a=S.b; S.b=t; t.set(M); t=S.pa; S.pa=S.pb; S.pb=t; halfKeep(R,t);
+  const x=g.position.x, y=g.position.y, z=g.position.z, w=g.rotation.y, d=angDiff(S.w,w), u=S.ok&&S.late>0&&!o.put&&Math.hypot(x-S.x,z-S.z)<HALF.far&&Math.abs(d)<HALF.turn?Math.min(1,S.late*dt/T):0;   // u: so far back towards the pose before
+  if(u>0){ const a=S.a, b=S.b; for(let j=0;j<M.length;j++) M[j]=b[j]+(a[j]-b[j])*u; g.position.set(x+(S.x-x)*u,y+(S.y-y)*u,z+(S.z-z)*u); g.rotation.y=w-d*u; halfShow(R,S.pb,S.pa,u); S.mix=true; }
+  S.x=x; S.y=y; S.z=z; S.w=w; S.ok=true;
+}
+function refPose(r,dt,i){ halfPose(r,dt,i,!(game.jb||game.ball.holder===r)); }   // a referee is out of the play unless he tosses the ball up

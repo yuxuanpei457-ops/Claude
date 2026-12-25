@@ -2,7 +2,8 @@
 //  - lines and paint: how far each spot is from the nearest edge, once, into one small picture of a quarter of the court (floorLines). A distance stays sharp however close the camera comes.
 //  - what the lacquer shows of lamps and stands, and the pale haze of the lamps on it: soft, so a picture of an eighth of the screen will do (floorGloss), made anew for every frame.
 //  - the light: the floor is flat, every lamp lights all of it alike. One colour, worked out here in JavaScript.
-// What is left for every point of the screen: the grain of the wood, the outline of the shadows, the reflections of the players.
+//  - shadows, reflections and smudges: in half the fineness of the screen (floorLit).
+// What is left for every point of the screen: the grain of the wood, the lines, the paint and the words.
 'use strict';
 const FLR={g:null,rt:null,play:null,show:null,env:[.3143,.3020,.2855],L:null,v:null,n:0};   // env: the light of the hall from straight above (scene.environment), times .35
 const FLR_M=64, FLR_R=.256, FLR_W=491, FLR_H=907;   // points of the picture of the lines a metre, how much distance it can tell (metres from black to white), its size: 7.66 m from the middle to the side, 14.16 m from just behind the end line to mid-court
@@ -26,13 +27,13 @@ function woodTex(){   // 40 strips of maple, 5.76 cm wide, 4.6 m long; alpha: a 
   }
   const mk=(d,W,H,a)=>{ const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=a; t.needsUpdate=true; return t; };
   const n=8, w=W/n, h=H/n, q=new Uint8Array(w*h*4); for(let y=0;y<h;y++) for(let x=0;x<w;x++) for(let c=0;c<4;c++){ let v=0; for(let j=0;j<n;j++) for(let i=0;i<n;i++) v+=d[((y*n+j)*W+x*n+i)*4+c]; q[(y*w+x)*4+c]=Math.round(v/n/n); }
-  const T=[1.08,1.16,1.27].map(k=>Uint8Array.from({length:256},(_,i)=>Math.round(255*Math.pow(i/255,1.1*k)))); for(let i=0;i<d.length;i+=4){ d[i]=T[0][d[i]]; d[i+1]=T[1][d[i+1]]; d[i+2]=T[2][d[i+2]]; }   // oiled maple: warm
+  const T=[[1.08,.968],[1.16,.998],[1.27,1.123]].map(([k,g])=>Float32Array.from({length:256},(_,i)=>255*g*Math.pow(i/255,1.1*k)+.5)), K=Float32Array.from({length:256},(_,i)=>Math.sqrt(.95+.12*i/255)); for(let i=0;i<d.length;i+=4){ const k=K[d[i+3]]; d[i]=T[0][d[i]]*k; d[i+1]=T[1][d[i+1]]*k; d[i+2]=T[2][d[i+2]]*k; }   // oiled maple: warm. No two boards alike
   return [mk(d,W,H,16),mk(q,w,h,1)];   // the second one, small and blurred: slow changes over many boards, and smudges in the lacquer
 }
 
 // ---------- lines and paint ----------
-function floorLines(){   // one quarter of the court, the others are its mirror images. R: the white lines, G: lane and centre circle, B: inside the three-point line, A: the thin gold line in the lane. Dark: inside
-  const W=FLR_W, H=FLR_H, d=new Uint8Array(W*H*4), LW=.0254, h=(a,b)=>Math.sqrt(a*a+b*b), abs=Math.abs, min=Math.min, max=Math.max, put=v=>v<=-FLR_R/2?0:v>=FLR_R/2?255:(v/FLR_R+.5)*255+.5|0;
+function floorLines(){   // one quarter of the court, the others are its mirror images. R: the white lines, G: lane and centre circle, B: inside the three-point line (dark: inside), A: which way the nearest white line looks, 0 along the court, 1 across it
+  const W=FLR_W, H=FLR_H, d=new Uint8Array(W*H*4), N=new Float32Array(W*H), LW=.0254, h=(a,b)=>Math.sqrt(a*a+b*b), abs=Math.abs, min=Math.min, max=Math.max, put=v=>v<=-FLR_R/2?0:v>=FLR_R/2?255:(v/FLR_R+.5)*255+.5|0;
   const bar=(x,y,x0,x1,y0,y1)=>max(max(x0-x,x-x1),max(y0-y,y-y1)), P=.41888, rz=RIM.z;   // a rectangle with square ends
   for(let j=0;j<H;j++) for(let i=0;i<W;i++){ const x=i/FLR_M, y=j/FLR_M-.16, rim=h(x,y-rz), mid=h(x,14-y), fy=y-5.79, f=h(x,fy), ring=(r,k)=>abs(r-k)-LW; let l;
     l=min(bar(x,y,-1,7.5,0,2*LW),bar(x,y,7.5-2*LW,7.5,0,15),max(bar(x,y,-1,7.5,14-LW,15),1.83-mid),ring(mid,1.83),bar(x,y,2.44-LW,2.44+LW,0,5.79+LW),bar(x,y,-1,2.44+LW,5.79-LW,5.79+LW),bar(x,y,1.22-LW,1.22+LW,1.22,rz),bar(x,y,6.6,7.5,8.53-LW,8.53+LW));
@@ -40,7 +41,8 @@ function floorLines(){   // one quarter of the court, the others are its mirror 
     if(fy>=0) l=min(l,ring(f,1.83)); else { const a=Math.atan2(x,-fy), k=Math.round(a/P); if(k<4) l=min(l,max(ring(f,1.83),(abs(a-k*P)-P/4)*1.83)); else l=min(l,max(ring(f,1.83),(2.75-a/P+.5)*P*1.83)); }   // broken in the half towards the basket
     if(y>=rz) l=min(l,ring(rim,1.22)); const three=y<CORNER_Z?x-CORNER_X:rim-THREE_R; l=min(l,max(abs(three)-LW,-y));   // it ends at the end line
     const box=(w,a,b)=>{ const u=x-w, v=abs(y-(a+b)/2)-(b-a)/2; return h(max(u,0),max(v,0))+min(max(u,v),0); }, o=(j*W+i)*4;
-    d[o]=put(l); d[o+1]=put(min(box(2.44,0,5.79),mid-1.83)); d[o+2]=put(three); d[o+3]=put(abs(box(2.30,.14,5.65))-.011); }
+    N[j*W+i]=l; d[o]=put(l); d[o+1]=put(min(box(2.44,0,5.79),mid-1.83)); d[o+2]=put(three); }
+  for(let j=0,o=0;j<H;j++) for(let i=0;i<W;i++,o++){ const l=N[o], a=max(i?abs(N[o-1]-l):0,i<W-1?abs(N[o+1]-l):0), b=max(j?abs(N[o-W]-l):0,j<H-1?abs(N[o+W]-l):0); d[o*4+3]=a/max(1e-6,h(a,b))*255+.5|0; }
   const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat); t.magFilter=t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.needsUpdate=true; return t;
 }
 
@@ -67,48 +69,77 @@ const KEY_GLSL=`uniform sampler2D tShadow; uniform float uShN; float tap(vec2 u)
     vec2 u=vS.xy; if(vS.z>1.||max(abs(u.x-.5),abs(u.y-.5))>.5) return 1.; float d=1./uShN; vec2 f=fract(u*uShN+.5); u-=f*d;
     float A=tap(u+vec2(-d,-d)),B=tap(u+vec2(2.*d,-d)),C=tap(u+vec2(-d,2.*d)),D=tap(u+vec2(2.*d,2.*d)),E=tap(u),F=tap(u+vec2(d,d)),n=A+B+C+D+E+F; if(n<.5) return 0.; if(n>5.5) return 1.;
     return (E+F+tap(u+vec2(d,0.))+tap(u+vec2(0.,d))+mix(tap(u+vec2(-d,0.)),tap(u+vec2(2.*d,0.)),f.x)+mix(tap(u+vec2(-d,d)),tap(u+vec2(2.*d,d)),f.x)+mix(tap(u+vec2(0.,-d)),tap(u+vec2(0.,2.*d)),f.y)+mix(tap(u+vec2(d,-d)),tap(u+vec2(d,2.*d)),f.y)+mix(mix(A,B,f.x),mix(C,D,f.x),f.y))/9.; }`;   // vS: the place in the shadow map
-const FLR_VS='varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform mat4 uReflM,uShM; uniform vec2 uFogD; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xz; vR=(uReflM*w).xyw; vS=(uShM*vec4(w.x,.012,w.z,1.)).xyz-vec3(0.,0.,.0004); w=viewMatrix*w; vF=(-w.z-uFogD.x)/(uFogD.y-uFogD.x); gl_Position=projectionMatrix*w; }';
-const floorFS=()=>`varying vec2 vP; varying vec3 vR,vS; varying float vF; uniform sampler2D tWood,tWoodS,tMark,tLine,tRefl,tGlo,tSoft; uniform vec3 cLane,cApron,uFloor,uEye,uKey,uRest,uFog,uGx,uGz; uniform vec4 uSoftBox; uniform vec2 uPool; uniform float uFloorT,uRefl;
+const FLR_VS='varying vec2 vP; varying vec3 vR,vS; uniform mat4 uReflM,uShM; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xz; vR=(uReflM*w).xyw; vS=(uShM*vec4(w.x,.012,w.z,1.)).xyz-vec3(0.,0.,.0004); gl_Position=projectionMatrix*viewMatrix*w; }';
+// The light on the floor changes slowly, only the wood and the lines are fine. So it is drawn in two steps. First, at half the size of the picture (floorLitFS): the shadows, what the lacquer mirrors, the haze, the smudges. rgb: what is added to
+// the colour of the floor, the root of a quarter of it; alpha: how much of the lamps' light is left on it. Then, for every point of the screen, the wood, the paint and the lines, times the one, plus the other (floorFS). Three points in four show nothing but
+// wood, so all the rest stands behind an if, and only the points that need it pay for it. Every colour in there is already times the light of the lamps (uSun).
+const FLR_LUM='vec3(.3,.6,.1)', FLR_PULSE='pow(.5+.5*sin((p.x*(m.y<0.?-1.:1.)-p.y*(m.x<0.?-1.:1.))*.28+uFloorT*1.6),6.)';   // PULSE: a line of light is let into the floor all round the court, a brighter pulse runs along it
+const floorLitFS=()=>`varying vec2 vP; varying vec3 vR,vS; uniform sampler2D tWoodS,tRefl,tGlo,tSoft; uniform vec3 uEye,uGx,uGz; uniform vec4 uSoftBox; uniform vec2 uPool; uniform float uRefl,uShade,uFloorT;
   #ifdef SHOW
-  ${SHOWUP_GLSL}
+  ${HOUSE_GLSL}
   #endif
   ${KEY_GLSL}
-  void main(){ vec2 p=vP,gx=dFdx(p),gy=dFdy(p),fp=max(abs(gx)+abs(gy),1e-4),m=vec2(p.x,p.y-14.),b=abs(m); float qy=14.-b.y;
-    vec4 wd=texture2D(tWood,p*vec2(.43402778,.21701389)); float tilt=wd.a-.5,sm=textureLod(tWoodS,p*vec2(.18867925,.10309278)+.13,1.).g-.5; vec3 al=wd.rgb*wd.rgb; float grain=dot(al,vec3(.758,.781,.963))+.1215,g1=.70+.32*grain; al*=(1.01+.34*sm)*(1.+.12*tilt);   // no two boards alike
-    vec4 D=texture2D(tLine,(vec2(b.x,qy+.16)*${FLR_M}.+.5)*vec2(${(1/FLR_W).toFixed(9)},${(1/FLR_H).toFixed(9)})),f=max(fwidth(D),1e-4),c=clamp(.5-(D-.5)/f,0.,1.); al*=mix(vec3(.80,.70,.61),vec3(1.),c.z);
-    // words and emblems: all from one picture, each place with its own turn and size
-    vec4 L=vec4(0.); vec2 o=vec2(0.),s=vec2(m.x<0.?-1.:1.,m.y<0.?-1.:1.); float mm=dot(m,m),big=0.; vec2 e=b-vec2(7.5,14.);
-    if(mm<3.24){ L=vec4(0.,-.12568306,-.25136612,0.); o=vec2(.25,.5); }
-    else if(max(e.x,e.y)<0.){ if(c.z<1.&&max(b.x,b.y)<4.65){ L=vec4(0.,-.02217742,-.04435484,0.); o=vec2(.60546875,.1572); big=1.-c.z; } }   // a very large emblem, stained into the wood round mid-court
-    else if(e.y>0.){ if(b.x<4.2&&abs(qy+1.1)<1.) { L=vec4(-s.y*.05952381,0.,0.,s.y*.19); o=vec2(.75,-2.059); } }
-    else if(b.y<2.85&&abs(b.x-8.06)<.5){ L=vec4(0.,-.08680556,-.25,0.); o=vec2(.75,s.x>0.?2.475:-1.555); }   // both to be read from the side of the cameras
-    vec2 lg=vec2(0.); if(o.x>0.) lg=smoothstep(.3,.7,textureGrad(tMark,vec2(dot(L.xy,m),dot(L.zw,m))+o,vec2(dot(L.xy,gx),dot(L.zw,gx)),vec2(dot(L.xy,gy),dot(L.zw,gy))).rg);
-    if(big>0.){ al*=1.-vec3(.30,.40,.47)*(max(lg.r*.55,lg.g)*big); lg=vec2(0.); }
-    // paint: the lane grows darker towards the free-throw line and carries slanted bands
-    if(c.y>0.){ float in1=step(qy,6.5),band=smoothstep(.0,.06,abs(fract((p.x+qy)*.55)-.5)-.25); al=mix(al,cLane*(g1*mix(1.12,.74,smoothstep(0.,5.8,qy))*(1.-.14*band*in1*c.y)),c.y*.95); al=mix(al,vec3(.60,.40,.13),.8*c.y*in1*c.w*min(1.,.0859375/f.w+.15)); }
-    float outer=0.,fall=1.,apron=clamp(.5+(e.x>e.y?e.x/fp.x:e.y/fp.y),0.,1.); vec2 r=b-vec2(9.,16.2); float rail=max(r.x,r.y); vec3 em=vec3(0.);
-    if(apron>0.){ al=mix(al,cApron*g1,apron*.96); outer=clamp(.5+(r.x>r.y?r.x/fp.x:r.y/fp.y),0.,1.); al=mix(al,vec3(.052,.050,.064)*(.7+.6*grain),outer); fall=1.-.45*smoothstep(7.4,11.,max(b.x,b.y-6.6));
-      if(abs(rail)<1.2){ float q=abs(rail),run=p.x*s.y-p.y*s.x,pu=pow(.5+.5*sin(run*.28+uFloorT*1.6),6.),fr=r.x>r.y?fp.x:fp.y; em=vec3(.36,.62,1.)*(clamp((.035-q)/fr+.5,0.,1.)*min(1.,.07/fr+.15)*(.75+.8*pu)+.075*exp(-q*4.5)*(.7+.9*pu)); } }   // a line of light let into the floor all round the court, with a brighter pulse that runs along it
-    al=mix(al,vec3(.72,.42,.03),lg.g); al=mix(al,vec3(.80),lg.r); float w=c.x*min(1.,.1984375/f.x+.15)*step(b.x,7.51); al=mix(al,vec3(.86,.86,.84),w*.96); al*=uFloor*fall;
+  void main(){ vec2 p=vP,m=vec2(p.x,p.y-14.),b=abs(m); float rail=max(b.x-9.,b.y-16.2),outer=clamp(.5+rail*20.,0.,1.),tilt=texture2D(tWoodS,p*vec2(.43402778,.21701389)).a-.5,sm=textureLod(tWoodS,p*vec2(.18867925,.10309278)+.13,1.).g-.5;
     vec3 v=uEye-vec3(p.x,0.,p.y); vec2 ru=vR.xy/vR.z,g=v.xz/v.y; g=(vec2(.182,.286)+g*dot(g,vec2(.182,.286)))*.5; vec3 q=vR+tilt*(uGx*g.x+uGz*g.y);   // every board lies a little differently and shows another part of the lamps
-    vec4 G=texture2D(tGlo,q.xy/q.z); vec3 C=al*(uKey*mix(.42,1.,key())+uRest)*(1.-.30*outer)+em+G.a*G.a*(.5-.38*outer);
+    vec4 G=texture2D(tGlo,q.xy/q.z),so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw),a=texture2D(tRefl,ru+tilt*vec2(.0016,.0030)); vec3 R=a.rgb*a.rgb/max(a.a,.02)+G.rgb*G.rgb*((4.6+3.6*sm)*(1.-a.a));
+    float t=1.-v.y*inversesqrt(dot(v,v)),F=.105+.88*t*t*t,gl=(1.-.40*outer)*(.92+.5*sm),pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80)))),V=G.a*G.a*(.5-.38*outer);
+    float o=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(1.-.94*so.a)*(.97*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl));
     #ifdef SHOW
-    if(uOn>.5) C=showFloor(C,al,em,p,outer);
+    V*=house(p.y);
     #endif
-    vec4 so=texture2D(tSoft,(p-uSoftBox.xy)*uSoftBox.zw),a=texture2D(tRefl,clamp(ru+tilt*vec2(.0016,.0030),.002,.998));
-    C*=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(1.-.94*min(1.,so.a)); vec3 R=a.rgb*a.rgb/max(a.a,.02)+G.rgb*G.rgb*((4.6+3.6*sm)*(1.-a.a));
-    float t=1.-v.y*inversesqrt(dot(v,v)),F=.105+.88*t*t*t,gl=(1.-.40*outer)*(1.-.35*w)*(.92+.5*sm),pool=mix(1.12,.80,smoothstep(6.,18.,length((p-uPool)*vec2(1.15,.80))));
-    C=(C*.75+dot(C,vec3(.075,.15,.025)))*(.97*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl))+R*(F*(1.+.9*a.a)*gl*uRefl);
-    C=CustomToneMapping(C); C=max(1.055*pow(C,vec3(.41666))-.055,0.); gl_FragColor=vec4(mix(C,uFog,max(vF,0.)*vF),1.); }`;
-// The shader takes a quarter of the colour out of the whole floor, which is right for bare wood. Paint gets that quarter beforehand, so that it comes out as rich as it was meant
-function floorInk(hex){ const c=new THREE.Color(hex).convertSRGBToLinear(), l=c.r*.3+c.g*.6+c.b*.1; for(const k of 'rgb') c[k]=c[k]*1.36-l*.36; return c; }
+    R=R*(F*(1.+.9*a.a)*gl*uRefl); R=max(R*1.12-.12*dot(R,${FLR_LUM}),0.)+V*o; if(abs(rail)<1.2) R+=vec3(.0230,.0395,.0637)*(exp(-4.5*abs(rail))*(.7+.9*${FLR_PULSE}));   // the glow of the line of light
+    gl_FragColor=vec4(sqrt(R*.25),o*mix(uShade,1.,key())*(1.-.30*outer)*(1.-.45*smoothstep(7.4,11.,max(b.x,b.y-6.6)))*(.8+.27*sm))+(fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.00392157-.00196078); }`;   // the last term: a little noise, so that slow changes show no steps
+// The film curve (gfx.js) and the step to the colours of the screen, both in one line of the fourth degree in the root of the light: found by fitting it to the colours of this floor, a quarter of the work. Whoever changes the curve has to find it anew.
+const FLR_CURVE='C=sqrt(C); C=C*(vec3(.677,.448,1.147)+C*(vec3(12.270,14.588,9.703)+C*(vec3(-29.225,-35.419,-24.960)+C*vec3(18.692,23.529,16.454))));';
+// How far one point of the screen reaches on the floor, across the line of sight and along it (gx, gy), and along the sides of the court (fp). Worked out only where it is needed: the chip could tell, but it would have to do so for every point
+const FLR_FOOT='vec3 v=uEye-vec3(p.x,0.,p.y); float dd=dot(v,v); vec2 vn=normalize(v.xz+1e-4),gx=vec2(-vn.y,vn.x)*(sqrt(dd)*uPix),gy=vn*(dd/v.y*uPix),fp=abs(gx)+abs(gy);';
+// words and emblems: all from one picture (tMark), each place with its own turn and size (L) and place in that picture (o)
+const FLR_MARKS='vec2 k=smoothstep(.15,.85,textureGrad(tMark,vec2(dot(L.xy,m),dot(L.zw,m))+o,vec2(dot(L.xy,gx),dot(L.zw,gx)),vec2(dot(L.xy,gy),dot(L.zw,gy))).rg);', FLR_INK='al=mix(mix(al,uSun*vec3(.676,.416,.096),k.g),uSun*vec3(.786,.759,.777),k.r);';
+const floorFS=()=>`varying vec2 vP; uniform sampler2D tWood,tMark,tLine,tLit; uniform vec3 cLane,cApron,uSun,uEye; uniform vec4 uLit; uniform float uFloorT,uPix;
+  #ifdef SHOW
+  #define RAIL 1.5
+  uniform vec3 uFloor; uniform vec4 uLogo,uHalf; uniform vec2 uLogoR; uniform sampler2D tLogo,tLit2;
+  ${HOUSE_GLSL}
+  #else
+  #define RAIL 1.
+  #endif
+  void main(){ vec2 p=vP,m=p-vec2(0.,14.),b=abs(m); vec4 D=texture2D(tLine,b*vec2(${(FLR_M/FLR_W).toFixed(9)},${(-FLR_M/FLR_H).toFixed(9)})+vec2(${(.5/FLR_W).toFixed(9)},${((14.16*FLR_M+.5)/FLR_H).toFixed(9)})),l=texture2D(tLit,min(gl_FragCoord.xy,uLit.zw)*uLit.xy); vec3 wd=texture2D(tWood,p*vec2(.43402778,.21701389)).rgb,al=wd*wd; l.rgb*=l.rgb;
+    float f=1e-4,n=1e4,h=5000.5,in3=step(D.z,.5),w=0.,gold=0.,outer=0.;   // f: how much of the line picture one point of the screen covers; an edge is two such points wide and soft (n, h), or the lines flicker when the camera moves
+    if(D.x<.999){ ${FLR_FOOT} f=(D.a*fp.x+sqrt(1.-D.a*D.a)*fp.y)*${(1/FLR_R).toFixed(5)}; n=.5/f; h=.5+.5*n; vec2 c=clamp(h-D.xz*n,0.,1.); c*=c*(3.-2.*c); in3=c.y; w=c.x*min(1.,.396875*n+.15);   // only within 13 cm of a white line: all the edges of the paint lie under one
+      vec2 gd=vec2(b.x-2.30,abs(b.y-11.105)-2.755); float gf=gd.x>gd.y?fp.x:fp.y,ga=clamp(.5+(.011-abs(max(gd.x,gd.y)))/(gf*1.7),0.,1.); gold=ga*ga*(3.-2.*ga)*min(1.,.022/gf+.15); }   // the thin gold line in the lane, 14 cm inside its edge
+    al*=mix(uSun*vec3(.821,.688,.660),uSun,in3);   // darker outside the three-point line
+    if(max(b.x,b.y)<4.65){ ${FLR_FOOT} float r=dot(m,m); vec4 L=vec4(0.,-.12568306,-.25136612,0.); vec2 o=vec2(.25,.5); if(r>3.24){ L=vec4(0.,-.02217742,-.04435484,0.); o=vec2(.60546875,.1572); }
+      ${FLR_MARKS} if(r>3.24) al*=1.-vec3(.30,.40,.47)*(max(k.r*.55,k.g)*(1.-in3)); float c=clamp(h-D.y*n,0.,1.); al=mix(al,uSun*cLane*(.56+.53*wd.g*wd.g),c*c*(3.-2.*c)*.95); if(r<3.24){ ${FLR_INK} } }   // mid-court: the emblem in its circle, and round it a very large one, stained into the wood
+    else if(D.y<.5+f){ float qy=14.-b.y,in1=step(qy,6.5),band=smoothstep(0.,.06,abs(fract((p.x+qy)*.55)-.5)-.25),c=clamp(h-D.y*n,0.,1.); c*=c*(3.-2.*c);
+      al=mix(al,uSun*cLane*((.76+.72*wd.g*wd.g)*mix(1.12,.74,smoothstep(0.,5.8,qy))*(1.-.14*band*in1*c)),c*.95); al=mix(al,uSun*vec3(.563,.400,.165),.8*c*in1*gold); }   // the lane grows darker towards the free-throw line and carries slanted bands
+    if(max(b.x-7.5,b.y-14.)>(D.x<.999?-.6:0.)){ ${FLR_FOOT} vec2 e=b-vec2(7.5,14.),r=b-vec2(9.,16.2),s=vec2(m.x<0.?-1.:1.,m.y<0.?-1.:1.); float g=wd.g*wd.g,rail=max(r.x,r.y),fr=r.x>r.y?fp.x:fp.y; outer=clamp(.5+rail/fr,0.,1.);
+      al=mix(al,uSun*cApron*(.76+.72*g),.96*clamp(.5+(e.x>e.y?e.x/fp.x:e.y/fp.y),0.,1.)); al=mix(al,uSun*vec3(.0542,.0569,.0651)*(.81+1.34*g),outer); rail=(.035-abs(rail))/fr+.5; if(rail>0.) l.rgb+=vec3(.0765,.1318,.2125)*(RAIL*min(1.,rail)*min(1.,.07/fr+.15)*(.75+.8*${FLR_PULSE}));
+      vec4 L=vec4(0.); vec2 o=vec2(0.); if(e.y>0.){ if(b.x<4.2&&abs(e.y-1.1)<1.){ L=vec4(-s.y*.05952381,0.,0.,s.y*.19); o=vec2(.75,-2.059); } } else if(b.y<2.85&&abs(b.x-8.06)<.5){ L=vec4(0.,-.08680556,-.25,0.); o=vec2(.75,s.x>0.?2.475:-1.555); }   // both to be read from the side of the cameras
+      if(o.x>0.){ ${FLR_MARKS} ${FLR_INK} } }
+    if(w>0.){ w*=mix(w,1.,min(2.*al.g/max(uSun.g,1e-5),1.)); al=al*(1.-.96*w)+w*(.830*uSun.g-.35*l.g); }   // white paint shines a little less than the lacquer. On dark paint a half covered point would look all white: there the line is drawn thinner
+    #ifdef SHOW
+    vec3 S=texture2D(tLit2,min(gl_FragCoord.xy,uLit.zw)*uLit.xy).rgb; S*=S*8.; float zs=p.y-uHalf.x,zg=zs>0.?1.:-1.;   // the coloured halves and the wandering lamps come from the half-size picture (floorShowFS); only the emblems are too fine for it
+    if(uLogo.z>.001&&max(abs(p.x),abs(zs-zg*uLogo.w))<1.39*uLogo.y){ vec2 o=vec2(p.x,zs-zg*uLogo.w)/uLogo.y; o=vec2(uLogoR.x*o.x-zg*uLogoR.y*o.y,zg*uLogoR.y*o.x+uLogoR.x*o.y); if(max(abs(o.x),abs(o.y))<.98){ vec4 t=texture2D(tLogo,vec2(.25-o.y*.25+(zg>0.?0.:.5),.5-o.x*.5)); S+=t.rgb*t.rgb*(t.a*uLogo.z*3.2); } }
+    S*=al/uSun*uFloor*(1.25*l.a); vec3 C=al*(l.a*4.*house(p.y))+l.rgb*4.+S*.75+dot(S,vec3(.075,.15,.025)); C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
+    #else
+    vec3 C=al*l.a+l.rgb; ${FLR_CURVE}
+    #endif
+    gl_FragColor=vec4(C,1.); }`;
+// The show before the game and the menu: each half of the floor glows in its side's colour and lamps wander over it (SHOWUP in gfx.js, look.js sets it). That light is soft everywhere, so it is worked out in a picture
+// of half the size, like the shadows: every point of the floor used to go through all the lamps, 400 instructions more than in the game. rgb: the root of an eighth of the light, so that the dark end keeps its steps fine
+const floorShowFS=()=>`varying vec2 vP; uniform vec4 uHalf,uSpot[${SHOW_N}]; uniform vec3 uSpotC[${SHOW_N}];
+  void main(){ vec2 p=vP,r=abs(p-vec2(0.,14.))-vec2(9.,16.2); float s=p.y-uHalf.x,side=smoothstep(-.12,.12,s),ray=.62+.38*sin(atan(p.x,s)*14.+uHalf.w*1.7)*smoothstep(1.,5.,length(vec2(p.x,s)));
+    vec3 L=(vec3(1.7,.05,.07)*(side*uHalf.y)+vec3(.10,.62,6.4)*((1.-side)*uHalf.z))*(ray*(1.-.8*smoothstep(-.05,.05,max(r.x,r.y))));
+    for(int i=0;i<${SHOW_N};i++){ vec4 q=uSpot[i]; float d=distance(p,q.xy)/q.z; L+=uSpotC[i]*(q.w*(smoothstep(1.,.72,d)+.10*exp(-d*d*.5))); }
+    gl_FragColor=vec4(sqrt(L*.125)+(fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.00392157-.00196078),1.); }`;
+const floorInk=hex=>new THREE.Color(hex).convertSRGBToLinear().multiplyScalar(.95);
 function floorBuild(scene){
   WORDS.push(()=>{ const t=GFX.U.tMark.value; GFX.U.tMark.value=markTex(); t.dispose(); });
   const W=woodTex(), v3=(...a)=>({value:new THREE.Vector3(...a)}), nil=()=>({value:null}), U=GFX.U={tWood:{value:W[0]},tWoodS:{value:W[1]},tMark:{value:markTex()},tLine:{value:floorLines()},tGlo:nil(),tShadow:nil(),uFloorT:{value:0},tRefl:nil(),uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:v3(.440,.440,.452),tStand:nil(),tSoft:nil(),uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:7.6},
     uHouse:SHOWUP.uHouse,uHalf:SHOWUP.uHalf,uSpot:SHOWUP.uSpot,uSpotC:SHOWUP.uSpotC,uLogo:SHOWUP.uLogo,tLogo:SHOWUP.tLogo,uOn:SHOWUP.uOn,cLane:{value:floorInk('#8d1024')},cApron:{value:floorInk('#760f22')},
-    uEye:v3(),uKey:v3(),uRest:v3(),uGx:v3(),uGz:v3(),uShM:{value:new THREE.Matrix4()},uShN:{value:2048},uFog:{value:scene.fog.color},uFogD:{value:new THREE.Vector2(scene.fog.near,scene.fog.far)}};
-  const mk=show=>new THREE.ShaderMaterial({uniforms:U,vertexShader:FLR_VS,fragmentShader:floorFS(),defines:show?{SHOW:1}:{},extensions:{derivatives:true}}); FLR.play=mk(false); FLR.show=mk(true);
-  const f=new THREE.Mesh(new THREE.PlaneGeometry(BOWL.X*2+.02,BOWL.Z*2-.80),FLR.show); f.rotation.x=-Math.PI/2; f.position.set(-.43,0,14);   /* as far as the front of the stands: it is drawn over their picture and would hide the first rows */ f.layers.set(L_MAIN); scene.add(f); GFX.ground=f;
+    uEye:v3(),uKey:v3(),uRest:v3(),uSun:v3(),uShade:{value:1},uPix:{value:.001},tLit:nil(),tLit2:nil(),uLogoR:{value:new THREE.Vector2(1,0)},uLit:{value:new THREE.Vector4()},uGx:v3(),uGz:v3(),uShM:{value:new THREE.Matrix4()},uShN:{value:2048},uFog:{value:scene.fog.color},uFogD:{value:new THREE.Vector2(scene.fog.near,scene.fog.far)}};
+  const mk=(show,fs)=>new THREE.ShaderMaterial({uniforms:U,vertexShader:FLR_VS,fragmentShader:fs,defines:show?{SHOW:1}:{},extensions:{derivatives:true}}), lit=(show,fs)=>{ const m=mk(show,fs||floorLitFS()); m.depthTest=m.depthWrite=m.toneMapped=false; return m; }; FLR.play=mk(false,floorFS()); FLR.show=mk(true,floorFS()); FLR.litPlay=lit(false); FLR.litShow=lit(true); FLR.lamps=lit(true,floorShowFS());
+  const f=new THREE.Mesh(new THREE.PlaneGeometry(BOWL.X*2+.02,BOWL.Z*2-.80),FLR.show); f.rotation.x=-Math.PI/2; f.position.set(-.43,0,14);   /* as far as the front of the stands: it is drawn over their picture and would hide the first rows */ f.layers.set(L_MAIN); scene.add(f); GFX.ground=f; const h=FLR.half=new THREE.Mesh(f.geometry,FLR.litShow); h.matrixAutoUpdate=false; h.frustumCulled=false; f.updateMatrixWorld(); h.matrix.copy(f.matrixWorld); FLR.halfScene=new THREE.Scene(); FLR.halfScene.add(h);
 }
 function floorGloss(rn,cam){   // before the main picture, once the stands and the shadows are drawn
   const U=GFX.U, K=GFX.key, h=Math.max(120,Math.round((rn.getDrawingBufferSize(FLR.v||(FLR.v=new THREE.Vector2())).y)/8)), w=Math.round(h*cam.aspect);
@@ -119,5 +150,14 @@ function floorGloss(rn,cam){   // before the main picture, once the stands and t
   const e=FLR.env, R=U.uRest.value.set(e[0],e[1],e[2]).multiplyScalar(.9835), u=FLR.u; for(const s of FLR.sky){ const c=s.color, g=s.groundColor, i=s.intensity; R.x+=c.r*i; R.y+=c.g*i; R.z+=c.b*i; SOLID.U.uSky.value.set(c.r,c.g,c.b).multiplyScalar(i); SOLID.U.uGnd.value.set(g.r,g.g,g.b).multiplyScalar(i); }
   FLR.L.forEach((l,i)=>{ if(i>2) return; const d=u.uLd.value[i].copy(l.position).sub(l.target.position).normalize(), c=u.uLc.value[i].set(l.color.r,l.color.g,l.color.b).multiplyScalar(l.intensity); SOLID.U.uLd.value[i].copy(d); SOLID.U.uLc.value[i].copy(c); c.multiplyScalar(Math.max(0,d.y)*(l.userData.floor||1)); if(l===K) U.uKey.value.copy(c); else R.add(c); });
   U.uEye.value.setFromMatrixPosition(cam.matrixWorld); const m=U.uReflM.value.elements; { const y=U.uEye.value.y, k=y/(y+13); U.uGx.value.set(m[0],m[1],m[3]).multiplyScalar(k); U.uGz.value.set(m[8],m[9],m[11]).multiplyScalar(k); } const s=K.shadow; U.uShM.value=s.matrix; U.uShN.value=s.mapSize.x; U.tShadow.value=s.map?s.map.texture:null;
-  u.uInv.value=cam.projectionMatrixInverse; u.uCam.value=cam.matrixWorld; rn.setRenderTarget(FLR.rt); rn.render(FLR.g,FLR.cam); U.tGlo.value=FLR.rt.texture; GFX.ground.material=U.uOn.value>.5||!FLR.n++?FLR.show:FLR.play;   // the very first picture uses the other one as well, so that both are ready
+  u.uInv.value=cam.projectionMatrixInverse; u.uCam.value=cam.matrixWorld; rn.setRenderTarget(FLR.rt); rn.render(FLR.g,FLR.cam); U.tGlo.value=FLR.rt.texture; const show=U.uOn.value>.5||!FLR.n++; GFX.ground.material=show?FLR.show:FLR.play; FLR.half.material=show?FLR.litShow:FLR.litPlay;   // the very first picture uses the other one as well, so that both are ready
+  floorLit(rn,cam,show);
+}
+function floorLit(rn,cam,show){   // the first step. The main picture may use only a corner of its place (GFX.scale): this one does the same
+  const U=GFX.U, P=rn.capabilities.isWebGL2&&GFX.post?GFX.post.target(rn):null, W=P?P.width:rn.getDrawingBufferSize(FLR.v).x, H=P?P.height:FLR.v.y, vw=P?P.viewport.z:W, vh=P?P.viewport.w:H, w=Math.ceil(W/2), h=Math.ceil(H/2), a=Math.ceil(vw/2), b=Math.ceil(vh/2);
+  for(const k of show?['lit','lit2']:['lit']) if(!FLR[k]||FLR[k].width!==w||FLR[k].height!==h){ if(FLR[k]) FLR[k].dispose(); FLR[k]=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false}); FLR[k].texture.generateMipmaps=false; }   // lit2: the lamps of the show, only while it runs
+  FLR.lit.viewport.set(0,0,a,b); U.uLit.value.set(a/vw/w,b/vh/h,vw-1,vh-1); U.uPix.value=2/(cam.projectionMatrix.elements[5]*vh);   // uPix: how wide one point of the screen is, a metre away
+  { const k=U.uKey.value, s=U.uSun.value.copy(k).add(U.uRest.value), l=v=>v.x*.3+v.y*.6+v.z*.1; U.uShade.value=1-.58*l(k)/l(s); s.multiply(U.uFloor.value).multiplyScalar(.25/.8); }   // uSun: all the light, times what the floor takes of it, in quarters; uShade: how much of it is left where the main lamp does not reach
+  const l=cam.layers.mask; cam.layers.enableAll(); rn.setRenderTarget(FLR.lit); rn.render(FLR.halfScene,cam); U.tLit.value=FLR.lit.texture;
+  if(show){ const m=FLR.half.material, g=U.uLogo.value.x; U.uLogoR.value.set(Math.cos(g),Math.sin(g)); FLR.lit2.viewport.set(0,0,a,b); FLR.half.material=FLR.lamps; rn.setRenderTarget(FLR.lit2); rn.render(FLR.halfScene,cam); FLR.half.material=m; U.tLit2.value=FLR.lit2.texture; } cam.layers.mask=l;
 }
