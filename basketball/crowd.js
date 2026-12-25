@@ -1,7 +1,8 @@
 // The lower stands and the people at the court: substitutes, coaches, photographers, the scorer's table. The spectators are in arena.js, as pictures of the people here.
-// The people come from tools/human/crowd.py: twenty dressed people in three levels of detail and a library of captured ways to sit, clap and
-// cheer. They share one skeleton, so one small table of matrices (a texture) moves the whole arena on the graphics chip. Their picture holds
+// The people at the court (numbers 0 to 7, on their feet 20 to 23) come from tools/human/crowd.py, with a library of captured ways to sit, clap and cheer; the spectators (8 to 19) from tools/human/fans.py.
+// They share one skeleton, so one small table of matrices (a texture) moves the whole arena on the graphics chip. Their picture holds
 // colour and soft shadows together; where its alpha is low the cloth, hair or skin takes the colour of the person.
+// A spectator has two shapes on the same corners: sitting with a calm face, and on his feet, shouting. How far his body and his face are on the way from one to the other is one number (crowdMien).
 'use strict';
 const BOWL={X:10.6,Z:17.6,R:1.6,cz:14,d:.85,h:.5,rows:12};   // inner edge of the stands (a rounded rectangle around mid-court), depth and rise of a row
 const CROWD={ready:false,failed:false,all:[],sets:[],at:[],chairs:null,cheer:0,t:0,on:true,bias:1,U:null,root:null};
@@ -39,7 +40,7 @@ function bowlBuild(root){
         quad([p[0],low,p[1]],[p[0],top,p[1]],[q[0],top,q[1]],[q[0],low,q[1]],f); quad([p[0],top,p[1]],[P[0],top,P[1]],[Q[0],top,Q[1]],[q[0],top,q[1]],[0,1,0]); if(vip&&r===1) for(const [h,k] of [i?0:[p,1],i<n-1?0:[q,-1]].filter(Boolean)) for(const [x,y] of [[0,y1],[BOWL.d,y0]]) quad([h[0]+x,0,h[1]],[h[0]+x,y,h[1]],[h[0]+x-BOWL.d,y,h[1]],[h[0]+x-BOWL.d,0,h[1]],[0,0,-k]); } });   // the last ones: the sides of the steps in the corners, where the low row begins
   }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx);
-  const m=new THREE.Mesh(g,standMaterial('#565d73')); root.add(m); m.layers.set(L_STANDS);
+  const m=new THREE.Mesh(g,standMaterial('#565d73',{STEP:1})); root.add(m); m.layers.set(L_STANDS);
   // stairs: every row is climbed in two steps. Dark carpet, a strip of warm light on every edge, and along the seats two low sides of steel that carry a line of light up to the top
   const at=[]; for(const [len,,kind,side] of bowlSegs(0)){ const c=kind==='side'?[0,len/2-5.4,len/2+5.4,len]:kind==='end'?[0,len/2-4.4,len/2+4.4,len]:[]; at.push(c); }
   const K=courtKit(), warm=[], cool=[], d=new THREE.Object3D(), W=AISLE*2-.10, face=(f,t,o,w,y0,y1,z0,z1)=>{ const g=new THREE.PlaneGeometry(w,Math.hypot(y1-y0,z1-z0)), [x,z,ry]=f(t); g.rotateX(-Math.atan2(z0-z1,y1-y0)); g.translate(o,(y0+y1)/2,(z0+z1)/2); g.rotateY(ry); g.translate(x,0,z); return g; };   // a strip across the stairs at place t of the path f, from height y0, z0 in front of the path, to y1, z1
@@ -57,6 +58,7 @@ function bowlBuild(root){
 // ---------- the look ----------
 // Hair takes the colour of the person as well, and the darker it gets the browner it is: with grey and fair hair on the pictures there is everything down to nearly black
 const CROWD_HAIR='vec3 hair(float h){ return h*mix(vec3(1.,.76,.58),vec3(1.),smoothstep(.2,.8,h)); }';
+const CROWD_NEAR='float crowdNear(){ return (uShade-.72)*3.5714; }';   // 1 while the stands are the picture, otherwise 0
 const CROWD_VERT=`
 #include <common>
 attribute vec4 aN; attribute vec4 aW;
@@ -71,7 +73,10 @@ attribute vec4 aC;
 #ifdef PLUSH
 attribute vec4 aD; varying vec3 vR; varying vec4 vD;
 #endif
-uniform sampler2D tBones; uniform float uTime; uniform vec3 uBall,uHead,uRow;
+#ifdef MIEN
+attribute vec3 aP; attribute vec4 aM;   // the second shape: how far away every corner is, which way it looks. The last number of aN and aM: how much more or less light there is than in the picture (.5: as much)
+#endif
+uniform sampler2D tBones; uniform float uTime,uShade; uniform vec3 uBall,uHead,uRow;
 varying vec3 vN,vP,vTint; varying vec2 vUv; varying vec4 vC; varying float vAo,vFlag;
 #ifdef BAKE
 varying vec2 vCell,vCut; varying vec4 vBox;
@@ -79,6 +84,7 @@ varying vec2 vCell,vCut; varying vec4 vBox;
 #ifdef SPOT
 uniform vec4 uSpot[SPOT]; uniform vec3 uSpotC[SPOT]; varying vec3 vSpot;
 #endif
+${CROWD_NEAR}
 vec4 r0,r1,r2;
 ${CROWD_HAIR}
 float headed(float j){ return j==4.?.5:j==5.
@@ -101,14 +107,22 @@ void main(){
 #endif
   r0=r1=r2=vec4(0.); float t=uTime*15.*iVar.w+iVar.z, wC=iCheer.z, wS=iCheer.w, wI=max(0.,1.-wS-wC);   // how much of sitting, clapping and standing: see crowdUpdate
   if(wI>0.) addClip(iClip.xy,t,wI); if(wC>0.) addClip(iClip.zw,t,wC); if(wS>0.) addClip(iCheer.xy,t,wS);
-  vec4 p=vec4(position,1.);
+  vec4 p=vec4(position,1.), N=aN; float hd=mix(headed(aW.y),headed(aW.x),aW.z/255.);
+#ifdef MIEN
+#ifdef BAKE
+  float e=iLow.y;
+#else
+  float e=iMisc.y;
+#endif
+  e=mix(floor(e)/63.,fract(e)*1.01,smoothstep(.2,.7,hd)); p.xyz+=aP*e; N=mix(aN,aM,e);
+#endif
 #ifdef PLUSH
   vR=position; vD=aD; vUv=vec2(aN.w,iMisc.y); p.xyz+=(aN.xyz+vec3(0.,-.45*iMisc.y,0.))*(.022*aC.a*iMisc.y);   // the pile of a plush suit: its skin is drawn again and again, each time a little further out (iMisc.y, mediaStep), and the tips hang down a little
   if(aW.w>1.5){ float f=t*.2618; p.xyz+=(aW.w-2.)*.01*vec3(.085*sin(f-1.1),.03*sin(2.*f-.7),.04*sin(f-2.)); }   // what is loose on him swings after him, once to and fro in a loop of his dance (24 pictures): the tail, the ears, the flames on his head
 #endif
-  vec3 q=vec3(dot(r0,p),dot(r1,p),dot(r2,p)), n=vec3(dot(r0.xyz,aN.xyz),dot(r1.xyz,aN.xyz),dot(r2.xyz,aN.xyz));
+  vec3 q=vec3(dot(r0,p),dot(r1,p),dot(r2,p)), n=vec3(dot(r0.xyz,N.xyz),dot(r1.xyz,N.xyz),dot(r2.xyz,N.xyz));
   // the head follows the ball
-  float hd=mix(headed(aW.y),headed(aW.x),aW.z/255.), m=iVar.y; q.x*=m; n.x*=m;
+  float m=iVar.y; q.x*=m; n.x*=m;
   if(hd>0.){ vec4 b=vec4(uHead,1.); vec3 c=vec3(dot(r0,b)*m,0.,dot(r2,b)); float a=atan(uBall.x-iPos.x,uBall.z-iPos.z)-iPos.w; a=mod(a+PI,PI2)-PI; a=clamp(a,-.95,.95)*hd*iMisc.w; float s=sin(a),o=cos(a); vec3 d=q-c; q=c+vec3(d.x*o+d.z*s,d.y,d.z*o-d.x*s); n=vec3(n.x*o+n.z*s,n.y,n.z*o-n.x*s); }
   q*=iVar.x; float s=sin(iPos.w),c=cos(iPos.w); vec3 w=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s)+iPos.xyz; w.x=min(w.x,iPos.x<-12.3&&iPos.y<1.6&&w.y<1.93?-11.93:1e3); vN=vec3(n.x*c+n.z*s,n.y,n.z*c-n.x*s); vP=w; vAo=aN.w; vFlag=aW.w;   // shoes of the row above the wall stay behind it
 #ifdef VCOL
@@ -127,17 +141,20 @@ void main(){
 #ifdef CREW
   vAo=iMisc.z*aN.w;
 #else
-  vAo=iMisc.z*(iPos.y>.2?mix(uRow.x,uRow.y,smoothstep(.5,6.,iPos.y))*mix(.5,1.,smoothstep(.15,.85,w.y-iPos.y)):1.);   // the lamps are aimed at the court: the rows sink into the dark
+  vAo=iMisc.z*(iPos.y>.2?mix(uRow.x+.08*crowdNear(),uRow.y-.17*crowdNear(),smoothstep(.5,6.,iPos.y))*mix(.5-.16*crowdNear(),1.,smoothstep(.15,.85+.35*crowdNear(),w.y-iPos.y)):1.);   // the lamps are aimed at the court: the rows sink into the dark
+#ifdef MIEN
+  vAo*=2.*N.w;
+#endif
 #endif
 #ifdef BAKE
-  { vec3 e=w-iPos.xyz; vCell=vec2(e.x,dot(e,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]))); vBox=vec4(iMisc.xyz,iLow.x); vCut=vec2(iLow.w,(aW.x==5.?aW.z/255.:0.)+(aW.y==5.?1.-aW.z/255.:0.)); }   // where he is in his picture: see arena.js
+  { vec3 e=w-iPos.xyz; vCell=vec2(e.x,dot(e,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]))); vBox=vec4(iMisc.xyz,iLow.x); vCut=vec2(iLow.w,(aW.x==5.?aW.z/255.:0.)+(aW.y==5.?1.-aW.z/255.:0.)); vAo=2.*N.w; }   // where he is in his picture: see arena.js
 #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
 }`;
-// White shirts in the stands must not outshine the game: what is very bright there comes down, and behind a close picture of the players the rows lie a little darker.
+// White shirts in the stands must not outshine the game: what is very bright there comes down, and behind a close picture of the players the rows lie a little darker (uShade; not when the director shows the stands themselves, see fanMood).
 // The armchairs at the court are in its light: there is hardly any air (gfxAir in gfx.js) before them, and their people keep their colours. 0 there, 1 from the third row on. o: how far behind the edge of the court (m)
 const CROWD_AIR='float crowdAir(float o){ return smoothstep(1.3,2.,o); }';
-const CROWD_SOFT='vec3 crowdSoft(vec3 f,float d){ f*=mix(.72,1.,smoothstep(9.,30.,d)); return f/(1.+1.2*max(0.,dot(f,vec3(.3,.6,.1))-.20)); }';
+const CROWD_SOFT='uniform float uShade; '+CROWD_NEAR+' vec3 crowdSoft(vec3 f,float d){ float k=crowdNear(); f*=mix(uShade,1.,smoothstep(9.,30.,d)); return f/(1.+mix(1.2,.8,k)*max(0.,dot(f,vec3(.3,.6,.1))-mix(.20,.36,k))); }';
 // The light on people: warm from the lamps over the court, cooler where they turn away from them, and a thin cold edge from the lamps behind. l: towards the lamps, f: how much one looks at the front of the body, c: 1 at the court, where the light is as hard as on the players (LIGHT in gfx.js), 0 in the seats
 const CROWD_LIGHT='vec3 folk(vec3 n,vec3 l,float f,float c){ float k=clamp(dot(n,l)*.80+.20,0.,1.); return mix(vec3(.50,.54,.66)*(1.-.19*c),vec3(1.32,1.25,1.12)*(1.+.10*c),k*k)+vec3(.42,.55,.78)*(1.+.45*c)*pow(1.-max(f,0.),3.)*smoothstep(-.1,.7,n.y); }';
 const CROWD_FRAG=`
@@ -190,7 +207,7 @@ void main(){
   L+=vSpot+vec3(.42,.55,.85)*(uStage*2.2*pow(1.-max(nv,0.),2.5));
 #endif
   a*=L;
-  float air=crowdAir(off); if(seat>.5){ a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,mix(.92,.78,air)); a=mix(a*1.08/(1.+1.1*max(0.,dot(a,vec3(.35,.5,.15))-.34)),crowdSoft(a,far),air); } gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*air);   // the armchairs beside the court still have their own colours, the rows above fade into the hall
+  float air=crowdAir(off); if(seat>.5){ a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,mix(.92,mix(.78,.98,crowdNear()),air)); a=mix(a*1.08/(1.+1.1*max(0.,dot(a,vec3(.35,.5,.15))-.34)),crowdSoft(a,far),air); } gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*air);   // the armchairs beside the court still have their own colours, the rows above fade into the hall
 #endif
 #endif
   #include <tonemapping_fragment>
@@ -203,12 +220,18 @@ const STAND_VERT=`
 ${CROWD_SOFT}
 ${CROWD_AIR}
 uniform vec3 uSky,uGround,uKey,uGlow,fogColor; uniform float fogNear,fogFar; varying vec4 vC;
+#ifdef SIGN
+attribute float aS; varying vec2 vS;
+#endif
 #ifdef VCOL
 attribute vec4 aC;
 #else
 uniform vec3 uColor;
 #endif
 void main(){ vec4 p=vec4(position,1.); vec3 n=normal;
+#ifdef SIGN
+  vS=uv.y<-.5?vec2(-1.):vec2((mod(aS,4.)+uv.x)*.25,1.-(floor(aS*.25+.01)+1.-uv.y)/3.);
+#endif
 #ifdef USE_INSTANCING
   p=instanceMatrix*p; n=mat3(instanceMatrix)*n;
 #endif
@@ -217,6 +240,9 @@ void main(){ vec4 p=vec4(position,1.); vec3 n=normal;
   vec3 a=aC.rgb; float ao=aC.a;
 #else
   vec3 a=uColor; float ao=1.;
+#ifdef STEP
+  ao-=.55*crowdNear();   // between the legs of those who stand there
+#endif
 #ifdef SEAT
   ao=mix(.25,1.,smoothstep(.05,.9,position.y))*(normal.z<-.5?.5:1.);
 #endif
@@ -229,7 +255,13 @@ const STAND_FRAG=`
 #include <common>
 #include <dithering_pars_fragment>
 varying vec4 vC;
+#ifdef SIGN
+varying vec2 vS; uniform sampler2D tSign;   // a board in the hands of a spectator (frontMake): what is written on it
+#endif
 void main(){ gl_FragColor=vC;
+#ifdef SIGN
+  gl_FragColor.rgb*=vS.x<0.?vec3(.30,.27,.22):pow(texture2D(tSign,vS).rgb,vec3(2.2));
+#endif
   #include <tonemapping_fragment>
   #include <encodings_fragment>
   #include <dithering_fragment>
@@ -255,22 +287,23 @@ function crowdClips(F,more){   // captured frames -> matrices relative to the po
   CROWD.take={q,h,hl,bq:null}; const T=new THREE.DataTexture(D,66,N+more.length,THREE.RGBAFormat,THREE.FloatType); T.needsUpdate=true; return T;
 }
 // In the middle mesh of these people the eyeballs are gone and one looks into the red sockets behind them: the corners of those faces (each as its distance from the one before, in base 36). They are drawn dark, like an eye seen from afar
-const CROWD_SOCKET={1:'zh 1 1 1 1 1 1 1 1 1a 1 1 1 1 1 3e 1 1 1 1 1 1 1 1 1 1f 1 1 1 1 1m 1 1 x 1',4:'z6 1 1 4f 1 1 1 1 1 s 1 1 6 1 1 17 1 2 1 1 1 1 1 1 1 1 1 1 7 v 1 5 4',6:'18y 1 1 3 1 1 1 1 1v 1 1 1 30 1 1 1 1 1 1 1 1 1 1 1 1 1 2f 19 2 1',7:'149 1 1 1 1 1 1 1 1 1 1a 1 1 1 32 1 1 z 1 1 1r 1 1 y 1 1 1 1 e 2 1 1',8:'mi 1 1 12 3o 1 1 2 1 1 a 1 1',10:'nt 1 1 2o 1 1 1 1 1 1d 1 1 1 2 k 1 1 8',11:'ua 1 1 j 1 1',12:'q6 1 1 2i 1 1 1 1 1 1h 1 1 1 1 1 w 1 1 5',13:'qa 1 1 1 1 1 47 v 1 1',14:'r4 1 k 1 1 1 1 1 31 1 1 2 1 1 27',16:'re 1 1 2b 1 1 1 1 1 1y 1 1 1 1 1 u 1 1 1 1 1',17:'uj 1 1 1o 1 1 1 1 1 1g 1 1 1 1 1 1 1 j 1 1 a',18:'pa 1 1 1 1v 1 1 1 1 2v 1 1 1h 1 1 1 1 1 1 1',19:'rk 1p 1 1 1 1 1 1 1 1 1 2s 1 1 1 1 1 m 4 g d 1 1 1 1 6 1 1 i 6 1 1',21:'wa 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 17 1 30 1 1 1 1 1 1 1 1 3 1 23 1 8 11 1 1 1 7 1',24:'mk 1 1 w 1 1 20 1 1 n r i 1 1',26:'o1 1 1 1 1 q 1 1 1q 1 1 1 1 1 1 1 1 u 1 1 g l 1 1 7',27:'pk 1 1 2y 1 1 v 1 1 q 1 1 1 6 e 1 1 1 1 1 8',28:'ps 1 1 1 1 1 2u 1 1 l 1 1 1p 1 1 1 9',29:'om 1 1 1 1 1 2z 1 1 1 1 1 1 12 1 1 1 1 1 o 1 1 3',30:'oj 1 1 39 1 1 2 1 1 1 1o 1 1 1 1 1 a h a',32:'r9 1 1 1l 1 1 4 d 1 1 1 1',33:'qa 1 1 1s 1 1 1 1 1 1y b 1 1 k',34:'mo 8 1 1 2j 1c 1 1 1 1 1 1 1 1 g n k 1 1 1 1 1 1 b 1 1 s 1 1 1',35:'o8 1b 1 1 3 1 1 1 1 1 1 1 1 10 3 1w 1 1 1 1 1 1 1 1 j 1 1 n o i'};
+const CROWD_SOCKET={1:'zh 1 1 1 1 1 1 1 1 1a 1 1 1 1 1 3e 1 1 1 1 1 1 1 1 1 1f 1 1 1 1 1m 1 1 x 1',4:'z6 1 1 4f 1 1 1 1 1 s 1 1 6 1 1 17 1 2 1 1 1 1 1 1 1 1 1 1 7 v 1 5 4',6:'18y 1 1 3 1 1 1 1 1v 1 1 1 30 1 1 1 1 1 1 1 1 1 1 1 1 1 2f 19 2 1',7:'149 1 1 1 1 1 1 1 1 1 1a 1 1 1 32 1 1 z 1 1 1r 1 1 y 1 1 1 1 e 2 1 1',21:'wa 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 17 1 30 1 1 1 1 1 1 1 1 3 1 23 1 8 11 1 1 1 7 1'};
 const CROWD_IN=['iPos','iClip','iCheer','iVar','iTint','iMisc','iLow'];
+const isFan=who=>who>7&&who<20, crowdMien=(body,face)=>Math.round(clamp(body,0,1)*63)+clamp(face,0,1)*.99;   // body: 0 as he sits, 1 as he stands; face: 0 calm, 1 shouting
 function crowdSet(F,who,lod,floor){
-  const n=who+'_'+lod+'_', g=new THREE.InstancedBufferGeometry(), M=F.meta; if(lod===1&&CROWD_SOCKET[who]){ const W=F.raw(n+'w'); let i=0; for(const d of CROWD_SOCKET[who].split(' ')) W[(i+=parseInt(d,36))*4+3]=5; }
-  g.setAttribute('position',new THREE.BufferAttribute(F.num(n+'p'),3)); g.setAttribute('aN',new THREE.BufferAttribute(F.raw(n+'n'),4,true)); g.setAttribute('aW',new THREE.BufferAttribute(F.raw(n+'w'),4,false)); if(F.has(n+'uv')) g.setAttribute('uv',new THREE.BufferAttribute(F.raw(n+'uv'),2,true)); if(F.has(n+'c')) g.setAttribute('aC',new THREE.BufferAttribute(F.raw(n+'c'),4,true));
-  { const a=F.raw(n+'i'), t=new Uint16Array(a.length); for(let i=0,hi=0;i<a.length;i++){ t[i]=hi-a[i]; if(!a[i]) hi++; } g.setIndex(new THREE.BufferAttribute(t,1)); } const cap=64, S={g,cap,n:0,who,lod,floor}; crowdRoom(S,cap); S.mesh=new THREE.Mesh(g,lod===2?CROWD.matFar:lod?CROWD.mat:CROWD.mat); S.mesh.frustumCulled=false; S.mesh.visible=false; S.mesh.name=floor?'staff':'fans'; S.mesh.layers.set(floor?L_MAIN:L_STANDS); CROWD.root.add(S.mesh); return S;
+  const n=who+'_'+lod+'_', g=new THREE.InstancedBufferGeometry(), fan=isFan(who); if(fan) F=CROWD.fans; if(lod===1&&CROWD_SOCKET[who]){ const W=F.raw(n+'w'); let i=0; for(const d of CROWD_SOCKET[who].split(' ')) W[(i+=parseInt(d,36))*4+3]=5; }
+  g.setAttribute('position',new THREE.BufferAttribute(F.num(n+'p'),3)); g.setAttribute('aN',new THREE.BufferAttribute(F.raw(n+'n'),4,true)); g.setAttribute('aW',new THREE.BufferAttribute(F.raw(n+'w'),4,false)); if(fan){ g.setAttribute('aP',new THREE.BufferAttribute(F.num(n+'d'),3)); g.setAttribute('aM',new THREE.BufferAttribute(F.raw(n+'m'),4,true)); } if(F.has(n+'uv')) g.setAttribute('uv',new THREE.BufferAttribute(F.raw(n+'uv'),2,true)); if(F.has(n+'c')) g.setAttribute('aC',new THREE.BufferAttribute(F.raw(n+'c'),4,true));
+  { const a=F.raw(n+'i'), t=new Uint16Array(a.length); for(let i=0,hi=0;i<a.length;i++){ t[i]=hi-a[i]; if(!a[i]) hi++; } g.setIndex(new THREE.BufferAttribute(t,1)); } const cap=64, S={g,cap,n:0,who,lod,floor}; crowdRoom(S,cap); S.mesh=new THREE.Mesh(g,fan?CROWD.matFan:lod===2?CROWD.matFar:CROWD.mat); S.mesh.frustumCulled=false; S.mesh.visible=false; S.mesh.name=floor?'staff':'fans'; S.mesh.layers.set(floor?L_MAIN:L_STANDS); CROWD.root.add(S.mesh); return S;
 }
-function crowdPick(who,lod,floor){ const k=(who*3+lod)*2+(floor?1:0); return CROWD.at[k]||(CROWD.sets.push(CROWD.at[k]=crowdSet(CROWD.F,who,lod,floor)),CROWD.at[k]); }
+function crowdPick(who,lod,floor){ if(lod>1&&isFan(who)) lod=1; const k=(who*3+lod)*2+(floor?1:0); return CROWD.at[k]||(CROWD.sets.push(CROWD.at[k]=crowdSet(CROWD.F,who,lod,floor)),CROWD.at[k]); }
 function crowdRoom(S,cap){
   const old=S.b; S.cap=cap; S.b=new THREE.InstancedInterleavedBuffer(new Float32Array(cap*28),28,1); S.b.setUsage(THREE.DynamicDrawUsage); if(old) S.b.array.set(old.array); CROWD_IN.forEach((a,i)=>S.g.setAttribute(a,new THREE.InterleavedBufferAttribute(S.b,4,i*4))); S.g._maxInstanceCount=undefined;
 }
 async function crowdLoad(){
   try{
-    const dance=danceLoad(), F=await humGet('crowd'), map=humTex('crowd_49.webp',{flip:false,linear:true,aniso:4}); await map.ready; await dance; const M=F.meta; CROWD.F=F;
-    CROWD.U.map.value=map; CROWD.U.tBones.value=crowdClips(F,typeof fanPoses==='function'?fanPoses(F).concat(mediaPoses(F)):[]); CROWD.U.uHead.value.fromArray(F.raw('bp'),15);
-    CROWD.C={}; for(const c of M.clips) CROWD.C[c[0]]=c; CROWD.kinds=[0,1,2,3].map(k=>M.clips.filter(c=>c[1]===k));
+    const pic=n=>humTex(n+'.webp',{flip:false,linear:true,aniso:4}), dance=danceLoad(), map=pic('staff_60'), own=pic('fans_60'), [F,G]=await Promise.all([humGet('staff_60'),humGet('fans_60'),map.ready,own.ready]); await dance; const M=F.meta; CROWD.F=F; CROWD.fans=G;
+    for(const w in G.meta.people){ const p=G.meta.people[w]; M.people[w]=[+w,0,0,0,p.sex,1,p.own,0,p.fit]; } CROWD.U.map.value=map; CROWD.matFan.uniforms.map.value=own; CROWD.U.tBones.value=crowdClips(F,typeof fanPoses==='function'?fanPoses(F).concat(mediaPoses(F)):[]); CROWD.U.uHead.value.fromArray(F.raw('bp'),15);
+    CROWD.C={}; for(const c of M.clips) CROWD.C[c[0]]=c; for(const k in FANS.loops) CROWD.C[k]=[k,3,FANS.loops[k][0].row,FAN_LOOP]; CROWD.kinds=[0,1,2,3].map(k=>M.clips.filter(c=>c[1]===k));
     crowdStaff(); for(const p of CROWD.all) for(const w of [p.who,p.twin]) if(w) for(let l=0;l<3;l++) crowdPick(w,l,true); fanMake(renderer); CROWD.ready=true;
   }catch(e){ CROWD.failed=true; console.warn('no spectators',e); }
 }
@@ -278,13 +311,16 @@ async function crowdLoad(){
 // ---------- who sits where ----------
 // colours by person (see WHO in tools/human/crowd.py): what is worn above and below the belt, how often he is seen in the stands
 const RED=['#a3182a','#b01e30','#8c1424','#a3182a'], TEAM=[...RED,...RED,'#17181c','#e9e6e0','#5b5f68'], DARK=['#1b1c21','#23262d','#2f333b','#1f2a40','#4b4f57'], PALE=['#8f9299','#6d717a','#a99f90','#c9c4ba'], DENIM=['#5d7da6','#4c6b93','#3f5877','#2b3a52','#23262e','#7d98b8'], CHINO=['#a08f72','#8d8066','#3c4252','#4d4f55','#6a6458','#2b2e36'];
-const FOLK={8:[[...RED,'#e9e6e0','#17181c'],DENIM,1.2],9:[[...DARK,...PALE,...RED],DENIM,1.2],10:[TEAM,DENIM,1.3],11:[[...DARK,'#6b1a26','#35506e','#5d6b5a'],CHINO,1],12:[['#8c2a2a','#35577f','#3f5c46','#5c6069','#94702f'],DENIM,1],13:[['#ffffff'],['#ffffff'],.35],14:[TEAM,DENIM,1.2],15:[['#c79a35','#2f6b66','#d8d3c8','#7c3a52','#a3182a','#2b2e36','#c76b4a'],['#17181c','#23262e','#2b3140'],1],16:[[...RED,'#e9e6e0'],['#17181c','#2b2e36','#3a3f4a'],1],17:[['#e4e0d6','#8fa9c4','#c9b8c4','#2b2e36','#7e3440'],CHINO,.9],18:[[...RED,'#e9e6e0'],DENIM,.45],19:[['#d8d3c8','#a3182a','#7a86a8','#c98a9a','#2b2e36'],DENIM,.5]};
-const PRINT={0:1,1:1,2:1,3:1,8:1,10:1,14:1,16:1,18:1};   // words on the chest: never seen in a mirror
-const LADY={14:1,15:1,16:1,17:1,19:1}, CALM_SIT=['sit11','sit0','sit5','sit8','sit9','sit11'];
+const FOLK_SUIT=['#23262e','#2b3346','#3a3d44','#1f2a40','#4a4640'], FOLK_HOME=[...RED,...RED,'#17181c'];
+// 8 a man in a jersey and a cap, 9 a sweatshirt, 10 a T-shirt, 11 a striped shirt, 12 a jacket, 13 a suit, 14 a woman in a T-shirt, 15 a sweatshirt, 16 a jersey, 17 a blouse, 18 a boy in a jersey, 19 a girl in a sweatshirt
+const FOLK={8:[FOLK_HOME,DENIM,1.2],9:[[...DARK,...RED,'#5b5f68'],DENIM,1.1],10:[[...FOLK_HOME,'#5b5f68'],DENIM,1.3],11:[[...DARK,'#6b1a26','#35506e','#5d6b5a'],CHINO,1],12:[['#3c4452','#2b2e36','#5a4632','#3f4a3c','#6b1a26','#1f2a40'],DENIM,1.1],13:[FOLK_SUIT,FOLK_SUIT,.35],14:[FOLK_HOME,DENIM,1.3],15:[['#a3182a','#e9e6e0','#2b2e36','#7c3a52','#2f6b66','#17181c'],['#17181c','#23262e','#2b3140'],1],16:[FOLK_HOME,DENIM,1.1],17:[['#7e3440','#35506e','#5f7a5a','#4b4f57','#8a5a3a'],DENIM,.8],18:[RED,DENIM,.45],19:[[...RED,'#7a86a8','#c98a9a','#2b2e36'],DENIM,.5]};
+const PRINT={0:1,1:1,2:1,3:1,8:1,9:1,10:1,14:1,16:1,18:1,19:1};   // words on the chest: never seen in a mirror
+const FOLK_HAIR={10:[.05,.10],11:[.10,.70],12:[.05,.14],13:[.07,.55],14:[.07,.36],15:[.04,.08],16:[.05,.09],17:[.09,.85],18:[.07,.30],19:[.05,.14]}, hairOf=who=>{ const h=FOLK_HAIR[who]; return h?h[0]*Math.pow(h[1]/h[0],Math.pow(Math.random(),who===17||who===13?1.7:1.1)):.1; };   // how light their hair is, from ... to (8 and 9 have it in their picture)
+const LADY={14:1,15:1,16:1,17:1,19:1}, CALM_SIT=['sit0','sit5','sit8','sit9'];
 function crowdPerson(o){
   const F=CROWD.F.meta, r=Math.random, C=CROWD.kinds, pick=a=>a[(r()*a.length)|0], lin=(h,k)=>new THREE.Color(h).convertSRGBToLinear().multiplyScalar(k); const who=o.who;
-  const W=FOLK[who], [,,,,,,own,twin,fit]=F.people[who], calm=LADY[who]?fit.filter(n=>CALM_SIT.includes(n)):fit, sit=CROWD.C[o.clip||(r()<.4||!calm.length?own:pick(calm))], clap=o.stay?sit:pick(C[1]), up=o.stay?sit:pick(C[2]), v=new Float32Array(28), k=.86+r()*.28, c=lin(o.tint||pick(W[0]),1.35*k), d=lin(o.low||pick(W?W[1]:DARK),1.5*(.85+r()*.3)), kid=who===18?.80:who===19?.84:1;
-  v.set([o.x,o.y,o.z,o.ry, sit[2],sit[3],clap[2],clap[3], up[2],up[3],0,0, (o.scale||1)*(.95+r()*.09)*kid,PRINT[who]?1:o.mirror??(r()<.5?-1:1),r()*sit[3]*7,.85+r()*.3, c.r,c.g,c.b,.75+r()*.45, .86+r()*.28,0,o.dim??1,o.head??(.55+r()*.45), d.r,d.g,d.b,1]);
+  const W=FOLK[who], [,,,,,,own,twin,fit]=F.people[who], calm=LADY[who]?fit.filter(n=>CALM_SIT.includes(n)):fit, sit=CROWD.C[o.clip||(r()<.4||!calm.length?own:pick(calm))], clap=o.stay?sit:pick(C[1]), up=o.stay?sit:pick(C[2]), v=new Float32Array(28), k=.86+r()*.28, c=lin(o.tint||pick(W[0]),1.35*k), d=lin(o.low||pick(W?W[1]:DARK),1.5*(.85+r()*.3)), kid=who===18?.80:who===19?.84:1, own_=isFan(who); if(who===13&&!o.low) d.copy(c);
+  v.set([o.x,o.y,o.z,o.ry, sit[2],sit[3],clap[2],clap[3], up[2],up[3],0,0, (o.scale||1)*(.95+r()*.09)*kid,PRINT[who]?1:o.mirror??(r()<.5?-1:1),r()*sit[3]*7,.85+r()*.3, c.r,c.g,c.b,own_?hairOf(who):.75+r()*.45, .86+r()*.28,own_&&/^(guard|tv|tray|stair)/.test(o.clip)?crowdMien(1,0):0,o.dim??1,o.head??(.55+r()*.45), d.r,d.g,d.b,1]);
   return {v,who,twin,lod:-1,x:o.x,y:o.y+.7,z:o.z,near:o.near||1, team:o.team??-1, c:0,u:0, tc:o.stay?99:.1+r()*.5, tu:o.stay||!twin?99:.5+r()*1.1, ru:1.5+r()*1.3};   // how excited the hall must be before he claps or gets up, and how fast he does it
 }
 // The benches: eleven chairs each. Every place from the scorer's table outwards: who sits there, how, how tall he is, what he has with him (1 a towel round his neck, 2 a board on his knees), what he wears if not the colour
@@ -298,7 +334,7 @@ function crowdStaff(){
   const A=CROWD.all, r=Math.random, X=-BOWL.X+.35, near=1.6, add=o=>A.push(crowdPerson(Object.assign({near,dim:1.42},o)));   // dim: they sit in the light of the court, not in the dark of the stands
   for(const t of [0,1]){ BENCH.who[t].forEach((o,i)=>{ if(!o) return; const [who,clip,scale,has,own]=o, crew=who>4; add({x:X,y:0,z:benchAt(t,i),ry:Math.PI/2+(crew?0:(r()-.5)*.24),who,team:t,clip,scale,tint:crew?['#2a2c33','#1d2740'][t]:own||['#a81c2e','#1f4fa8'][t],low:crew?'#2e3138':'#1b1d24',head:crew?undefined:.55+r()*.4}); const p=A[A.length-1]; if(has) BENCH.gear[has-1].push(p); if(BENCH.seat.includes(i)) p.seat=BENCH.seat.indexOf(i); p.chair=i; });   // no two next to each other sit alike
     add({x:X+1.05,y:0,z:t?19:9.2,ry:Math.PI/2+(t?-.2:.2),who:4,clip:'coach',stay:1,tint:t?'#22304e':'#34363e',low:'#3a3d46',mirror:t?1:-1,head:1}); const c=A[A.length-1], k=CROWD.C; c.coach={ry:c.v[3],a:0,s:t,w:0,to:0,at:3+r()*5}; c.team=t; c.v[6]=k.stand[2]; c.v[7]=k.stand[3]; c.v[8]=k.stand_clap[2]; c.v[9]=k.stand_clap[3]; }
-  const S=[]; for(let i=0;i<6;i++){ const z=11.2+i*1.12; S.push([X+.12,0,z,Math.PI/2]); add({x:X+.12,y:0,z,ry:Math.PI/2,who:[13,6,5,11,6,5][i],clip:['sit11','sit11','sit0','sit11','sit0','sit11'][i],stay:1,tint:['#ffffff','#24262e','#30333c','#26324a','#3a2430','#24262e'][i],low:i?'#2e3138':'#ffffff',mirror:i%2?1:-1}); A[A.length-1].chair=20+i; } crowdChairs(S,'#17181d');
+  const S=[]; for(let i=0;i<6;i++){ const z=11.2+i*1.12; S.push([X+.12,0,z,Math.PI/2]); add({x:X+.12,y:0,z,ry:Math.PI/2,who:[13,6,5,11,6,5][i],clip:['sit11','sit11','sit0','sit11','sit0','sit11'][i],stay:1,tint:['#2b3346','#24262e','#30333c','#26324a','#3a2430','#24262e'][i],low:i?'#2e3138':'#2b3346',mirror:i%2?1:-1}); A[A.length-1].chair=20+i; } crowdChairs(S,'#17181d');
   mediaStaff(); benchGear(BENCH.gear);   // photographers and stewards, towels and boards (courtside.js)
 }
 // The two head coaches stand where the camera goes when the ball is dead: they are full people like the referees (human.js), moved by the clips of the crowd
@@ -462,7 +498,7 @@ function crowdUpdate(dt,cam,ball,cheer){
 function crowdShow(on){ CROWD.on=on; if(!on) danceEnd(); for(const p of CROWD.all) if((p.coach||p.chair&&!p.man?.onCourt)&&p.man) p.man.rig.g.visible=on&&p.man.rig.g.visible; if(CROWD.root) CROWD.root.traverse(o=>{ if(o.userData.person) o.visible=on; }); for(const s of CROWD.sets) if(!on) s.mesh.visible=false; for(const m of FANS.mesh) m.visible=on; }
 function crowdInit(scene){
   const V3=(x,y,z)=>new THREE.Vector3(x,y,z); CROWD.root=new THREE.Group(); scene.add(CROWD.root);
-  CROWD.U={map:{value:null},tBones:{value:null},uTime:{value:0},uBall:{value:V3(0,1,14)},uHead:{value:V3(0,1.2,0)},uSky:{value:V3(.33,.35,.41)},uGround:{value:V3(.16,.12,.09)},uKey:{value:V3(.98,.90,.78)},uGlow:{value:V3(.30,.21,.13)},uFolk:{value:V3(1.30,1.22,1.12)},uRow:{value:V3(1.0,.85,0)},tPile:{value:null},fogColor:{value:scene.fog.color},fogNear:{value:scene.fog.near},fogFar:{value:scene.fog.far}};
+  CROWD.U={map:{value:null},tBones:{value:null},uTime:{value:0},uBall:{value:V3(0,1,14)},uHead:{value:V3(0,1.2,0)},uSky:{value:V3(.33,.35,.41)},uGround:{value:V3(.16,.12,.09)},uKey:{value:V3(.98,.90,.78)},uGlow:{value:V3(.30,.21,.13)},uFolk:{value:V3(1.30,1.22,1.12)},uRow:{value:V3(1.0,.85,0)},uShade:{value:.72},tPile:{value:null},fogColor:{value:scene.fog.color},fogNear:{value:scene.fog.near},fogFar:{value:scene.fog.far}};
   CROWD.folk=CROWD.U.uFolk.value.clone(); CROWD.stage={value:0};   // the light on the people while the house lights are on, and how dark the hall is (0: as in the game)
-  bowlBuild(CROWD.root); CROWD.mat=crowdMaterial({}); CROWD.matFar=crowdMaterial({VCOL:1,COARSE:1}); crowdLoad();
+  bowlBuild(CROWD.root); CROWD.mat=crowdMaterial({}); CROWD.matFan=crowdMaterial({MIEN:1,CUT:1},Object.assign({},CROWD.U,{map:{value:null}})); CROWD.matFar=crowdMaterial({VCOL:1,COARSE:1}); crowdLoad();
 }
