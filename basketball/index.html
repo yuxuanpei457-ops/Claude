@@ -1119,7 +1119,7 @@ function dunkKnock(p){
   let ux=.65*x/l+.35*(p.dunkUx||0), uz=.65*z/l+.35*(p.dunkUz||0); const n=Math.hypot(ux,uz)||1; ux/=n; uz/=n; const hard=K.v*Math.sqrt(massOf(p)/massOf(d))*(d.y>.05?1.2:1); if(hard<1.8) return null;
   knockBack(d,ux,uz,clamp(.8+.30*hard,1.4,2.7),Math.random()<clamp((hard-2.2)/4,0,.6)); return d;
 }
-function knockBack(d,ux,uz,v,sit){ if(d.state==='steal') d.state='idle'; v=Math.max(v,d.vx*ux+d.vz*uz); d.kb={x:(ux*v-d.vx)/.12,z:(uz*v-d.vz)/.12,t:.12}; d.pax=d.paz=d.ldT=0; const J=d.tj||(d.tj={x:0,z:0,w:0}); J.x+=ux*1.1; J.z+=uz*1.1; d.jvT=0; d.contestT=-1; d.handUpT=0; if(!sit) d.stumbleT=.5; else if(d.y>0) d.down=1.85; else d.fall=1.85; }   // u: the way he is pushed
+function knockBack(d,ux,uz,v,sit){ if(d.state==='steal') d.state='idle'; v=Math.max(v,d.vx*ux+d.vz*uz); d.kb={x:(ux*v-d.vx)/.12,z:(uz*v-d.vz)/.12,t:.12}; d.pax=d.paz=d.ldT=0; const J=d.tj||(d.tj={x:0,z:0,w:0}); J.x+=ux*1.1; J.z+=uz*1.1; d.jvT=0; d.contestT=-1; d.handUpT=0; if(!sit) d.stumbleT=.5; else if(d.y>0) d.down=CLG.time; else d.fall=CLG.time; }   // u: the way he is pushed
 function startDunk(p,kind){
   Object.assign(p,{state:'dunk',t:0,jumped:false,released:false,lvA:null,dkMeet:null,dkOver:null,dkOop:false});
   const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, v=clamp(Math.hypot(p.vx,p.vz),2.4,5.6), c=Math.cos(p.yaw), s=Math.sin(p.yaw), rx=(RIM.x-p.x)*c-(RIM.z-p.z)*s;
@@ -2402,7 +2402,7 @@ function layClear(f,o,dt){
   const nx=qx/d, nz=qz/d, u=(S-d)/.18, v=o.vx*nx+o.vz*nz, a=Math.min(44,16*u*u+(v<0?-v*22*Math.min(1,u):0))*dt; o.vx+=nx*a; o.vz+=nz*a; if(d<R){ const k=Math.min(R-d,1.7*dt); o.x+=nx*k; o.z+=nz*k; }
 }
 function resolveCollisions(dt){   // bodies give: they press harder the closer they get, so two players who meet slow each other down within a step instead of stopping dead
-  pbStep(dt); const P=game.players, now=game.time; for(const p of P){ bodyFront(p,dt); if(p.clP>0) p.clP=p.clP<.002?0:p.clP*Math.exp(-dt*7); if(p.clP>0||p.clQ>0) p.clQ=Math.max(0,(p.clQ||0)+(p.clP-(p.clQ||0))*Math.min(1,dt*(p.clP>(p.clQ||0)?7:4))-(p.clP>0?0:.002)); if(p.clD) claDown(p); if(p.clL) claLand(p); if(p.fall>0||p.clF) claFloor(p); if(p.stg&&p.stg.dn&&!p.stg.sq) claSqueak(p); }
+  pbStep(dt); const P=game.players, now=game.time; for(const p of P){ bodyFront(p,dt); if(p.clP>0) p.clP=p.clP<.002?0:p.clP*Math.exp(-dt*7); if(p.clP>0||p.clQ>0) p.clQ=Math.max(0,(p.clQ||0)+(p.clP-(p.clQ||0))*Math.min(1,dt*(p.clP>(p.clQ||0)?7:4))-(p.clP>0?0:.002)); if(p.clD) claDown(p); if(p.clL) claLand(p); if(p.fall>0||p.clF) claFloor(p,dt); if(p.stg&&p.stg.dn&&!p.stg.sq) claSqueak(p); }
   for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
     const a=P[i],c=P[j], dx=c.x-a.x,dz=c.z-a.z,d=Math.hypot(dx,dz), key=i*16+j; if(d<AHEAD.see&&d>1e-6) bodyAhead(a,c,dx,dz,d,dt); if((a.fall>0)!==(c.fall>0)){ TCV[key]=0; if(d<1.5) layClear(a.fall>0?a:c,a.fall>0?c:a,dt); continue; } if(d>1.0||d<1e-6||Math.abs(a.y-c.y)>1.0){ TCV[key]=0; continue; }
     const dn=a.fall>0||c.fall>0; if(CLA.on&&!dn&&a.team!==c.team&&a.team<2&&c.team<2){ claPair(a,c,key,dt); continue; }   // two opponents: clash.js

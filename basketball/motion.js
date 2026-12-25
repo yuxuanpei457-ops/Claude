@@ -126,7 +126,7 @@ function motSink(p,m,T){   // the moment of a take in which the captured man is 
 }
 function motAction(p,m){
   const st=p.state, B=MOT.byTag, F=30;
-  if(p.fall>0){ if(!(m.fallD>=p.fall)){ m.fallD=p.fall; m.fallT=0; } const t=m.fallD-p.fall, f=claFallAt(p,m,t), a=m.fallT+.05, u=(t-a)/Math.max(.3,m.fallD-a); return f>=0?{T:B.fall[0],f,mir:p.idx&1,k:'fall'}:{T:B.rise[0],f:12+92*Math.pow(u,1.12),mir:p.idx&1,k:'rise'}; } m.fallD=0;   // his feet go from under him; he sits up and gets back into his stance
+  if(p.fall>0){ if(!(m.fallD>=p.fall)){ m.fallD=p.fall; m.fallT=0; } const t=m.fallD-p.fall, f=claFallAt(p,m,t), a=m.fallT+.05, u=(t-a)/Math.max(.3,m.fallD-a); return f>=0?{T:B.fall[0],f,mir:p.idx&1,k:'fall'}:{T:B.rise[0],f:12+92*Math.pow(u,1.25),mir:p.idx&1,k:'rise'}; } m.fallD=0;   // his feet go from under him; he sits up and gets back into his stance
   if(st==='shoot'&&p.pump&&p.shotTake){ const o=p.shotTake.o; return {T:p.shotTake,f:lerp(o.start+3,o.take-4,hdFakeUp(p.pump.t)),mir:hdLeft(p)?1:0,k:'shoot'}; }   // only a fake: up on straight legs, and down again
   if(st==='shoot'){ const T=p.ftShot||m.ft&&m.act&&p.t>.02?B.free[0]:p.fade?B.shot[0]:(p.shotTake||(p.shotTake=B[hdSig(p).tk||'shot'][0])), o=T.o, mir=hdLeft(p)?1:0; m.ft=!!p.ftShot||(m.ft&&p.t>.02);
     const g=p.gather||.35, rel=p.released&&p.relAtT!==undefined?p.relAtT:Math.max(g+.06,(isUser(p)&&p.userShot?p.idealT:p.aiRelease)||g+.2), lead=rel-g, take=o.take!==undefined?o.take:o.rel-lead*F; let f;
@@ -197,13 +197,13 @@ function motTurn(C,u){ const g=C.g; if(!g) return smooth(u); const x=clamp(u,0,1
 function motUpdate(p,m,dt){
   const h=p.h, B=p.rig.B, HLm=B.rest[14].y*h, F=30, A=motAction(p,m);
   if(A&&A.k==='load') m.lu=(m.lu||0)+(.15-(m.lu||0))*(1-Math.exp(-7*dt)); else if(m.lu>0){ m.hip.y+=m.lu; m.hipp.y+=m.lu; m.ho[1]+=m.lu; m.lu=0; }   // waiting for the ball at the tip he is not as deep as the captured man, who jumps from there at once: nobody comes up from that far down in the moment he has
-  m.next-=dt; m.fr=(m.fr||0)+1;
+  m.next-=dt; m.fr=(m.fr||0)+1; if(p.put&&!(p.fall>0)&&(m.act==='fall'||m.act==='rise')){ m.T=null; m.act=null; }   // play goes on somewhere else while he is still down: there he stands, he does not come up through the floor
   const mvc=p.state==='move'&&p.mv&&p.mv.cap; if(A||p.fall>0) gaitOff(m); else if(mvc){ gaitStep(p,m,dt,'D'); flowStride(m.ga,dt,p.put); } gaitShot(p,m,A,dt);
   if(A){ if(m.act!==A.k||m.T!==A.T||m.mir!==A.mir){ motJump(m,A.T,A.f,A.mir,A.k==='jump'?.075:p.gs&&A.k===p.gs.k?.17:A.k==='load'||A.k==='rise'?.13:.09,dt); m.act=A.k; } else m.f=Math.min(Math.max(m.f-.5,A.f),m.f+Math.max(.6,dt*F*3)); m.g=''; m.rate=1; m.next=0; motPose(m,dt); return; }
   if(p.state==='move'&&p.mv&&p.mv.cap){ const C=p.mv.cap, f=C.f0+(C.f1-C.f0)*clamp(p.mv.t/p.mv.dur,0,1); if(m.mv!==p.mv){ m.mv=p.mv; motJump(m,C.T,f,C.mir,.08,dt); } else m.f=Math.max(m.f,f); m.g='D'; m.act=null; m.rate=(C.f1-C.f0)/(p.mv.dur*F); m.next=.08; motPose(m,dt); return; }
   const w=motWant(p), v=Math.hypot(p.vx,p.vz), ws=Math.hypot(w.x,w.z);
   // after a shot or a landing the take runs on until he is asked to go somewhere
-  if(m.act&&p.state==='idle'&&!(p.fall>0)&&(p.y||0)<=.02&&ws<.6&&!(p.gr&&Math.hypot(p.gr.vx,p.gr.vz)>(m.act==='shoot'?1:.55))&&m.f<m.T.n-3&&game.ball.holder!==p&&!(m.act==='shoot'&&m.hs&&m.hs.tr>Math.max(.80,(m.hs.fol||.6)+.25))){ gaitOff(m); m.f+=dt*F; motPose(m,dt); return; }
+  if(m.act&&m.act!=='fall'&&p.state==='idle'&&!(p.fall>0)&&(p.y||0)<=.02&&ws<.6&&!(p.gr&&Math.hypot(p.gr.vx,p.gr.vz)>(m.act==='shoot'?1:.55))&&m.f<m.T.n-3&&game.ball.holder!==p&&!(m.act==='shoot'&&m.hs&&m.hs.tr>Math.max(.80,(m.hs.fol||.6)+.25))){ gaitOff(m); m.f+=dt*F; motPose(m,dt); return; }
   m.act=null;
   const has=game.ball&&game.ball.holder===p&&!(p.fall>0), def=!has&&(p.state==='steal'||p.box||p.biteT>0&&m.g==='G'||isDefStance(p)&&!(v>(m.g==='G'?4.4:3.9))&&(isUser(p)||calmLow(p,m.g==='G'))), tip=!has&&!p.ref&&game.jb&&!game.jb.tipped&&v<.3, g=has?'D':def?'G':tip?'R':p.ref||!motLive()?'I':'N', nd=g==='D'?31:26, Q=m.Q, fresh=!(m.ga&&m.ga.on); gaitStep(p,m,dt,g); flowStride(m.ga,dt,p.put);
   if(g!=='D'){   // the stride is laid over a man who stands and waits: ready for the ball, low in front of his man, or at ease
