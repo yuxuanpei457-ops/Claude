@@ -1370,7 +1370,7 @@ const PASS_WIND=0.15;
 function doPass(p,t,type){
   const b=game.ball; if(b.holder!==p||!t||p.passW||b.state==='dead') return;
   if(type==='auto'||!type&&DF.on&&LN.on) type=smartType(p,t);
-  type=type||'chest';
+  type=type||'chest'; if(type==='bounce'&&Math.hypot(t.x-p.x,t.z-p.z)<1.8) type='chest';   // nobody bounces it to a man an arm's length away: it would have to go down at 20 m/s and more
   if(p.state!=='idle'&&p.state!=='move'||type==='oop'&&game.inb&&game.inb.p===p){ doPassNow(p,t,type); return; }
   { let one=window.motBallHand?motBallHand(p):-1; passAim(p,t,type,one); if(one>=0&&(one?-1:1)*p.passDir.x<-.45){ one=-1; passAim(p,t,type,one); } const a=ballLocal(p), q=passRelLocal(p), left=window.motBallLeft?motBallLeft(p):0, hs=p.mo&&p.mo.ball&&p.mo.ball.c1?-1:1, bk=Math.max(0,Math.abs(p.passDir.az)-0.9), rn=smooth((Math.hypot(p.vx,p.vz)-1.2)/1.8), L=lerp(HD_PS.push,.050,rn)+0.15*Math.max(0,Math.hypot(q.x-hs*0.36,q.y-0.48*p.h,q.z-0.45)-0.25)+0.04*bk, tn=(p.catchT>.12?.11:lerp(PASS_WIND,.09,rn))+0.085*bk, T=clamp(Math.max(0.05+0.12*Math.hypot(a.x-q.x,a.y-q.y,a.z-q.z),left>0?left+0.045+L:0),tn,left>0?0.46:Math.max(tn,0.22)); p.passW={t,type,T,L,D:T,T0:game.time,low:a.y<0.62*p.h,one,sg:p.passDir.sg}; p.passAnim=T+0.01; hdPassGo(p,t,T); }   // from the hands it goes at once, on the run sooner still (rn: he does not step into it then); a low dribble has to come up first, and to pass behind him he has to turn his shoulders
 }
@@ -1383,7 +1383,7 @@ function doPassNow(p,t,type){
   b.holder=null; b.state='pass'; b.passTo=t; b.passFrom=p; b.passT=game.time; b.lastTeam=p.team; b.fromShot=false;
   b.passType=type; b.passTried=[]; b.bouncePass=type==='bounce'; b._bounced=false;
   if(!wound) passAim(p,t,type);
-  const rl=passRelLocal(p), st=localToWorld(p,rl.x,rl.y,rl.z);
+  const rl=wound&&p.vb&&Math.abs(game.time-p.vbT)<0.06?V(p.vb.x,p.vb.y,p.vb.z):passRelLocal(p), st=localToWorld(p,rl.x,rl.y,rl.z);   // out of a wind-up it flies from where his hands have it, as a shot does
   const sx=st.x, sy=Math.max(.6,st.y), sz=st.z;
   b.x=b.sx=sx;b.y=b.sy=sy;b.z=b.sz=sz;b.wx=b.wy=b.wz=0;
   let err=(100-p.a.pass)*0.006;
