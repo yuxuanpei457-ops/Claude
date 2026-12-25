@@ -1,5 +1,6 @@
 // The director. While the ball is dead a broadcast does not stay on the wide picture: it cuts to the man who scored, to the coach, the bench, the crowd, and back before play goes on.
-// It only uses time in which nobody can do anything. Whoever touches the screen is back in the game at once, and .4 s before the ball is his the game camera is there in any case.
+// It only uses time in which nobody can do anything. Whoever touches the screen is back in the game at once. Otherwise the picture stays until the ball is in play again: the wipe (tvWipe) starts a third of
+// a second before that and closes over it, so it is one change of picture and not two. CUT_BACK: no new picture begins later than that before the restart.
 'use strict';
 const CUT={on:false,shots:[],k:0,u:0,wait:0,star:null,key:'',to:null,q:1,kind:'',skip:false,long:false,soft:null,S:null,fx:0,fz:14,use:true,n:0,folk:0};
 const CUT_BACK=.40;
@@ -71,14 +72,14 @@ function cutNext(){   // the next picture that has a clear view
 }
 function cutCam(cam,dt){   // after the game camera has found its place, which it goes on doing: it is where it should be when the picture comes back
   const b=game.ball, over=game.over&&(game.mode==='game'||game.mode==='ended'), dead=b&&(game.mode==='game'&&b.state==='dead'&&game.dead>0||over), sum=game.timeouts?game.timeouts[0]*10+game.timeouts[1]:0;
-  if(!CUT.use||dt>=.5||!dead||RP.on||game.auto&&!CUT.test||INTRO.t<INTRO.T||!over&&game.dead<=CUT_BACK){ if(!dead){ CUT.key=''; CUT.to=sum; CUT.shots=[]; } cutOff(); return; }
+  if(!CUT.use||dt>=.5||!dead||RP.on>1||game.auto&&!CUT.test||INTRO.t<INTRO.T||!over&&game.dead<=CUT_BACK&&!CUT.on){ if(!dead){ CUT.key=''; CUT.to=sum; CUT.shots=[]; } cutOff(); return; }   // nothing starts that late; but a picture that is on stays until play goes on (or the replay begins): the wipe closes over it and opens on the game
   if(CUT.to===null) CUT.to=sum; const took=CUT.to-sum, E=RX.ev, key=over?'end':game.qBreak?'q':took>0?'t'+sum:E?E.what+E.t0:'';
   if(took>0) CUT.who=took>=10?0:1;
   if(E&&E.what==='score'&&key===E.what+E.t0&&key!==CUT.key&&E.s&&(E.s.y>.04||E.s.hang>0)&&game.dead>1.2) return;   // first he comes down
   if(key&&key!==CUT.key){ CUT.key=key; cutOff(); cutPlan(over?'end':game.qBreak?'quarter':took>0?'timeout':E.what==='score'?'score':'foul'); }
   if(CUT.skip||!CUT.shots.length) return; if(game.paused) dt=0; CUT.u+=dt; if(!CUT.on){ if(CUT.u<CUT.wait||CUT.k>=CUT.shots.length) return; if(!cutNext()) return; } else if(CUT.u>CUT.shots[CUT.k][1]&&(over||game.dead-CUT_BACK>.9)) { if(!cutNext()) { cutOff(); return; } }
-  { const Q=CUT.S; if(Q.who){ Q.age=(Q.age||0)+dt; Q.hid=cutFree(Q.px??Q.x,Q.pz??Q.z,Q.who,game.players.concat(game.refs||[]).filter(q=>q.onCourt!==false))<.4?(Q.hid||0)+dt:0;   // somebody has walked in front of him: another camera, or back to the game when there is no time left
-    if(over){ if(Q.hid>.4&&Q.age>.8){ const R=Q.k?null:cutStar(Q.who,.05); if(R){ CUT.S=R.go(); R.k=1; R.t=R.at(); } else if(!cutNext()){ cutOff(); return; } } } else if(Q.hid>.25&&Q.age>.7){ cutFar(); const R=game.dead-CUT_BACK>.9?cutStar(Q.who,.05):null, N=R?R.go():game.dead-CUT_BACK>.9?cutMan(Q.who):null; if(N){ CUT.S=N; N.t=N.at(); } else { CUT.shots=[]; cutOff(); return; } } } }
+  { const Q=CUT.S; if(Q.who){ Q.age=(Q.age||0)+dt; Q.hid=cutFree(Q.px??Q.x,Q.pz??Q.z,Q.who,game.players.concat(game.refs||[]).filter(q=>q.onCourt!==false))<.4?(Q.hid||0)+dt:0;   // somebody has walked in front of him: another camera, or back to the game when there is no time left (not in the last .4 s: the wipe is about to close over it)
+    if(over){ if(Q.hid>.4&&Q.age>.8){ const R=Q.k?null:cutStar(Q.who,.05); if(R){ CUT.S=R.go(); R.k=1; R.t=R.at(); } else if(!cutNext()){ cutOff(); return; } } } else if(Q.hid>.25&&Q.age>.7&&game.dead>CUT_BACK){ cutFar(); const R=game.dead-CUT_BACK>.9?cutStar(Q.who,.05):null, N=R?R.go():game.dead-CUT_BACK>.9?cutMan(Q.who):null; if(N){ CUT.S=N; N.t=N.at(); } else { CUT.shots=[]; cutOff(); return; } } } }
   if(CUT.S.solo) cutMen(false); const S=CUT.S, u=CUT.u, t=S.at(), k=1-Math.exp(-dt*7); if(S.follow&&u>0){ const dx=(t.x-S.t.x)*k, dz=(t.z-S.t.z)*k; S.x+=dx*S.follow; S.z+=dz*S.follow; } S.t.x+=(t.x-S.t.x)*k; S.t.y+=(t.y-S.t.y)*k*.6; S.t.z+=(t.z-S.t.z)*k;
   const w=.004, wx=w*Math.sin(u*1.9), wy=w*.7*Math.sin(u*2.6+1); let x=S.x+(S.mx||0)*u, z=S.z+(S.mz||0)*u, y=S.y, tx=S.t.x, tz=S.t.z;
   if(S.orbit){ const c=Math.cos(S.orbit*u), n=Math.sin(S.orbit*u), ax=x-tx, az=z-tz; x=tx+ax*c+az*n; z=tz+az*c-ax*n; }
