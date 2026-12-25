@@ -210,7 +210,7 @@ const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tWord; un
     vec3 C=al*l.a+G+I; ${FLR_CURVE}
     #endif
     gl_FragColor=vec4(C,1.); }`;
-const GLASS_C=[[[.215,.018,.012],[.540,.185,.014],[.092,.006,.082]],[[.006,.070,.330],[.008,.260,.420],[.008,.036,.230]]].map(t=>t.map(c=>new THREE.Vector3(...c))), GLASS_W=[[.84,.40,.055],[.09,.53,.84],[.42,.62,1.0]].map(c=>new THREE.Vector3(...c));   // the colours of the two sides: in the middle, under the basket, at the edge; those of their waves, and of a bounce of the ball
+const GLASS_C=[[[.215,.018,.012],[.360,.016,.030],[.092,.006,.082]],[[.006,.070,.330],[.008,.260,.420],[.008,.036,.230]]].map(t=>t.map(c=>new THREE.Vector3(...c))), GLASS_W=[[.84,.40,.055],[.09,.53,.84],[.42,.62,1.0]].map(c=>new THREE.Vector3(...c));   // the colours of the two sides: in the middle, under the basket, at the edge (never orange: the ball was lost in it); those of their waves, and of a bounce of the ball
 function glassWave(x,z,c,k,speed,wide,life,from=0){ const W=GLASS.waves; if(W.length>=GLASS_N){ const i=W.findIndex(w=>w.k<.45); W.splice(Math.max(i,0),1); } W.push({x,z,c,k,speed,wide,life,r:from,t:0}); }
 function glassStep(){   // once a picture (floorGloss): what the floor has to answer to
   const G=GLASS, U=GFX.U, now=performance.now()/1000, dt=clamp(now-(G.at??now),0,.1), b=ballMesh.position, X=x=>game.flip?-x:x, Z=z=>game.flip?28-z:z; G.at=now; const live=game.mode==='game', play=live||game.mode==='practice', near=game.full||!play?game.halfSwap&&live?1:0:game.off===1?1:0;   // on a full court each half has the colour of the side that attacks there, on half a court it changes with the ball
