@@ -383,11 +383,15 @@ function hdAiFake(p){   // a computer player with a hand in his face: now and th
 
 // ---------- the ball and the legs ----------
 // The ball and the dribbling hand go past his own legs and the legs of the men beside him, not through them. The legs are taken as they are about to be drawn: hip, knee, ankle, toes.
-const _lgS=()=>[0,1].map(()=>[0,1,2,3].map(()=>new THREE.Vector3())), _lg=_lgS(), _lgN=_lgS(),   // where they are now, and where they will be in LG_T seconds
-  LG_T=.06, _lgO={x:0,z:0}, _lgQ=new THREE.Vector3(), LG_R=[[.0505,.0375],[.029,.0205],[.024,.021]];   // how thick, in body heights: thigh with the shorts over it, shin, foot
-function lgLegs(m,pos,Q,off,par,B,h,dt){   // before the arms are drawn: where hips, knees and feet will be
+const _lgS=()=>[0,1].map(()=>[0,1,2,3].map(()=>new THREE.Vector3())), _lg=_lgS(), _lgN=_lgS(),   // where they are now, and where they will be in LG_T seconds (LG_J: how hard a knee or a foot is moved at the most, m/s²)
+  LG_T=.06, LG_J=130, _lgO={x:0,z:0}, _lgQ=new THREE.Vector3(), LG_R=[[.0505,.0375],[.029,.0205],[.024,.021]];   // how thick, in body heights: thigh with the shorts over it, shin, foot
+function lgLegs(m,pos,Q,off,par,B,h,dt){   // before the arms are drawn: where hips, knees and feet will be. The knees and feet are smoothed when they are drawn: what that took them away from their place in the last picture still counts in this one, and none of them starts or stops within one picture
+  const S=m.lgp||(m.lgp={t:-1,w:_lgS(),v:_lgS(),d:_lgS(),r:_lgS()}), ok=dt>0&&game.time>=S.t&&game.time-S.t<.06&&!S.o;
   for(let i=0;i<2;i++){ const th=i?18:14, L=_f[i], P=_lg[i]; P[0].copy(off[th]).multiplyScalar(h).applyQuaternion(Q[par[th]]).add(pos[par[th]]); const k=ik(P[0],L.an,B.len[th+1]*h,B.len[th+2]*h,L.pole); P[1].set(k.B.x,k.B.y,k.B.z); P[2].set(k.C.x,k.C.y,k.C.z); P[3].copy(off[th+3]).multiplyScalar(h).applyQuaternion(L.q).add(P[2]);
-    const W=(m.lgp||(m.lgp=_lgS()))[i], N=_lgN[i]; for(let k=0;k<4;k++){ N[k].subVectors(P[k],W[k]); const l=N[k].length(), v=dt>0?l/dt:99; N[k].multiplyScalar(v>14?0:LG_T/dt).add(P[k]); W[k].copy(P[k]); pos[th+k].copy(P[k]); } }   // pos is the same for everybody: until the legs are placed it still has the hips and feet of the man who was drawn before him
+    const N=_lgN[i]; for(let k=0;k<4;k++){ const W=S.w[i][k]; S.r[i][k].copy(P[k]); if(ok){ N[k].copy(W).addScaledVector(S.v[i][k],dt); const d=_lgQ.copy(P[k]).add(S.d[i][k]).sub(N[k]), l=d.length(), mx=LG_J*dt*dt+.002; P[k].copy(N[k]).addScaledVector(d,l>mx?mx/l:1); N[k].subVectors(P[k],W).multiplyScalar(LG_T/dt).add(P[k]); } else N[k].copy(P[k]); pos[th+k].copy(P[k]); } }   // pos is the same for everybody: until the legs are placed it still has the hips and feet of the man who was drawn before him
+}
+function lgSeen(m,pos,dt){   // the legs have been drawn: where they are now, how fast they go, and how far that is from where they were to be
+  const S=m.lgp; if(!S) return; const o=!(dt>0)||game.time<S.t||game.time-S.t>=.06; for(let i=0;i<2;i++) for(let k=0;k<4;k++){ const q=pos[(i?18:14)+k], W=S.w[i][k], V=S.v[i][k]; if(o) V.set(0,0,0); else V.subVectors(q,W).multiplyScalar(1/dt); S.d[i][k].subVectors(q,S.r[i][k]); W.copy(q); } S.o=o; S.t=game.time;
 }
 function lgSeg(q,ax,ay,az,bx,by,bz,ra,rb,bias,bz0){   // moves q sideways out of one piece of a leg; bias, bz0: which way he would rather have it (to his left, to the front) when it is in the middle of the leg
   const ux=bx-ax, uy=by-ay, uz=bz-az, t=clamp(((q.x-ax)*ux+(q.y-ay)*uy+(q.z-az)*uz)/(ux*ux+uy*uy+uz*uz||1e-9),0,1), dx=q.x-ax-ux*t, dy=q.y-ay-uy*t, dz=q.z-az-uz*t, r=ra+(rb-ra)*t, d2=dx*dx+dy*dy+dz*dz; if(d2>=r*r) return;
@@ -423,4 +427,4 @@ function hdBetween(p,m,o,i,h,gx,gz,td,T,yw){   // on its way down between his fe
 function hdThread(p,m,o,i,h,gz,left,yw){   // it has bounced between his feet and has not passed that leg yet. Returns [z to go for, in how many seconds], or null when nothing is in its way
   const sd=i?-1:1, x=hdLegX(p,m,i,yw,Math.min(left,.04)); if((o.x-x)*sd>=.045*h) return null; const tc=clamp((x-o.x)/(Math.abs(o.fx)>.5?o.fx:sd*.5),.03,Math.max(.03,left)), c=hdGate(p,m,o,i,h,yw,o.x,tc); return (lerp(o.z,gz,clamp(tc/Math.max(left,.03),0,1))-c)*o.gs>=0?null:[c,Math.max(tc,Math.abs(c-o.z)/5)];
 }
-function lgWay(o,i){ return o.via===2?(o.ph===2&&o.up?[(i?-1:1)*.4,(o.gs||lgGap(i))*.9]:[0,0]):o.via===1?(o.z>-.06?[(o.hd?-1:1)*.9,-.3]:o.z>-.2?[0,-.9]:[(o.hd?1:-1)*.5,0]):o.c1!==o.hd&&o.ph===2?[0,.9]:[(i?-1:1)*.9,.35]; }
+function lgWay(o,i){ return o.via===2?(o.ph===2&&o.up?[(i?-1:1)*.4,(o.gs||lgGap(i))*.9]:[clamp((_lg[0][1].x+_lg[0][2].x+_lg[1][1].x+_lg[1][2].x-4*o.x)*2.5,-.7,.7),0]):o.via===1?(o.z>-.06?[(o.hd?-1:1)*.9,-.3]:o.z>-.2?[0,-.9]:[(o.hd?1:-1)*.5,0]):o.c1!==o.hd&&o.ph===2?[0,.9]:[(i?-1:1)*.9,.35]; }
