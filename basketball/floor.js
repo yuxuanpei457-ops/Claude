@@ -200,16 +200,17 @@ const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tWord; un
     float th=D.z<.999&&D.z>0.?max(exp(-abs(D.z-.5)*7.)-.031,0.):0.; E+=near*(vec3(.10,.16,.34)+s1*.4)*(1.-w)+th*uGlow.x*vec3(1.3,.75,.16); E=mix(E,vec3(.94,.96,1.)+uGlow.x*th*vec3(.5,.1,-.5),w);
     // from close by: the single diodes, and the joints between the panes
     { float k=clamp(1.3-far*150.,0.,1.); if(k>0.){ vec2 u=fract(p*100.)-.5; E*=mix(1.,1.9*smoothstep(.46,.22,length(u)),k); } vec2 g=abs(fract(p*vec2(1.,.5)+vec2(.5,0.))-.5)*vec2(1.,2.); g=.5*vec2(1.,2.)-g; vec2 a=clamp((.003-g)/fp+.5,0.,1.)*min(vec2(1.),.006/fp); E*=1.-.75*max(a.x,a.y); }
-    vec3 al=uSun*vec3(.012,.013,.016),I=E*(.86*uLed)*mix(.22,1.,clamp(l.a*1.4,0.,1.)),G=max(l.rgb*1.35-.012,0.)*(1.-.45*min(1.,dot(E,vec3(.3,.6,.1))));
+    vec3 al=uSun*vec3(.012,.013,.016),I=E*(1.28*uLed)*mix(.22,1.,clamp(l.a*1.4,0.,1.)),G=max(l.rgb*1.35-.012,0.)*(1.-.45*min(1.,dot(E,vec3(.3,.6,.1))));
     #ifdef SHOW
     vec3 S=texture2D(tLit2,min(gl_FragCoord.xy,uLit.zw)*uLit.xy).rgb; S*=S*8.; float zs=p.y-uHalf.x,zg=zs>0.?1.:-1.;
     if(uLogo.z>.001&&max(abs(p.x),abs(zs-zg*uLogo.w))<1.39*uLogo.y){ vec2 o=vec2(p.x,zs-zg*uLogo.w)/uLogo.y; o=vec2(uLogoR.x*o.x-zg*uLogoR.y*o.y,zg*uLogoR.y*o.x+uLogoR.x*o.y); if(max(abs(o.x),abs(o.y))<.98){ vec4 t=texture2D(tLogo,vec2(.25-o.y*.25+(zg>0.?0.:.5),.5-o.x*.5)); S+=t.rgb*t.rgb*(t.a*uLogo.z*3.2); } }
-    vec3 C=al*(l.a*4.*house(p.y))+G*4.+I*4.+S*.16; C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
+    float hs=house(p.y); vec3 C=al*(l.a*4.*hs)+G*4.+I*mix(2.7,4.,min(1.,hs))+S*.16;   // in the dark the diodes are turned down by a third
+    C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
     #else
     vec3 C=al*l.a+G+I; ${FLR_CURVE}
     #endif
     gl_FragColor=vec4(C,1.); }`;
-const GLASS_C=[[[.215,.018,.012],[.540,.185,.014],[.092,.006,.082]],[[.006,.070,.330],[.008,.260,.420],[.008,.036,.230]]].map(t=>t.map(c=>new THREE.Vector3(...c))), GLASS_W=[[1.02,.49,.075],[.20,.70,1.05],[.55,.75,1.2]].map(c=>new THREE.Vector3(...c));   // the colours of the two sides: in the middle, under the basket, at the edge; those of their waves, and of a bounce of the ball
+const GLASS_C=[[[.215,.018,.012],[.540,.185,.014],[.092,.006,.082]],[[.006,.070,.330],[.008,.260,.420],[.008,.036,.230]]].map(t=>t.map(c=>new THREE.Vector3(...c))), GLASS_W=[[.84,.40,.055],[.09,.53,.84],[.42,.62,1.0]].map(c=>new THREE.Vector3(...c));   // the colours of the two sides: in the middle, under the basket, at the edge; those of their waves, and of a bounce of the ball
 function glassWave(x,z,c,k,speed,wide,life,from=0){ const W=GLASS.waves; if(W.length>=GLASS_N){ const i=W.findIndex(w=>w.k<.45); W.splice(Math.max(i,0),1); } W.push({x,z,c,k,speed,wide,life,r:from,t:0}); }
 function glassStep(){   // once a picture (floorGloss): what the floor has to answer to
   const G=GLASS, U=GFX.U, now=performance.now()/1000, dt=clamp(now-(G.at??now),0,.1), b=ballMesh.position, X=x=>game.flip?-x:x, Z=z=>game.flip?28-z:z; G.at=now; const live=game.mode==='game', play=live||game.mode==='practice', near=game.full||!play?game.halfSwap&&live?1:0:game.off===1?1:0;   // on a full court each half has the colour of the side that attacks there, on half a court it changes with the ball
