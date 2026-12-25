@@ -4168,7 +4168,7 @@ function placeBall(dt){   // held: exactly in the drawn hand; let go: it carries
 }
 function syncScene(dt){
   touchStep(dt);
-  for(const p of game.players) poseRig(p,dt);
+  game.players.forEach((p,i)=>halfPose(p,dt,i,halfOut(p)));   // who is out of the play is posed for every other picture only (hz.js)
   (game.refs||[]).forEach((r,i)=>refPose(r,dt,i));
   const b=game.ball;
   placeBall(dt); blkStreak(dt);
