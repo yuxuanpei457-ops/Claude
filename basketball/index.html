@@ -2684,7 +2684,7 @@ function updateRefs(dt){
   });
 }
 function update(dt){
-  if(introHold()) return;   // the opening shot (look.js)
+  if(introHold()){ const h=game.ball.holder; if(h&&!game.full) placeHeldBall(h,dt); return; }   // the opening shot (look.js): only the ball keeps bouncing
   game.time+=dt;
   readInput();
   if(game.mode==='game') updateJumpBall(dt);
