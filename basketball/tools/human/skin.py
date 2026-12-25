@@ -1,4 +1,4 @@
-"""Skin textures: the CC0 photo skins of MakeHuman, cleaned for the game, and the masks for beards and hair lines."""
+"""Skin textures: the CC0 photo skins of MakeHuman, cleaned for the game and given back the blood and the blotches of a living face, and the masks for beards and hair lines."""
 import os
 import numpy as np
 from scipy.spatial import cKDTree
@@ -166,3 +166,31 @@ def clean(root, key, size=2048):
     low += REF.astype(np.float32)*left[..., None]; r = np.log(np.maximum(low, 1e-3)/REF); b = r.mean(-1, keepdims=True); kb, kc = KEEP.get(key, (.70, .70)); want = np.float32(b*kb+(r-b)*kc)
     hands = np.zeros((size, size), np.float32); hands[int(.79*size):, int(.34*size):int(.775*size)] = 1; hands = (blur(hands, 6)*(1-hairy))[..., None]; bald = REF*np.exp(want)*(1+.12*blur(np.random.default_rng(3).normal(0, 1, im.shape[:2]).astype(np.float32), 1.6)[..., None])
     out = im*np.exp(want-r); out = out*(1-hairy[..., None])+bald*hairy[..., None]; _c[k] = np.clip(out*(1-hands)+im*hands, 0, 1).astype(np.float32); return _c[k]
+
+# ---- a living face ----
+# A cleaned skin is one even colour, and a face of one even colour is a wax face. In a face blood shows where the skin is thin (cheeks, nose, ears, chin), in blotches and never evenly;
+# pigment lies in clouds and in small spots; every pore is a little darker than the skin round it; under the eyes the skin is thin enough to look bluish; lips have fine creases across them.
+_vol = {}
+def cloud(p, wave, seed):
+    """a number for every point in space (mean 0, deviation 1) that changes over `wave` metres: drawn on the head itself, so no seam of the picture shows in it"""
+    from scipy.ndimage import map_coordinates
+    if seed not in _vol: v = gaussian_filter(np.random.default_rng(seed).normal(size=(64, 64, 64)), 1.0, mode='wrap'); _vol[seed] = (v-v.mean())/v.std()
+    return map_coordinates(_vol[seed], (p/wave*2.6).reshape(-1, 3).T, order=1, mode='grid-wrap').reshape(p.shape[:-1])
+ALIVE = dict(light1=11, light3=23, mid1=37)                  # the skins that get it (stored as skin_<key>_49.jpg), and the number that makes the blotches of each its own. The dark one kept more of its photo and needs none
+BLOOD, PIGMENT = np.array([.02, .16, .11]), np.array([.60, .85, 1.0])          # what more blood and more pigment take away from red, green and blue
+def alive(root, key, im, zone=1.5, blotch=.40, stray=.14, pigment=.045, freckle=.18, pore=.028, under=.75, lip=.07):
+    """im: a cleaned skin (2048, linear). zone: how red cheeks, nose, ears and chin are; blotch: how uneven that red is; stray: red blotches anywhere in the face; freckle: how dark the small spots are;
+    under: the shade below the eyes; lip: the creases of the lips. The face as a whole keeps its colour (the game tints by it), and nothing changes below the jaw or on the body."""
+    from scipy.ndimage import binary_dilation
+    L, at = places(root); r0, H, W, pm, hit, own = at[0]; S = im.shape[0]; x0, y0 = int(round(HEAD_BOX[0]*S)), int(round(HEAD_BOX[1]*S)); out = im.astype(np.float32).copy(); c = out[y0:y0+H, x0:x0+W].astype(np.float64); H, W = c.shape[:2]; p = pm[:H, :W]; hit = hit[:H, :W]; s = ALIVE[key]
+    k = L['k']; X, Y, Z = p[..., 0]/k, (p[..., 1]-L['eye'][1])/k, (p[..., 2]-L['eye'][2])/k; A = np.abs(X); g = lambda x, y, z, rx, ry, rz: np.exp(-((A-x)/rx)**2-((Y-y)/ry)**2-((Z-z)/rz)**2)          # metres on the average head: to the side, above the eyes, in front of them
+    head = sm(-.168, -.128, Y)*(A < .13)*gaussian_filter(binary_dilation(hit, iterations=10).astype(float), 2); front = sm(-.05, -.01, Z)          # a little past the edge of the piece, for the smaller copies of the picture that are made for far away
+    cheek = g(.046, -.045, .000, .030, .028, .040); nose = np.exp(-(A/.016)**2-((Y+.040)/.020)**2)*sm(.020, .040, Z); ear = sm(.080, .086, A)*sm(-.14, -.11, Z)*sm(-.045, -.025, Y)*sm(.05, .035, Y); chin = np.exp(-(A/.022)**2-((Y+.118)/.016)**2)*sm(-.03, .0, Z)
+    bn = .7*cloud(p, .009, s+1)+.3*cloud(p, .004, s+2); blood = np.clip((cheek+.9*nose+1.4*ear+.5*chin+.10*front)*(1+blotch*bn)+stray*bn*front, 0, None)*zone
+    pg = .55*cloud(p, .016, s+3)+.35*cloud(p, .006, s+4)+.25*cloud(p, .0022, s+5)
+    fr = sm(1.45, 2.0, cloud(p, .0021, s+6)+.5*cloud(p, .009, s+7))*(np.exp(-((Y+.032)/.024)**2)*sm(.070, .045, A)*front*.9+.22)*sm(.060, .040, Y)          # most of them across the nose and the cheeks, none high on the forehead
+    po = cloud(p, .0011, s+8)*(.5+.9*np.maximum(nose, cheek))
+    lips = np.clip(gaussian_filter(((c[..., 0]/np.maximum(c[..., 1], .01) > 2.2) & (A < .035) & (np.abs(Y+.076) < .02)).astype(float), 2.5)*1.5, 0, 1); crease = cloud(p*np.array([1, .09, .09]), .0011, s+9)*lips          # narrow from side to side, long from top to bottom
+    f = np.exp(-(blood*(1-lips))[..., None]*BLOOD-pigment*pg[..., None]*PIGMENT-freckle*fr[..., None]*np.array([.45, .85, 1.05])-under*g(.031, -.020, .010, .014, .0075, .03)[..., None]*np.array([.09, .10, .03]))*(1-pore*(po*(1-lips))[..., None]-lip*crease[..., None])
+    w = (head*front*hit)[..., None]; f *= (c*w).sum((0, 1))/np.maximum((c*f*w).sum((0, 1)), 1e-9)
+    out[y0:y0+H, x0:x0+W] = np.clip(c*(1+(f-1)*head[..., None]), 0, 1); return out
