@@ -377,6 +377,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 <script src="floor.js?v=65"></script>
 <script src="hall.js?v=65"></script>
 <script src="flow.js?v=65"></script>
+<script src="live.js?v=65"></script>
 <script src="hz.js?v=65"></script>
 <script src="look.js?v=65"></script>
 <script src="cam.js?v=65"></script>
@@ -3900,7 +3901,7 @@ function targetPose(p){
   let look=b, ly=b.y; if(p.eye&&(b.state==='dead'||COVER.on)){ look=p.eye; ly=look.y; }
   else if(p.passW){ look=p.passW.t; ly=look.y+look.h*0.75; }
   else if(has&&p.grab&&p.grab.rb&&game.time-p.grab.t<HD_RB.hold+HD_RB.rip+.12){ look={x:p.x+Math.sin(p.yaw),z:p.z+Math.cos(p.yaw)}; ly=p.y+.62*h; }   // his chin goes down over the ball he has just torn down
-  else if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; }
+  else if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; const s=has&&st==='idle'?liveLook(p):null; if(s){ look=s; ly=(s.y||0)+s.h*.78; } }
   else if(b.holder&&b.holder!==p){ const H=b.holder; ly=lerp(ly,H.y+H.h*0.62,0.75*(1-smooth((b.y-H.y-0.80*H.h)/(0.22*H.h)))); }   // when it goes up everybody looks up
   if(p.fall>0) look=null;
   let headYaw=0,pitch=0,gaze=null;
