@@ -177,6 +177,7 @@ function humPatch(m,key,uni,vPars,vMain,fPars,fMap,opt={}){
     if(opt.light) f=f.replace('#include <lights_physical_pars_fragment>','#include <lights_physical_pars_fragment>\n'+opt.light);
     if(opt.end) f=f.replace('#include <tonemapping_fragment>',opt.end+'\n#include <tonemapping_fragment>');
     if(opt.farOn){ const o=opt.far; s.vertexShader=HUM_FAR_V(o)+'\n'+s.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\n'+HUM_FAR_VM(o)); f=f.replace('void main() {',HUM_FAR_C(o)+'\nvoid main() {').replace('#include <lights_physical_fragment>',HUM_FAR_F(o)).replace(/#include <lights_fragment_(begin|maps|end)>/g,'').replace(/vec3 outgoingLight = reflectedLight[^;]*;/,'').replace('#include <fog_fragment>','gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,vV.w);'); const i=f.indexOf(HUM_AO_FRAG(opt.grey)); if(i<0) throw new Error('far: '+key); f=f.slice(0,i)+f.slice(i+HUM_AO_FRAG(opt.grey).length); }
+    if(!opt.farOn&&key!=='star'){ s.uniforms.uLens=HUM.lens; f='uniform float uLens;\n#define HUM_FROM (length(vViewPosition)*mix(uLens,1.,smoothstep(9.,13.,length(vViewPosition))))\n'+f.replace(/length\(vViewPosition\)/g,'HUM_FROM'); }
     s.fragmentShader=humLean(f); };
   m.customProgramCacheKey=()=>'hum_'+key; m.extensions={derivatives:true}; return m;
 }
@@ -287,27 +288,35 @@ vec3 to=normalize(vViewPosition); normal=normalize(normal+to*max(0.,.12-dot(norm
 const HUM_SHOE=`
 void shoePaint(vec3 s,float part,float px,float under,vec3 kn,float close,out vec3 c,out float h,out float ro){
   #define IN(d) clamp(.5-(d)*ip,0.,1.)
-  float ip=.435/px, rim=.031+.016*pow(clamp((.16-s.z)/.16,0.,1.),1.6)+.014*pow(clamp((s.z-.2)/.106,0.,1.),1.4); h=0.; ro=.80; c=uS[0]; float fa=smoothstep(.0022,.0046,px), fb=smoothstep(.0030,.0070,px);   // finer than the points of the picture, dots, treads and laces only twinkle: there they pass into their mean
+  float ip=.435/px, fa=smoothstep(.0022,.0046,px), fb=smoothstep(.0030,.0070,px), sw=max(.0018,1.2*px), sa=.0018/sw; h=0.; ro=.90; c=uS[0];   // finer than the points of the picture, dots, treads and laces only twinkle: there they pass into their mean. sw, sa: a shadow along an edge gets wider from afar, and as much weaker
   if(part<.5){
-    c*=mix(.97,.894+.136*kn.r,close); h=kn.r*.00030*close;                                                  // knitted upper
-    float q=((s.z-.128)+(s.y-.06)*.55)*.876, side=smoothstep(.016,.026,abs(s.x)), dots=0.;
-    if(uStyle<.5){ c=mix(c,uS[2]*mix(.97,.906+.124*kn.r,close),max(IN(q),IN(abs(q-.0085)-.0018)*side)); }
-    else if(uStyle<1.5){ }
-    else { vec2 g=vec2(s.z+s.y*.35,s.y-s.z*.35)/.0092, f=fract(g)-.5; float z=(floor(g.x)+.5)*.0092, r=.0060*(1.-smoothstep(.055,.175,z)); float ra=.652*(1.-smoothstep(.055,.175,g.x*.0092)); c=mix(c,uS[2],mix(IN((length(f)*.0092-r)),min(3.*ra*ra,1.),fa)*side); }
-    { vec2 g=fract(vec2(s.x+.002+.00425*mod(floor(s.z/.0085),2.),s.z)/.0085)-.5; dots=IN(length(g)*.0085-.0011)*smoothstep(.214,.218,s.z)*step(rim+.016,s.y)*IN(abs(s.x+.002)-.024)*close; }   // air holes over the toes
-    c*=1.-.5*dots; h-=.0005*dots;
-    float th=length(vec2(s.x,max(s.z-.203,0.)*1.15)), up=step(.075,s.z);                                     // opening with the tongue under the laces, and its reinforced edge
-    float ey=IN(th-.0285)*up, mg=IN(s.y-rim-(.008+.021*smoothstep(.205,.285,s.z)+.007*smoothstep(.05,.0,s.z))), hc=IN(length(max(vec2(s.z-.036,s.y-.084),0.))-.011);
-    float ov=max(max(ey,mg),hc*step(.5,uStyle)*step(uStyle,1.5)+hc*step(uStyle,.5)); float de=min(min(abs(th-.0285)+(1.-up),abs(s.y-rim-(.008+.021*smoothstep(.205,.285,s.z)+.007*smoothstep(.05,.0,s.z)))),abs(length(max(vec2(s.z-.036,s.y-.084),0.))-.011));
-    c=mix(c,uS[1]*mix(1.,.964+.051*kn.g,close),ov); ro=mix(ro,.46,ov); h=mix(h,.0007+.0002*hc*sin(s.y*900.)*close,ov); c*=1.-.175*IN(de-.0007)*close;
-    float st=IN(abs(th-.0258)-.0003)*up*step(.4,fract(s.z*300.)); c=mix(c,c*1.16+.03,st*close*.6);
-    { float md=s.y-rim-(.008+.021*smoothstep(.205,.285,s.z)+.007*smoothstep(.05,.0,s.z)), s2=IN(abs(md+.0022)-.0003)*step(.35,fract(s.z*300.)); c=mix(c,c*1.20+.04,s2*close*.6);   // sewn along the edge of the guard round the foot as well
-      float ez=(fract((s.z-.092)/.0125)-.5)*.0125, ed=length(vec2((abs(s.x)-.0205),ez)), eo=step(.092,s.z)*step(s.z,.192)*step(rim+.03,s.y); c*=1.-.452*IN(ed-.0016)*eo*close; c=mix(c,c*1.14+.06,IN(abs(ed-.0023)-.0005)*eo*close); }   // eyelets
-    float tg=IN(th-.0135)*up; c=mix(c,uS[5]*mix(1.,.894+.131*kn.r,close),tg); ro=mix(ro,.9,tg); h=mix(h,-.0011,tg);
+    float y=s.y-.031, ax=abs(s.x), up=step(.075,s.z), side=smoothstep(.016,.026,ax), th=length(vec2(s.x,max(s.z-.203,0.)*1.15));   // y: above the edge of the sole. th: from the middle of the opening over the instep
+    float rl=close*(1.-smoothstep(.0008,.0017,px)); c*=mix(.97,.90+.13*kn.r,close); h=kn.r*.00030*rl;                                                      // knitted upper
+    float q=((s.z-.128)+(y-.029)*.55)*.876;
+    if(uStyle<.5) c=mix(c,uS[2]*mix(.97,.906+.124*kn.r,close),max(IN(q),IN(abs(q-.0085)-.0018)*side));
+    else if(uStyle>1.5){ vec2 g=vec2(s.z+y*.35,y-s.z*.35)/.0092, f=fract(g)-.5; float z=(floor(g.x)+.5)*.0092, r=.0060*(1.-smoothstep(.055,.175,z)), ra=.652*(1.-smoothstep(.055,.175,g.x*.0092)); c=mix(c,uS[2],mix(IN((length(f)*.0092-r)),min(3.*ra*ra,1.),fa)*side); }
+    // what is sewn on: the edge of the opening, the guard round the foot, higher at the toes, and the cap of the heel
+    float dE=mix(1.,th-.0285,up), dG=y-.0065-.0170*smoothstep(.205,.292,s.z), dC=uStyle<1.5?length(max(vec2(s.z-.036,y-.036),0.))-.011:1., d=min(min(dE,dG),dC), ov=IN(d), tg=IN(th-.0135)*up;
+    if(close>0.){
+      float in1=1.-ov, w=max(.0011,2.*px);
+      { vec2 g=fract(vec2(s.x+.002+.00425*mod(floor(s.z/.0085),2.),s.z)/.0085)-.5; float o=IN(length(g)*.0085-.0012)*smoothstep(.206,.212,s.z)*IN(ax-.030)*in1*close; c*=1.-.5*o; h-=.0004*o*rl; }   // air holes over the toes
+      if(uStyle<1.5){ float f=(fract((s.z+.42*y-.0985)/.0125)-.5)*.0125, r=IN(abs(f)-.0010)*step(.100,s.z+.42*y)*step(s.z+.42*y,.2015)*side*in1*close*(uStyle<.5?1.-IN(q-.012):1.); c*=1.+.05*r-.10*exp(-abs(f-.0018)/.0009)*r; h+=.0005*(1.-smoothstep(0.,.0026,abs(f)))*r; }   // cords from the eyelets down to the sole
+      { float f=s.z+.30*ax*ax/.03, e=0.; for(int i=0;i<3;i++){ float k=f-.188-.0125*float(i); e+=exp(-k*k/(.0000022+px*px))*(1.-.22*float(i)); } e*=smoothstep(.046,.020,ax)*in1; c*=1.-.13*e*close; h-=.0007*e*close; }   // creases where the toes bend
+      h=mix(h,0.,ov)+.0008*(1.-smoothstep(-w,w,d))*close;
+      float st=IN(abs(d+.0024)-.00032)*step(.38,fract((s.z+y)*260.)); c*=1.+.16*st*close;   // sewn along the edge
+      { float ez=(fract((s.z-.092)/.0125)-.5)*.0125, ed=length(vec2(ax-.0205,ez)), eo=step(.092,s.z)*step(s.z,.192)*step(.02,y)*close; c*=1.-.50*IN(ed-.0016)*eo; }
+    }
+    if(uStyle>.5&&uStyle<1.5){ vec2 m=vec2(s.z-.096-.55*(y-.036),abs(y-.036)-.0074); c=mix(c,uS[2],IN(max(abs(m.x)-.0175,abs(m.y)-.0041))*side*(1.-ov)); }   // the maker's mark, as on the sleeves
+    c=mix(c,uS[1]*mix(1.,.95+.07*kn.g,close),ov); ro=mix(ro,.66,ov); c*=1.-.30*sa*exp(-max(d,0.)/sw)*(1.-ov);
+    c=mix(c,uS[5]*mix(1.,.894+.131*kn.r,close)*mix(.62,1.,smoothstep(.0145,.0040,th)),tg); ro=mix(ro,.92,tg); h=mix(h,-.0011,tg);
+    c*=1.-.52*min(1.,.0024/px)*exp(-max(y-.0004,0.)/max(.0024,px));                                       // the seam where the shoe stands in its sole
   }else if(part<1.5){ c=uS[5]*(.949+.076*kn.b); ro=.96; }
-  else if(part<2.5){ float r=sin(s.y*560.); c=uS[5]*(.959+.041*r*close); h=.0006*r*close; ro=.9; }
-  else if(part<3.5){ c=mix(uS[6]*(.949+.063*sin(s.x*2400.+s.z*1400.)*close),uS[5],.55*fb); ro=.88; }
-  else if(part<4.5){ float t=s.y/rim, g=exp(-pow((t-.60)/.055,2.)); c=uS[3]*(1.-.163*g); float w=IN(abs(t-.40)*rim-.0052)*IN((s.z-.118)+(t-.4)*.03); c=mix(c,uS[2],w); ro=mix(.62,.30,w); h=w*.0006*sin(s.z*420.)*close; }
+  else if(part<2.5){ float r=sin(s.y*560.); c=uS[5]*(.959+.041*r*close); h=.0006*r*close; ro=.92; }
+  else if(part<3.5){ c=mix(uS[6]*(.93+.07*sin(s.x*2400.+s.z*1400.)*close),uS[5],.55*fb); ro=.92; }
+  else if(part<4.5){   // t: from the floor to the edge. A groove all along, cuts where the foot bends, and the cushion under the heel, seen through a window
+    float t=s.y*25., g=.0016/max(.0016,px)*exp(-pow((t-.62)*.040/max(.0016,px),2.)), dw=length(max(vec2(s.z-.088,abs(t-.36)*.040-.0044),0.))-.0030, w=IN(dw), cu=(fract((s.z-.158)/.0170)-.5)*.0170;
+    c=uS[3]*(1.-.20*g); c*=1.-.34*IN(abs(cu)-.0010)*step(.166,s.z)*step(s.z,.268)*IN((t-.36)*.040)*(1.-.5*fa); c*=1.-.32*sa*exp(-abs(dw)/sw);
+    c=mix(c,uS[2]*(1.-.20*smoothstep(.0030,.0,-dw)),w); ro=mix(.74,.34,w); h=(w*.0006*sin(s.z*420.)-.0007*g)*close; }
   else {   // rubber: edge, tread of zigzag bars on heel and forefoot with grooves across where the foot bends, a round pad to turn on, a bare bridge in between
     float a=clamp((.045-s.z)/.045,0.,1.), b=clamp((s.z-.222)/.084,0.,1.), cap=pow(max(1.-a*a*sqrt(a),0.),.4)*pow(max(1.-b*b,0.),.46), to=smoothstep(.10,.21,s.z), xl=(.041+.0185*to-.0095*smoothstep(.22,.306,s.z))*cap, xm=(.0385+.0100*smoothstep(.13,.24,s.z))*cap, sh=-.0045*smoothstep(.21,.306,s.z), ed=min(xl+sh+.005-s.x,s.x+xm-sh+.005);
     float heel=IN(s.z-.098-.10*abs(s.x)), fore=IN(.146+.16*abs(s.x)-s.z), zz=s.z+abs(fract(s.x/.028)-.5)*.022, bar=IN(abs(fract(zz/.0135)-.5)*.0135-.0040), band=.5+.5*sin(zz*146.), pad=length(vec2(s.x+.012,s.z-.222)), ring=IN(abs(fract(pad/.0095)-.5)*.0095-.0028), inP=IN(pad-.024), cut=max(IN(abs(s.z-.182-.25*abs(s.x))-.0024),max(IN(abs(s.z-.258+.35*abs(s.x))-.0024),IN(abs(s.x+.012)-.0018)*fore*(1.-inP)));
@@ -335,7 +344,7 @@ function gearMaterial(M,T){
  vec3 kn=texture2D(tWeave,vec2(sp.z,sp.y+sp.x)*62.).rgb;
 #endif
 
-    if(knit<.5){ vec3 sc; shoePaint(sp,floor(vCol.g*6.375+.5),clamp(length(dp)*.7,1e-4,.02),step(dp.y,.35*length(dp.xz)),kn,c0,sc,gh,gr); sc*=sc; diffuseColor.rgb=sc*(1.-.34*smoothstep(.45,.95,dot(sc,vec3(.3,.6,.1)))); }
+    if(knit<.5){ vec3 sc; shoePaint(sp,floor(vCol.g*6.375+.5),clamp(length(dp)*.7,1e-4,.02),step(dp.y,.35*length(dp.xz)),kn,c0,sc,gh,gr); sc*=sc; diffuseColor.rgb=sc*vCol.b*(1.-.34*smoothstep(.45,.95,dot(sc,vec3(.3,.6,.1)))); }
     else if(terry>.5){ float fp=length(fwidth(vP0))*600., lod=log2(max(fp/.146,1.)), k=textureLod(tCurl,vP0*71.,lod).r, soft=textureLod(tCurl,vP0*19.,2.).r; const vec2 e=vec2(.0095,0.); tg=(vec3(textureLod(tCurl,vP0*71.+e.xyy,lod).r,textureLod(tCurl,vP0*71.+e.yxy,lod).r,textureLod(tCurl,vP0*71.+e.yyx,lod).r)-k)*(71./.0095*.00042)*smoothstep(1.3,.3,fp); diffuseColor.rgb=(gc+.0035)*(.48+.74*k)*(.90+.20*soft); gr=.96; }   // towelling: loops of thread, a millimetre each
     else if(smoothK>.5){ float leg=step(.5,vCol.g), lum; vec3 yc=mix(uSlv[0],uSlv[1],leg); lum=dot(yc,vec3(.3,.6,.1)); diffuseColor.rgb=sleeve(vCol,hUv,yc,mix(uMark[0],uMark[1],leg),uBend,c1>0.?texture2D(tWeave,hUv*vec2(150.,110.)).rgb:vec3(.8),c1,max(length(vec2(length(dFdx(vP0)),length(dFdy(vP0))))*.7071,1e-4),gh,gr); diffuseColor.rgb*=1.-.55*smoothstep(.40,.85,lum); }
     else { float fr=1.-smoothstep(.5,1.6,fwidth(hUv.x*2100.)); rib=mix(.5,.5+.5*sin(hUv.x*2100.),fr); float ter=knf>0.?texture2D(tWeave,hUv*vec2(37.,41.)).g:.8; gh=(rib*.0005+ter*.0004)*knf; diffuseColor.rgb=gc*mix(.88,.76+.24*rib,knf)*mix(1.,.84+.24*ter,knf); diffuseColor.rgb*=1.-.42*smoothstep(.40,.85,dot(gc,vec3(.3,.6,.1))); }`,
@@ -370,19 +379,48 @@ vec3 sleeve(vec4 k,vec2 u,vec3 c,vec3 mark,vec4 bend,vec3 kn,float near,float px
   // the maker's mark under the upper end: two small bars, slanted
   { vec2 m=vec2(u.x-R*.30,v+mix(.082,.066,leg)); m.x-=m.y*.45; float a=max(abs(m.x)-.0105,abs(abs(m.y)-.0036)-.0019); o=mix(o,mark,clamp(.5-a/px,0.,1.)); }
   return o; }`.replace(/SLVA/g,SLV.arm.toFixed(4)).replace(/SLVL/g,SLV.leg.toFixed(4));
-// The sole stood out from under the shoe all round, like a plank, and round the toes it was as thick as under the heel. Here it is drawn in until its edge lies against the upper, and it gets thin towards the toes.
-// What is known of every corner is its place in the shoe's own frame (tools/human/shoe.py): metres outwards, up from the floor, forwards from the heel. Part 0 is the upper, 4 and 5 are the sole
+// The shoes came out of the workshop (tools/human/shoe.py) like rubber boots: toes twice as high as a foot is thick, straight up at the heel, a roll round the opening, and a sole like a plank all round. Here every man's pair gets its shape,
+// from what is known of every corner: its place in the shoe's own frame (metres outwards, up from the floor, forwards from the heel) and its place in the parts, whose corners always come in the same order: the padded collar in 8 rings of 44,
+// the sole in 7 + 4 rings of 56, every lace in 7 rings of 6. What the shoe is painted by is written anew: heights count from the edge of the sole (at .031), on the sole itself from the floor (0) to its edge (.04), and blue is how much light gets there
 function shoeShape(g){
-  const A=g.attributes, c=A.aCol.array, u=A.uv, p=A.position.array, k=(u.normalized?1/65535:1)*.32, V=[], NB=28, st=(a,b,x)=>{ x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); };
-  const RZ=[0,.03,.08,.14,.20,.25,.285,.306], at=(T,z)=>{ let i=0; while(i<6&&z>RZ[i+1]) i++; return lerp(T[i],T[i+1],clamp((z-RZ[i])/(RZ[i+1]-RZ[i]),0,1)); }, RIM=[.047,.042,.037,.033,.031,.033,.039,.045], LOW=[0,0,.001,.002,.004,.007,.010,.012];   // how high the sole reaches along the shoe, and how much of that goes
-  let q=0, n=0; for(let i=0;i<A.position.count;i++){ if(c[i*4+3]>127) continue; const y=u.array[i*2+1]*k; if(y>.06){ q+=p[i*3+1]/y; n++; } const part=Math.floor(c[i*4+1]/255*6.375+.5); if(y>.080||(part&&part<4)) continue;
-    const x=(c[i*4]/255-.502)*.16-.004, z=u.array[i*2]*k, dz=z-clamp(z,.050,.235), l=Math.hypot(x,dz)||1e-4, t=clamp(z,.050,.235)+Math.atan2(dz,Math.abs(x))*.0382; V.push([i,part,y,z,x/l,dz/l,l,clamp(t/.295,0,.999)*(NB-1)+(x<0?NB:0),at(RIM,z)]); }   // t: how far round the shoe, .06 m for a quarter turn at either end
-  if(!n) return; q/=n; const top=[0,1,2].map(()=>new Float32Array(NB*2)), over=(a,b)=>{ const O=new Float32Array(NB*2); for(let i=0;i<NB*2;i++) O[i]=a[i]&&b[i]?b[i]-a[i]:.006; for(let r=0;r<2;r++){ const Q=O.slice(); for(let i=0;i<NB*2;i++){ const lo=i%NB?i-1:i, hi=i%NB<NB-1?i+1:i; O[i]=(Q[lo]+2*Q[i]+Q[hi])/4; } } return O; };
-  for(const v of V){ const j=v[7]+.5|0, d=v[2]-v[8], w=!v[1]?(d>.001&&d<.014?0:-1):d>-.012?1:v[2]<.024?2:-1; if(w>=0&&v[6]>top[w][j]) top[w][j]=v[6]; }
-  const edge=over(top[0],top[1]), foot=over(top[0],top[2]), look=(O,t)=>{ const i=Math.floor(t), e=i%NB<NB-1?i+1:i; return lerp(O[i],O[e],t-i); };   // how far the sole stands out at its upper edge and at the floor
-  for(const [i,part,y,z,nx,nz,,t,r] of V){ const lo=at(LOW,z), b=.013*st(.238,.318,z), pe=clamp(look(edge,t)-.0028,0,.010), pf=clamp(look(foot,t)-.0038,0,.009), d=part?lerp(pf,pe,st(.012,r-.003,y)):.0045*(1-st(r-.004,r+.007,y));
-    p[i*3]-=(p[i*3]<0?-1:1)*nx*d*q; p[i*3+2]-=nz*d*q; p[i*3+1]-=lo*(part?clamp((y-b)/(r-b),0,1):1-st(r+.004,r+.036,y))*q; }
+  const A=g.attributes, c=A.aCol.array, u=A.uv, p=A.position.array, H=A.normal.data.array, k=(u.normalized?1/65535:1)*.32, N=A.position.count, st=(a,b,x)=>{ x=clamp((x-a)/(b-a),0,1); return x*x*(3-2*x); };
+  const line=(X,Y)=>x=>{ let i=0; while(i<X.length-2&&x>X[i+1]) i++; const t=clamp((x-X[i])/(X[i+1]-X[i]),0,1); return lerp(Y[i],Y[i+1],t); };
+  const RIM=line([0,.03,.08,.14,.20,.25,.285,.306],[.047,.042,.037,.033,.031,.033,.039,.045]);   // the upper edge of the sole as it was
+  const TOP=line([.14,.17,.185,.20,.215,.23,.245,.26,.275,.29,.300,.310],SHOE.top), NEW=line([.14,.17,.185,.20,.215,.23,.245,.26,.275,.29,.300,.310],SHOE.now), LIP=line(SHOE.lipz,SHOE.lip), Y0=.031, paint=(i,y,a)=>{ if(y!==null) u.array[i*2+1]=u.normalized?Math.round(clamp(y,0,.32)/k):y/k; c[i*4+2]=Math.round(clamp(a,0,1)*255); };
+  const hide=[]; for(const sd of [1,-1]){
+    const P=[[],[],[],[],[],[]], sock=[]; for(let i=0;i<N;i++){ if(p[i*3]*sd<=0) continue; if(c[i*4+3]>127){ sock.push(i); continue; } P[Math.floor(c[i*4+1]/255*6.375+.5)].push(i); c[i*4+2]=255; } if(P[1].length!==352||P[4].length!==392||P[5].length!==224) continue;
+    // where the shoe's own frame lies: x = o + q X + t Z, y = q Y, z = b + q Z
+    let n=0, sz=0, sw=0, szz=0, szw=0; for(const i of P[0]){ const z=u.array[i*2]*k, w=p[i*3+2]; n++; sz+=z; sw+=w; szz+=z*z; szw+=z*w; } const q=(szw-sz*sw/n)/(szz-sz*sz/n), b=(sw-q*sz)/n; let sx=0, sxz=0; for(const i of P[0]){ const z=u.array[i*2]*k, x=p[i*3]*sd-q*((c[i*4]/255-.502)*.16); sx+=x; sxz+=x*z; } const t=(sxz-sz*sx/n)/(szz-sz*sz/n), o=(sx-t*sz)/n;
+    const get=i=>{ const Z=(p[i*3+2]-b)/q; return [(p[i*3]*sd-o-t*Z)/q,p[i*3+1]/q,Z]; }, put=(i,v)=>{ p[i*3]=sd*(o+q*v[0]+t*v[2]); p[i*3+1]=q*v[1]; p[i*3+2]=b+q*v[2]; };
+    // the opening: its line as it was and as it shall be, by the direction seen from its middle
+    const col=[], K=SHOE.cut[P[3].length>340?2:P[3].length>300?1:0]; for(let i=0;i<44;i++){ const a=get(P[1][i]), e=get(P[1][i+44]), x=e[0]-a[0], z=e[2]-a[2], l=Math.hypot(x,z)||1; col.push({x:a[0]+x/l*.0005,y:a[1]+.003,z:a[2]+z/l*.0005,ox:x/l,oz:z/l}); }
+    let z0=9, z1=-9, cx=0, cz=0; for(const v of col){ z0=Math.min(z0,v.z); z1=Math.max(z1,v.z); cx+=v.x/44; cz+=v.z/44; } for(const v of col){ const f=(v.z-z0)/(z1-z0); v.n=f<.42?K[1]+(K[0]-K[1])*Math.pow(1-f/.42,1.7):K[1]+(K[2]-K[1])*Math.pow((f-.42)/.58,1.5); v.a=Math.atan2(v.z-cz,v.x-cx); }
+    const ring=col.slice().sort((a,b)=>a.a-b.a), around=(x,z)=>{ const a=Math.atan2(z-cz,x-cx); let i=0; while(i<44&&ring[i].a<a) i++; const e=ring[i%44], f=ring[(i+43)%44], w=(e.a-f.a+6.2832)%6.2832||1; return [lerp(f.y,e.y,((a-f.a+6.2832)%6.2832)/w),lerp(f.n,e.n,((a-f.a+6.2832)%6.2832)/w)]; };
+    const move=(v,cloth)=>{ const [x,y,z]=v, r=RIM(z)-.007, l=LIP(z)-.008, [yo,yn]=around(x,z), w=st(.112,.168,z), hi=y>yo?y+(yn-yo)*(cloth?1-st(yo,yo+.08,y):1):l+(y-r)*(yn-l)/(yo-r), fr=l+(y-r)*(NEW(z)-l)/(TOP(z)-r), Y=y<r?y+(l-r):lerp(hi,fr,w);
+      const he=1-st(.07,.15,z), pin=he*SHOE.pin*Math.exp(-(((y-.090)/.034)**2)), fo=st(.15,.20,z)*SHOE.fore*st(.0,.032,Y-LIP(z)); return [x-(x-.003)*(pin+fo),Y,z+(1-st(.02,.07,z))*SHOE.heel*Math.exp(-(((y-.108)/.026)**2))]; };
+    for(const i of P[0]){ const r=get(i), e=around(r[0],r[2])[0]-r[1], v=move(r), h=v[1]-LIP(v[2]), f=.0085*(1-st(-.0075,.0025,h)), z=v[2]-clamp(v[2],.050,.235), l=Math.hypot(v[0],z)||1, d=e<.010?.0020*(1-e/.010):0, x1=v[0]-cx, z1=v[2]-cz, m=Math.hypot(x1,z1)||1; put(i,v); paint(i,Y0+h,1-.20*Math.exp(-Math.max(h,0)/.008)); if(f>0||d>0) hide.push([i,-(v[0]/l*f+x1/m*d)*q*sd,-(z/l*f+z1/m*d)*q]); }   // hide: its edges are drawn in below the sole and the collar, or they look out
+    for(const i of P[2]){ const v=get(i), e=around(v[0],v[2])[0]; put(i,move(v)); paint(i,null,.45+.55*st(e-.014,e+.012,v[1])); }
+    for(const i of sock){ const v=get(i); if(v[1]<.245&&v[2]<.2) put(i,move(v,true)); }
+    // laces: narrower, flatter, and from side to side
+    for(let s=0;s+42<=P[3].length;s+=42){ const L=[]; for(let r=0;r<7;r++){ const m=[0,0,0]; for(let j=0;j<6;j++){ const v=get(P[3][s+r*6+j]); for(let e=0;e<3;e++) m[e]+=v[e]/6; } L.push(m); }
+      for(let r=0;r<7;r++){ const m=move(L[r]), a=get(P[3][s+r*6]), d=get(P[3][s+r*6+3]), T=[a[0]-d[0],a[1]-d[1],a[2]-d[2]], l=Math.hypot(...T), sl=((L[r][0]-L[3][0])*T[0]+(L[r][1]-L[3][1])*T[1]+(L[r][2]-L[3][2])*T[2])/l*SHOE.slant; for(let j=0;j<6;j++){ const i=P[3][s+r*6+j], v=get(i); put(i,[0,1,2].map(e=>m[e]+(v[e]-L[r][e])*SHOE.lace+T[e]/l*sl)); paint(i,null,1-.45*Math.pow(Math.abs(r-3)/3,3)); } } }
+    // the collar: a pad of a centimetre that begins flush with the shoe and rolls inwards
+    for(let i=0;i<44;i++){ const v=col[i], m=move([v.x,v.y,v.z]); SHOE.pad.forEach(([a,e],r)=>{ const j=P[1][i+44*r]; put(j,[m[0]+v.ox*a,m[1]+e,m[2]+v.oz*a]); paint(j,r<3?Y0+m[1]+e-LIP(m[2]):null,[.80,1,1,.95,.74,.50,.30,.20][r]); if(r<3) c[j*4+1]=0; }); }   // its outer half is painted like the shoe, the inner one like the tongue
+    // the sole: from the outline of the upper just above it
+    const S=[]; for(let i=0;i<56;i++){ const a=get(P[4][i]), e=get(P[4][i+336]), x=(e[0]-a[0])/.0105, z=(e[2]-a[2])/.0105, l=Math.hypot(x,z); S.push({x:a[0]+x*.0045,z:a[2]+z*.0045,ox:x/l,oz:z/l,e:0}); }
+    const U=P[0].map(get).filter(v=>v[1]<.075&&Math.abs(v[1]-LIP(v[2])-.003)<.007); for(const v of S){ let m=-1; for(const w of U){ const x=w[0]-v.x, z=w[2]-v.z; if(Math.abs(x*v.oz-z*v.ox)<.011) m=Math.max(m,x*v.ox+z*v.oz); } v.e=m>-.02&&m<.02?m:0; } for(let r=0;r<2;r++){ const Q=S.map(v=>v.e); S.forEach((v,i)=>v.e=(Q[(i+55)%56]+2*Q[i]+Q[(i+1)%56])/4); }
+    S.forEach((v,i)=>{ const z=v.z, out=v.ox>0?st(0,.7,v.ox):0, inn=v.ox<0?st(0,.7,-v.ox):0, wh=1-st(.070,.108,z), wt=st(.245,.290,z), wf=st(.155,.190,z)*(1-wt), wm=Math.max(0,1-wh-wt-wf), B=.0185*Math.pow(st(.222,.322,z),1.25)+.0060*(1-st(-.004,.034,z))+wm*(.0030+.0025*inn), h=LIP(z);
+      const F=(a,b1,c1,d1)=>wh*a+wm*(b1[0]*(1-inn)+b1[1]*inn)+wf*(c1+out*.0012)+wt*d1, y=f=>B+(h-B)*f, R=[[-.0055,h-.0040],[0,h+.0003],[.0015,h-.0017],[F(.0022,[.0012,.0004],.0020,.0014),y(.72)],[F(.0016,[-.0012,-.0034],.0012,.0014),y(.52)],[F(.0044,[-.0024,-.0058],.0034,.0012),y(.30)],[F(.0058,[-.0012,-.0046],.0042,.0002),B+.0058]], O=[R[6],[R[6][0]-.0002,B+.0022],[R[6][0]-.0034,B],[R[6][0]-.0034,B]];
+      const at=(j,a,e,f,s)=>{ a+=v.e+.0014; put(j,[v.x+v.ox*a,e,v.z+v.oz*a]); paint(j,.04*f,s); }; R.forEach(([a,e],r)=>at(P[4][i+56*r],a,e,[1,1,.97,.72,.52,.30,.16][r],[.4,1,1,.90,.82,1,.92][r])); O.forEach(([a,e],r)=>at(P[5][i+56*r],a,e,[.16,.06,0,0][r],[.90,.84,.70,.70][r])); });
+  }
+  // light falls on the new shape
+  const I=g.index.array, F=new Float32Array(N*3); for(let i=0;i<I.length;i+=3){ const [x,y,z]=[I[i]*3,I[i+1]*3,I[i+2]*3]; if(c[I[i]*4+3]>127) continue; const ax=p[y]-p[x], ay=p[y+1]-p[x+1], az=p[y+2]-p[x+2], bx=p[z]-p[x], by=p[z+1]-p[x+1], bz=p[z+2]-p[x+2], nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx; for(const e of [x,y,z]){ F[e]+=nx; F[e+1]+=ny; F[e+2]+=nz; } }
+  for(let i=0;i<N;i++){ if(c[i*4+3]>127) continue; const l=Math.hypot(F[i*3],F[i*3+1],F[i*3+2]); if(l>0) for(let e=0;e<3;e++) H[i*4+e]=Math.round(F[i*3+e]/l*127); }
+  for(const [i,x,z] of hide){ p[i*3]+=x; p[i*3+2]+=z; }
 }
+const SHOE={   // everything in metres. top, now: the height of the upper along the shoe, as it was and as it is; lip: the upper edge of the sole; cut: height of the opening at the heel, under the ankle and in front, for low, middle and high shoes
+  top:[.131,.120,.1105,.102,.0955,.090,.0855,.081,.0765,.070,.060,.050], now:[.122,.1035,.0930,.0835,.0762,.0702,.0660,.0628,.0594,.0540,.0475,.0410], lipz:[0,.03,.08,.14,.20,.25,.285,.306], lip:[.0435,.0435,.0380,.0310,.0280,.0275,.0285,.0310],
+  cut:[[.110,.082,.112],[.134,.108,.143],[.150,.123,.160]], pin:.10, fore:.05, heel:.0035, lace:.80, slant:1.6, pad:[[.0009,-.0060],[.0014,.0004],[.0002,.0050],[-.0030,.0074],[-.0074,.0066],[-.0110,.0004],[-.0124,-.018],[-.0134,-.040]]};
 function hairMaterial(M){
   const m=new THREE.MeshStandardMaterial({roughness:.62,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.30,transparent:true});   // the edge of a beard is a soft one: real transparency, from the skin outwards
   // Tight curls (and, unseen in detail, the short hair under the strips) fill the room over the skin. A few layers of skin lifted off the head, and between one layer and the next the line of sight
@@ -688,14 +726,14 @@ function castGeo(C,l){
   const g=new THREE.BufferGeometry(), b=C.geo.body; g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('skinIndex',new THREE.Uint8BufferAttribute(J,4)); g.setAttribute('skinWeight',new THREE.BufferAttribute(Uint16Array.from(W,x=>Math.round(x*65535)),4,true)); g.setAttribute('aPart',new THREE.Uint8BufferAttribute(K,1)); g.setIndex(I); g.boundingSphere=b.boundingSphere; g.boundingBox=b.boundingBox; return c[l]=g;
 }
 function humNear(rn,cam){   // how near everybody is to this camera, and what that asks for. By the world matrix: in a full game the court is turned round for one side's attacks, and the plain position is then at the other end
-  const f=rn.getDrawingBufferSize(_px||(_px=new THREE.Vector2())).y/(2*Math.tan(cam.fov*Math.PI/360)), e=cam.matrixWorld.elements, wide=Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect);
+  const f=rn.getDrawingBufferSize(_px||(_px=new THREE.Vector2())).y/(2*Math.tan(cam.fov*Math.PI/360)), e=cam.matrixWorld.elements, wide=Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect); HUM.lens.value=Math.min(1,1620/f);
   for(const R of SOFT.rigs){ const b=R.meshes&&R.meshes.body; if(!b||!R.C||!R.g.visible) continue; humRodSet(R); const c=R.p66[4], w=R.g.matrixWorld.elements, x=w[0]*c.x+w[4]*c.y+w[8]*c.z+w[12]-e[12], h=w[1]*c.x+w[5]*c.y+w[9]*c.z+w[13]-e[13], z=w[2]*c.x+w[6]*c.y+w[10]*c.z+w[14]-e[14], d=-(x*e[8]+h*e[9]+z*e[10]), side=Math.hypot(x*e[0]+h*e[1]+z*e[2],x*e[4]+h*e[5]+z*e[6]);
     const px=d>.2?f/d:d>-1.5?1e4:0, o=R.lv, u=o===0?.92:1.08, v=o===2?1.08:.92; R.px=px; R.lv=px>LOD.full*u?0:px>(R.who.coach?125:LOD.far)*v?1:2; R.fine=d>.2&&side<d*wide+1.1&&px>(R.fine?540:640); R.mid=px<LOD.mid*(R.mid?1.04:.96); R.afar=R.lv>0&&!R.fine&&d>(R.afar?13:13.4); }
   while(FINE.live.length>6){ const i=FINE.live.findIndex(C=>![...SOFT.rigs].some(R=>R.C===C&&R.fine)); if(i<0) break; const C=FINE.live.splice(i,1)[0]; for(const n in C.fine) C.fine[n].dispose(); C.fine=null; } FINE.n=0;
   for(const R of SOFT.rigs) if(R.cast&&R.g.visible) R.cast.geometry=castGeo(R.C,R.px>LOD.cast?1:2);
 }
 let _px=null;
-HUM.far=true;
+HUM.far=true; HUM.lens={value:1};   // Threads, pores and seams fade with the distance, and a replay is filmed through a long lens: from five metres off a shoe fills a fifth of the picture, and it was as smooth as rubber. lens: how much nearer than through the lens of the game a man looks (HUM_FROM)
 function humSet(m,far){   // the program for a shot from the stands, or the one for everything else
   const a=m.material; if(a.userData.near){ if(far) a.envMapIntensity=a.userData.near.envMapIntensity; else m.material=a.userData.near; return; } if(!far||!a.userData.far) return;
   let q=a.userData.twin; if(!q){ q=a.userData.twin=a.userData.far(); q.userData.near=a; } q.envMapIntensity=a.envMapIntensity; m.material=q;
