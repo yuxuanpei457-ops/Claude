@@ -207,7 +207,7 @@ const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tGlow,tWo
   #endif
   void main(){ vec2 p=vP,m=p-vec2(0.,14.),b=abs(m),uv=min(gl_FragCoord.xy,uLit.zw)*uLit.xy; ${glassTell},l=texture2D(tLit,uv); vec3 E=texture2D(tGlow,uv).rgb; l.rgb*=l.rgb; E*=E*2.;
     if(D.x<.999){ ${glassFoot} float w=clamp(h-D.x*n,0.,1.); w*=w*(3.-2.*w)*min(1.,.396875*n+.15); if(w>0.) E=mix(E,vec3(.94,.96,1.)+(D.z<.999&&D.z>0.?max(${GLASS_RIM},0.)*uGlow.x:0.)*vec3(.5,.1,-.5),w); }   // only within 13 cm of a white line
-    if(max(b.x,b.y)<1.8&&dot(m,m)<3.24){ ${FLR_FOOT} vec4 L=vec4(0.,-.12568306,-.25136612,0.); vec2 o=vec2(.25,.5); ${FLR_MARKS} E=mix(mix(E,vec3(.95,.42,.05),k.g),vec3(.95,.95,1.),k.r)*(1.+1.1*smoothstep(.5,0.,abs((m.x+m.y)*.707-fract(uFloorT*.12)*18.+6.))); }
+    if(max(b.x,b.y)<1.8&&dot(m,m)<3.24){ ${FLR_FOOT} vec4 L=vec4(0.,-.12568306,-.25136612,0.); vec2 o=vec2(.25,.5); ${FLR_MARKS} E=mix(mix(E,mix(vec3(1.,.40,.040),vec3(.66,.135,.004),clamp(.5+m.x*.33,0.,1.)),k.g),vec3(.95,.95,1.),k.r)*(1.+1.1*smoothstep(.5,0.,abs((m.x+m.y)*.707-fract(uFloorT*.12)*18.+6.))); }
     if(max(b.x-7.5,b.y-14.)>0.){ ${FLR_FOOT} vec2 e=b-vec2(7.5,14.),s=vec2(m.x<0.?-1.:1.,m.y<0.?-1.:1.),r=b-vec2(9.,16.2); float rail=max(r.x,r.y),fr=r.x>r.y?fp.x:fp.y,bar=e.x-.78;
       if(uWord.y>.003&&rail<0.&&e.x>e.y&&abs(bar)<.60){ float y=.5-s.x*bar*.8333,q=fract(m.y*s.x*.8+abs(bar)*.8-uFloorT*.5),z=(fp.x+fp.y)*1.2; vec3 T=uShow.rgb*(.10+.55*smoothstep(0.,z,q)*smoothstep(.62+z,.62-z,q));
         E=mix(E,mix(T,vec3(.95,.92,.86),textureGrad(tWord,vec2(-m.y*.052+uFloorT*.11,1.-(uWord.x+1.-clamp(y,.02,.98))*.1),vec2(gx.y*-.052,gx.x*-.08333),vec2(gy.y*-.052,gy.x*-.08333)).r*uWord.z),uWord.y); }   // what the boards say runs along the sides of the court as well, upright for the cameras
@@ -217,7 +217,7 @@ const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tGlow,tWo
     #ifdef SHOW
     float zs=p.y-uHalf.x,zg=zs>0.?1.:-1.; ${FLR_LOGO('E=mix(E,t.rgb*t.rgb*1.1,t.a*uLogo.z);')}   // the diodes show the emblem themselves, in its own colours, and nothing else there
     #endif
-    float dim=min(l.a*1.34,1.); vec3 al=uSun*vec3(.004,.0045,.006),I=E*(1.28*uLed)*mix(.08,1.,dim*dim),G=l.rgb*(1.5-.6*min(1.,dot(E,vec3(.3,.6,.1)))); G*=G/(G+.065);   // al: how little light the pane itself throws back. What it mirrors only shows where it is bright: a grey veil over everything would turn the red to pink
+    float dim=min(l.a*1.34,1.); vec3 al=uSun*vec3(.004,.0045,.006),I=E*(1.28*uLed)*mix(.08,1.,dim*dim),G=l.rgb*min(l.rgb*5.,1.35)*(1.-.40*min(1.,dot(E,vec3(.3,.6,.1))));   // al: how little light the pane itself throws back. What it mirrors only shows where it is bright: a grey veil over everything would turn the red to pink
     #ifdef SHOW
     vec3 S=texture2D(tLit2,min(gl_FragCoord.xy,uLit.zw)*uLit.xy).rgb; S*=S*8.;
     float hs=house(p.y); vec3 C=al*(l.a*4.*hs)+G*4.+I*mix(2.7,4.,min(1.,hs))+S*.16;   // in the dark the diodes are turned down by a third
@@ -226,7 +226,7 @@ const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tGlow,tWo
     vec3 C=al*l.a+G+I; ${FLR_CURVE}
     #endif
     gl_FragColor=vec4(C,1.); }`;
-const GLASS_C=[[[.250,.0050,.0065],[.460,.0120,.0080],[.085,.0016,.0060]],[[.003,.052,.330],[.004,.165,.520],[.002,.017,.125]]].map(t=>t.map(c=>new THREE.Vector3(...c))), GLASS_W=[[.95,.310,.020],[.02,.36,1.0],[.30,.52,1.0]].map(c=>new THREE.Vector3(...c));   // the colours of the two sides: in the middle, under the basket, at the edge (never orange: the ball was lost in it); those of their waves, and of a bounce of the ball
+const GLASS_C=[[[.250,.0050,.0065],[.460,.0120,.0080],[.125,.0020,.0070]],[[.003,.052,.330],[.004,.165,.520],[.0025,.022,.165]]].map(t=>t.map(c=>new THREE.Vector3(...c))), GLASS_W=[[.95,.275,.016],[.02,.36,1.0],[.30,.52,1.0]].map(c=>new THREE.Vector3(...c));   // the colours of the two sides: in the middle, under the basket, at the edge (never orange: the ball was lost in it); those of their waves, and of a bounce of the ball
 function glassWave(x,z,c,k,speed,wide,life,from=0){ const W=GLASS.waves; if(W.length>=GLASS_N){ const i=W.findIndex(w=>w.k<.45); W.splice(Math.max(i,0),1); } W.push({x,z,c,k,speed,wide,life,r:from,t:0}); }
 function glassStep(){   // once a picture (floorGloss): what the floor has to answer to
   const G=GLASS, U=GFX.U, now=performance.now()/1000, dt=clamp(now-(G.at??now),0,.1), b=ballMesh.position, X=x=>game.flip?-x:x, Z=z=>game.flip?28-z:z; G.at=now; const live=game.mode==='game', play=live||game.mode==='practice', near=game.full||!play?game.halfSwap&&live?1:0:game.off===1?1:0;   // on a full court each half has the colour of the side that attacks there, on half a court it changes with the ball
