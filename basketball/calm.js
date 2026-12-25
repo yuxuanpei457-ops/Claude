@@ -1,7 +1,7 @@
 // Who has nothing to do stands still. People off the ball do not drift along with every movement of the ball: they stand and watch, see that their place is no longer good,
 // take two or three decided steps to a better one, and stand again. The head follows the ball all the time, the feet only turn when the neck has had enough.
 'use strict';
-const CLM={on:true, face:true, guard:[.50,1.0], attack:.50, part:.4, brake:2.0, k:2.5, slow:.7, w:8.5, J:32, push:{attack:2.0,cut:4.2,guard:2.4,chase:4.6}, arrive:.15, lead:.30, run:[1.3,2.1], yaw:{attack:.54,help:.44,ball:.16}, keep:.45};
+const CLM={on:true, face:true, guard:[.50,1.0], attack:.50, part:.4, brake:2.0, k:2.5, slow:.7, w:8.5, J:32, push:{attack:2.0,cut:4.2,guard:2.4,chase:4.6}, arrive:.15, lead:.30, run:[1.3,2.1], yaw:{attack:.54,help:.44,ball:.16}, keep:.45, slip:.5};
 function calmRoom(p,d,sprint){   // how far (metres) his place may be away from him before it is worth a step; 0: he is needed and follows it at once
   const b=game.ball, h=b.holder||b.passTo; if(!CLM.on||!h||h===p||isUser(p)||p.screenSet||scrBusy(p)||laneLate(p)) return 0;
   if(p.team===game.off) return p.act||sprint&&d>1.2?0:CLM.attack;
@@ -46,12 +46,24 @@ function calmFace(p,sp,dt){
   { const e=1-Math.exp(-FACE.k[1]*dt); F.x+=(p.vx+(p.pax||0)*FACE.lead-F.x)*e; F.z+=(p.vz+(p.paz||0)*FACE.lead-F.z)*e; if(Math.hypot(F.x,F.z)>.5) F.d=Math.atan2(F.x,F.z); }
   const hu=!off&&live&&dfHur(p)&&D>HUR.turn; if(hu){ F.d=Math.atan2(T.x-p.x,T.z-p.z); if(!F.go){ F.go=true; F.t=0; } }   // his place is far away: he turns to it at once and does not run there sideways (defense.js)
   const dir=F.d, a=angDiff(t,dir), can=F.t>FACE.dwell[off?0:1]&&!hu; F.f=sp>FACE.v[off?0:1]?F.f+dt:0;
-  if(!off&&live){ const y=dfChest(p,h,t,dir,sp); if(y!==null){ F.go=false; F.f=0; p.runD=false; return y; } }   // the guard in front of the man with the ball keeps his chest to him (defense.js)
+  if(!off&&live){ const y=dfChest(p,h,t,dir,sp); if(y!==null){ F.go=false; F.f=0; p.runD=false; return GRD.on?calmGuard(p,t,dir,sp,y,dt):y; } }   // the guard in front of the man with the ball keeps his chest to him (defense.js)
   if(F.go){ if((off?D<FACE.near+.12*sp&&sp<3.2||sp<.6&&W.mag<.2:sp<FACE.stop)&&can){ F.go=false; F.t=0; } }
   else if(can&&Math.abs(a)>.5&&(F.f>FACE.hold[off?0:1]||off&&W.mag>.25&&D>FACE.far[W.sprint?1:0]&&!(Math.abs(a)>2.1&&D<FACE.back&&!W.sprint))){ F.go=true; F.t=0; }
   // who guards the ball looks at the man's belly, not at every twitch of it: within `loose` radians his chest stays where it is and only comes after it slowly (per second); beyond that it goes along
   if(!off&&live&&!F.go&&manOf(p)===h){ const w=F.g===undefined?0:angDiff(F.g,t), l=FACE.loose[0]; F.g=F.g===undefined?t:F.g+(Math.abs(w)>l?w-Math.sign(w)*l:0)+w*(1-Math.exp(-FACE.loose[1]*dt)); t=F.g; } else F.g=undefined;
   p.runD=!off&&F.go; return F.go?dir-Math.sign(a)*Math.min(Math.abs(a),lerp(FACE.look[0],FACE.look[1],smooth((sp-3.4)/1.8)))*(1-smooth((Math.abs(a)-FACE.look[2])/.6)):t+FACE.open[!off&&manOf(p)===b.holder?1:0]*Math.sin(a)*smooth((sp-.6)/1);
+}
+// The man in front of the ball keeps his chest on the man. It is his hips that turn when he slides and runs, and the stride does that by itself (gait.js: up to 66 degrees under a chest that stays where it is). When the chest went along with every change of
+// direction, bent forward by thirty degrees as it is, it swung to and fro: he wobbled. Captured guards who slide at three metres a second turn by 16 degrees a second, nine times out of ten by less than 55; in the game it was 86 and 263.
+// see: so far (rad) the man may go round before the chest goes along at once, and how fast it comes after him within that (per second); open: how far it opens to where he goes: sliding, running, going back; run: from how fast on he runs, until how slow, and for how long at least (m/s, s); k: how quickly it opens (per second)
+const GRD={on:true,see:[.16,1.6],open:[.10,1.2,.30],run:[3.4,2.6,.35],k:5};
+function calmGuard(p,t,dir,sp,y,dt){   // t: straight to the man, dir: where he is going, y: how he would turn his hips there (dfChest)
+  const now=game.time, G=p.gd||(p.gd={at:-9,g:t,o:0,run:false,t:0,s:1,y}); if(!(now-G.at<.1)){ G.g=t; G.o=clamp(angDiff(t,p.yaw),-GRD.open[1],GRD.open[1]); G.run=sp>GRD.run[0]; G.t=0; G.y=p.yaw; } G.at=now; G.t+=dt;
+  G.y+=angDiff(G.y,y)*(1-Math.exp(-9*dt));   // where his hips point: how fast he can go that way depends on them (dfWant)
+  const w=angDiff(G.g,t), l=GRD.see[0]; G.g+=(Math.abs(w)>l?w-Math.sign(w)*l:0)+clamp(w,-l,l)*(1-Math.exp(-GRD.see[1]*dt));
+  if(G.run?sp<GRD.run[1]&&G.t>GRD.run[2]:sp>GRD.run[0]){ G.run=!G.run; G.t=0; }
+  const a=angDiff(G.g,dir), q=Math.abs(a); if(q<2.5) G.s=a<0?-1:1;   // straight back: he keeps the side he has opened to, and does not swing over to the other one with every step
+  const m=G.run?GRD.open[1]:lerp(GRD.open[0],GRD.open[2],smooth((q-1.8)/.8)); G.o+=(G.s*Math.min(q,m)*smooth((sp-.8)/1.2)-G.o)*(1-Math.exp(-GRD.k*dt)); return G.g+G.o;
 }
 function calmBall(p,sp,t,dt){   // the same for a man with the ball whom nobody steers: a few dribbles to the side he makes with his chest to the basket (t), he only turns where he runs once he really goes. ball: from how fast on, until how slow, for how long, and how far his chest opens to the side
   const F=p.fb||(p.fb={go:false,t:9,f:0,d:p.yaw}), K=FACE.ball; if(!(game.time-F.at<.1)){ F.go=sp>K[0]; F.t=9; F.d=sp>.7?Math.atan2(p.vx,p.vz):t; } F.at=game.time; F.t+=dt; if(sp>.5) F.d+=angDiff(F.d,Math.atan2(p.vx+(p.pax||0)*.12,p.vz+(p.paz||0)*.12))*(1-Math.exp(-18*dt)); F.f=sp>K[0]?F.f+dt:0;
@@ -68,8 +80,10 @@ function calmTurn(p){
 const LOWG={own:[6.2,7.2], help:[4.2,5.2]};   // up to how far from the ball a guard gets down into his stance, and from where on he straightens up again (m): the man with the ball is his, or somebody else's
 function calmLow(p,was){ const b=game.ball, h=b.holder||b.passTo, m=manOf(p), L=h&&m===h||p.defRole==='ball'||p.closeT>0?LOWG.own:LOWG.help; return Math.hypot(b.x-p.x,b.z-p.z)<L[was?1:0]; }
 function calmYaw(p,t,sp,dt){   // t: where he would like to look. Standing he keeps his feet and lets the head do it, until that is too far. Then he turns, but only until it is comfortable (CLM.keep of that angle is left to the neck): not everybody stands squarely to the ball all the time
-  const b=game.ball, S=p.yh||(p.yh={y:null,t:0}), run=!CLM.face||isUser(p)||!p.fc||p.fc.go||p.team!==game.off&&manOf(p)===b.holder; if(!CLM.on||p.state!=='idle'||(run?sp>.55||p.desire.mag>.2:sp>FACE.slow)||b.holder===p||p.passW||p.box||b.state!=='held'&&!(b.state==='pass'&&b.passTo!==p)&&!(CLM.face&&!isUser(p)&&b.state==='shot')||game.mode!=='game'||p.y>.02){ S.y=null; return t; }
-  if(S.y===null){ S.y=t; S.t=0; return t; }
-  const m=p.team!==game.off?manOf(p):null, lim=p.team===game.off?CLM.yaw.attack:m&&m===b.holder?CLM.yaw.ball:CLM.yaw.help, a=angDiff(S.y,t); S.t=Math.abs(a)>lim*.55?S.t+dt:0;
+  const b=game.ball, S=p.yh||(p.yh={y:null,t:0}), run=!CLM.face||isUser(p)||!p.fc||p.fc.go||p.team!==game.off&&manOf(p)===b.holder; if(!CLM.on||p.state!=='idle'||run&&(sp>.55||p.desire.mag>.2)||b.holder===p||p.passW||p.box||b.state!=='held'&&!(b.state==='pass'&&b.passTo!==p)&&!(CLM.face&&!isUser(p)&&b.state==='shot')||game.mode!=='game'||p.y>.02){ S.y=null; return t; }
+  const m=p.team!==game.off?manOf(p):null, lim=p.team===game.off?CLM.yaw.attack:m&&m===b.holder?CLM.yaw.ball:CLM.yaw.help;
+  if(S.y===null){ S.y=run?t:t+clamp(angDiff(t,p.yaw),-lim,lim); S.t=0; if(run) return t; }   // he turns no further than he has to
+  const a=angDiff(S.y,t); if(sp>.7&&!run){ S.y+=Math.sign(a)*Math.max(0,Math.abs(a)-lim)+a*(1-Math.exp(-CLM.slip*dt)); S.t=0; return S.y; }   // on his feet anyway: the chest comes along when what he looks at goes too far round, and slowly squares up to it
+  S.t=Math.abs(a)>lim*.55?S.t+dt:0;
   if(Math.abs(a)>lim||S.t>1.6){ S.y=t-Math.sign(a)*lim*CLM.keep; S.t=0; } return S.y;
 }
