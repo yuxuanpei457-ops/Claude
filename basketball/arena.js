@@ -432,7 +432,7 @@ function cubeBuild(scene){
 const _cube={f:null,m:null,s:null};
 function cubeUpdate(){ showUpdate();
   if(!CUBE.g) return; GFX.U.uFloorT.value=performance.now()/1000%3600; if(!_cube.f){ _cube.f=new THREE.Frustum(); _cube.m=new THREE.Matrix4(); _cube.s=new THREE.Sphere(new THREE.Vector3(0,14.6,14),8); }
-  const red=game.mode==='game'&&(game.shotClock<=.05||game.over&&game.dead>0); SOLID.U.uLed.value.set(red?0xff1a10:0x1c1f27);
+  const red=game.mode==='game'&&(game.shotClock<=.05||game.clockOut||game.pendEnd||game.qEndAfter||(game.qBreak||game.over)&&game.dead>0); SOLID.U.uLed.value.set(red?0xff1a10:0x1c1f27);   // the strip round the glass: red when the shot clock is out, and from the moment the clock of the period is: a last shot is in the air under a red board
   camera3.updateMatrixWorld(); if(!_cube.f.setFromProjectionMatrix(_cube.m.multiplyMatrices(camera3.projectionMatrix,camera3.matrixWorldInverse)).intersectsSphere(_cube.s)) return;   // painted only while somebody can see it
   const key=game.mode==='game'?game.score.join(':')+'|'+Math.ceil(game.shotClock)+'|'+(game.full?Math.ceil(game.gameClock)+'q'+game.quarter+game.qBreak:'')+'|'+STAGE.cardN+CLIP.on:'p'+CLIP.on; if(key!==CUBE.key){ CUBE.key=key; cubeArt(); }
 }
