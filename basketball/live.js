@@ -8,6 +8,7 @@ const LIV={on:true, v:[.30,.55], in:4.5, out:9, w:8.5, dn:15, turn:5.5,   // v: 
   st:[[.078,-.062,0,.14],[.050,-.036,.020,.02],[.106,-.060,.004,.26],[.030,-.034,.028,-.10],[.090,-.030,-.006,.08]],   // his stances: how far in front the foot away from the ball stands, how far behind the other one, how much wider than usual both, and how far the shoulder beside the ball is taken back (rad)
   n:[1,2,1,3,2], T:.86,   // after how many pushes he takes the next one; T: how long a whole small step takes (s, both feet)
   see:[[.8,2.0],[.45,.95]],   // how long he looks at the ring and the man in front of him, and at one of his team
+  O:{v:2.6,far:2.6,min:.32,max:1.9,def:[[.8,1.9],[.42,.80]],off:[[1.2,2.8],[.45,.95]]},   // the men without the ball: how slow (m/s) and how far from it (m), how much he has to turn his head at least and can at most (rad), how long he looks at the ball and away from it
   G:{k:.80,w:6.5,late:.13,far:2.9,st:[[0,0],[.018,.034],[.026,-.030],[-.004,.050],[.020,.0]],chop:.45,rest:1.15}};   // the guard: how much of it he goes along with, how fast, how much later his feet follow (s), up to how far away he is his man (m), where his feet go (out, forward), how often it is two quick ones, and after how long he moves his feet of his own accord
 const _lvQ=new THREE.Quaternion(), _lvL=[[.40,[0]],[.55,[1]],[.80,[2]],[1,[3,6,7,8,9,10,11,12,13]],[.3,[4]]];
 const liveR=(p,L)=>{ const x=Math.sin((++L.r)*12.9898+(p.num||0)*78.233+(p.team||0)*37.719)*43758.5453; return x-Math.floor(x); };   // dice of his own: those of the rules are left alone
@@ -28,10 +29,14 @@ function liveGuard(p,m,L,G,h,H){   // the man in front of him goes with him
   if(D.c!==L.dc){ L.dc=D.c; L.at=game.time+g.late+.10*liveR(p,L); L.q=liveR(p,L)<g.chop?2:1; } else if(!(L.q>0)&&game.time-L.ft>g.rest*(.8+.6*L.u)){ L.u=liveR(p,L); L.at=game.time; L.q=L.u<.5?2:1; }
   if(L.q>0&&game.time>=L.at&&!G.mv&&!(G.ask>=0)){ const i=L.a=1-L.a, j=1+Math.floor(liveR(p,L)*(g.st.length-1)), o=g.st[(L.s+j)%g.st.length]; L.s=(L.s+j)%g.st.length; const z=[0,0], X=[0,0]; z[i]=o[1]; X[i]=o[0]; z[1-i]=L.z1||0; X[1-i]=L.x1||0; L.z1=z[i]; L.x1=X[i]; liveFeet(p,L,X,z,0); liveStep(p,L,G,i); L.q--; }
 }
-function liveSee(p,v,H){   // he keeps his head up and looks about him: at the ring and the man in front of him, at one of his own, back again
-  if(H===p&&hdInOn(p)) return; if(H!==p||p.state!=='idle'||p.passW||v>3||game.mode!=='game'){ if(p.see) p.see.o=null; return; } const S=p.see||(p.see={o:null,t1:game.time+.8,r:p.num||0,i:0}); if(game.time<S.t1&&S.t1-game.time<3) return;
-  if(S.o){ S.o=null; S.t1=game.time+lerp(LIV.see[0][0],LIV.see[0][1],liveR(p,S)); } else { const y=p.yaw, M=game.players.filter(o=>o.team===p.team&&o!==p&&!(o.fall>0)&&Math.abs(angDiff(y,Math.atan2(o.x-p.x,o.z-p.z)))<1.75); S.o=M.length?M[(S.i++)%M.length]:null; S.t1=game.time+lerp(LIV.see[1][0],LIV.see[1][1],liveR(p,S)); }
-  const F=p.rig&&p.rig.face; if(F&&S.o){ F.see=S.o; F.seeT=S.t1; }   // the eyes go with the head
+function liveSee(p,v,H){   // he keeps his head up and looks about him. With the ball: at the ring and the man in front of him, at one of his own, back again. Without it: at the ball, at the man he guards, at the ball again, as every coach asks for; in attack at the ring or at his guard
+  if(H===p&&hdInOn(p)) return;   // behind the line hdInNext says where he looks
+  const O=LIV.O, own=H===p; let ok=H&&p.state==='idle'&&!p.passW&&game.mode==='game'; if(ok) ok=own?v<=3:v<O.v&&H.state==='idle'&&!(H.passW&&H.passW.t===p)&&!p.stg&&!p.box&&!p.pb&&!p.screenSet&&!(p.fall>0)&&motLive()&&Math.hypot(H.x-p.x,H.z-p.z)>O.far;
+  if(!ok){ if(p.see) p.see.o=null; return; } const S=p.see||(p.see={o:null,t1:game.time+(own?.8:.3+.17*p.idx),r:p.num||0,i:p.idx}); if(game.time<S.t1&&S.t1-game.time<3) return;
+  const def=H.team!==p.team, T=own?LIV.see:def?O.def:O.off, y=p.yaw, to=o=>Math.atan2(o.x-p.x,o.z-p.z); if(S.o){ S.o=null; S.t1=game.time+lerp(T[0][0],T[0][1],liveR(p,S)); return; } S.i++; S.t1=game.time+lerp(T[1][0],T[1][1],liveR(p,S));
+  if(own){ const M=game.players.filter(o=>o.team===p.team&&o!==p&&!(o.fall>0)&&Math.abs(angDiff(y,to(o)))<1.75); S.o=M.length?M[S.i%M.length]:null; }
+  else { const a=to(H), L=def?[manOf(p)]:S.i&1?[RIM,game.players.find(o=>manOf(o)===p)]:[game.players.find(o=>manOf(o)===p),RIM]; S.o=L.find(o=>o&&Math.abs(angDiff(y,to(o)))<O.max&&Math.abs(angDiff(a,to(o)))>O.min)||null; }
+  const F=p.rig&&p.rig.face; if(own&&F&&S.o){ F.see=S.o; F.seeT=S.t1; }   // the eyes go with the head (the others': face.js asks liveLook)
 }
 const liveLook=p=>p.see&&p.see.o&&game.time<p.see.t1?p.see.o:null;
 function liveBody(p,m,Q,hip,h,dt,air){   // from poseHuman, before the legs are set under the hips

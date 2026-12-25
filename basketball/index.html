@@ -355,44 +355,44 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=66"></script>
-<script src="folds.js?v=66"></script>
-<script src="human.js?v=66"></script>
-<script src="bones.js?v=66"></script>
-<script src="face.js?v=66"></script>
-<script src="gait.js?v=66"></script>
-<script src="motion.js?v=66"></script>
-<script src="handling.js?v=66"></script>
-<script src="touch.js?v=66"></script>
-<script src="clash.js?v=66"></script>
-<script src="post.js?v=66"></script>
-<script src="rebound.js?v=66"></script>
-<script src="block.js?v=66"></script>
-<script src="defense.js?v=66"></script>
-<script src="calm.js?v=66"></script>
-<script src="team.js?v=66"></script>
-<script src="coach.js?v=66"></script>
-<script src="crowd.js?v=66"></script>
-<script src="gfx.js?v=66"></script>
-<script src="floor.js?v=66"></script>
-<script src="hall.js?v=66"></script>
-<script src="flow.js?v=66"></script>
-<script src="live.js?v=66"></script>
-<script src="hz.js?v=66"></script>
-<script src="look.js?v=66"></script>
-<script src="cam.js?v=66"></script>
-<script src="cut.js?v=66"></script>
-<script src="hoop.js?v=66"></script>
-<script src="courtside.js?v=66"></script>
-<script src="sitter.js?v=66"></script>
-<script src="arena.js?v=66"></script>
-<script src="stage.js?v=66"></script>
-<script src="hud.js?v=66"></script>
-<script src="replay.js?v=66"></script>
-<script src="react.js?v=66"></script>
-<script src="life.js?v=66"></script>
-<script src="sound.js?v=66"></script>
-<script src="news.js?v=66"></script>
+<script src="type.js?v=68"></script>
+<script src="folds.js?v=68"></script>
+<script src="human.js?v=68"></script>
+<script src="bones.js?v=68"></script>
+<script src="face.js?v=68"></script>
+<script src="gait.js?v=68"></script>
+<script src="motion.js?v=68"></script>
+<script src="handling.js?v=68"></script>
+<script src="touch.js?v=68"></script>
+<script src="clash.js?v=68"></script>
+<script src="post.js?v=68"></script>
+<script src="rebound.js?v=68"></script>
+<script src="block.js?v=68"></script>
+<script src="defense.js?v=68"></script>
+<script src="calm.js?v=68"></script>
+<script src="team.js?v=68"></script>
+<script src="coach.js?v=68"></script>
+<script src="crowd.js?v=68"></script>
+<script src="gfx.js?v=68"></script>
+<script src="floor.js?v=68"></script>
+<script src="hall.js?v=68"></script>
+<script src="flow.js?v=68"></script>
+<script src="live.js?v=68"></script>
+<script src="hz.js?v=68"></script>
+<script src="look.js?v=68"></script>
+<script src="cam.js?v=68"></script>
+<script src="cut.js?v=68"></script>
+<script src="hoop.js?v=68"></script>
+<script src="courtside.js?v=68"></script>
+<script src="sitter.js?v=68"></script>
+<script src="arena.js?v=68"></script>
+<script src="stage.js?v=68"></script>
+<script src="hud.js?v=68"></script>
+<script src="replay.js?v=68"></script>
+<script src="react.js?v=68"></script>
+<script src="life.js?v=68"></script>
+<script src="sound.js?v=68"></script>
+<script src="news.js?v=68"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -3901,6 +3901,7 @@ function targetPose(p){
   else if(p.passW){ look=p.passW.t; ly=look.y+look.h*0.75; }
   else if(has&&p.grab&&p.grab.rb&&game.time-p.grab.t<HD_RB.hold+HD_RB.rip+.12){ look={x:p.x+Math.sin(p.yaw),z:p.z+Math.cos(p.yaw)}; ly=p.y+.62*h; }   // his chin goes down over the ball he has just torn down
   else if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; const s=has&&st==='idle'?liveLook(p):null; if(s){ look=s; ly=(s.y||0)+s.h*.78; } }
+  else if(st==='idle'&&liveLook(p)){ look=liveLook(p); ly=look.h?(look.y||0)+look.h*.78:look.y; }
   else if(b.holder&&b.holder!==p){ const H=b.holder; ly=lerp(ly,H.y+H.h*0.62,0.75*(1-smooth((b.y-H.y-0.80*H.h)/(0.22*H.h)))); }   // when it goes up everybody looks up
   if(p.fall>0) look=null;
   let headYaw=0,pitch=0,gaze=null;

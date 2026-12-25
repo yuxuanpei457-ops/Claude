@@ -61,7 +61,7 @@ function mediaGear(P){
     at(s*.47,.02,0,s*.3); { const g=hoopPad(.34,.23,.20,.05,0,.118,0,.03,3,4); F.put(g,'#191b20',y=>.4+.6*smooth(clamp(y/.16,0,1))); F.put(hoopPad(.24,.12,.05,.03,0,.085,.115,.018,2,3),'#23262d',.8); F.put(hoopBox(.30,.006,.205,0,.196,0),'#7a7e88'); F.put(hoopTube([-.13,.225,0],[-.07,.265,0],.010,6),'#2c2f37'); F.put(hoopTube([-.07,.265,0],[.07,.265,0],.010,6),'#2c2f37'); F.put(hoopTube([.07,.265,0],[.13,.225,0],.010,6),'#2c2f37'); }
     if(i%3===0){ at(-s*.44,.14,0,-s*.35); F.put(hoopBox(.33,.016,.23,0,.010,0),'#b9bdc4',.8); F.put(hoopBox(.28,.003,.10,0,.0195,-.03),'#24262b'); const g=hoopBox(.33,.215,.008,0,.1075,0), l=hoopBox(.30,.185,.002,0,.110,-.0052); for(const [h,k] of [[g,'#b9bdc4'],[l,'#86a5cb']]){ h.rotateX(.32); h.translate(0,.016,.115); F.put(h,k); } } else { at(-s*.40,.10); F.put(hoopTube([0,0,0],[0,.155,0],.033,10,.031),i%2?'#a9cbe0':'#c4d7a8',.7).put(hoopTube([0,.155,0],[0,.185,0],.031,10,.014),'#a9cbe0').put(hoopTube([0,.185,0],[0,.21,0],.015,8),'#f1f3f5'); }
   });
-  const fm=standMaterial('#ffffff',{VCOL:1}); for(const F of ends){ const f=new THREE.Mesh(F.make(),fm); f.name='media'; f.userData.person=true; f.layers.set(L_MAIN); CROWD.root.add(f); } courtShade(P.map(p=>[p.x,p.z,1.35,1.15])); courtShade([[-9.55,-1.95,.7,.7],[-9.55,29.95,.7,.7]]);
+  const fm=focMat(standMaterial('#ffffff',{VCOL:1})); for(const F of ends){ const f=new THREE.Mesh(F.make(),fm); f.name='media'; f.userData.person=true; f.layers.set(L_MAIN); CROWD.root.add(f); } courtShade(P.map(p=>[p.x,p.z,1.35,1.15])); courtShade([[-9.55,-1.95,.7,.7],[-9.55,29.95,.7,.7]]);
 }
 function mediaVest(who,P){   // a waistcoat, cut out of what the person wears: the cloth of the trunk, a little further out and open in front
   if(!P.length) return; const F=CROWD.F, n=who+'_0_', p=F.num(n+'p'), N=F.raw(n+'n'), W=F.raw(n+'w'), S=crowdPick(who,0,true).g.index.array, bp=F.raw('bp'), cnt=p.length/3, use=new Map(), pos=[], nor=[], col=[], wei=[], idx=[], top=bp[3*4+1], low=bp[1]+.015;
@@ -575,12 +575,12 @@ function towelGeo(C,col){   // everything in heights of a person
 function railMake(L){
   const pos=[], r=[], idx=[]; for(const [x,y,z0,z1,h,g,k] of L){ const H=Math.max(h,Math.abs(g))+.075, o=pos.length/3; for(const [z,v] of [[z1,-H],[z0,-H],[z0,H],[z1,H]]){ pos.push(x,y+v,z); r.push(v,h,g,k); } idx.push(o,o+1,o+2,o,o+2,o+3); }
   const b=new THREE.BufferGeometry(); b.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); b.setAttribute('r',new THREE.Float32BufferAttribute(r,4)); b.setIndex(idx);
-  const m=new THREE.Mesh(b,new THREE.ShaderMaterial({uniforms:{uKey:CROWD.U.uKey},side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,extensions:{derivatives:true},
+  const m=new THREE.Mesh(b,focMat(new THREE.ShaderMaterial({uniforms:{uKey:CROWD.U.uKey},side:THREE.DoubleSide,transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,extensions:{derivatives:true},
     vertexShader:'attribute vec4 r; varying vec4 vR; void main(){ vR=r; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader:`varying vec4 vR; uniform vec3 uKey; void main(){ float y=vR.x,h=vR.y,p=fwidth(y),t=clamp((h+p-abs(y))/(2.*p),0.,1.),a=h>0.?t*t*(3.-2.*t):0.,b=y/max(h,1e-4),e=b-.40;
       float s=mix(.50+.32*b+1.15*exp(-e*e*20.)-.30*exp(-(b+.62)*(b+.62)*26.),.68,clamp(p/max(h,1e-4)*1.7-.35,0.,1.)), d=y-vR.z, w=max(.010,p*.85);   // polished brass, half round; from far away its mean
       vec3 c=vec3(.84,.47,.105)*s*(.12+.90*uKey.r)*a+vec3(1.10,.80,.44)*vR.w*(exp(-d*d/(2.*w*w))*(.0145/w)*(1.-.6*a)+.10*exp(-abs(d)*26.));
-      gl_FragColor=vec4(sqrt(min(c,vec3(1.))),a); }`}));
+      gl_FragColor=vec4(sqrt(min(c,vec3(1.))),a); }`})));
   return m;
 }
 
@@ -594,9 +594,11 @@ function vipBuild(root,led){   // led: the material of the band of moving pictur
   const X=-BOWL.X-1.27, z0=BOWL.cz-(BOWL.Z-BOWL.R), L=2*(BOWL.Z-BOWL.R), put=(g,m,n)=>{ const o=new THREE.Mesh(g,m); o.layers.set(L_STANDS); if(n) o.name=n; root.add(o); return o; }, K=courtKit(), [y0,y1]=VIP.led, W=VIP.wall, zc=BOWL.cz;
   // the wall: panels of dark red cloth between slim gold posts, lighter towards the band above them; a dark rail on top
   const warm=y=>.30+.95*smooth(clamp((y-VIP.y)/(y0-VIP.y),0,1)); K.at(0,0,0); K.put(hoopBox(.06,W-VIP.y,L,X,(W+VIP.y)/2,zc),'#1a1c24',.8); const n=24; for(let i=0;i<n;i++){ const g=hoopPad(L/n-.05,y0-VIP.y-.06,.05,.03,0,0,0,.018,1,2), s=g.attributes.position; g.rotateY(Math.PI/2); g.translate(X+.05,(y0+VIP.y)/2,z0+L/n*(i+.5)); K.put(g,'#6d1826',warm); }
-  K.put(hoopBox(.13,.045,L,X+.01,W+.022,zc),'#33272b',1.1); put(K.make(),standMaterial('#ffffff',{VCOL:1}));
-  { const p=new THREE.PlaneGeometry(L,y1-y0), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setXY(i,u.getX(i)*L/19.2,.055+.89*u.getY(i)); p.rotateY(Math.PI/2); p.translate(X+.072,(y0+y1)/2,zc); put(p,led); }   // without the gold lines of the picture: the mouldings take their place
-  const m=railMake([[X+.080,y0-.012,z0,z0+L,.026,0,0],[X+.080,y1+.012,z0,z0+L,.026,.040,1],[X+.860,VIP.y-.018,z0,z0+L,0,0,1]]); m.layers.set(L_STANDS); root.add(m);   // light: above the upper moulding, and along the edge of the step
+  K.put(hoopBox(.13,.045,L,X+.01,W+.022,zc),'#33272b',1.1);
+  { const f=new THREE.PlaneGeometry(.844,L,4,1), h=new THREE.PlaneGeometry(L,VIP.y,1,2); f.rotateX(-Math.PI/2); f.translate(X+.452,VIP.y+.004,zc); h.rotateY(Math.PI/2); h.translate(X+.874,VIP.y/2,zc); const F=f.attributes.position; K.put(f,'#3b1019',(y,i)=>.40+.60*smooth(clamp((F.getX(i)-X-.1)/.7,0,1))).put(h,'#221017',y=>.35+.65*y/VIP.y); }   // the step they sit on: dark red carpet
+  put(K.make(),standMaterial('#ffffff',{VCOL:1}));
+  { const p=new THREE.PlaneGeometry(L,y1-y0), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setXY(i,u.getX(i)*L/19.2,.055+.89*u.getY(i)); p.rotateY(Math.PI/2); p.translate(X+.072,(y0+y1)/2,zc); VIP.band=put(p,led); }   // without the gold lines of the picture: the mouldings take their place
+  const m=railMake([[X+.080,y0-.012,z0,z0+L,.026,0,0],[X+.080,y1+.012,z0,z0+L,.026,.040,1],[X+.884,VIP.y-.020,z0,z0+L,0,0,1]]); m.layers.set(L_STANDS); root.add(m);   // light: above the upper moulding, and along the edge of the step
 }
 
 // ---------- the front rows from close by ----------
