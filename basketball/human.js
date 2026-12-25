@@ -121,7 +121,7 @@ float humRods(vec3 p,vec3 n,float y,float z){ n=normalize(n)*uRodK.y; float o=0.
 `;
 const HUM_RODS=[[54,56,.092],[60,62,.092],[12,14,.052],[34,36,.052],[14,16,.045],[36,38,.045],[56,58,.058],[62,64,.058],[5,1,.155]], HUM_RODK=[new THREE.Vector3(1.1,1,2.3),new THREE.Vector3(1.2,1.3,2.3)];   // the joints at both ends (22 joints -> 66 bones) and the radius at the first, metres, of a man of 1.98 (the shirt and the shorts ask only the first six: shins and trunk do not shade them); uRodK of skin and shoes, of cloth
 function humRodU(M,cloth){ const U=()=>hU(new Float32Array(72)); return {uRod:M?M.rod||(M.rod=U()):U(),uRodK:hU(HUM_RODK[cloth?1:0])}; }   // M: whose rods (nobody's: none, the men on the bench of crowd.js)
-function humRodSet(R,h){ const U=R.C&&R.C.M&&R.C.M.rod; if(!U) return; const P=R.p66, k=h/1.98, V=U.value; for(let i=0,o=0;i<9;i++,o+=8){ const L=HUM_RODS[i], a=P[L[0]], b=P[L[1]], x=b.x-a.x, y=b.y-a.y, z=b.z-a.z; V[o]=a.x; V[o+1]=a.y; V[o+2]=a.z; V[o+3]=L[2]*k; V[o+4]=x; V[o+5]=y; V[o+6]=z; V[o+7]=1/(x*x+y*y+z*z+1e-6); } }
+function humRodSet(R){ const U=R.C.M&&R.C.M.rod; if(!U) return; const P=R.p66, k=R.h/1.98, V=U.value; for(let i=0,o=0;i<9;i++,o+=8){ const L=HUM_RODS[i], a=P[L[0]], b=P[L[1]], x=b.x-a.x, y=b.y-a.y, z=b.z-a.z; V[o]=a.x; V[o+1]=a.y; V[o+2]=a.z; V[o+3]=L[2]*k; V[o+4]=x; V[o+5]=y; V[o+6]=z; V[o+7]=1/(x*x+y*y+z*z+1e-6); } }   // from R.p66 when the picture is drawn (humNear), not when he is posed: who is posed for every other picture only (hz.js) and who is seen in a replay stands somewhere else by then
 function humPatch(m,key,uni,vPars,vMain,fPars,fMap,opt={}){
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,uni); m.userData.shader=s;
@@ -543,7 +543,7 @@ function castGeo(C,l){
 }
 function humNear(rn,cam){   // how near everybody is to this camera, and what that asks for. By the world matrix: in a full game the court is turned round for one side's attacks, and the plain position is then at the other end
   const f=rn.getDrawingBufferSize(_px||(_px=new THREE.Vector2())).y/(2*Math.tan(cam.fov*Math.PI/360)), e=cam.matrixWorld.elements, wide=Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect);
-  for(const R of SOFT.rigs){ const b=R.meshes&&R.meshes.body; if(!b||!R.C||!R.g.visible) continue; const c=R.p66[4], w=R.g.matrixWorld.elements, x=w[0]*c.x+w[4]*c.y+w[8]*c.z+w[12]-e[12], h=w[1]*c.x+w[5]*c.y+w[9]*c.z+w[13]-e[13], z=w[2]*c.x+w[6]*c.y+w[10]*c.z+w[14]-e[14], d=-(x*e[8]+h*e[9]+z*e[10]), side=Math.hypot(x*e[0]+h*e[1]+z*e[2],x*e[4]+h*e[5]+z*e[6]);
+  for(const R of SOFT.rigs){ const b=R.meshes&&R.meshes.body; if(!b||!R.C||!R.g.visible) continue; humRodSet(R); const c=R.p66[4], w=R.g.matrixWorld.elements, x=w[0]*c.x+w[4]*c.y+w[8]*c.z+w[12]-e[12], h=w[1]*c.x+w[5]*c.y+w[9]*c.z+w[13]-e[13], z=w[2]*c.x+w[6]*c.y+w[10]*c.z+w[14]-e[14], d=-(x*e[8]+h*e[9]+z*e[10]), side=Math.hypot(x*e[0]+h*e[1]+z*e[2],x*e[4]+h*e[5]+z*e[6]);
     const px=d>.2?f/d:d>-1.5?1e4:0, o=R.lv, u=o===0?.92:1.08, v=o===2?1.08:.92; R.px=px; R.lv=px>LOD.full*u?0:px>(R.who.coach?125:LOD.far)*v?1:2; R.fine=d>.2&&side<d*wide+1.1&&px>(R.fine?540:640); }
   while(FINE.live.length>6){ const i=FINE.live.findIndex(C=>![...SOFT.rigs].some(R=>R.C===C&&R.fine)); if(i<0) break; const C=FINE.live.splice(i,1)[0]; C.fine.dispose(); C.fine=null; }
   for(const R of SOFT.rigs) if(R.cast&&R.g.visible) R.cast.geometry=castGeo(R.C,R.px>LOD.cast?1:2);
@@ -636,7 +636,7 @@ function humMatrices(R,h){
   for(let i=0;i<66;i++){ const q=R.q66[i], P=R.p66[i], e=inv[i].elements, x=q.x,y=q.y,z=q.z,w=q.w, o=i*16;
     const r00=(1-2*(y*y+z*z))*h,r01=2*(x*y-z*w)*h,r02=2*(x*z+y*w)*h, r10=2*(x*y+z*w)*h,r11=(1-2*(x*x+z*z))*h,r12=2*(y*z-x*w)*h, r20=2*(x*z-y*w)*h,r21=2*(y*z+x*w)*h,r22=(1-2*(x*x+y*y))*h;
     for(let c=0;c<4;c++){ const a=e[c*4],b=e[c*4+1],d=e[c*4+2]; M[o+c*4]=r00*a+r01*b+r02*d+(c===3?P.x:0); M[o+c*4+1]=r10*a+r11*b+r12*d+(c===3?P.y:0); M[o+c*4+2]=r20*a+r21*b+r22*d+(c===3?P.z:0); M[o+c*4+3]=c===3?1:0; } }
-  bnMatrices(R,h); R.sk.dirty=true; humRodSet(R,h);
+  bnMatrices(R,h); R.sk.dirty=true;
 }
 // finger curls (radians per joint, thumb first): relaxed, on the ball, open and ready, reaching, a loose fist while running, snapped follow-through, laid on somebody. A hand at rest is never flat: every
 // finger is bent a little more than the one before it. HAND_CLOSE: how near the fingers are to each other (0 as they grow, more = closer)
