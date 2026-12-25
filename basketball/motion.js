@@ -430,12 +430,12 @@ function motUpright(p,m,B,h,Q,dt){
   { const V_=o.fv||(o.fv={}); o.a=tcFol(o.a,V_.a||0,(uprSoft(f,U[0]+ld,U[1]+ld)-f)*o.w,ld?13:24,dt); V_.a=_tcFv; o.b=tcFol(o.b,V_.b||0,(uprSoft(s,U[2],U[3])-s)*o.w,24,dt); V_.b=_tcFv; o.c=tcFol(o.c,V_.c||0,(uprSoft(F,U[4],U[5])-F)*o.w,20,dt); V_.c=_tcFv; o.d=tcFol(o.d,V_.d||0,(uprSoft(S,U[6],U[7])-S)*o.w,20,dt); V_.d=_tcFv; } turn('a','b',1,0); turn('c','d',-1,14);
 }
 // Where his face points. The captured men looked at a hoop of their own, so in a shot or a lay-up only the ring of the game counts. A head goes there as fast as a neck
-// turns it; while the body turns underneath it stays where it was looking; and it stays over the same shoulder until the way over the other one is clearly shorter.
-const GAZE={yaw:13,pit:9,w:12,max:1.1,over:2.5,act:{shoot:1,layup:.9,dunk:.9,load:1,jump:1}};
+// turns it (yaw), and no faster than top (rad/s); while the body turns underneath it stays where it was looking; and it stays over the same shoulder until the way over the other one is clearly shorter.
+const GAZE={yaw:13,top:6.2,pit:9,w:12,max:1.1,over:2.5,act:{shoot:1,layup:.9,dunk:.9,load:1,jump:1}};
 function motGaze(p,m,tp,yaw,dt){
   const w=p.fall>0?.15:m.act?p.gs&&p.gs.k===m.act?p.gs.look??.35:GAZE.act[m.act]??.45:p.state==='steal'?.8:.62;
   let r=tp.gaze===null||tp.gaze===undefined?0:angDiff(yaw,tp.gaze), G=m.gz; if(G&&Math.abs(r)>GAZE.over&&r*G.y<0) r=-r; const tn=m.ht?m.ht.b:0, lo=Math.min(tn,0)-GAZE.max, hi=Math.max(tn,0)+GAZE.max; r=clamp(r,lo,hi);   // as far as the neck goes from where the shoulders are
-  if(!G||p.put) G=m.gz={y:r,p:tp.hp.x,w,b:yaw}; else { G.y=clamp(G.y-angDiff(G.b,yaw),lo-.15,hi+.15); G.b=yaw; { const V_=G.fv||(G.fv={}); G.y=tcFol(G.y,V_.y||0,r,GAZE.yaw,dt); V_.y=_tcFv; G.p=tcFol(G.p,V_.p||0,tp.hp.x,GAZE.pit,dt); V_.p=_tcFv; G.w=tcFol(G.w,V_.w||0,w,GAZE.w,dt); V_.w=_tcFv; } }
+  if(!G||p.put) G=m.gz={y:r,p:tp.hp.x,w,b:yaw}; else { G.y=clamp(G.y-angDiff(G.b,yaw),lo-.15,hi+.15); G.b=yaw; { const V_=G.fv||(G.fv={}); const y0=G.y, mx=GAZE.top*dt; G.y=tcFol(G.y,V_.y||0,r,GAZE.yaw,dt); V_.y=_tcFv; if(Math.abs(G.y-y0)>mx){ G.y=y0+Math.sign(G.y-y0)*mx; V_.y=clamp(V_.y,-GAZE.top,GAZE.top); } G.p=tcFol(G.p,V_.p||0,tp.hp.x,GAZE.pit,dt); V_.p=_tcFv; G.w=tcFol(G.w,V_.w||0,w,GAZE.w,dt); V_.w=_tcFv; } }
   return G;
 }
 function poseHuman(p,dt,tp,P){
