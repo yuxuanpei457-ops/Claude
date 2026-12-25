@@ -45,7 +45,10 @@ def atlas(root):
         else: g, al = brows.cell(n, i); a = u8(np.stack([g, g, g, al], 2))
         A[(i//4)*CELL:(i//4+1)*CELL, (i % 4)*CELL:(i % 4+1)*CELL] = a
     return A
-def one_skin(root, k, w, dst): im = skin.clean(root, k); Image.fromarray(u8(skin.srgb(im*w+skin.REF.astype(np.float32)*(1-w)))).save(f'{dst}/skin_{k}.jpg', quality=90, subsampling=0)
+def one_skin(root, k, w, dst):
+    im = skin.clean(root, k); new = k in skin.ALIVE
+    if new: im = skin.alive(root, k, im)
+    Image.fromarray(u8(skin.srgb(im*w+skin.REF.astype(np.float32)*(1-w)))).save(f'{dst}/skin_{k}{"_49" if new else ""}.jpg', quality=90, subsampling=0)
 def skins(root, dst, chars):
     m = load(root); skin.places(root)
     # skin that can be seen on anybody; the rest is filled with one flat tone (nothing under the uniform is stored)
