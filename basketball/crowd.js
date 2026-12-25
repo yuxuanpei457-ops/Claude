@@ -58,7 +58,7 @@ function bowlBuild(root){
 // ---------- the look ----------
 // Hair takes the colour of the person as well, and the darker it gets the browner it is: with grey and fair hair on the pictures there is everything down to nearly black
 const CROWD_HAIR='vec3 hair(float h){ return h*mix(vec3(1.,.76,.58),vec3(1.),smoothstep(.2,.8,h)); }';
-const CROWD_NEAR='float crowdNear(){ return (uShade-.72)*3.5714; }';   // 1 while the stands are the picture, otherwise 0
+const CROWD_NEAR='uniform float uRich; float crowdNear(){ return (uShade-.72)*3.5714; } float crowdDeep(){ return mix(.4*uRich,1.,crowdNear()); }';   // Near: 1 while the stands are the picture, otherwise 0. Deep: how dark it gets between the people, further down
 const CROWD_VERT=`
 #include <common>
 attribute vec4 aN; attribute vec4 aW;
@@ -141,7 +141,7 @@ void main(){
 #ifdef CREW
   vAo=iMisc.z*aN.w;
 #else
-  vAo=iMisc.z*(iPos.y>.2?mix(uRow.x+.08*crowdNear(),uRow.y-.17*crowdNear(),smoothstep(.5,6.,iPos.y))*mix(.5-.16*crowdNear(),1.,smoothstep(.15,.85+.35*crowdNear(),w.y-iPos.y)):1.);   // the lamps are aimed at the court: the rows sink into the dark
+  vAo=iMisc.z*(iPos.y>.2?mix(uRow.x+.08*crowdNear(),uRow.y-.17*crowdNear(),smoothstep(.5,6.,iPos.y))*mix(.5-.16*crowdDeep(),1.,smoothstep(.15,.85+.35*crowdDeep(),w.y-iPos.y)):1.);   // the lamps are aimed at the court: the rows sink into the dark
 #ifdef MIEN
   vAo*=2.*N.w;
 #endif
@@ -154,7 +154,7 @@ void main(){
 // White shirts in the stands must not outshine the game: what is very bright there comes down, and behind a close picture of the players the rows lie a little darker (uShade; not when the director shows the stands themselves, see fanMood).
 // The armchairs at the court are in its light: there is hardly any air (gfxAir in gfx.js) before them, and their people keep their colours. 0 there, 1 from the third row on. o: how far behind the edge of the court (m)
 const CROWD_AIR='float crowdAir(float o){ return smoothstep(1.3,2.,o); }';
-const CROWD_SOFT='uniform float uShade; '+CROWD_NEAR+' vec3 crowdSoft(vec3 f,float d){ float k=crowdNear(); f*=mix(uShade,1.,smoothstep(9.,30.,d)); return f/(1.+mix(1.2,.8,k)*max(0.,dot(f,vec3(.3,.6,.1))-mix(.20,.36,k))); }';
+const CROWD_SOFT='uniform float uShade; '+CROWD_NEAR+' vec3 crowdSoft(vec3 f,float d){ float k=crowdNear(), r=max(k,uRich); f*=mix(uShade,1.,smoothstep(9.,30.,d)); f*=1.+(r-k)*(clamp(.70+2.4*dot(f,vec3(.3,.6,.1)),.70,1.28)-1.); return f/(1.+mix(1.2,.8,r)*max(0.,dot(f,vec3(.3,.6,.1))-mix(.20,.36,r))); }';
 // The light on people: warm from the lamps over the court, cooler where they turn away from them, and a thin cold edge from the lamps behind. l: towards the lamps, f: how much one looks at the front of the body, c: 1 at the court, where the light is as hard as on the players (LIGHT in gfx.js), 0 in the seats
 const CROWD_LIGHT='vec3 folk(vec3 n,vec3 l,float f,float c){ float k=clamp(dot(n,l)*.80+.20,0.,1.); return mix(vec3(.50,.54,.66)*(1.-.19*c),vec3(1.32,1.25,1.12)*(1.+.10*c),k*k)+vec3(.42,.55,.78)*(1.+.45*c)*pow(1.-max(f,0.),3.)*smoothstep(-.1,.7,n.y); }';
 const CROWD_FRAG=`
@@ -207,7 +207,7 @@ void main(){
   L+=vSpot+vec3(.42,.55,.85)*(uStage*2.2*pow(1.-max(nv,0.),2.5));
 #endif
   a*=L;
-  float air=crowdAir(off); if(seat>.5){ a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,mix(.92,mix(.78,.98,crowdNear()),air)); a=mix(a*1.08/(1.+1.1*max(0.,dot(a,vec3(.35,.5,.15))-.34)),crowdSoft(a,far),air); } gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*air);   // the armchairs beside the court still have their own colours, the rows above fade into the hall
+  float air=crowdAir(off); if(seat>.5){ a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,mix(.92,mix(.78,.98,max(crowdNear(),uRich)),air)); a=mix(a*1.08/(1.+1.1*max(0.,dot(a,vec3(.35,.5,.15))-.34)),crowdSoft(a,far),air); } gl_FragColor=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*air);   // the armchairs beside the court still have their own colours, the rows above fade into the hall
 #endif
 #endif
   #include <tonemapping_fragment>
@@ -498,7 +498,7 @@ function crowdUpdate(dt,cam,ball,cheer){
 function crowdShow(on){ CROWD.on=on; if(!on) danceEnd(); for(const p of CROWD.all) if((p.coach||p.chair&&!p.man?.onCourt)&&p.man) p.man.rig.g.visible=on&&p.man.rig.g.visible; if(CROWD.root) CROWD.root.traverse(o=>{ if(o.userData.person) o.visible=on; }); for(const s of CROWD.sets) if(!on) s.mesh.visible=false; for(const m of FANS.mesh) m.visible=on; }
 function crowdInit(scene){
   const V3=(x,y,z)=>new THREE.Vector3(x,y,z); CROWD.root=new THREE.Group(); scene.add(CROWD.root);
-  CROWD.U={map:{value:null},tBones:{value:null},uTime:{value:0},uBall:{value:V3(0,1,14)},uHead:{value:V3(0,1.2,0)},uSky:{value:V3(.33,.35,.41)},uGround:{value:V3(.16,.12,.09)},uKey:{value:V3(.98,.90,.78)},uGlow:{value:V3(.30,.21,.13)},uFolk:{value:V3(1.30,1.22,1.12)},uRow:{value:V3(1.0,.85,0)},uShade:{value:.72},tPile:{value:null},fogColor:{value:scene.fog.color},fogNear:{value:scene.fog.near},fogFar:{value:scene.fog.far}};
+  CROWD.U={map:{value:null},tBones:{value:null},uTime:{value:0},uBall:{value:V3(0,1,14)},uHead:{value:V3(0,1.2,0)},uSky:{value:V3(.33,.35,.41)},uGround:{value:V3(.16,.12,.09)},uKey:{value:V3(.98,.90,.78)},uGlow:{value:V3(.30,.21,.13)},uFolk:{value:V3(1.30,1.22,1.12)},uRow:{value:V3(1.0,.85,0)},uShade:{value:.72},uRich:{value:1},tPile:{value:null},fogColor:{value:scene.fog.color},fogNear:{value:scene.fog.near},fogFar:{value:scene.fog.far}};
   CROWD.folk=CROWD.U.uFolk.value.clone(); CROWD.stage={value:0};   // the light on the people while the house lights are on, and how dark the hall is (0: as in the game)
   bowlBuild(CROWD.root); CROWD.mat=crowdMaterial({}); CROWD.matFan=crowdMaterial({MIEN:1,CUT:1},Object.assign({},CROWD.U,{map:{value:null}})); CROWD.matFar=crowdMaterial({VCOL:1,COARSE:1}); crowdLoad();
 }
