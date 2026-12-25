@@ -9,8 +9,10 @@ function audioInit(){
   if(AC.ctx||!SND.on) return;
   try{
     const C=window.AudioContext||window.webkitAudioContext, c=AC.ctx=new C(), gain=(v,to)=>{ const g=c.createGain(); g.gain.value=v; g.connect(to); return g; };
-    const comp=c.createDynamicsCompressor(); comp.threshold.value=-12; comp.knee.value=14; comp.ratio.value=4.5; comp.attack.value=.004; comp.release.value=.22; comp.connect(c.destination);
-    AC.master=gain(1.25,comp); AC.fx=gain(1,AC.master); AC.crowd=gain(1,AC.master); AC.music=gain(1,AC.master); { const w=c.createWaveShaper(), q=new Float32Array(1025); for(let i=0;i<1025;i++) q[i]=.93*Math.tanh((i-512)/512*3.1); w.curve=q; w.oversample='2x'; w.connect(c.destination); AC.hit=gain(1,w); }   // hit: past the compressor, which makes everything about as loud as everything else. What is too much for it is pressed flat, as in the microphone at the ring
+    // the way out: all of it added up. Up to .8 it passes as it is, what is louder is bent round and stays under 1: a hard block over a full hall would come to 1.3, and a phone cuts that off flat
+    const lim=c.createWaveShaper(), q2=new Float32Array(2049), out=gain(.5,lim); for(let i=0;i<2049;i++){ const x=(i-1024)/512, m=Math.abs(x); q2[i]=m<.8?x:Math.sign(x)*(.8+.19*Math.tanh((m-.8)/.19)); } lim.curve=q2; lim.connect(c.destination);
+    const comp=c.createDynamicsCompressor(); comp.threshold.value=-12; comp.knee.value=14; comp.ratio.value=4.5; comp.attack.value=.004; comp.release.value=.22; comp.connect(out);
+    AC.master=gain(1.25,comp); AC.fx=gain(1,AC.master); AC.crowd=gain(1,AC.master); AC.music=gain(1,AC.master); { const w=c.createWaveShaper(), q=new Float32Array(1025); for(let i=0;i<1025;i++) q[i]=.93*Math.tanh((i-512)/512*3.1); w.curve=q; w.oversample='2x'; w.connect(out); AC.hit=gain(1,w); }   // hit: past the compressor, which makes everything about as loud as everything else. What is too much for it is pressed flat, as in the microphone at the ring
     const n=c.sampleRate*2, b=AC.noise=c.createBuffer(1,n,c.sampleRate), d=b.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
     AC.verb=c.createConvolver(); AC.verb.connect(gain(.55,AC.master)); verbSet();
     if(SND.loud&&navigator.audioSession) navigator.audioSession.type='playback';
