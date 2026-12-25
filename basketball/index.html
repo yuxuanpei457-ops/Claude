@@ -1164,7 +1164,6 @@ function doJump(p,kind,lx=0,lz=0){
 // ----- dribble moves -----
 function startMove(p,type,side){
   if(p.state!=='idle'||p.passW||game.ball.holder!==p||p.moveCool>0) return false;   // a pass that is on its way out of his hands is not broken off by a move
-  const M=MOVES[type];
   const dh=distHoop(p)||1, fx=(RIM.x-p.x)/dh, fz=(RIM.z-p.z)/dh;
   const lx=-fz, lz=fx;
   const yawF=Math.atan2(fx,fz);
@@ -1175,11 +1174,13 @@ function startMove(p,type,side){
   else if(type==='cross'||type==='btl'||type==='btb'){ const ls1=(lx*Math.cos(yawF)-lz*Math.sin(yawF))>=0?1:-1; s=ls1===-p.ballSide?1:-1; } // swipe along the attack line: switch hands
   else s=Math.random()<0.5?1:-1;
   // which local-x side (player frame) the lateral direction points to
-  const localSide=((lx*s)*Math.cos(yawF)-(lz*s)*Math.sin(yawF))>=0?1:-1;
+  let localSide=((lx*s)*Math.cos(yawF)-(lz*s)*Math.sin(yawF))>=0?1:-1;
+  if(type==='spin'){ const b=(p.ballSide||-1)>0?1:-1, us=isUser(p); if(localSide===b&&(!us||Math.abs(dotL)<=.35)){ s=-s; localSide=-b; } if(!us&&!hdSpinOk(p,yawF,b)) type='cross'; }   // one spins off a man towards the side of the free hand. Who already looks the way he would come out has nothing to spin for
+  const M=MOVES[type];
   p.state='move';
   p.mv={type,t:0,dur:M.dur,fx,fz,lx:lx*s,lz:lz*s,s,fired:false,s0:p.ballSideCur,
     s1:(type==='cross'||type==='btl'||type==='btb')?localSide:(type==='spin'?-p.ballSide:p.ballSide),yaw0:yawF,vx:0,vz:0};
-  p.mv.cap=motMove(p); { const j=angDiff(yawF,p.yaw); p.yawJ=(p.yawJ||0)+j; if(p.syaw!==undefined) p.syaw-=j; } p.yaw=yawF;   // what is drawn turns into it (yawEase). It is drawn between two steps, so the last step has to turn as well, or he twitches for one picture
+  p.mv.cap=motMove(p); if(!hdSpinGo(p,p.mv)){ const j=angDiff(yawF,p.yaw); yawTurn(p,j); if(p.syaw!==undefined) p.syaw-=j; p.yaw=yawF; }   // what is drawn turns into it (yawEase). It is drawn between two steps, so the last step has to turn as well, or he twitches for one picture. A spin starts from the way he looks (hdSpinGo)
   p.combo=p.comboT>0?Math.min(4,p.combo+1):1;
   drain(p,({cross:5,btl:4,btb:4.5,hesi:4.5,spin:7,stepback:6,jab:2.5,inout:4.5})[type]||4);
   sSqueak(0.7,{x:p.x,y:0,z:p.z});
@@ -1194,7 +1195,7 @@ function updateMove(p,dt){
   }
   { const v=moveVel(p,m,m.t,_mvv); m.vx=v.x; m.vz=v.z; }   // gait.js
   if(m.type==='cross'||m.type==='btl'||m.type==='btb') p.ballSideCur=lerp(m.s0,m.s1,smooth((m.t-M.fakeT*0.5)/(m.dur*0.6)));
-  if(m.type==='spin'){ p.yaw=m.yaw0+Math.PI*2*(m.cap?m.cap.dir*motTurn(m.cap,m.t/m.dur):m.s*smooth((m.t-M.fakeT*0.6)/(m.dur-M.fakeT*0.6))); if(m.t>m.dur*0.55) p.ballSideCur=m.s1; }
+  if(m.type==='spin'){ const y=p.yaw; p.yaw=m.A?m.yaw0+m.a0+hdSpun(m,m.t):m.yaw0+Math.PI*2*m.s*smooth((m.t-M.fakeT*0.6)/(m.dur-M.fakeT*0.6)); if(m.A&&dt>0) p.yawV=clamp(angDiff(y,p.yaw)/dt,-16,16); if(m.t>m.dur*0.55) p.ballSideCur=m.s1; }
   if(m.t>=m.dur) endMove(p);
 }
 function endMove(p){
@@ -2308,8 +2309,8 @@ function updateYaw(p,dt){
   const gone=claTossed(p), air=p.y>.02&&(p.state==='jump'||p.state==='idle'||gone); if(air){ if(p.jy===undefined) p.jy=p.yaw; t=p.jy+(gone&&claAway(p)||clamp(angDiff(p.jy,t),-.5,.5)); } else p.jy=undefined;   // nobody can start to turn in the air: he comes down facing much the same way as he went up
   // spring-driven turning (smooth start and stop, no snapping)
   p.yawT=t;
-  const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=air?9:p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=air?4:p.state==='steal'?9:p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):isUser(p)?sp<1.5?9:11:8;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
-  const v0=p.yawV||0, E=p.state==='idle'&&!p.passW&&!air?calmTurn(p):null, A=E?E[0]:FLT.on?p.state!=='idle'||p.passW?FLT.yaw[2]:isUser(p)?FLT.yaw[0]:FLT.yaw[1]:1e4, vd=Math.sign(d)*Math.min(w*.5*Math.abs(d),Math.sqrt(1.5*A*Math.abs(d)),E?Math.min(V,E[1]):V); p.yawV=v0+clamp((vd-v0)*Math.min(2*w,1/dt),-A,A)*dt;   // and nobody is flung round from one moment to the next: he winds up and slows down again
+  const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=air?9:p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=air?4:p.state==='steal'?9:p.state==='shoot'?FLT.shot[0]:p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):isUser(p)?sp<1.5?9:11:8;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
+  const v0=p.yawV||0, E=p.state==='idle'&&!p.passW&&!air?calmTurn(p):null, A=E?E[0]:FLT.on?p.state==='shoot'?FLT.shot[1]:p.state!=='idle'||p.passW?FLT.yaw[2]:isUser(p)?FLT.yaw[0]:FLT.yaw[1]:1e4, vd=Math.sign(d)*Math.min(w*.5*Math.abs(d),Math.sqrt(1.5*A*Math.abs(d)),E?Math.min(V,E[1]):V); p.yawV=v0+clamp((vd-v0)*Math.min(2*w,1/dt),-A,A)*dt;   // and nobody is flung round from one moment to the next: he winds up and slows down again
   p.yaw+=p.yawV*dt;
 }
 // a player's body vs the ring, backboard and stanchion: the head and shoulders stay out of the cylinder, the chest in front of the glass
@@ -4316,10 +4317,12 @@ function frameRun(now,mid){   // mid: a picture between two calls of the browser
 requestAnimationFrame(frame);
 
 // render-time interpolation between fixed 120 Hz physics steps
-// the rules turn a man at once when a dribble move starts; what is drawn turns into it (yawJ: how far it still has to go)
-function yawEase(p){ const y=16, e=Math.exp(-y/120), j=(p.yawU||0)+p.yawJ*y; p.yawJ=e*(p.yawJ+j/120); p.yawU=e*((p.yawU||0)-j*y/120); if(Math.abs(p.yawJ)<1e-3&&Math.abs(p.yawU)<1e-2) p.yawJ=p.yawU=0; }
-function snapPrev(){ for(const p of game.players){ p.sx=p.x; p.sy=p.y; p.sz=p.z; p.syaw=p.yaw; if(p.yawJ) yawEase(p); } const b=game.ball; if(b){ b.sx=b.x; b.sy=b.y; b.sz=b.z; } }
-function interp(a){ game.fa=a; for(const p of game.players){ if(p.sx===undefined){p.rx=p.x;p.ry=p.y;p.rz=p.z;p.ryaw=p.yaw;continue;} p.rx=lerp(p.sx,p.x,a); p.ry=lerp(p.sy,p.y,a); p.rz=lerp(p.sz,p.z,a); p.ryaw=p.syaw+angDiff(p.syaw,p.yaw)*a+(p.yawJ||0); if(GAIT.ready) gaitRoot(p,game.time+(a-1)/120); } const b=game.ball; if(b&&b.sx!==undefined){ b.rx=lerp(b.sx,b.x,a); b.ry=lerp(b.sy,b.y,a); b.rz=lerp(b.sz,b.z,a); } }
+// the rules turn a man at once when a dribble move starts; what is drawn turns into it (yawJ: how far it still has to go, yawI: one step ago). He does it as a body does: slowly at first, fastest in the middle, never faster than v (rad/s), and he comes to rest in it. T: the shortest and the longest time it takes (s)
+const YTN={v:9,T:[.24,.60]};
+function yawTurn(p,j,u){ const E=p.yE||(p.yE={x:0,v:0,D:0,t:0}); E.x=(p.yawJ||0)+j; E.v=(p.yawU||0)+(u||0); E.D=clamp(1.875*Math.abs(E.x)/YTN.v,YTN.T[0],YTN.T[1]); E.t=0; p.yawJ=E.x; p.yawI=(p.yawI||0)+j; p.yawU=E.v; }   // u: a change of speed that is not to be seen either
+function yawEase(p){ const E=p.yE; p.yawI=p.yawJ||0; if(!E||!(E.D>0)) return; E.t+=1/120; const u=E.t/E.D; if(u>=1){ E.D=0; p.yawJ=p.yawU=0; return; } const a=1-u, b=a*a*a; p.yawJ=b*(E.x*(1+3*u+6*u*u)+E.v*E.D*u*(1+3*u)); p.yawU=E.x/E.D*-30*u*u*a*a+E.v*a*a*(1+2*u-15*u*u); }
+function snapPrev(){ for(const p of game.players){ p.sx=p.x; p.sy=p.y; p.sz=p.z; p.syaw=p.yaw; if(p.yawJ||p.yawI) yawEase(p); } const b=game.ball; if(b){ b.sx=b.x; b.sy=b.y; b.sz=b.z; } }
+function interp(a){ game.fa=a; for(const p of game.players){ if(p.sx===undefined){p.rx=p.x;p.ry=p.y;p.rz=p.z;p.ryaw=p.yaw;continue;} p.rx=lerp(p.sx,p.x,a); p.ry=lerp(p.sy,p.y,a); p.rz=lerp(p.sz,p.z,a); p.ryaw=p.syaw+angDiff(p.syaw,p.yaw)*a+(p.yawJ||p.yawI?lerp(p.yawI||0,p.yawJ||0,a):0); if(GAIT.ready) gaitRoot(p,game.time+(a-1)/120); } const b=game.ball; if(b&&b.sx!==undefined){ b.rx=lerp(b.sx,b.x,a); b.ry=lerp(b.sy,b.y,a); b.rz=lerp(b.sz,b.z,a); } }
 function show(id,on){ $(id).classList.toggle('show',on); }
 function goFull(){
   try{
