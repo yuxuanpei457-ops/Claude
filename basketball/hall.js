@@ -33,7 +33,7 @@ function solidGeo(L,free=0){   // [shape, colour, roughness, metal, what it show
 }
 function solidMat(){
   if(SOLID.m) return SOLID.m; const U=GFX.U;
-  return SOLID.m=new THREE.ShaderMaterial({uniforms:Object.assign({uShM:U.uShM,uShN:U.uShN,tShadow:U.tShadow,uFog:U.uFog,uFogD:U.uFogD},SOLID.U),
+  return SOLID.m=focMat(new THREE.ShaderMaterial({uniforms:Object.assign({uShM:U.uShM,uShN:U.uShN,tShadow:U.tShadow,uFog:U.uFog,uFogD:U.uFogD},SOLID.U),
     vertexShader:`attribute vec4 aC,aS; uniform mat4 uShM; uniform float uShN; varying vec3 vN,vC,vW,vS; varying vec4 vK; varying vec2 vU; varying float vF;
       void main(){ vec4 w=modelMatrix*vec4(position,1.); vN=mat3(modelMatrix)*normal; vW=w.xyz; vC=aC.rgb; vK=aS*vec4(1.,1.,4.25,1.); vK.w=5.*pow(max((vK.x-.05)/.95,0.),.7); vU=uv; vS=(uShM*vec4(w.xyz+vN*(38./uShN),1.)).xyz-vec3(0.,0.,1.3/uShN-2.*aS.w); w=viewMatrix*w; vF=-w.z; gl_Position=projectionMatrix*w; }`,
     fragmentShader:`varying vec3 vN,vC,vW,vS; varying vec4 vK; varying vec2 vU; varying float vF; uniform vec3 uLd[3],uLc[3],uSky,uGnd,uLed,uFog; uniform vec2 uFogD; uniform sampler2D tHall,tPad,tClock;
@@ -50,7 +50,7 @@ function solidMat(){
           // the hall around: what falls on it and what is mirrored in it
           vec3 A=hall(n,5.),q=reflect(-v,n); q=hall(mix(q,n,a),vK.w); vec4 t=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float e=min(t.x*t.x,exp2(-9.28*nv))*t.x+t.y; vec2 b=vec2(-1.04,1.04)*e+t.zw;
           vec3 s=f*b.x+b.y; C=c*(D+mix(uGnd,uSky,.5*n.y+.5)+A*(1.-s))+S+q*s; C*=mix(1.,mix(.5,1.,ks),smoothstep(-.10,.75,g0)); }
-        C=CustomToneMapping(C); C=max(1.055*pow(C,vec3(.41666))-.055,0.); gl_FragColor=vec4(mix(C,uFog,smoothstep(uFogD.x,uFogD.y,vF)),1.); }`});
+        C=CustomToneMapping(C); C=max(1.055*pow(C,vec3(.41666))-.055,0.); gl_FragColor=vec4(mix(C,uFog,smoothstep(uFogD.x,uFogD.y,vF)),1.); }`}));
 }
 
 // ---------- what the floor hides of the stands ----------

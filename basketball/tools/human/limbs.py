@@ -45,15 +45,20 @@ FORMS = [
     ('shin', -1.8, 6, [(.12, -58), (.28, -54), (.46, -50), (.64, -52)]), ('shin', 2.6, 19, [(.14, -140), (.26, -138), (.36, -138)]), ('shin', 2.4, 18, [(.14, 142), (.24, 140), (.33, 140)]), ('shin', -2.2, 7, [(.05, 180), (.16, 180), (.28, 180), (.40, 180)]),
     ('shin', -1.9, 9, [(.34, -80), (.43, -106), (.51, -128), (.52, -146), (.47, -162), (.40, -176)]), ('shin', -1.7, 9, [(.28, 94), (.37, 112), (.43, 130), (.445, 146), (.41, 162), (.35, 176)]), ('shin', -1.8, 9, [(.58, 142), (.74, 138), (.90, 132)]), ('shin', -1.8, 9, [(.60, -142), (.76, -138), (.92, -132)]), ('shin', 1.2, 6, [(.62, 180), (.78, 180), (.92, 180)])]
 # throat and shoulders: (height, half width, side: 1 front, -1 back, places). Places are metres sideways and up from the pit of the throat
-THROAT = [(2.4, 6, 1, [(.016, .002), (.045, .004), (.080, .014), (.115, .026), (.150, .030)]), (-3.0, 13, 1, [(.045, .030), (.072, .036), (.100, .046)]), (-1.8, 11, 1, [(.045, -.020), (.080, -.012), (.115, -.002), (.140, .000)]),
+THROAT = [(1.9, 9, 1, [(.016, .002), (.045, .004), (.080, .014), (.115, .026), (.150, .030)]), (-3.0, 14, 1, [(.045, .030), (.072, .036), (.100, .046)]), (-1.8, 11, 1, [(.045, -.020), (.080, -.012), (.115, -.002), (.140, .000)]),
     (2.2, 7, 1, [(.012, .006), (.022, .030), (.036, .056), (.050, .080)]), (-1.8, 8, 1, [(.004, .055), (.006, .030), (.004, .004), (.003, -.016)]), (-1.4, 9, 1, [(.001, -.020), (.001, -.060), (.001, -.110)]),
     (-1.8, 11, -1, [(.001, .070), (.001, .030), (.001, -.040), (.001, -.110)]), (1.6, 13, -1, [(.022, .060), (.030, .020), (.040, -.030)]), (-1.6, 10, -1, [(.050, -.030), (.085, -.020), (.120, -.004), (.150, .010)])]
+# veins: (limb, height in mm, half width in mm, places). They run up the limb in long bows, meet in forks and dive under in places (see "under" in paint):
+# drawn as even cords that wind from side to side they looked like worms on the arm
 VEINS = [
-    ('fore', .95, 2.3, [(.98, 62), (.86, 48), (.72, 52), (.60, 38), (.46, 40), (.34, 26), (.22, 30), (.10, 22), (.0, 30)]), ('up', .85, 2.3, [(1.0, 32), (.90, 40), (.78, 36), (.66, 44), (.54, 40), (.42, 46), (.30, 34), (.18, 22)]),
-    ('fore', .70, 2.0, [(.10, 22), (.05, 4), (.01, -16), (-.05, -40)]), ('up', .75, 2.2, [(.95, -40), (.84, -54), (.72, -58), (.60, -68), (.48, -72)]), ('fore', .65, 2.0, [(.0, -48), (.12, -58), (.26, -52), (.40, -66), (.55, -58), (.72, -70), (.86, -64)]),
-    ('fore', .80, 2.1, [(.97, 118), (.84, 112), (.72, 120), (.60, 108), (.48, 114), (.36, 126), (.24, 122)]), ('fore', .65, 1.8, [(.60, 108), (.52, 92), (.46, 72), (.38, 66), (.30, 48), (.22, 30)]), ('fore', .60, 1.8, [(.46, 40), (.40, 14), (.32, -8), (.26, -30), (.26, -52)]), ('fore', .55, 1.6, [(.86, 48), (.80, 70), (.74, 92), (.72, 120)]),
-    ('up', .55, 1.8, [(.78, 36), (.72, 18), (.62, 10), (.52, 16), (.42, 8)]),
-    ('shin', .70, 2.3, [(.96, -58), (.84, -66), (.72, -74), (.58, -70), (.46, -80), (.32, -86), (.18, -98), (.04, -108)]), ('shin', .55, 2.0, [(.58, -70), (.50, -46), (.40, -34), (.30, -30)]), ('shin', .55, 2.0, [(.72, -74), (.66, -100), (.56, -118), (.46, -120), (.34, -134)]), ('shin', .50, 2.0, [(.90, 60), (.76, 70), (.64, 62), (.52, 72), (.40, 104), (.28, 116)]), ('thigh', .50, 2.2, [(1.0, 100), (.90, 92), (.80, 98), (.70, 86)])]
+    # forearm: up the side of the thumb; from the back of the hand round to it; the palm side; the link across the crook of the arm; two thin ones between
+    ('fore', 1.0, 3.3, [(.98, 60), (.84, 51), (.68, 47), (.52, 39), (.36, 34), (.20, 27), (.04, 26)]), ('fore', .85, 3.0, [(.96, 116), (.82, 108), (.68, 97), (.56, 78), (.46, 56), (.37, 35)]),
+    ('fore', .70, 2.8, [(.88, -70), (.72, -66), (.56, -60), (.38, -57), (.20, -50), (.05, -42)]), ('fore', .85, 3.0, [(.21, 27), (.13, 12), (.05, -8), (-.03, -28), (-.09, -42)]),
+    ('fore', .50, 2.2, [(.53, 39), (.45, 20), (.37, 2), (.30, -20), (.24, -48)]), ('fore', .50, 2.2, [(.80, 107), (.66, 118), (.50, 121), (.36, 122), (.22, 116)]),
+    # upper arm: along the outer edge of the biceps up to the shoulder, the inside, a thin one over the biceps
+    ('up', .95, 3.2, [(1.02, 26), (.88, 35), (.72, 40), (.56, 43), (.40, 44), (.26, 38), (.13, 28)]), ('up', .75, 3.0, [(.93, -42), (.80, -52), (.66, -61), (.50, -70)]), ('up', .50, 2.2, [(.73, 40), (.64, 25), (.53, 14), (.40, 11)]),
+    # leg: the long one up the inside of the calf, two that join it, one outside, one over the knee
+    ('shin', .70, 3.0, [(.96, -58), (.80, -67), (.62, -74), (.44, -82), (.24, -94), (.04, -108)]), ('shin', .50, 2.4, [(.60, -75), (.50, -52), (.40, -38), (.30, -31)]), ('shin', .50, 2.4, [(.74, -70), (.64, -96), (.52, -114), (.36, -130)]), ('shin', .50, 2.4, [(.90, 62), (.72, 66), (.54, 78), (.40, 100), (.28, 116)]), ('thigh', .50, 2.6, [(1.0, 98), (.86, 95), (.70, 88)])]
 
 def frame(J, limb, S):
     a, b = (J[x+S] for x in LIMBS[limb]); ax = b-a; L = np.linalg.norm(ax); ax = ax/L; f = np.array([0, 0, 1.]); f = f-(f@ax)*ax; f /= np.linalg.norm(f); o = np.cross(ax, f); o *= np.sign(o[0]*(1 if S == '.L' else -1)); return a, ax, L, f, o
@@ -71,15 +76,16 @@ def paint(root):
     for (x0, y0, x1, y1), _, k in BOXES: A, hit = skin.posmap(m.base.uv, tu, at, t, size*k, (grid(x0), grid(y0), grid(x1), grid(y1))); z = hit & (A[..., 6] > .02); cells.append((z, A[z]))
     a = np.concatenate([c[1] for c in cells]); P, n = a[:, :3], a[:, 3:6]; n = n/np.linalg.norm(n, axis=1)[:, None]; vt = cKDTree(W.bv); vn = W.nrm[m.bodyv]
     H = np.zeros(len(P)); V = np.zeros(len(P)); J = W.J; r = np.random.default_rng(4); waves = [(r.normal(0, 1, 3)*k, r.uniform(0, 6.28)) for k in (45, 45, 60, 80, 110, 150)]; wob = lambda q: sum(np.sin(q@k+f) for k, f in waves)/3
+    deep = [(r.normal(0, 1, 3)*k, r.uniform(0, 6.28)) for k in (28, 36, 48, 62)]; under = lambda q: .16+.84*np.clip(.62+.55*sum(np.sin(q@k+f) for k, f in deep)/2, 0, 1)          # how far a vein stands out: every hand's breadth or so it runs deeper for a while
     def line(q, u, h, wd, F, ends=.16):
         ends = min(.5, max(ends, wd*2e-3/np.linalg.norm(np.diff(q, axis=0), axis=1).sum()))
-        d, k = cKDTree(q).query(P, distance_upper_bound=wd*.0032); ok = np.isfinite(d); i = np.nonzero(ok)[0]; k = k[ok]; d = d[ok]; e = np.clip(np.minimum(u[k], 1-u[k])/ends, 0, 1); e = e*e*(3-2*e); g = np.exp(-(d/(wd*.001))**2)*e*(1+.35*wob(q[k]))
+        d, k = cKDTree(q).query(P, distance_upper_bound=wd*.0032); ok = np.isfinite(d); i = np.nonzero(ok)[0]; k = k[ok]; d = d[ok]; e = np.clip(np.minimum(u[k], 1-u[k])/ends, 0, 1); e = e*e*(3-2*e); g = np.exp(-(d/(wd*.001))**2)*e*(under(q[k]) if F is V else 1+.35*wob(q[k]))
         if F is V: V[i] = np.maximum(V[i], g*h)
         else: H[i] += g*h
     for S in SIDES:
         for limb, h, wd, pl in FORMS: line(*seat(W.bv, vt, vn, J, limb, S, pl), h*1.15e-3, wd*(1.5 if h < 0 else 1.15), H)
         for limb, h, wd, pl in VEINS:
-            sh = 1 if S == '.L' else -1; pl = [(t+.012*np.sin(7*t+sh), a+sh*5*np.sin(9*t+2)) for t, a in pl]; line(*seat(W.bv, vt, vn, J, limb, S, pl), h*1e-3, wd, V, .10)
+            sh = 1 if S == '.L' else -1; q, u = seat(W.bv, vt, vn, J, limb, S, pl); e = np.minimum(1, np.minimum(u, 1-u)*8)[:, None]; q = q+e*np.stack([sum(np.sin(q@k*w+f) for k, f in waves[:3])*b for w, b in ((1, .0011), (2.6, .0005))]).sum(0)[:, None]*np.cross(np.gradient(q, axis=0)/np.linalg.norm(np.gradient(q, axis=0), axis=1)[:, None], vn[vt.query(q)[1]]); line(q, u, h*1e-3, wd, V, .14)
         for h, wd, z, pl in THROAT:
             o = J['clavicle'+S]*[0, 1, 0]+[0, -.012, 0]; q = np.array(pl); l = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; u = np.linspace(0, l[-1], int(l[-1]/.0012)+4); q = o+np.stack([(1 if S == '.L' else -1)*PchipInterpolator(l, q[:, 0])(u), PchipInterpolator(l, q[:, 1])(u), 0*u+z*.12], 1); d = np.array([0, 0, z])
             for _ in range(12): k = vt.query(q)[1]; q = q-d*np.clip(((q-W.bv[k])*vn[k]).sum(1)/np.maximum(vn[k]@d, .3), -.04, .04)[:, None]

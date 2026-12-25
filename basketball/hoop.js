@@ -96,7 +96,7 @@ function hoopParts(){   // both baskets are drawn from the same three shapes: wh
   { const zp=zb+.012, z0=RIM.z, r=RIM.r+RIM.tube; const P=(dx,dy,dz,x,yy,zz)=>hoopBox(dx,dy,dz,x,yy,zz-z0); R.push(P(.20,.155,.018,0,-.045,zp),P(.15,.012,z0-r-zp+.03,0,-.006,(zp+z0-r)/2+.01),P(.13,.07,.06,0,-.045,zp+.035));
     for(const s of [-1,1]){ const a=s*.62, x=Math.sin(a)*r, z=-Math.cos(a)*r; R.push(hoopTube([s*.075,-.10,zp-z0+.01],[x,-.008,z],.0075,8),hoopTube([s*.085,-.006,zp-z0+.01],[Math.sin(a*.75)*r,-.004,-Math.cos(a*.75)*r],.0075,8)); } }
   for(let i=0;i<NET_N;i++){ const a=i/NET_N*Math.PI*2, h=new THREE.TorusGeometry(.0085,.0026,5,10); h.rotateY(a+Math.PI/2); h.translate(Math.sin(a)*(RIM.r+.002),-.013,Math.cos(a)*(RIM.r+.002)); R.push(h); }
-  return {base,board,ring:solidGeo(orange(R)),glass:hoopBox(bw-.03,bh-.03,.012,0,by,zb-.007),glassMat:new THREE.MeshStandardMaterial({color:0xbfd4e4,transparent:true,opacity:.13,roughness:.04,metalness:0,envMapIntensity:2.2,depthWrite:false})};
+  return {base,board,ring:solidGeo(orange(R)),glass:hoopBox(bw-.03,bh-.03,.012,0,by,zb-.007),glassMat:focMat(new THREE.MeshStandardMaterial({color:0xbfd4e4,transparent:true,opacity:.13,roughness:.04,metalness:0,envMapIntensity:2.2,depthWrite:false}),true)};
 }
 function buildHoop(scene){
   if(!clockCanvas){ clockCanvas=document.createElement('canvas'); clockCanvas.width=256; clockCanvas.height=192; clockTex=canvasTex(clockCanvas); GFX.moving.push(clockTex); SOLID.U.tClock.value=clockTex; }
@@ -120,12 +120,12 @@ function netBuild(scene){
   // cords are drawn as ribbons that always face the camera
   const m=E.length, A=new Float32Array(m*12), B=new Float32Array(m*12), S=new Float32Array(m*8), I=new Uint16Array(m*6); for(let e=0;e<m;e++){ S.set([-1,0,1,0,-1,1,1,1],e*8); I.set([0,1,2,2,1,3].map(x=>x+e*4),e*6); }
   const g=new THREE.BufferGeometry(), at=(x,c)=>{ const q=new THREE.BufferAttribute(x,c); q.setUsage(THREE.DynamicDrawUsage); return q; }; g.setAttribute('position',at(A,3)); g.setAttribute('aB',at(B,3)); g.setAttribute('aS',new THREE.BufferAttribute(S,2)); g.setIndex(new THREE.BufferAttribute(I,1)); g.boundingSphere=new THREE.Sphere(new THREE.Vector3(RIM.x,RIM.y-.2,RIM.z),.6);
-  const mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{uW:{value:CORD},uPx:{value:.002}},vertexShader:`attribute vec3 aB; attribute vec2 aS; uniform float uW,uPx; varying vec3 vS; varying float vF;
+  const mat=focMat(new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{uW:{value:CORD},uPx:{value:.002}},vertexShader:`attribute vec3 aB; attribute vec2 aS; uniform float uW,uPx; varying vec3 vS; varying float vF;
     void main(){ vec4 a=modelViewMatrix*vec4(position,1.), b=modelViewMatrix*vec4(aB,1.); vec4 p=mix(a,b,aS.y); vec2 d=normalize((b.xy/-b.z)-(a.xy/-a.z)+vec2(1e-6)); float mn=uPx*-p.z, w=max(uW,mn); vF=min(1.,uW/mn+.25); p.xy+=vec2(-d.y,d.x)*aS.x*w*.5; p.z+=w*.4; vS=vec3(aS.x,aS.y*length(b.xyz-a.xyz)/uW,d.x); gl_Position=projectionMatrix*p; }`,
     fragmentShader:`varying vec3 vS; varying float vF; void main(){ float n=sqrt(max(0.,1.-vS.x*vS.x)), tw=.86+.14*sin(vS.y*2.4+vS.x*2.2); vec3 c=mix(vec3(.34,.33,.33),vec3(.92,.90,.86),n)*tw; gl_FragColor=vec4(c*mix(.55,1.,vF),1.);
     #include <tonemapping_fragment>
     #include <encodings_fragment>
-    }`});
+    }`}));
   const mesh=new THREE.Mesh(g,mat); mesh.frustumCulled=true; scene.add(mesh);
   const N={n,P,O:Float32Array.from(P),R:Float32Array.from(P),E,H,A,B,g,mat,sleep:0,acc:0,fly:0}; netDraw(N); return N;
 }
@@ -162,6 +162,6 @@ function buildBall(){
       let r=176*v, gg=78*v, b=30*v; r=r*(1-p)+226*p; gg=gg*(1-p)+178*p; b=b*(1-p)+96*p; col[o]=22+(r-22)*g; col[o+1]=16+(gg-16)*g; col[o+2]=13+(b-13)*g; col[o+3]=255; } }
   for(let j=0;j<H;j++) for(let i=0;i<W;i++){ const k=j*W+i, st=Math.max(.15,Math.sin((j+.5)/H*Math.PI)), dx=(hh[j*W+(i+1)%W]-hh[j*W+(i+W-1)%W])*.62/st, dy=(hh[Math.min(H-1,j+1)*W+i]-hh[Math.max(0,j-1)*W+i])*.62, l=1/Math.sqrt(dx*dx+dy*dy+1), o=k*4; nor[o]=127.5-dx*l*127.5; nor[o+1]=127.5+dy*l*127.5; nor[o+2]=127.5+l*127.5; nor[o+3]=255; }
   const tex=(d,s)=>{ const c=document.createElement('canvas'); c.width=W; c.height=H; c.getContext('2d').putImageData(new ImageData(d,W,H),0,0); const t=canvasTex(c); if(!s) t.encoding=THREE.LinearEncoding; t.wrapS=THREE.RepeatWrapping; return t; };
-  ballMesh=new THREE.Mesh(new THREE.SphereGeometry(BALL_R,48,32),new THREE.MeshStandardMaterial({map:tex(col,true),normalMap:tex(nor,false),normalScale:new THREE.Vector2(.9,.9),roughness:.56,envMapIntensity:.55}));
+  ballMesh=new THREE.Mesh(new THREE.SphereGeometry(BALL_R,48,32),focMat(new THREE.MeshStandardMaterial({map:tex(col,true),normalMap:tex(nor,false),normalScale:new THREE.Vector2(.9,.9),roughness:.56,envMapIntensity:.55})));
   ballMesh.castShadow=true; simRoot.add(ballMesh);
 }

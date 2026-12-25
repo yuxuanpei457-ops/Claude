@@ -105,7 +105,7 @@ function sitPoses(){   // from subStep: one of those who have borrowed a face ge
   for(const p of SIT.faces||(SIT.faces=CROWD.all.filter(p=>p.face))){ const b=SIT.men.get(p.face), m=SUBS.men.get(p.face), row=p.v[4]; if(!b||!m) continue; const M=b.as||(b.as=new Map()); if(!M.has(row)){ M.set(row,Object.assign({},b,sitBind(m.rig,b,row))); return true; } } return false;
 }
 function sitCrew(P){   // people who sit side by side: one mesh
-  const C={P,key:'',seen:0,at:[],u:new Float32Array(11*28)}, m=C.mesh=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.ShaderMaterial({defines:{CREW:11},uniforms:Object.assign({},CROWD.U,{map:{value:SIT.at.texture},uMan:{value:C.u}}),vertexShader:CROWD_VERT,fragmentShader:CROWD_FRAG,side:THREE.DoubleSide}));
+  const C={P,key:'',seen:0,at:[],u:new Float32Array(11*28)}, m=C.mesh=new THREE.Mesh(new THREE.BufferGeometry(),focMat(new THREE.ShaderMaterial({defines:{CREW:11},uniforms:Object.assign({},CROWD.U,{map:{value:SIT.at.texture},uMan:{value:C.u}}),vertexShader:CROWD_VERT,fragmentShader:CROWD_FRAG,side:THREE.DoubleSide})));
   m.frustumCulled=false; m.visible=false; m.userData.person=true; m.name='sitters'; m.layers.set(L_MAIN); CROWD.root.add(m); P.forEach((p,i)=>{ p.crew=C; p.place=i; }); return C;
 }
 function sitFill(C,L){   // L: who sits where
