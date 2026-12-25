@@ -456,10 +456,10 @@ function markTex(){   // left half: the emblem in the centre circle; right half,
 
 // ---------- phones and cameras in the stands: short flashes, more of them when the hall is loud ----------
 function flashBuild(){
-  const P=[], R=Math.random, put=(x,y,z,ry)=>P.push(x+Math.sin(ry)*.3,y+1.15,z+Math.cos(ry)*.3,R()); bowlSeats((x,y,z,ry)=>{ if(R()<.06) put(x,y,z,ry); }); for(const T of TIERS) tierSeats(T,(x,y,z,ry)=>{ if(R()<.08) put(x,y,z,ry); });
+  const P=[], R=Math.random, some=(n,all)=>(x,y,z,ry)=>{ const r=R(); if(r<all) P.push(x+Math.sin(ry)*.3,y+1.15,z+Math.cos(ry)*.3,r<n?R():-R()); }; bowlSeats(some(.06,.24)); for(const T of TIERS) tierSeats(T,some(.08,.26));   // below nought: only in a dark hall
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P.filter((_,i)=>i%4<3),3)); g.setAttribute('k',new THREE.Float32BufferAttribute(P.filter((_,i)=>i%4===3),1));
-  const m=new THREE.ShaderMaterial({uniforms:{uTime:FANS.U.uTime,uLevel:FANS.U.uLevel},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,
-    vertexShader:`attribute float k; uniform float uTime,uLevel; varying float v; void main(){ float t=uTime*.55+k*97., n=floor(t), h=fract(sin(n*12.9898+k*78.233)*43758.5453); v=step(1.-.05-.10*min(uLevel,2.),h)*exp(-fract(t)*14.); v=max(v,step(.80,k)*.30); vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=v>.01?projectionMatrix*p:vec4(2.,2.,2.,1.); gl_PointSize=clamp((90.+170.*step(.35,v))/-p.z,1.5,16.); }`,
+  const m=new THREE.ShaderMaterial({uniforms:{uTime:FANS.U.uTime,uLevel:FANS.U.uLevel,uHouse:SHOWUP.uHouse},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,
+    vertexShader:`attribute float k; uniform float uTime,uLevel; varying float v; ${HOUSE_GLSL} void main(){ float t=uTime*.55+k*97., n=floor(t), h=fract(sin(n*12.9898+k*78.233)*43758.5453), d=1.-house(position.z), g=step(mix(.80,-1.05,min(d*1.2,1.)),k); v=step(0.,k)*step(1.-.05-.10*min(uLevel,2.),h)*exp(-fract(t)*14.); v=max(v,g*(.30+1.15*d*(.7+.3*sin(uTime*1.3+k*61.)))); vec4 p=modelViewMatrix*vec4(position+g*d*vec3(0.,.05*sin(uTime*2.1+k*47.),.16*sin(uTime*1.05+k*9.)),1.); gl_Position=v>.01?projectionMatrix*p:vec4(2.,2.,2.,1.); gl_PointSize=clamp((90.+170.*step(.35,v))/-p.z,1.5,16.); }`,   // d: how dark it is there. In a dark hall most of them hold up their phones with the lamp on, and sway
     fragmentShader:`varying float v; void main(){ float d=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(vec3(.82,.91,1.)*v*pow(max(0.,1.-d),2.),1.); }`});
   const o=new THREE.Points(g,m); o.name='fans'; o.frustumCulled=false; o.layers.set(L_STANDS); o.visible=CROWD.on; CROWD.root.add(o); FANS.mesh.push(o);
 }

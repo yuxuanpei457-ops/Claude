@@ -76,22 +76,18 @@ function mediaVest(who,P){   // a waistcoat, cut out of what the person wears: t
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('aN',new THREE.Float32BufferAttribute(nor,4)); g.setAttribute('aC',new THREE.Float32BufferAttribute(col,4)); g.setAttribute('aW',new THREE.BufferAttribute(new Uint8Array(wei),4,false)); g.setIndex(idx); mediaDraw(g,P,p=>mediaLin(p.vest,1.25)).own=true;
 }
 
-// ---------- the dancers of the home side, its mascot, the ball kids, the television camera on the floor ----------
-// Nobody was filmed doing these things either: every way to stand or move is a loop of 24 pictures, made from the skeleton at rest. The dancers have three of them, one for the game, one for applause and one for
-// a basket, and go from one into the other like everybody at the court (crowdUpdate). What they hold is hung on their bones; the mascot is nothing but his suit (foxSuit).
-const CHEER={kinds:['groove','groove2','shake','pom','kid','tv','fox','foxup','stairUp','stairDown','stair','trayUp','trayDown','tray'],rows:{}};
+// ---------- the mascot of the home side, the ball kids, the television camera on the floor ----------
+// Nobody was filmed doing these things either: every way to stand or move is a loop of 24 pictures, made from the skeleton at rest. The mascot has two of them, one for the game and one for a basket, and goes from one into
+// the other like everybody at the court (crowdUpdate). What they hold is hung on their bones; the mascot is nothing but his suit (foxSuit).
+const CHEER={kinds:['kid','tv','fox','foxup','stairUp','stairDown','stair','trayUp','trayDown','tray'],rows:{}};
 function cheerPoses(){ const L=[]; for(const kind of CHEER.kinds) for(let f=0;f<MEDIA.N;f++){ const o={kind,f,from:0,make:cheerPose,rest:kind[0]==='f'}; if(!f) CHEER.rows[kind]=o; L.push(o); } return L.concat(stuntPoses()); }
 function cheerPose(o,Q,P,chain){
   const V=(x,y,z)=>new THREE.Vector3(x,y,z), q=new THREE.Quaternion(), e=new THREE.Euler(), k=o.kind, t=o.f/MEDIA.N*Math.PI*2, S=Math.sin, C=Math.cos, set=(j,x,y,z)=>Q[j].setFromEuler(e.set(x,y,z,'YXZ')), foot=(s,x,y,z,turn,pole)=>{ const b=s>0?14:18; skelReach(Q,P,chain,b,V(s*x,y,z),pole,b+3); for(const j of [b+2,b+3]) set(j,0,s*turn,0); chain(); }, hand=(s,x,y,z,pole)=>skelReach(Q,P,chain,s>0?7:11,V(s*x,y,z),pole,s>0?9:13), spine=(x,y,z)=>{ for(const [j,a] of [[1,.4],[2,.75],[3,1],[4,.8]]) set(j,x*a,y*a,z*a); for(let j=6;j<14;j++) Q[j].copy(Q[3]); chain(); }, head=(x,y,z)=>{ set(5,x,y,z); chain(); };
-  for(let j=0;j<22;j++) Q[j].set(0,0,0,1); P[0].set(0,.90,0); chain(); const dance=k==='groove'||k==='groove2'||k==='shake'||k==='pom'||k==='fox'||k==='foxup';
-  if(dance){   // two beats to a loop: the weight goes from one foot to the other
-    const up=k==='pom'||k==='foxup', big=k[0]==='f'?1.25:1, hop=up?.10*Math.max(0,S(2*t))**1.5:0, sway=(up?.035:.060)*big*S(t), dip=up?0:.018*(1-C(2*t)); const fox=k[0]==='f'; P[0].set(sway,(fox?.90:.924)-dip*(fox?1:.7)+hop,0); set(0,0,.14*S(t),(fox?.085:.065)*S(t)); chain(); spine(.03,-.10*S(t),-.07*S(t)*big); head(.02,.16*S(t),.10*S(t));
-    for(const s of [1,-1]) foot(s,fox?.155:.118,.075+hop*.9+(up||k==='foxup'?0:.045*Math.max(0,-s*S(t))*(k==='fox'?1.8:.5)),.01,fox?.32:.22,V(s*(fox?.42:.16),0,1)); const y=P[0].y, x=P[3].x;
-    if(k==='groove') for(const s of [1,-1]) hand(s,.235+s*sway,y+.075,.035,V(s,-.12,-.55));   // on the hips
-    else if(k==='groove2') for(const s of [1,-1]){ const a=Math.max(0,s*S(t)); hand(s,.20+.24*a+s*x,1.16+.34*a,.24-.04*a,V(s*.8,-1,-.1)); }   // one arm out and up, then the other
-    else if(k==='shake') for(const s of [1,-1]) hand(s,.115+s*x,1.24+.05*S(4*t+(s>0?0:Math.PI)),.27,V(s*.9,-.8,0));
-    else if(k==='pom') for(const s of [1,-1]) hand(s,.27+.05*S(2*t+s)+s*x,1.78+hop+.05*S(4*t+(s>0?0:Math.PI)),.06,V(s,-.3,-.3));
-    else if(k==='fox') for(const s of [1,-1]){ const a=.5+.5*S(t+(s>0?0:Math.PI)); hand(s,.36+.10*a+s*x,1.10+.52*a,.20,V(s,-.6,-.3)); }   // the arms go up and down in turn
+  for(let j=0;j<22;j++) Q[j].set(0,0,0,1); P[0].set(0,.90,0); chain();
+  if(k==='fox'||k==='foxup'){   // he dances, two beats to a loop: the weight goes from one foot to the other
+    const up=k==='foxup', hop=up?.10*Math.max(0,S(2*t))**1.5:0, sway=(up?.044:.075)*S(t), dip=up?0:.018*(1-C(2*t)); P[0].set(sway,.90-dip+hop,0); set(0,0,.14*S(t),.085*S(t)); chain(); spine(.03,-.10*S(t),-.0875*S(t)); head(.02,.16*S(t),.10*S(t));
+    for(const s of [1,-1]) foot(s,.155,.075+hop*.9+(up?0:.081*Math.max(0,-s*S(t))),.01,.32,V(s*.42,0,1)); const x=P[3].x;
+    if(k==='fox') for(const s of [1,-1]){ const a=.5+.5*S(t+(s>0?0:Math.PI)); hand(s,.36+.10*a+s*x,1.10+.52*a,.20,V(s,-.6,-.3)); }   // the arms go up and down in turn
     else for(const s of [1,-1]) hand(s,.34+.06*S(2*t)+s*x,1.70+hop+.06*S(4*t),.08,V(s,-.2,-.3)); return; }
   if(k[0]==='s'||k.startsWith('tray')){   // on the stairs: a loop is two steps up or down, .85 m forwards and half a metre in height; the left foot stands under the body at the start. Or he just stands there
     const up=k.endsWith('Up'), go=up||k.endsWith('Down'), m=up?.588:-.588, u=o.f/MEDIA.N; P[0].set(go?.014*S(t):0,go?(up?.850:.815)+.012*C(2*t):.915,up?.05:go?-.02:0); chain(); spine(go?(up?.17:.02):.03,go?-.08*S(t):.10*S(t),0); head(go?(up?-.10:.22):.06,go?.05*S(t):.45*S(t),0);
@@ -110,37 +106,12 @@ function skelGear(parts){   // things that hang on bones: [bone, courtKit]. They
     for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i).applyQuaternion(q); pos.push(v.x+bp[b*3],v.y+bp[b*3+1],v.z+bp[b*3+2]); v.fromBufferAttribute(m,i).applyQuaternion(q); nor.push(v.x,v.y,v.z,a.getW(i)); const f=a.getW(i)>2, d=f?1:a.getW(i); col.push(Math.sqrt(a.getX(i)*d),Math.sqrt(a.getY(i)*d),Math.sqrt(a.getZ(i)*d),f?0:1); w.push(b,b,255,f?1:0); } for(const i of s.index.array) idx.push(o+i); }
   const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('aN',new THREE.Float32BufferAttribute(nor,4)); g.setAttribute('aC',new THREE.Float32BufferAttribute(col,4)); g.setAttribute('aW',new THREE.BufferAttribute(new Uint8Array(w),4,false)); g.setIndex(idx); return g;
 }
-// The people of the stands wear loose shirts and wide trousers. For the dancers the same meshes are taken in: they are put on their feet, everything that hangs is brought close to the body, and they go back into the pose they are stored in
-const FIT={trunk:[[.80,.124,.096,-.004],[.92,.130,.098,-.004],[1.00,.128,.094,.004],[1.08,.112,.084,.012],[1.18,.126,.096,.014],[1.28,.146,.114,.012],[1.36,.162,.104,-.004],[1.46,.20,.10,-.004]], leg:[[0,.050],[.09,.041],[.20,.046],[.34,.056],[.44,.054],[.52,.057],[.62,.067],[.74,.080],[.86,.088],[1,.09]]};
-function fitAt(T,y){ let i=1; while(i<T.length-1&&T[i][0]<y) i++; const a=T[i-1], b=T[i], k=clamp((y-a[0])/(b[0]-a[0]),0,1); return a.map((v,j)=>v+(b[j]-v)*k); }
-function fitMesh(who,lod,id){
-  const F=CROWD.F, S=crowdSet(F,who,lod,true), g=S.g, D=CROWD.U.tBones.value.image.data, row=FANS.still.row*22, r5=F.meta.rest[5], P=g.attributes.position.array.slice(), n=P.length/3, N=new Float32Array(n*4), raw=g.attributes.aN.array, W=g.attributes.aW.array, m=new Float64Array(12);
-  for(let i=0;i<n;i++){ for(let c=0;c<4;c++) N[i*4+c]=raw[i*4+c]/127; const f=W[i*4+3]; if(f!==1&&f!==2) continue; m.fill(0); const k=W[i*4+2]/255; for(const [b,w] of [[W[i*4],k],[W[i*4+1],1-k]]) if(w) for(let c=0;c<12;c++) m[c]+=w*D[(row+b)*12+c];
-    const o=i*3, q=i*4, X=[0,1,2].map(c=>m[c*4]*P[o]+m[c*4+1]*P[o+1]+m[c*4+2]*P[o+2]+m[c*4+3]+r5[c]), M=[0,1,2].map(c=>m[c*4]*N[q]+m[c*4+1]*N[q+1]+m[c*4+2]*N[q+2]); let [x,y,z]=X, ex=0, ez=0, ey=0, u=0;
-    const cap=(dx,dz,rx,rz)=>{ const r=Math.hypot(dx/rx,dz/rz); if(r<=1) return 1; u=1; return (1+(r-1)*.12)/r; };
-    if(f===1&&y>1.24&&Math.abs(x)>.175){ const dy=y-1.388, dz=z-.018, c=cap(dy,dz,.056,.056); y=1.388+dy*c; z=.018+dz*c; ey=dy; ez=dz; }   // sleeves
-    else if(f===1||y>.86){ if(f===1&&y<.94) y=.94+(y-.94)*.12; const [,rx,rz,cz]=fitAt(FIT.trunk,y), c=cap(x,z-cz,rx,rz); ex=x/rx/rx; ez=(z-cz)/rz/rz; x*=c; z=cz+(z-cz)*c; }
-    else { const s=x<0?-1:1, [,r]=fitAt(FIT.leg,y), dx=x-s*.109, dz=z+.008, c=cap(dx,dz,r,r*1.08); ex=dx; ez=dz; x=s*.109+dx*c; z=-.008+dz*c; }
-    if(u){ const l=1/(Math.hypot(ex,ey,ez)||1); M[0]=M[0]*.35+ex*l*.65; M[1]=M[1]*.35+ey*l*.65; M[2]=M[2]*.35+ez*l*.65; }
-    const t=[x-r5[0]-m[3],y-r5[1]-m[7],z-r5[2]-m[11]], a=new THREE.Matrix3().set(m[0],m[1],m[2],m[4],m[5],m[6],m[8],m[9],m[10]).invert().elements; for(let c=0;c<3;c++){ P[o+c]=a[c]*t[0]+a[c+3]*t[1]+a[c+6]*t[2]; N[q+c]=m[c]*M[0]+m[c+4]*M[1]+m[c+8]*M[2]; } const l=1/(Math.hypot(N[q],N[q+1],N[q+2])||1); for(let c=0;c<3;c++) N[q+c]*=l; }
-  g.setAttribute('position',new THREE.BufferAttribute(P,3)); g.setAttribute('aN',new THREE.BufferAttribute(N,4)); S.who=id; CROWD.sets.push(CROWD.at[(id*3+lod)*2+1]=S);
-}
-function skirtKit(){   // pleats from the waist over the hips, red with white inside, a white band above and a gold one at the hem; wide enough for thighs that dance
-  const K=courtKit(), n=22; K.at(0,0,0); const ring=(y,rx,rz,d)=>Array.from({length:n*2+1},(_,i)=>{ const a=i/(n*2)*Math.PI*2, k=i%2?1-d:1; return [Math.sin(a)*rx*k,y,Math.cos(a)*rz*k-.001]; }), wall=(A,B,odd,c)=>{ const p=[], m=[], x=[]; for(let i=odd;i<n*2;i+=2){ const a=A[i], b=A[i+1], e=B[i], f=B[i+1], u=new THREE.Vector3(b[0]-a[0],0,b[2]-a[2]), v=new THREE.Vector3(a[0]-e[0],a[1]-e[1],a[2]-e[2]), N=u.cross(v).normalize(), o=p.length/3; for(const q of [e,f,b,a]){ p.push(...q); m.push(N.x,N.y,N.z); } x.push(o,o+1,o+2,o,o+2,o+3); } const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(m,3)); g.setIndex(x); K.put(g,c); };
-  const a=ring(.040,.150,.116,.02), h=ring(-.045,.225,.186,.04), b=ring(-.135,.252,.236,.08), c=ring(-.160,.260,.246,.09); for(const odd of [0,1]){ wall(a,h,odd,odd?'#f3eee4':'#b3152a'); wall(h,b,odd,odd?'#f3eee4':'#b3152a'); wall(b,c,odd,'#e8b54a'); }
-  const band=(y,r,k,h,col)=>{ const g=new THREE.TorusGeometry(r,h,8,30); g.rotateX(Math.PI/2); g.scale(1,1.5,k); g.translate(0,y,0); K.put(g,col); }; band(.045,.140,.76,.011,'#f6f2ea'); band(.066,.133,.76,.008,'#e8b54a'); return K;
-}
-function shoeKit(){ const K=courtKit(); K.at(0,-.022,.050); const a=hoopPad(.094,.262,.078,.044,0,0,0,.024,2,3); a.rotateX(-Math.PI/2); K.put(a,'#f4f2ec'); const b=hoopPad(.100,.272,.024,.048,0,0,0,.009,1,3); b.rotateX(-Math.PI/2); b.translate(0,-.034,0); K.put(b,'#ffffff'); for(const s of [-1,1]) K.put(hoopBox(.004,.022,.10,s*.0475,.004,-.02),'#c4202f'); return K; }
 function sneakKit(){   // a basketball shoe for the substitutes and for everybody who sits on the floor at the end lines, built round the ankle: a thick pale sole, an upper in the colour of the man, a dark collar, laces, a stripe on either side
   const K=courtKit(); K.at(0,-.068,.052); const Z=[-.128,-.112,-.060,-.005,.050,.100,.142,.166], X=[.030,.040,.043,.045,.052,.053,.043,.016], Y=[.108,.150,.162,.140,.098,.076,.066,.040], n=8, P=[], I=[];
   Z.forEach((z,i)=>{ for(let k=0;k<=n;k++){ const a=k/n*Math.PI, c=Math.cos(a), s=Math.sin(a); P.push(X[i]*Math.sign(c)*Math.pow(Math.abs(c),.62)*(1-.16*s*(i<4?1:0)),.020+(Y[i]-.020)*Math.pow(s,.70),z); } }); for(let i=0;i<Z.length-1;i++) for(let k=0;k<n;k++){ const o=i*(n+1)+k; I.push(o,o+n+1,o+1,o+1,o+n+1,o+n+2); }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setIndex(I); g.computeVertexNormals(); K.put(g,'#ffffff',3);
   const S=hoopPad(.112,.312,.034,.050,0,0,0,.010,1,4); S.rotateX(-Math.PI/2); S.translate(0,.016,.018); K.put(S,'#c3c0b8'); K.put(hoopTube([0,.128,-.050],[0,.166,-.052],.043,10,.046),'#15161a',.7);
   for(const [y,z] of [[.150,.004],[.126,.030],[.104,.056]]){ const b=hoopBox(.050,.007,.010,0,0,0); b.rotateX(.75); b.translate(0,y,z); K.put(b,'#b4b2ac'); } for(const s of [-1,1]){ const b=hoopBox(.006,.022,.105,0,0,0); b.rotateX(.42); b.translate(s*.0485,.070,-.010); K.put(b,'#a3a29e'); } return K;
-}
-function pomKit(s,cols){   // a ball of shiny ribbons beyond the hand
-  const K=courtKit(), n=84, P=[], N=[], g=(c,L)=>{ const b=new THREE.BufferGeometry(), p=[], m=[]; for(const [d,a,r] of L){ const x=s*.085; for(const [k,u] of [[.02,1],[.02,-1],[r,.55],[r,-.55]]){ p.push(x+d[0]*k+a[0]*u*.021,d[1]*k+a[1]*u*.021,d[2]*k+a[2]*u*.021); m.push(...d); } } b.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); b.setAttribute('normal',new THREE.Float32BufferAttribute(m,3)); b.setIndex(L.flatMap((_,i)=>[0,1,2,2,1,3].map(k=>k+i*4))); K.put(b,c); };
-  const by=cols.map(()=>[]); for(let i=0;i<n;i++){ const y=1-2*(i+.5)/n, r=Math.sqrt(1-y*y), a=i*2.39996, d=[Math.cos(a)*r,y,Math.sin(a)*r], u=new THREE.Vector3(...d).cross(new THREE.Vector3(Math.sin(i*7.1),Math.cos(i*3.3),Math.sin(i*1.7+1))).normalize(); by[i%cols.length].push([d,[u.x,u.y,u.z],.125+.045*((i*37)%11)/10]); } by.forEach((L,i)=>g(cols[i],L)); return K;
 }
 // ---------- the mascot ----------
 // Nothing of a man is drawn under him: his suit is plush from head to foot. It is built as the skeleton stands at rest, arms out to the sides, and the pictures of his dance are kept that way too (rest in cheerPoses),
@@ -244,8 +215,164 @@ function foxSuit(q){   // the mascot: a fiery fox in the jersey of the home side
 }
 function foxDraw(fox){   // the fine suit from close by, the coarse one from afar, and from close by the pile on top of it (mediaStep)
   if(!CROWD.U.tPile.value){ const n=32, d=new Uint8Array(n*n*n); let s=7; for(let i=0;i<d.length;i++){ s=(s*1103515245+12345)&0x7fffffff; d[i]=s>>>23; } const t=new THREE.DataTexture3D(d,n,n,n); t.format=THREE.RedFormat; t.type=THREE.UnsignedByteType; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.wrapS=t.wrapT=t.wrapR=THREE.RepeatWrapping; t.generateMipmaps=true; t.unpackAlignment=1; t.needsUpdate=true; CROWD.U.tPile.value=t; }   // grains for the pile: from afar they melt into an even grey, and nothing flickers
-  const mat=crowdMaterial({VCOL:1,PLUSH:1}); mat.alphaToCoverage=true; const a=mediaDraw(foxSuit(1),[fox],null,L_MAIN,mat), b=mediaDraw(foxSuit(.5),[fox],null,L_MAIN,mat), g=new THREE.InstancedBufferGeometry(); a.lod=0; b.lod=1;
+  const mat=crowdMaterial({VCOL:1,PLUSH:1,SPOT:SHOW_N},Object.assign({},CROWD.U,stageLight())); mat.alphaToCoverage=true; const a=mediaDraw(foxSuit(1),[fox],null,L_MAIN,mat), b=mediaDraw(foxSuit(.5),[fox],null,L_MAIN,mat), g=new THREE.InstancedBufferGeometry(); a.lod=0; b.lod=1;
   for(const k of ['position','aN','aC','aD','aW']) g.setAttribute(k,a.g.attributes[k]); g.setIndex(a.g.index); g.setDrawRange(0,a.g.userData.fur); mediaDraw(g,[fox],null,L_MAIN,mat,4).fur=4;
+}
+// ---------- the dancers of the home side ----------
+// Four young women made for this (tools/human/dance.py): one body in the dress of the team, four heads. Nobody was filmed dancing, so the dances are written down like a score: on which count the hands are where, where the
+// weight is, which foot steps where. What lies between the counts comes from springs: a body gets there quickly, a little too far, and settles. The skirt (eight panels on hinges round the waist, kept off the thighs), the
+// hair (three links) and the pom-poms then swing after it. All this is worked out once, while the hall loads, into a table like the one of the people in the stands: while the game runs it costs nothing.
+const DANCE={fps:30,bpm:120,J:44,clip:{},crew:[],team:[],U:null,t:0,n:0,on:false};
+// An arm, as the left one holds it: the hand as seen from the shoulder (out, up, forwards), how much of the length of the arm that takes, where the elbow points, and 1 if the fist sits on the hip
+const DANCE_ARM={V:[.60,.79,.12,.999,.3,-.2,-1,0],v:[.62,-.75,.22,.992,.4,.1,-1,0],T:[1,.03,.10,.998,0,-.4,-1,0],U:[.13,.99,.05,.998,1,-.1,-.4,0],B:[-.30,-.06,.95,.46,1,.10,-.2,0],C:[-.33,-.42,.85,.68,.8,-1,0,0],D:[.22,-.46,.86,.44,.35,-1,-.1,0],H:[.1,-.98,.1,.80,1,.05,-.6,1],P:[.04,.05,1,.97,.5,-1,0,0],K:[-.62,-.50,.60,.88,.7,-.6,.2,0],F:[.05,-.72,.69,.78,.5,-1,-.2,0],O:[.66,.62,.22,.60,1,-.1,-.2,0]};
+// The body: x, z where the weight is, d how deep the knees are bent, y, r, p the hips (turn, tilt, bow), a, b, c the chest over them (turn, lean, bow), h, i, j the head (turn, bow, tilt), s how much the pom-poms are shaken
+// and u how far the body goes down on every beat. A line: the count, the arms (left, right), what changes, the steps [foot (1 left), x, z, how far it turns out, heel]; jump: how high, turn: once round himself in so many counts
+const DANCE_KEY=['x','z','d','y','r','p','a','b','c','h','i','j','s','u'], DANCE_FREQ=[2.1,2.1,2.6,2.0,2.5,2.2,2.8,2.7,2.7,2.6,2.6,2.4,4,2], DANCE_LEAD=[.34,.34,.30,.32,.32,.30,.30,.30,.30,.24,.24,.26,.2,.5];
+const DANCE_SCORE={
+  show:[32,
+    [0,'VV',{x:.10,d:.03,r:.05,b:-.05,c:-.10,i:-.16,h:0,u:.012},[1,.34,.02,.30,0],[-1,-.13,0,.20,.45]],
+    [2,'vv',{x:0,d:.10,r:0,b:0,c:.10,i:.02},[-1,-.24,0,.25,0],[1,.26,.02,.25,0]],
+    [4,'TB',{x:.09,d:.05,y:.10,r:.09,a:.42,b:.04,c:-.02,h:-.35,i:-.05,j:-.06},[-1,-.22,.05,.10,.60],[1,.24,0,.35,0]],
+    [5,'BT',{x:-.09,y:-.10,r:-.09,a:-.42,b:-.04,h:.35,j:.06},[-1,-.24,0,.35,0],[1,.22,.05,.10,.60]],
+    [6,'CC',{x:0,d:.11,y:0,r:0,a:0,b:0,c:.20,h:0,i:.30,j:0},[1,.14,0,.20,0],[-1,-.14,0,.20,0]],
+    [7,'VV',{d:0,c:-.14,i:-.20,s:1}],
+    [8,'HU',{x:-.16,d:.05,r:-.10,b:-.06,c:-.04,i:-.10,j:-.08,s:.3},[-1,-.34,0,.25,0]],
+    [9,'HU',{x:-.22,d:.02,r:-.12},[1,-.12,.04,.10,.70]],
+    [10,'UH',{x:.04,d:.05,r:.10,b:.06,j:.08},[1,.18,0,.25,0]],
+    [11,'UH',{x:.10,d:.02,r:.12},[-1,-.02,.04,.10,.70]],
+    [12,'BB',{x:0,d:.06,r:0,b:0,c:0,i:0,j:0,s:0},[-1,-.10,0,.10,.45],[1,.10,0,.10,.45]],
+    [12.2,'BB',{turn:1.6}],
+    [14,'Vv',{x:.13,d:.10,y:.10,r:-.05,a:.10,b:-.16,c:-.06,h:.10,i:-.14,j:.10},[1,.42,.06,.45,0],[-1,-.26,-.02,.25,0]],
+    [14.8,'Vv',{s:.6}],[15.5,'Vv',{d:.07,s:.8}],
+    [16,'HH',{x:.095,d:.06,y:0,r:.19,a:0,b:-.09,c:0,h:0,i:-.04,j:-.09,s:0,u:.018},[1,.16,0,.25,0],[-1,-.17,.02,.15,.55]],
+    [17,'HH',{x:-.095,r:-.19,b:.09,j:.09},[-1,-.16,0,.25,0],[1,.17,.02,.15,.55]],
+    [18,'HH',{x:.095,r:.19,b:-.09,j:-.09},[1,.16,0,.25,0],[-1,-.17,.02,.15,.55]],
+    [18.5,'HH',{r:.02,x:.05}],[19,'HH',{r:.20,x:.10}],
+    [20,'UU',{x:-.08,d:.03,r:-.11,b:.12,c:-.04,i:-.12,j:.10,s:1},[-1,-.18,0,.25,0],[1,.18,.02,.15,.50]],
+    [21,'UU',{x:.08,r:.11,b:-.12,j:-.10},[1,.18,0,.25,0],[-1,-.18,.02,.15,.50]],
+    [22,'UU',{x:-.08,r:-.11,b:.12,j:.10},[-1,-.18,0,.25,0],[1,.18,.02,.15,.50]],
+    [23,'UU',{x:.08,r:.11,b:-.12,j:-.10},[1,.18,0,.25,0],[-1,-.18,.02,.15,.50]],
+    [24,'vv',{x:0,d:.17,r:0,b:0,c:.26,p:.12,i:-.10,j:0,s:0,u:0},[1,.17,0,.25,0],[-1,-.17,0,.25,0]],
+    [25,'VV',{d:0,c:-.12,p:0,i:-.16,jump:.24}],
+    [25.8,'VV',{d:.13,s:1}],
+    [27,'HU',{x:-.06,d:.03,r:-.08,b:.05,c:0,i:-.10,s:0,u:.010},[1,.18,.02,.15,.45]],
+    [28,'UH',{x:.06,r:.08,b:-.05},[1,.17,0,.25,0],[-1,-.18,.02,.15,.45]],
+    [29,'VK',{x:.12,d:.11,y:.15,r:0,a:.12,b:.12,c:.05,h:-.10,i:-.12,j:-.08},[-1,-.30,-.05,.20,0],[1,.36,.08,.45,0]],
+    [30,'DD',{x:0,d:.12,y:0,a:0,b:0,c:.18,h:0,i:.18,j:0},[1,.16,0,.20,0],[-1,-.16,0,.20,0]],
+    [31,'VV',{d:0,c:-.12,i:-.20,s:1}]],
+  groove:[16,
+    [0,'HH',{x:.050,d:.022,r:.075,b:-.03,j:-.05,c:.01,h:.06,i:.02,u:.010},[1,.125,0,.25,0],[-1,-.135,.03,.12,.42]],
+    [1,'HH',{x:-.050,r:-.075,b:.03,j:.05},[-1,-.125,0,.25,0],[1,.135,.03,.12,.42]],
+    [2,'HH',{x:.050,r:.075,b:-.03,j:-.05},[1,.125,0,.25,0],[-1,-.135,.03,.12,.42]],
+    [3,'HH',{x:-.050,r:-.075,b:.03,j:.05},[-1,-.125,0,.25,0],[1,.135,.03,.12,.42]],
+    [4,'FF',{x:.050,r:.075,b:-.03,j:-.05,h:-.10},[1,.125,0,.25,0],[-1,-.135,.03,.12,.42]],
+    [5,'CC',{x:-.050,r:-.075,b:.03,j:.05,s:.4},[-1,-.125,0,.25,0],[1,.135,.03,.12,.42]],
+    [6,'FF',{x:.050,r:.075,b:-.03,j:-.05,s:0},[1,.125,0,.25,0],[-1,-.135,.03,.12,.42]],
+    [7,'CC',{x:-.050,r:-.075,b:.03,j:.05,s:.4},[-1,-.125,0,.25,0],[1,.135,.03,.12,.42]],
+    [8,'HH',{x:.050,r:.075,b:-.03,j:-.05,h:.12,s:0},[1,.125,0,.25,0],[-1,-.135,.03,.12,.42]],
+    [9,'HH',{x:-.050,r:-.075,b:.03,j:.05},[-1,-.125,0,.25,0],[1,.135,.03,.12,.42]],
+    [10,'HV',{x:.050,r:.075,b:.05,j:.04,s:.6},[1,.125,0,.25,0],[-1,-.135,.03,.12,.42]],
+    [11,'HV',{x:-.050,r:-.075,b:.09,j:.08},[-1,-.125,0,.25,0],[1,.135,.03,.12,.42]],
+    [12,'VH',{x:.050,r:.075,b:-.09,j:-.08,h:-.08},[1,.125,0,.25,0],[-1,-.135,.03,.12,.42]],
+    [13,'VH',{x:-.050,r:-.075,b:-.05,j:-.04},[-1,-.125,0,.25,0],[1,.135,.03,.12,.42]],
+    [14,'FF',{x:.050,r:.075,b:-.03,j:-.05,s:0},[1,.125,0,.25,0],[-1,-.135,.03,.12,.42]],
+    [15,'CC',{x:-.050,r:-.075,b:.03,j:.05,h:.04},[-1,-.125,0,.25,0],[1,.135,.03,.12,.42]]],
+  cheer:[8,
+    [0,'VV',{x:0,d:.10,c:-.08,i:-.18,s:1,u:0},[1,.17,0,.25,0],[-1,-.17,0,.25,0]],
+    [.6,'VV',{d:0,jump:.17}],[1.4,'VV',{d:.10}],
+    [2,'UU',{d:.02,b:.07,j:.05,x:-.05,r:-.06}],[3,'UU',{b:-.07,j:-.05,x:.05,r:.06}],
+    [4,'VV',{d:.11,b:0,j:0,x:0,r:0}],[4.6,'VV',{d:0,jump:.17}],[5.4,'VV',{d:.10}],
+    [6,'UO',{d:.02,b:-.07,j:-.05,x:.05,r:.06}],[7,'OU',{b:.07,j:.05,x:-.05,r:-.06}]]};
+function danceTable(D){
+  const M=D.meta, V=(x,y,z)=>new THREE.Vector3(x,y,z), rest=M.rest.map(r=>V(...r)), par=M.par, bone=rest.map((r,j)=>j?r.clone().sub(rest[par[j]]):r.clone()), back=M.q.map(a=>new THREE.Quaternion(...a).invert()), J=DANCE.J, fps=DANCE.fps, beat=60/DANCE.bpm, names=Object.keys(DANCE_SCORE); let rows=0; for(const k of names){ const n=Math.round(DANCE_SCORE[k][0]*beat*fps); DANCE.clip[k]={row:rows,n}; rows+=n; }
+  const T=new Float32Array(rows*J*12), Q=rest.map(()=>new THREE.Quaternion()), P=rest.map(()=>V(0,0,0)), qa=new THREE.Quaternion(), qb=new THREE.Quaternion(), e=new THREE.Euler(), a=V(0,0,0), b=V(0,0,0), c=V(0,0,0), d=V(0,0,0), to=V(0,0,0), pole=V(0,0,0), turn=(q,x,y,z)=>q.setFromEuler(e.set(x,y,z,'YXZ')), at=j=>P[j].copy(bone[j]).applyQuaternion(Q[par[j]]).add(P[par[j]]);
+  const put=(row,j,q,p,j0=j,p0=M.p[j0])=>{ qb.copy(q).multiply(back[j0]); const {x,y,z,w}=qb, m=[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)], t=[p.x,p.y,p.z], o=(row*J+j)*12; for(let i=0;i<3;i++){ for(let k=0;k<3;k++) T[o+i*4+k]=m[i*3+k]; T[o+i*4+3]=t[i]-m[i*3]*p0[0]-m[i*3+1]*p0[1]-m[i*3+2]*p0[2]; } };   // how joint j gets from the pose the mesh is stored in to this one
+  const reach=(j,far=.995)=>{   // two bones from joint j reach for `to`, the joint between them points to `pole`
+    at(j); const q=Q[par[j]], l1=bone[j+1].length(), l2=bone[j+2].length(); d.copy(to).sub(P[j]); const n=clamp(d.length(),.10,(l1+l2)*far); d.normalize(); b.copy(pole).addScaledVector(d,-pole.dot(d)).normalize(); const k=(l1*l1+n*n-l2*l2)/(2*l1*n), h=Math.sqrt(Math.max(0,1-k*k));
+    a.copy(d).multiplyScalar(k).addScaledVector(b,h); c.copy(bone[j+1]).applyQuaternion(q).normalize(); Q[j].setFromUnitVectors(c,a).multiply(q); at(j+1); a.copy(P[j]).addScaledVector(d,n).sub(P[j+1]).normalize(); c.copy(bone[j+2]).applyQuaternion(Q[j]).normalize(); Q[j+1].setFromUnitVectors(c,a).multiply(Q[j]); at(j+2); };
+  for(const name of names) danceClip(DANCE_SCORE[name],DANCE.clip[name]); const X=new THREE.DataTexture(T,J*3,rows,THREE.RGBAFormat,THREE.FloatType); X.needsUpdate=true; return X;
+  function danceClip([counts,...score],clip){ const {row,n}=clip;
+    // the springs: every number of the score is where something is pulled to
+    const K=DANCE_KEY.length, N=K+16, goal=new Float64Array(N), pos=new Float64Array(N), vel=new Float64Array(N), sub=4, h=1/fps/sub, w=i=>Math.PI*2*(i<K?DANCE_FREQ[i]:2.9), ev=[], lead=i=>i<K?DANCE_LEAD[i]:.36, feet={1:[],[-1]:[]}, jumps=[], turns=[], wrap=(x,m)=>((x%m)+m)%m;
+    for(const [t,arms,o,...steps] of score){ for(const k in o){ const i=DANCE_KEY.indexOf(k); if(i>=0) ev.push([t-lead(i),i,o[k]]); else if(k==='jump') jumps.push([t,o[k]]); else turns.push([t,o[k]]); } for(const s of [0,1]) DANCE_ARM[arms[s]].forEach((v,i)=>ev.push([t-lead(K)-(i>3?.05:0),K+s*8+i,v])); for(const [s,...f] of steps) feet[s].push([t,...f]); }
+    ev.sort((p,q)=>p[0]-q[0]); const F=[]; { let k=0; const E=[]; for(const m of [-2,-1,0]) for(const q of ev) E.push([q[0]+m*counts,q[1],q[2]]); E.push(...ev.filter(q=>q[0]<0).map(q=>[q[0]+counts,q[1],q[2]])); E.sort((p,q)=>p[0]-q[0]); for(const q of ev) goal[q[1]]=q[2]; pos.set(goal);
+      for(let f=-n;f<n;f++) for(let i=0;i<sub;i++){ const t=(f+i/sub)/fps/beat; if(f>=0&&!i) F.push(pos.slice()); while(k<E.length&&E[k][0]<=t){ goal[E[k][1]]=E[k][2]; k++; } for(let j=0;j<N;j++){ const o=w(j), z=j<K?.74:.70; vel[j]+=((goal[j]-pos[j])*o*o-2*z*o*vel[j])*h; pos[j]+=vel[j]*h; } } }
+    const step=(s,t)=>{   // where a foot is: it stands until shortly before the count, and is down again on it. -> x, z, turned out, heel, height
+      const L=feet[s], N=L.length; let i=-1; while(i<N&&(i+1<N?L[i+1][0]:L[0][0]+counts)-.46<=t) i++; const B=L[(i+N)%N], A=L[(i-1+N)%N], u=clamp((t-B[0]+(i<0?counts:i<N?0:-counts)+.46)/.46,0,1), g=u*u*(3-2*u), far=Math.hypot(B[1]-A[1],B[2]-A[2]); return [1,2,3,4].map(k=>A[k]+(B[k]-A[k])*g).concat(Math.sin(Math.PI*u)*clamp(far*.35,0,.07)); };
+    const QF=new Float32Array(n*88), PF=new Float32Array(n*66), air=new Float32Array(n), ank=[V(0,0,0),V(0,0,0)], G=9.81;
+    for(let f=0;f<n;f++){
+      const t=f/fps/beat, B=F[f], g=k=>B[DANCE_KEY.indexOf(k)]; let spin=0, look=0, up=0, sky=0; for(const [c0,l] of turns){ const u=clamp((t-c0)/l,0,1); spin+=2*Math.PI*u*u*(3-2*u); const v=clamp((t-c0-.12*l)/(l*.76),0,1); look+=2*Math.PI*v*v*v*(v*(6*v-15)+10); }   // the head turns later and is there earlier
+      for(const [c0,H] of jumps) for(const m of [0,counts]){ const T0=Math.sqrt(2*H/G)*2/beat, u=(t+m-c0)/T0; if(u>0&&u<1){ up=4*H*u*(1-u); sky=Math.sin(Math.PI*u); } }
+      const bounce=g('u')*(.5+.5*Math.cos(2*Math.PI*t)), cs=Math.cos(spin), sn=Math.sin(spin), world=(x,z,o)=>o.set(x*cs+z*sn,0,z*cs-x*sn);
+      turn(Q[0],g('p'),spin+g('y'),g('r')); const S=[1,-1].map(s=>step(s,t)); let top=9; [1,-1].forEach((s,i)=>{ const [x,z,out,heel,lift]=S[i], j=s>0?14:18, y=spin+s*out; turn(Q[j+3],sky*.9,y,0); turn(Q[j+2],heel*(1-sky)+sky*1.0,y,0); world(x*(1+sky*.5),z,a); b.copy(bone[j+3]); b.y=0; turn(qa,0,y,0); a.add(b.applyQuaternion(qa)); a.y=rest[j+3].y+lift+up; b.copy(bone[j+3]).applyQuaternion(Q[j+2]); ank[i].copy(a).sub(b);
+        world(g('x'),g('z'),a); b.copy(bone[j]).applyQuaternion(Q[0]); const L=(bone[j+1].length()+bone[j+2].length())*.992, r=Math.hypot(a.x+b.x-ank[i].x,a.z+b.z-ank[i].z), l=ank[i].y+Math.sqrt(Math.max(.04,L*L-r*r))-b.y, k=.012; top=top>8?l:-k*Math.log(Math.exp(-top/k)+Math.exp(-l/k)); }); world(g('x'),g('z'),P[0]); P[0].y=top-g('d')-bounce;
+      [14,18].forEach((j,i)=>{ to.copy(ank[i]); turn(qa,0,spin+(i?-1:1)*(S[i][2]*.8+.05)+g('y')*.3,0); pole.set(0,0,1).applyQuaternion(qa); const A=Q[j+2].clone(), C=Q[j+3].clone(); reach(j,.999); Q[j+2].copy(A); Q[j+3].copy(C); at(j+3); });
+      turn(qa,g('c')+g('p')*.4,spin+g('y')+g('a'),g('b')); Q[1].copy(Q[0]).slerp(qa,.30); Q[2].copy(Q[0]).slerp(qa,.68); Q[3].copy(qa); for(const j of [1,2,3,4]) at(j); turn(Q[5],g('i'),look+g('h'),g('j')); Q[4].copy(Q[3]).slerp(Q[5],.5); at(5);
+      [6,10].forEach((j,i)=>{ const s=i?-1:1, A=B.subarray(K+i*8,K+i*8+8), dy=A[1], m=Math.max(0,1-Math.hypot(A[0],dy,A[2])); turn(qa,0,-s*.22*clamp(A[2],0,1),s*(-.07+.42*Math.pow(clamp((dy+.30)/1.30,0,1),1.3))*(1-.5*A[7])); Q[j].copy(Q[3]).multiply(qa); at(j); at(j+1);
+        const L=(bone[j+2].length()+bone[j+3].length()), sh=g('s'), o=t*Math.PI*2*2.9+s*.8; to.set(s*(A[0]+.32*m),dy,A[2]+.55*m).multiplyScalar(A[3]*L).add(a.set(s*.012*Math.sin(o*1.31),.020*Math.sin(o),.020*Math.cos(o*.93)).multiplyScalar(sh)).applyQuaternion(Q[3]).add(P[j+1]); if(A[7]>.001) to.lerp(a.set(s*.205,.090,.030).applyQuaternion(Q[0]).add(P[0]),clamp(A[7],0,1)); pole.set(s*A[4],A[5],A[6]).applyQuaternion(Q[3]); reach(j+1,.997); turn(qa,sh*.22*Math.sin(o+.6),0,s*sh*.26*Math.cos(o)); Q[j+3].copy(Q[j+2]).multiply(qa); });
+      for(let j=0;j<22;j++){ Q[j].toArray(QF,(f*22+j)*4); P[j].toArray(PF,(f*22+j)*3); put(row+f,j,Q[j],P[j]); } air[f]=up;
+    }
+    danceSwing(row,n,QF,PF); if(clip===DANCE.clip.show){ clip.P=PF; clip.H=new Float32Array(n*4); for(let f=0;f<n;f++) clip.H.set(QF.subarray((f*22+5)*4,(f*22+6)*4),f*4); }   // where the joints are and how the head is turned: danceStep
+  }
+  function danceSwing(row,n,QF,PF){   // what hangs on her. It starts two seconds before the loop does, so that its end goes over into its beginning
+    const lead=2*fps, fps2=fps*fps, W=f=>((f%n)+n)%n, qAt=(f,j,o)=>o.fromArray(QF,(W(f)*22+j)*4), pAt=(f,j,o)=>o.fromArray(PF,(W(f)*22+j)*3), sub=4, h=1/fps/sub, G=9.81;
+    // the skirt: for every panel in every picture how its hinge is hurled about (outwards, upwards), how far the hips lean its way, and how far a thigh pushes it out
+    const H=M.hinge.map(q=>V(...q)), nH=H.length, dir=H.map((_,k)=>{ const g=-Math.PI+k*Math.PI*2/nH; return V(Math.sin(g),0,Math.cos(g)); }), HP=new Float32Array(n*nH*3), Z=new Float32Array(n*nH*4), yaw=new Float32Array(n), slope=.36, long=.29, off=V(...M.p[0]), inv=new THREE.Quaternion(), qp=new THREE.Quaternion(), x0=V(0,0,0), x1=V(0,0,0);
+    for(let f=0;f<n;f++){ qAt(f,0,qp); pAt(f,0,x0); for(let k=0;k<nH;k++) a.copy(H[k]).sub(off).applyQuaternion(qp).add(x0).toArray(HP,(f*nH+k)*3); a.set(0,0,1).applyQuaternion(qp); yaw[f]=Math.atan2(a.x,a.z); }
+    for(let f=0;f<n;f++){ qAt(f,0,qp); pAt(f,0,x0); inv.copy(qp).invert(); const legs=[14,18].map(j=>[pAt(f,j,V(0,0,0)),pAt(f,j+1,V(0,0,0))].map(v=>v.sub(x0).applyQuaternion(inv).add(off)));
+      for(let k=0;k<nH;k++){ const p=(g,c)=>HP[(W(g)*nH+k)*3+c], A=[0,1,2].map(c=>(p(f+1,c)-2*p(f,c)+p(f-1,c))*fps2), D=a.copy(dir[k]).applyQuaternion(qp); let push=-9; for(const [u,v] of legs) for(const m of [.12,.28,.44,.60]){ const x=u.x+(v.x-u.x)*m, y=u.y+(v.y-u.y)*m, z=u.z+(v.z-u.z)*m, r=.112-.040*m, q=dir[k], ox=x-0, oz=z-.022, side=Math.abs(ox*q.z-oz*q.x), l=clamp(1-(side-.09)/.10,0,1); if(!l||H[k].y-y<.05) continue; const need=Math.atan2((ox*q.x+oz*q.z+r)*1.06+.040-Math.hypot(H[k].x,H[k].z-.022),H[k].y-y)-slope; push=Math.max(push,need-(1-l)*.5); }
+        const o=(f*nH+k)*4; Z[o]=A[0]*D.x+A[2]*D.z; Z[o+1]=A[1]; Z[o+2]=Math.asin(clamp(-b.set(0,1,0).applyQuaternion(qp).dot(x1.set(D.x,0,D.z).normalize()),-1,1)); Z[o+3]=push; } }
+    const th=new Float64Array(nH), om=new Float64Array(nH), axis=dir.map(q=>V(-q.z,0,q.x)); let tw=0, tv=0; const wind=(p,q)=>Math.atan2(Math.sin(p-q),Math.cos(p-q));
+    for(let f=-lead;f<n;f++){ const g=W(f); if(f>=0){ qAt(f,0,qp); pAt(f,0,x0); for(let k=0;k<nH;k++){ qa.setFromAxisAngle(axis[k],th[k]); inv.setFromAxisAngle(b.set(0,1,0),tw); const qk=qa.premultiply(inv).premultiply(qp); a.copy(H[k]).sub(off).applyQuaternion(inv).applyQuaternion(qp).add(x0); put(row+f,22+k,qk,a,0,M.hinge[k]); } }
+      const acc=wind(yaw[W(f+1)],yaw[g])-wind(yaw[g],yaw[W(f-1)]), rate=wind(yaw[W(f+1)],yaw[W(f-1)])*fps/2;
+      for(let i=0;i<sub;i++){ const u=i/sub; tv+=(-46*tw-6*tv-acc*fps2*.9)*h; tw=clamp(tw+tv*h,-.32,.32); for(let k=0;k<nH;k++){ const o=(g*nH+k)*4, r=(W(f+1)*nH+k)*4, L=c=>Z[o+c]+(Z[r+c]-Z[o+c])*u, x=slope+th[k], v=x+L(2), l=th[(k+1)%nH]+th[(k+nH-1)%nH]-2*th[k]; om[k]+=(-((G+L(1))*Math.sin(v)+L(0)*Math.cos(v))/(long*.66)+G*Math.sin(slope)/(long*.66)-(58+260*Math.max(0,th[k]-.22))*th[k]-4.6*om[k]+rate*rate*Math.sin(v)*Math.cos(v)*1.5+26*l)*h; }
+        for(let k=0;k<nH;k++){ const o=(g*nH+k)*4, r=(W(f+1)*nH+k)*4; th[k]=clamp(th[k]+om[k]*h,-.30,.75); const p=Z[o+3]+(Z[r+3]-Z[o+3])*u; if(th[k]<p){ th[k]=p; om[k]=Math.max(om[k],0); } } for(let k=0;k<nH;k++){ const m=Math.max(th[(k+1)%nH],th[(k+nH-1)%nH])-.26; if(th[k]<m){ th[k]=m; om[k]=Math.max(om[k],0); } } } }
+    // the hair: a chain from where it is held on the head. It keeps some of its shape, and does not go through her neck and back
+    const head=new THREE.Quaternion(...M.q[5]).invert(), chest=new THREE.Quaternion(...M.q[3]).invert(), stiff=[[.030,.018,.012],[.10,.05,.03],[.045,.026,.016],[.34,.30,.30]];
+    M.hang.forEach((C,s)=>{ const p=C.map(q=>V(...q)); p.push(p[2].clone().multiplyScalar(2).sub(p[1])); const own=p.map(q=>q.clone().sub(a.fromArray(M.p[5])).applyQuaternion(head)), lie=p.map(q=>q.clone().sub(a.fromArray(M.p[3])).applyQuaternion(chest)), len=p.map((q,i)=>i?q.distanceTo(p[i-1]):0), place=(f,o)=>{ qAt(f,5,qp); pAt(f,5,x0); return own.map((q,i)=>o[i].copy(q).applyQuaternion(qp).add(x0)); }, X=[0,1,2,3].map(()=>V(0,0,0)), Y=[0,1,2,3].map(()=>V(0,0,0)), A=X.map(()=>V(0,0,0)), B=X.map(()=>V(0,0,0)), R=V(0,0,0); place(-lead,X); X.forEach((q,i)=>Y[i].copy(q));
+      for(let f=-lead;f<n;f++){ place(f,A); place(f+1,B); if(f>=0){ qAt(f,5,qp); for(let i=0;i<3;i++){ a.copy(A[i+1]).sub(A[i]).normalize(); b.copy(X[i+1]).sub(X[i]).normalize(); qa.setFromUnitVectors(a,b).multiply(qp); put(row+f,22+nH+s*3+i,qa,X[i],5,C[i]); } }
+        const q3=qAt(f+1,3,inv), p3=pAt(f+1,3,x1); for(let k=1;k<=sub;k++){ const u=k/sub; X[0].copy(A[0]).lerp(B[0],u); for(let i=1;i<4;i++){ a.copy(X[i]); X[i].addScaledVector(b.copy(X[i]).sub(Y[i]),.982); Y[i].copy(a); X[i].y-=G*h*h; R.copy(A[i]).lerp(B[i],u); c.copy(A[i-1]).lerp(B[i-1],u); R.sub(c).add(X[i-1]); X[i].lerp(R,stiff[s][i-1]); if(s<3){ a.copy(lie[i]).applyQuaternion(q3).add(p3); b.set(0,0,1).applyQuaternion(q3); const m=X[i].dot(b)-a.dot(b); if(m>.012) X[i].addScaledVector(b,.012-m); } a.copy(X[i]).sub(X[i-1]).setLength(len[i]); X[i].copy(X[i-1]).add(a); } } } });
+    // the ribbons trail behind the fist
+    [9,13].forEach((j,s)=>{ const grip=V(s?-.10:.10,0,0), at=(f,o)=>{ qAt(f,j,qp); return pAt(f,j,o).add(b.copy(grip).applyQuaternion(qp)); }, o=V(0,0,0), v=V(0,0,0), A=V(0,0,0), B=V(0,0,0), C=V(0,0,0); for(let f=-lead;f<n;f++){ if(f>=0){ qAt(f,j,qp); pAt(f,j,x0).add(o); put(row+f,42+s,qp,x0,j); } at(f-1,A); at(f,B); at(f+1,C); A.add(C).addScaledVector(B,-2).multiplyScalar(fps2); for(let i=0;i<sub;i++){ v.addScaledVector(o,-300*h).addScaledVector(v,-9*h).addScaledVector(A,-.55*h); v.y-=4.2*h; o.addScaledVector(v,h); const l=o.length(); if(l>.075) o.multiplyScalar(.075/l); } } });
+  }
+}
+function danceMesh(D,k){   // one part of them, as crowdSet builds it
+  const g=new THREE.InstancedBufferGeometry(), a=D.raw(k+'i'), t=new Uint16Array(a.length); for(let i=0,hi=0;i<a.length;i++){ t[i]=hi-a[i]; if(!a[i]) hi++; } g.setIndex(new THREE.BufferAttribute(t,1)); g.setAttribute('position',new THREE.BufferAttribute(D.num(k+'p'),3)); g.setAttribute('aN',new THREE.BufferAttribute(D.raw(k+'n'),4,true)); g.setAttribute('aW',new THREE.BufferAttribute(D.raw(k+'w'),4,false)); g.setAttribute('uv',new THREE.BufferAttribute(D.raw(k+'uv'),2,true)); return g;
+}
+function pomMesh(D,n,rows){   // two balls of shiny ribbons round the fists. The tips belong to the joint that trails behind
+  const pos=[], nor=[], col=[], w=[], idx=[], v=new THREE.Vector3(), q=new THREE.Quaternion(), C=['#c4142a','#f6f1e6','#f0b63a'].map(h=>mediaLin(h)); let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+  for(const s of [1,-1]){ const j=s>0?9:13, c=D.meta.p[j]; q.fromArray(D.meta.q[j]); for(let i=0;i<n;i++){ const y=1-2*(i+.5)/n, r=Math.sqrt(1-y*y), f=i*2.39996, d=new THREE.Vector3(Math.cos(f)*r,y,Math.sin(f)*r), u=new THREE.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).cross(d).normalize(), m=u.clone().cross(d), L=.125+.05*rnd(), wide=(n>100?.0085:.015)*(.8+.4*rnd()), bend=(rnd()-.5)*.05, K=C[[0,0,1,2,1][i%5]], lit=.75+.5*rnd(), o=pos.length/3;
+      for(let k=0;k<=rows;k++){ const t=k/rows, l=.02+(L-.02)*t; for(const e of [-1,1]){ v.copy(d).multiplyScalar(l).addScaledVector(u,e*wide*(1-.15*t)).addScaledVector(m,bend*t*t); v.x+=s*.085; v.applyQuaternion(q); pos.push(v.x+c[0],v.y+c[1],v.z+c[2]); v.copy(m).multiplyScalar(.75).addScaledVector(d,.65).normalize().applyQuaternion(q); nor.push(v.x,v.y,v.z,1); const a=lit*(.30+.70*t); col.push(Math.sqrt(K.r*a),Math.sqrt(K.g*a),Math.sqrt(K.b*a),1); w.push(s>0?42:43,j,Math.round(255*t*t),0); } if(k){ const b=o+k*2; idx.push(b-2,b-1,b,b,b-1,b+1); } } } }
+  const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('aN',new THREE.Float32BufferAttribute(nor,4)); g.setAttribute('aC',new THREE.Float32BufferAttribute(col,4)); g.setAttribute('aW',new THREE.BufferAttribute(new Uint8Array(w),4,false)); g.setIndex(idx); return g;
+}
+// Where they stand while the game is on, beside the four corners of the court ([x, z, which head, how light her hair is]). The first seven have a place in the big dance on the floor too (danceStep)
+const DANCE_SPOT=[[-9.82,.02,0,1],[-9.30,-.95,1,1],[-8.62,-1.36,2,1],[-7.90,-1.62,3,1],[-9.82,27.98,2,3],[-9.30,28.95,1,1.6],[-8.62,29.36,0,.45],[7.45,-1.62,3,.6],[8.30,-1.40,1,1],[7.25,29.62,0,.7],[8.10,29.40,2,1]], DANCE_FORM=[[-.55,11.75],[.50,12.85],[1.45,14],[.50,15.15],[-.55,16.25],[-.70,13.25],[-.70,14.75]];
+async function danceLoad(){ try{ const map=humTex('dance_57.webp',{flip:false,linear:true,aniso:4}), L=await Promise.all([humGet('dance_57'),map.ready]); DANCE.D=L[0]; DANCE.map=map; }catch(e){ console.warn('no dancers',e); } }   // the hall opens without them too
+const stageLight=()=>({uSpot:SHOWUP.uSpot,uSpotC:SHOWUP.uSpotC,uStage:CROWD.stage});   // the beams of the shows in the dark hall (SHOWUP in gfx.js) light up whoever performs
+function danceStaff(){
+  const D=DANCE.D; if(!D) return; const M=D.meta, U=DANCE.U=Object.assign({},CROWD.U,{map:{value:DANCE.map},tBones:{value:danceTable(D)},uHead:{value:new THREE.Vector3(...M.p[5])},uFolk:{value:CROWD.folk.clone()}},stageLight()), C=DANCE.clip, cut=crowdMaterial({CUT:1,SPOT:SHOW_N},U), foil=crowdMaterial({VCOL:1,SPOT:SHOW_N},U), L=DANCE.crew, T=DANCE.team;
+  DANCE_SPOT.forEach(([x,z,k,h],i)=>{ const v=new Float32Array(28), p={v,who:0,twin:0,lod:-1,x,y:.95,z,near:1.6,team:0,c:0,u:0,tc:8.9,tu:.5,ru:2.6,suit:true,head:k}; if(i<7) T.push(p); v.set([x,0,z,Math.atan2((x<0?1.5:-1.5)-x,(z<14?7:21)-z), C.groove.row,C.groove.n, C.show.row,C.show.n, C.cheer.row,C.cheer.n,0,0, [1,.985,1.012,.99,1.005,.98,1.01,.995,.98,1.01,1][i],1,0,0, ...M.hair[k].map(c=>c*h),1, 1,0,1.36,.25, ...M.tone[k],1]); CROWD.all.push(p); L.push(p); });
+  for(const l of [0,1]){ const one=(g,P,mat)=>{ mediaDraw(g,P,null,L_MAIN,mat).lod=l; }; one(danceMesh(D,'body_'+l+'_'),L,cut); for(let k=0;k<4;k++) one(danceMesh(D,'head'+k+'_'+l+'_'),L.filter(p=>p.head===k),cut); one(pomMesh(D,l?48:190,l?1:2),L,foil); }
+  courtShade(DANCE_SPOT.map(([x,z])=>[x,z,.75,.65,.62]));
+  // on the floor they darken it and it mirrors them, as it does with the players: their limbs go to the same painters (SOFT in gfx.js, LOOK in look.js), and one round thing for each limb throws the hard shadow
+  const lin=h=>new THREE.Color(h).convertSRGBToLinear(), red=lin('#b8142b'), black=lin('#17181d'), white=lin('#d8d8dc'); for(const p of T){ const skin=lin('#9a6a4c').multiply(new THREE.Color(...M.tone[p.head])).multiplyScalar(.6), P=[], N=[1,5,9,12,14,16,24,34,36,38,46,54,56,58,59,60,62,64,65]; for(const j of N) P[j]=new THREE.Vector3(); p.rig={g:{parent:true,visible:true,position:new THREE.Vector3(),matrixWorld:new THREE.Matrix4(),updateWorldMatrix(){}},p66:P,q66:{9:new THREE.Quaternion()},h:1.80*p.v[12],sole:[.03,.03],paint:[red,skin,skin,skin,red,skin,skin,red,black,black,white,black,black,white]}; }
+  const m=DANCE.dark=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),new THREE.MeshBasicMaterial(),T.length*DANCE_LIMBS.length); m.castShadow=true; m.frustumCulled=false; m.visible=false; m.layers.set(L_CAST); scene.add(m);
+}
+const DANCE_LIMBS=[[0,3,.125],[3,4,.115],[5,5,.115],[7,8,.046],[8,9,.040],[9,9,.135],[11,12,.046],[12,13,.040],[13,13,.135],[0,0,.215],[14,15,.080],[15,16,.056],[16,17,.050],[18,19,.080],[19,20,.056],[20,21,.050]], DANCE_BONES=[[1,0],[5,3],[9,5],[12,7],[14,8],[16,9],[34,11],[36,12],[38,13],[54,14],[56,15],[58,16],[59,17],[60,18],[62,19],[64,20],[65,21]];
+const DANCE_TUNES={pause:120,offence:100,defence:100,letsgo:100,defense:100};   // the tunes of the house (sound.js) and how fast they are
+function danceBeat(dt){   // the clock of all their dances, in counts: it goes with the tune that is playing, and is drawn to its beat. -> the count of that tune, if there is one
+  let on=null, bpm=108; if(typeof SND!=='undefined'&&AC.ctx&&AC.ctx.state==='running') for(const k in DANCE_TUNES){ const l=SND.loops[k]; if(l&&l.v>.02&&(!on||l.v>on.v)){ on=l; bpm=DANCE_TUNES[k]; } }
+  DANCE.t+=dt*bpm/60; if(!on) return null; const c=(AC.ctx.currentTime-(AC.ctx.outputLatency||AC.ctx.baseLatency||0)-on.t)*bpm/60, e=c-DANCE.t; DANCE.t+=(e-Math.round(e))*Math.min(1,dt*1.5); return c;
+}
+function danceEnd(){ if(!DANCE.on) return; DANCE.on=DANCE.dark.visible=false; for(const p of DANCE.team){ p.v.set(p.was); p.x=p.v[0]; p.z=p.v[2]; p.tc=8.9; SOFT.rigs.delete(p.rig); } }
+function danceStep(dt){   // from crowdUpdate. While the director shows the big dance (cutTeam in cut.js) they are out on the floor: its 32 counts are the eight bars of the tune of the breaks. As soon as the picture ends they are back in their corners
+  const L=DANCE.crew, T=DANCE.team; if(!L.length) return; const on=typeof CUT!=='undefined'&&CUT.on&&CUT.S&&CUT.S.dance, C=DANCE.clip.show, beat=danceBeat(dt), q=SHOWUP.uHouse.value;
+  let s=0; for(let k=0;k<6;k++) s+=(1-q.x)*(1-smooth(clamp((q.y-k)/.45,0,1)))/6; CROWD.stage.value=s; const folk=CROWD.U.uFolk.value; DANCE.U.uFolk.value.copy(on&&folk.x<CROWD.folk.x*.55?_stS.copy(CROWD.folk).multiplyScalar(.55):folk);   // when the hall goes dark they do not, as long as they are out on the floor
+  if(on&&!DANCE.on){ DANCE.on=true; DANCE.t=(beat??4.8)+[0,8,20][DANCE.n++%3]; T.forEach((p,i)=>{ p.was=p.v.slice(); const v=p.v, [x,z]=DANCE_FORM[i]; v[0]=p.x=x; v[2]=p.z=z; v[3]=Math.PI/2; v[4]=C.row; v[5]=C.n; v[10]=v[11]=0; v[23]=0; p.tc=99; p.u=p.c=0; SOFT.rigs.add(p.rig); }); }
+  if(!on) danceEnd(); DANCE.t%=96; const t=(DANCE.t+96)%96*60/DANCE.bpm*DANCE.fps; for(const p of L) p.v[14]=t; if(!on) return; DANCE.dark.visible=true;
+  const f=t%C.n, a=Math.floor(f), b=(a+1)%C.n, k=f-a, J=C.P, H=C.H, at=(j,o)=>{ const A=(a*22+j)*3, B=(b*22+j)*3; return o.set(J[A]+(J[B]-J[A])*k,J[A+1]+(J[B+1]-J[A+1])*k,J[A+2]+(J[B+2]-J[A+2])*k); }; let n=0;
+  for(const p of T){ const R=p.rig, g=R.g, s=p.v[12]; g.position.set(p.x,0,p.z); g.matrixWorld.makeRotationY(p.v[3]).scale(_stS.set(s,s,s)).setPosition(p.x,0,p.z); for(const [i,j] of DANCE_BONES) at(j,R.p66[i]); for(const [i,j,l] of [[24,16,14],[46,38,36]]) R.p66[i].copy(R.p66[j]).sub(R.p66[l]).multiplyScalar(.75).add(R.p66[j]); R.q66[9].fromArray(H,a*4);
+    for(const [i,j,r] of DANCE_LIMBS){ at(i,_stA); at(j,_stB); if(i===5) _stA.y=_stB.y+=.09; else if(!j) _stA.y=_stB.y-=.02; const l=_stA.distanceTo(_stB); _stM.compose(_stP.copy(_stA).add(_stB).multiplyScalar(.5),l>1e-4?_stQ.setFromUnitVectors(_stU,_stB.sub(_stA).divideScalar(l)):_stQ.set(0,0,0,1),_stS.set(r,l>1e-4?l/2+r*.7:r,r)).premultiply(g.matrixWorld); DANCE.dark.setMatrixAt(n++,_stM); } } DANCE.dark.instanceMatrix.needsUpdate=true;
 }
 function tvKit(){   // a studio camera on the shoulder: body, battery, handle, finder, a zoom lens with a square hood, and the red light
   const K=courtKit(), B='#1b1d22', D='#101115', M='#3b3f48', L=(z0,z1,r,c,r2=r)=>K.put(hoopTube([0,.012,z0],[0,.012,z1],r,18,r2),c); K.at(-.150,-.005,.045);
@@ -254,17 +381,16 @@ function tvKit(){   // a studio camera on the shoulder: body, battery, handle, f
   L(.150,.185,.050,D); L(.185,.330,.054,M,.058); L(.330,.345,.061,'#c9a13a'); K.put(hoopPad(.165,.130,.075,.016,0,.012,.385,.008,2,2),D).put(hoopTube([0,.012,.4225],[0,.012,.4235],.046,18),'#15283f'); K.put(hoopPad(.045,.080,.110,.016,-.075,.004,.250,.010,2,2),D); K.put(hoopBox(.022,.014,.012,.105,.100,.205),'#ff2a1c'); return K;
 }
 function cheerStaff(){
-  const A=CROWD.all, r=Math.random, X=CHEER, C=CROWD.C, N=MEDIA.N; for(const k of X.kinds) C[k]=[k,3,X.rows[k].row,N]; const D=[], put=(o,tempo=1)=>{ const p=crowdPerson(Object.assign({near:1.6,dim:1.42,mirror:1,scale:1,team:-1},o)); p.twin=0; p.v[14]=o.phase||0; p.v[15]=tempo; A.push(p); return p; };
+  const A=CROWD.all, r=Math.random, X=CHEER, C=CROWD.C, N=MEDIA.N; for(const k of X.kinds) C[k]=[k,3,X.rows[k].row,N]; const put=(o,tempo=1)=>{ const p=crowdPerson(Object.assign({near:1.6,dim:1.42,mirror:1,scale:1,team:-1},o)); p.twin=0; p.v[14]=o.phase||0; p.v[15]=tempo; A.push(p); return p; };
   const acts=(p,c,u)=>{ p.v[6]=C[c][2]; p.v[8]=C[u][2]; p.v[7]=p.v[9]=N; p.tc=.12; p.tu=.55; p.ru=2.2; p.team=0; };
-  // the dancers: three beside each far corner of the court, all in step; one of the places at the far basket belongs to the mascot
-  const hair=[1.0,.62,.95,.80,1.05], who=[31,30,32,32,30]; [[-9.30,-.95],[-8.62,-1.36],[-7.90,-1.62],[-9.30,28.95],[-8.62,29.36]].forEach(([x,z],i)=>{ const id=40+i; for(const l of [0,1,2]) fitMesh(who[i],l,id); const p=put({x,y:0,z,ry:Math.atan2(1.5-x,(z<14?7:21)-z),who:who[i],clip:i%2?'groove2':'groove',stay:1,tint:'#b3152a',low:'#17181c',head:.25}); acts(p,'shake','pom'); p.v[12]=[1,.985,1.01,1,.98][i]; p.v[19]=hair[i]; p.who=id; D.push(p); });
+  danceStaff();
   const fox=put({x:-7.55,y:0,z:29.72,ry:Math.PI-.95,who:22,clip:'fox',stay:1,tint:'#ee6a1c',low:'#ee6a1c',head:0}); acts(fox,'fox','foxup'); fox.tc=8.9; fox.v[12]=1.06; fox.suit=true; fox.y=1.25;
   // two ball kids on the floor beside each basket, a man with a camera on the other side of it
   const K=[], T=[]; for(const e of [0,1]) for(const x of [-1.25,1.35]) K.push(put({x,y:0,z:e?29.70:-1.70,ry:(e?Math.PI:0)+(x>0?-.25:.25)*(e?-1:1),who:18,clip:'kid',stay:1,tint:'#b3152a',low:'#1b1d24',head:.5,phase:r()*20},.13+r()*.05)); K.forEach((p,i)=>{ p.face=i%2?'0|10':'0|2'; p.small=.90; });
   for(const e of [0,1]) T.push(put({x:-2.75,y:0,z:e?29.45:-1.45,ry:Math.atan2(2.75+1.5,5.5)*(e?-1:1)+(e?Math.PI:0),who:e?28:27,clip:'tv',stay:1,tint:'#23262d',low:'#2b2e36',head:0,phase:e*9},.15)); T.forEach((p,i)=>{ p.face=i?'2|22':'2|25'; });
-  MEDIA.crew=[...K,...T]; const gear=mediaDraw; gear(skelGear([[0,skirtKit()],[16,shoeKit()],[20,shoeKit()],[9,pomKit(1,['#ffcf4a','#f7f3ea','#c4202f'])],[13,pomKit(-1,['#ffcf4a','#f7f3ea','#c4202f'])]]),D); foxDraw(fox); gear(skelGear([[5,tvKit()]]),T);
+  MEDIA.crew=[...K,...T]; const gear=mediaDraw; foxDraw(fox); gear(skelGear([[5,tvKit()]]),T);
   { const k=courtKit(); k.at(.04,-.035,.02); const g=hoopPad(.20,.34,.030,.03,0,0,0,.012,2,3); g.rotateX(.25); g.translate(0,-.12,.02); k.put(g,'#f2efe8'); gear(skelGear([[9,k]]),K); }   // a towel for the floor
-  courtShade([...D,fox].map(p=>[p.x,p.z,.75,.65,.62])); courtShade([...K,...T].map(p=>[p.x,p.z,.95,.95])); stuntMake(fox);
+  courtShade([fox].map(p=>[p.x,p.z,.75,.65,.62])); courtShade([...K,...T].map(p=>[p.x,p.z,.95,.95])); stuntMake(fox);
 }
 
 // ---------- the show in the breaks ----------
@@ -388,7 +514,7 @@ function stairStep(dt){   // from crowdUpdate, before the people are drawn
 
 // ---------- what the substitutes have with them ----------
 function benchGear([towels,boards]){
-  { const k=sneakKit(), C=[['#b8182a','#17181d','#e9e6df','#b8182a','#c08a2c'],['#1c49b4','#17181d','#e9e6df','#1c49b4','#8fa6c8']], L=CROWD.all.filter(p=>p.team>=0&&p.who<5&&!p.coach), F=[...MEDIA.list,...MEDIA.crew]; mediaDraw(skelGear([[16,k],[20,k]]),[...L,...F],p=>{ const i=L.indexOf(p); return mediaLin(i<0?p.who===18?'#b8182a':['#17181d','#3a3029','#23262e','#5b5f68'][F.indexOf(p)%4]:C[p.team][i%5]); }).own=true; }
+  { const k=sneakKit(), C=[['#b8182a','#17181d','#e9e6df','#b8182a','#c08a2c'],['#1c49b4','#17181d','#e9e6df','#1c49b4','#8fa6c8']], L=CROWD.all.filter(p=>p.team>=0&&p.who<5&&!p.coach&&!p.suit), F=[...MEDIA.list,...MEDIA.crew]; mediaDraw(skelGear([[16,k],[20,k]]),[...L,...F],p=>{ const i=L.indexOf(p); return mediaLin(i<0?p.who===18?'#b8182a':['#17181d','#3a3029','#23262e','#5b5f68'][F.indexOf(p)%4]:C[p.team][i%5]); }).own=true; }
   const F=[[-1,-.3],[-.72,.9],[-.42,.35],[-.12,1.1],[.2,.45],[.5,1.15],[.78,.5],[1,-.3]], n=F.length, strip=(L,c,lift=0,ao)=>{ const p=[], x=[]; for(const [a,w,m] of L) for(const [k,h] of F) for(let i=0;i<3;i++) p.push(a[i]+w[i]*k+m[i]*(h*.0125+lift)); for(let i=0;i<L.length-1;i++) for(let k=0;k<n-1;k++){ const o=i*n+k; x.push(o,o+1,o+n+1,o,o+n+1,o+n); } const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setIndex(x); g.computeVertexNormals(); return [g,c,ao||((y,i)=>.62+.38*clamp((F[i%n][1]+.3)/1.3,0,1))]; };
   // a towel: round the back of the neck, over both shoulders and down the chest, in soft folds; the stripes near its ends take the colour of the team
   const K=courtKit(); K.at(0,-1.148,.029); for(const s of [1,-1]){ const P=[[0,1.512,-.104],[.064,1.505,-.086],[.104,1.488,-.026],[.112,1.455,.064],[.110,1.372,.138],[.112,1.255,.172],[.118,1.120,.186],[.122,1.010,.184]], W=[[0,.045,.012],[.012,.045,.010],[.040,.022,-.012],[.054,.006,-.014],[.056,0,-.010],[.058,0,-.010],[.060,0,-.010],[.061,0,-.010]], N=[[0,.3,-1],[.55,.5,-.7],[.7,.75,-.1],[.45,.75,.5],[.2,.35,.9],[.12,.1,1],[.1,0,1],[.1,0,1]], at=i=>[P[i].map((v,k)=>k?v:v*s),W[i].map((v,k)=>k?v*s:v),N[i].map((v,k)=>k?v:v*s)], mid=f=>{ const a=at(6), b=at(7); return [0,1,2].map(q=>a[q].map((v,k)=>v+(b[q][k]-v)*f)); };
