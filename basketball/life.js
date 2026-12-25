@@ -10,7 +10,7 @@ function lifeStart(p,k,man){
   const L=LIFE[k], T=rand(L.T[0],L.T[1]), t1=game.time+T, both=o=>{ for(let i=0;i<2;i++) rxHand(p,i,Object.assign({},o,{pole:o.pole.slice(),t1})); };
   if(k==='knees') both({loc:true,firm:.8,x:.098,y:.355,z:.165,nx:-.10,ny:-.80,nz:-.58,pole:[.80,-.05,-.55],hand:'flat',w:1,up:.42,dn:.36});
   else if(k==='shorts') both({loc:true,firm:.5,path:'shorts',nx:-.95,ny:-.1,nz:-.2,pole:[.75,.1,-.65],hand:'fist',w:1,up:.30,dn:.34});
-  else if(k==='hips'){ if(!rxPlay(p,'hips',{T})) return false; } else if(k==='clap') rxClap(p);
+  else if(k==='hips'){ if(!rxPlay(p,'hips',{T})) return false; } else if(k==='clap'){ if(!rxPlay(p,'clap')) return false; }
   else if(k==='point'){ if(!man) return false; }
   p.lf={k,t0:game.time,t1,man}; return true;
 }
