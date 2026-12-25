@@ -627,7 +627,7 @@ const _pe=[1,0,0,0,0,0,0,0,0,0,0,0,0];
 // The jump ball. The hand that is up is remembered, so that it comes down gently when the ball is decided and the jump ball is over.
 function motUpHand(m,want,o,dt){ const k=m.uh||(m.uh={w:0,palm:{x:0,y:0,z:0},n:{x:0,y:0,z:0},pole:{x:0,y:0,z:0}}), D=_dk; k.w=o&&want>=k.w?want:Math.max(o?want:0,k.w-dt*3.2); if(o) for(const q of ['palm','n','pole']) Object.assign(k[q],o[q]); D.two=D.lay=false; D.w[0]=0; D.w[1]=k.w; if(!(k.w>0)) return null; if(!o) for(const q of ['palm','n','pole']) Object.assign(D[1][q],k[q]); return D; }
 function motToss(p,m,h,c,s,px,py,pz,dt){   // the referee puts the ball up for the jump
-  const J=game.jb, b=game.ball, o=_dk[1]; if(!J||p!==game.refs[0]||J.tipped&&!(J.t0&&game.time-J.t0<1.2)) return motUpHand(m,0,null,dt); const t=J.tossed?game.time-(J.t0||0):0, dx=-.06-px, dz=14-pz; if(Math.hypot(dx,dz)>1) return motUpHand(m,0,null,dt);
+  const J=game.jb, b=game.ball, o=_dk[1]; if(!J||p!==game.refs[0]||J.tipped&&!(J.t0&&game.time-J.t0<1.2)) return motUpHand(m,0,null,dt); const t=J.tossed?game.time-(J.t0||0):0, dx=(game.flip?.06:-.06)-px, dz=14-pz; if(Math.hypot(dx,dz)>1) return motUpHand(m,0,null,dt);
   const up=J.tossed?.74*(1-Math.exp(-t*13))*(1-.8*smooth((t-.42)/.6)):0; o.palm.x=dx*c-dz*s; o.palm.z=(dx*s+dz*c)*(1-.35*smooth((t-.3)/.6)); o.palm.y=(J.tossed?1.2:b.y)-BALL_R*.99+up-py; o.n.x=0; o.n.y=.97; o.n.z=.25; o.pole.x=-.35; o.pole.y=-.9; o.pole.z=-.2; return motUpHand(m,J.tossed?1-smooth((t-.5)/.5):smooth(J.t/.3),o,dt);
 }
 function motTip(p,m,h,c,s,px,py,pz,dt){   // the jumpers at the jump ball: one hand up to the ball
