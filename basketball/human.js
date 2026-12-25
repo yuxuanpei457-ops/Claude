@@ -639,29 +639,37 @@ class HumSkeleton{ constructor(){ this.bones=[]; this.boneInverses=[]; this.bone
 // ---------- skin from close by ----------
 // A limb is round, but it is made of flat triangles: from close by the corners show at its outline. For the few men who fill the picture every triangle is parted into four, and the new corners lie on
 // the curve through the old ones (their normals say how it bends). The face stays as it is: it is fine enough, and it moves.
-const FINE={topo:{},live:[]};
-function fineTopo(g,key){   // which corners the new ones lie between; the same for all men who share the triangles
-  if(FINE.topo[key]) return FINE.topo[key]; const P=g.attributes.position.array, X=g.attributes.aFx&&g.attributes.aFx.array, N=P.length/3, I=g.index.array, at=new Map(), W=new Int32Array(N);   // where the skin picture is cut, a corner is stored twice: W is the same for both
+const FINE={topo:{},live:[],per:1,n:0};   // live: whose finer meshes are kept; per: how many parts are made for one picture
+function fineTopo(g,key,pick){   // which corners the new ones lie between; the same for all men who share the triangles
+  if(key&&FINE.topo[key]) return FINE.topo[key]; const P=g.attributes.position.array, X=g.attributes.aFx&&g.attributes.aFx.array, N=P.length/3, I=g.index.array, at=new Map(), W=new Int32Array(N);   // where the skin picture is cut, a corner is stored twice: W is the same for both
   for(let i=0;i<N;i++){ const k=(Math.round(P[i*3]*2e4)+4e4)*1e10+(Math.round(P[i*3+1]*2e4)+4e4)*1e5+Math.round(P[i*3+2]*2e4)+4e4; let w=at.get(k); if(w===undefined) at.set(k,w=i); W[i]=w; }
   const edge=(a,b)=>a<b?a*N+b:b*N+a, used=new Map(), mine=new Uint8Array(I.length/3); let m=0;
-  for(let t=0;t<I.length;t+=3){ const a=I[t],b=I[t+1],c=I[t+2], f=!X||!(X[a]>.5||X[b]>.5||X[c]>.5); mine[t/3]=f?1:0; if(f) m++; for(const [p,q] of [[a,b],[b,c],[c,a]]){ const e=edge(W[p],W[q]); used.set(e,(used.get(e)||0)+(f?1:100)); } }
+  for(let t=0;t<I.length;t+=3){ const a=I[t],b=I[t+1],c=I[t+2], f=pick?pick(a):!X||!(X[a]>.5||X[b]>.5||X[c]>.5); mine[t/3]=f?1:0; if(f) m++; for(const [p,q] of [[a,b],[b,c],[c,a]]){ const e=edge(W[p],W[q]); used.set(e,(used.get(e)||0)+(f?1:100)); } }
   const mid=new Map(), A=[], B=[], C=[], O=new (N+I.length>65535?Uint32Array:Uint16Array)(I.length+m*9); let o=0;
-  const between=(p,q)=>{ const e=edge(p,q); let i=mid.get(e); if(i===undefined){ i=N+A.length; mid.set(e,i); A.push(p<q?p:q); B.push(p<q?q:p); C.push(used.get(edge(W[p],W[q]))===2?1:0); } return i; };   // straight where the finer skin ends: no gap opens there
+  const between=(p,q)=>{ const e=edge(p,q); let i=mid.get(e); if(i===undefined){ i=N+A.length; mid.set(e,i); A.push(p<q?p:q); B.push(p<q?q:p); const u=used.get(edge(W[p],W[q])); C.push(u===2?1:u===1?2:0); } return i; };   // straight where the finer skin ends: no gap opens there
   for(let t=0;t<I.length;t+=3){ const a=I[t],b=I[t+1],c=I[t+2]; if(!mine[t/3]){ O[o++]=a; O[o++]=b; O[o++]=c; continue; } const d=between(a,b), e=between(b,c), f=between(c,a); for(const v of [a,d,f, d,b,e, f,e,c, d,e,f]) O[o++]=v; }
-  return FINE.topo[key]={N,A:Uint32Array.from(A),B:Uint32Array.from(B),C:Uint8Array.from(C),index:O};
+  const T={N,A:Uint32Array.from(A),B:Uint32Array.from(B),C:Uint8Array.from(C),index:O}, L=new Map(), put=(a,b)=>{ const l=L.get(a); if(l) l.push(b); else L.set(a,[b]); }; for(let i=0;i<A.length;i++) if(C[i]===2){ const a=W[A[i]], b=W[B[i]]; put(a,b); put(b,a); }   // along a hem there is only one side: the curve goes by the corners before and after
+  T.D=new Int32Array(A.length*2).fill(-1); const next=(a,b)=>{ const l=L.get(a); if(!l||l.length!==2) return -1; const c=l[0]===b?l[1]:l[0]; let s=0,x=0,y=0; for(let j=0;j<3;j++){ const u=P[a*3+j]-P[c*3+j], v=P[b*3+j]-P[a*3+j]; s+=u*v; x+=u*u; y+=v*v; } return s>.5*Math.sqrt(x*y)?c:-1; }; for(let i=0;i<A.length;i++) if(C[i]===2){ T.D[i*2]=next(W[A[i]],W[B[i]]); T.D[i*2+1]=next(W[B[i]],W[A[i]]); }
+  return key?FINE.topo[key]=T:T;
 }
-function fineBody(C){
-  if(C.fine){ const l=FINE.live; l.push(l.splice(l.indexOf(C),1)[0]); return C.fine; }
-  const g=C.geo.body, a=g.attributes, T=fineTopo(g,C.M.index), N=T.N, M=T.A.length, L=N+M, P=a.position.array, H=a.normal.data.array, U=a.uv.array, J=a.skinIndex.array, V=a.skinWeight.array;
-  const p=new Float32Array(L*3), n=new Int8Array(L*4), u=new U.constructor(L*2), ao=new Uint8Array(L), cut=new Uint8Array(L), fx=new Float32Array(L), si=new J.constructor(L*4), sw=new V.constructor(L*4);
-  p.set(P); n.set(H); u.set(U); ao.set(a.aAO.array); cut.set(a.aCut.array); if(a.aFx) fx.set(a.aFx.array); si.set(J); sw.set(V); const full=V instanceof Uint16Array?65535:255, bi=new Int32Array(8), bw=new Float32Array(8);
-  for(let i=0;i<M;i++){ const A=T.A[i], B=T.B[i], o=N+i, x=P[B*3]-P[A*3], y=P[B*3+1]-P[A*3+1], z=P[B*3+2]-P[A*3+2], ax=H[A*4]/127, ay=H[A*4+1]/127, az=H[A*4+2]/127, bx=H[B*4]/127, by=H[B*4+1]/127, bz=H[B*4+2]/127, da=T.C[i]?(x*ax+y*ay+z*az)/8:0, db=T.C[i]?(x*bx+y*by+z*bz)/8:0;
+function fineMesh(C,part){   // skin, uniform, shoes and sleeves for close-ups. Sleeves and tights are made of the longest edges: they are parted twice
+  const l=FINE.live, F=C.fine||(C.fine={}); if(l.includes(C)) l.splice(l.indexOf(C),1); l.push(C); if(F[part]) return F[part]; if(FINE.n>=FINE.per) return C.geo[part]; FINE.n++;
+  let G=fineGeo(C.geo[part],part==='body'?C.M.index:''); if(part==='gear'){ const c=G.attributes.aCol.array; if(c.some((v,i)=>i%4===3&&v===250)) G=fineGeo(G,'',i=>c[i*4+3]===250); } return F[part]=G;
+}
+function fineGeo(g,key,pick){   // a new corner in the middle of every edge, on the curve that the two ends ask for
+  const a=g.attributes, T=fineTopo(g,key,pick), N=T.N, M=T.A.length, L=N+M, P=a.position.array, H=a.normal.data.array, J=a.skinIndex.array, V=a.skinWeight.array, G=new THREE.BufferGeometry();
+  const p=new Float32Array(L*3), n=new Int8Array(L*4), si=new J.constructor(L*4), sw=new V.constructor(L*4), bi=new Int32Array(8), bw=new Float32Array(8), full=V instanceof Uint16Array?65535:255; p.set(P); n.set(H); si.set(J); sw.set(V);
+  for(let i=0;i<M;i++){ const A=T.A[i], B=T.B[i], o=N+i, x=P[B*3]-P[A*3], y=P[B*3+1]-P[A*3+1], z=P[B*3+2]-P[A*3+2], ax=H[A*4]/127, ay=H[A*4+1]/127, az=H[A*4+2]/127, bx=H[B*4]/127, by=H[B*4+1]/127, bz=H[B*4+2]/127, c=T.C[i], da=c===1?(x*ax+y*ay+z*az)/8:0, db=c===1?(x*bx+y*by+z*bz)/8:0;
     p[o*3]=(P[A*3]+P[B*3])/2-da*ax+db*bx; p[o*3+1]=(P[A*3+1]+P[B*3+1])/2-da*ay+db*by; p[o*3+2]=(P[A*3+2]+P[B*3+2])/2-da*az+db*bz;
-    const nx=ax+bx, ny=ay+by, nz=az+bz, q=127/Math.max(1e-6,Math.hypot(nx,ny,nz)); n[o*4]=Math.round(nx*q); n[o*4+1]=Math.round(ny*q); n[o*4+2]=Math.round(nz*q); u[o*2]=(U[A*2]+U[B*2])/2; u[o*2+1]=(U[A*2+1]+U[B*2+1])/2; ao[o]=(ao[A]+ao[B])/2; cut[o]=(cut[A]+cut[B])/2;
+    if(c===2) for(let e=0;e<2;e++){ const v=e?B:A, w=T.D[i*2+e]; if(w>=0) for(let j=0;j<3;j++) p[o*3+j]+=(P[v*3+j]-P[w*3+j]-(e?-1:1)*(P[B*3+j]-P[A*3+j]))/16; }
+    const nx=ax+bx, ny=ay+by, nz=az+bz, q=127/Math.max(1e-6,Math.hypot(nx,ny,nz)); n[o*4]=Math.round(nx*q); n[o*4+1]=Math.round(ny*q); n[o*4+2]=Math.round(nz*q);
     let k=0; for(const e of [A,B]) for(let j=0;j<4;j++){ const w=V[e*4+j], b=J[e*4+j]; if(!w) continue; let s=0; while(s<k&&bi[s]!==b) s++; if(s===k){ bi[k]=b; bw[k++]=0; } bw[s]+=w; }
     while(k>4){ let s=0; for(let j=1;j<k;j++) if(bw[j]<bw[s]) s=j; k--; bi[s]=bi[k]; bw[s]=bw[k]; } let sum=0; for(let j=0;j<k;j++) sum+=bw[j]; let left=full, big=0; for(let j=0;j<k;j++){ const w=Math.round(bw[j]/sum*full); si[o*4+j]=bi[j]; sw[o*4+j]=w; left-=w; if(bw[j]>bw[big]) big=j; } sw[o*4+big]+=left; }
-  const G=C.fine=new THREE.BufferGeometry(), put=(k,v,s,nm)=>G.setAttribute(k,new THREE.BufferAttribute(v,s,nm)); put('position',p,3); G.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(n,4),3,0,true)); put('uv',u,2,true); put('aAO',ao,1,true); put('aCut',cut,1,true); if(a.aFx) put('aFx',fx,1); put('skinIndex',si,4); put('skinWeight',sw,4,true);
-  G.setIndex(new THREE.BufferAttribute(T.index,1)); G.boundingSphere=g.boundingSphere; G.boundingBox=g.boundingBox; FINE.live.push(C); return G;
+  G.setAttribute('position',new THREE.BufferAttribute(p,3)); G.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(n,4),3,0,true)); G.setAttribute('skinIndex',new THREE.BufferAttribute(si,4)); G.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4,true));
+  for(const k in a){ if(G.attributes[k]) continue; const s=a[k].itemSize, u=a[k].array, v=new u.constructor(L*s); v.set(u); for(let i=0;i<M;i++) for(let j=0;j<s;j++) v[(N+i)*s+j]=(u[T.A[i]*s+j]+u[T.B[i]*s+j])/2; 
+    if(k==='aFold'){ const U=a.uv.array, q=a.uv.normalized?1/65535:1, two=i=>u[i*4]!==u[i*4+2]||u[i*4+1]!==u[i*4+3]; for(let i=0;i<M;i++){ const A=T.A[i], B=T.B[i], o=(N+i)*4; if(two(A)&&two(B)) continue; v[o]=v[o+2]=(U[A*2]+U[B*2])/2*q; v[o+1]=v[o+3]=(U[A*2+1]+U[B*2+1])/2*q; } }   // only a corner on the seam looks at two places (foldGeo)
+    G.setAttribute(k,new THREE.BufferAttribute(v,s,a[k].normalized)); }
+  G.setIndex(new THREE.BufferAttribute(T.index,1)); G.boundingSphere=g.boundingSphere; G.boundingBox=g.boundingBox; return G;
 }
 // ---------- lighter from afar ----------
 // lod_60.json (tools/human/lod.mjs; a new name with every new build, so that nobody goes on using an old copy) holds three shorter lists of triangles for every part of every person, over the same corner points. 1: nowhere more than 1.6 mm from the full model.
@@ -683,7 +691,7 @@ function humNear(rn,cam){   // how near everybody is to this camera, and what th
   const f=rn.getDrawingBufferSize(_px||(_px=new THREE.Vector2())).y/(2*Math.tan(cam.fov*Math.PI/360)), e=cam.matrixWorld.elements, wide=Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect);
   for(const R of SOFT.rigs){ const b=R.meshes&&R.meshes.body; if(!b||!R.C||!R.g.visible) continue; humRodSet(R); const c=R.p66[4], w=R.g.matrixWorld.elements, x=w[0]*c.x+w[4]*c.y+w[8]*c.z+w[12]-e[12], h=w[1]*c.x+w[5]*c.y+w[9]*c.z+w[13]-e[13], z=w[2]*c.x+w[6]*c.y+w[10]*c.z+w[14]-e[14], d=-(x*e[8]+h*e[9]+z*e[10]), side=Math.hypot(x*e[0]+h*e[1]+z*e[2],x*e[4]+h*e[5]+z*e[6]);
     const px=d>.2?f/d:d>-1.5?1e4:0, o=R.lv, u=o===0?.92:1.08, v=o===2?1.08:.92; R.px=px; R.lv=px>LOD.full*u?0:px>(R.who.coach?125:LOD.far)*v?1:2; R.fine=d>.2&&side<d*wide+1.1&&px>(R.fine?540:640); R.mid=px<LOD.mid*(R.mid?1.04:.96); R.afar=R.lv>0&&!R.fine&&d>(R.afar?13:13.4); }
-  while(FINE.live.length>6){ const i=FINE.live.findIndex(C=>![...SOFT.rigs].some(R=>R.C===C&&R.fine)); if(i<0) break; const C=FINE.live.splice(i,1)[0]; C.fine.dispose(); C.fine=null; }
+  while(FINE.live.length>6){ const i=FINE.live.findIndex(C=>![...SOFT.rigs].some(R=>R.C===C&&R.fine)); if(i<0) break; const C=FINE.live.splice(i,1)[0]; for(const n in C.fine) C.fine[n].dispose(); C.fine=null; } FINE.n=0;
   for(const R of SOFT.rigs) if(R.cast&&R.g.visible) R.cast.geometry=castGeo(R.C,R.px>LOD.cast?1:2);
 }
 let _px=null;
@@ -693,7 +701,7 @@ function humSet(m,far){   // the program for a shot from the stands, or the one 
   let q=a.userData.twin; if(!q){ q=a.userData.twin=a.userData.far(); q.userData.near=a; } q.envMapIntensity=a.envMapIntensity; m.material=q;
 }
 function humLevel(least){   // puts the lists in place for the next pass. least: 0 for the main picture, 2 for a small or blurred one, in which small things are left out altogether
-  for(const R of SOFT.rigs){ if(!R.C||!R.g.visible) continue; const l=Math.max(R.lv||0,least); for(const n in R.meshes){ const m=R.meshes[n], g=R.C.geo[n], L=g.lod; if(n==='body'&&R.fine&&!least) m.geometry=fineBody(R.C); else m.geometry=L?L[l===1&&R.mid?3:l]:g; humSet(m,HUM.far===2||HUM.far&&R.afar); if(n==='mouth'||n==='face'||n==='eyes'||n==='strips') m.visible=!least&&(n!=='mouth'||l<2); } }
+  for(const R of SOFT.rigs){ if(!R.C||!R.g.visible) continue; const l=Math.max(R.lv||0,least); for(const n in R.meshes){ const m=R.meshes[n], g=R.C.geo[n], L=g.lod; if(R.fine&&!least&&(n==='body'||n==='kit'||n==='gear')) m.geometry=fineMesh(R.C,n); else m.geometry=L?L[l===1&&R.mid?3:l]:g; humSet(m,HUM.far===2||HUM.far&&R.afar); if(n==='mouth'||n==='face'||n==='eyes'||n==='strips') m.visible=!least&&(n!=='mouth'||l<2); } }
 }
 
 // The full beards stood round the jaw like a roll of wool, up to 17 mm. How much of its length each man keeps; every layer goes back towards the skin with it
