@@ -1141,7 +1141,7 @@ function slam(p){
 // An alley-oop. tf: from the floor to the slam, ts: from the moment he has the ball in his hands above the ring to the slam. He is in the air before the ball is there, catches it at the top of his leap and throws it down
 const OOP={tf:.52,ts:.19}, oopVy=p=>(DUNK.up(p)+.5*G*OOP.tf*OOP.tf)/OOP.tf, oopTop=p=>{ const t=OOP.tf-OOP.ts; return oopVy(p)*t-.5*G*t*t+1.24*p.h+.05; };   // where the ball meets his hands
 function dunkBang(b,made){   // the ball goes through the ring, or bangs off it, and his hands are on the iron: only now it is heard and felt, so that the way down is not slowed by it
-  const k=b.hit||.7, R=game.ring; b.slam=2; game.rimShake=1; R.v+=made?1.6+1.2*k:1; sSlam(); flowHit(k); if(made) b.vy*=.64;   // the net takes the speed out of the ball
+  const k=b.hit||.7, R=game.ring; b.slam=2; game.rimShake=1; R.v+=made?1.6+1.2*k:1; sSlam(); camBump(k*HIT.cam,undefined,undefined,undefined,undefined,made?.015+.05*k:.02); flowHit(k); if(made) b.vy*=.64;   // the net takes the speed out of the ball. camBump: the picture also jumps nearer for a moment, as it does for a blocked shot (flowHit tells the camera of the blow itself; told twice it is one blow)
 }
 function hangOn(p){   // his hands are on the front of the ring: there they stay, he goes on below them with a part of the speed he came with
   const dx=p.x-RIM.x, dz=p.z-RIM.z, l=Math.hypot(dx,dz)||1, H=p.hg||(p.hg={x:0,z:0,F:0,ex:0,ez:0}), v=Math.hypot(p.vx,p.vz), k=v>.1?Math.min(.4*v,1.2)/v:0; H.x=RIM.x+dx/l*RIM.r; H.z=RIM.z+dz/l*RIM.r; H.F=0; H.ex=p.vx*(1-k); H.ez=p.vz*(1-k); p.vx*=k; p.vz*=k; p.vy=Math.min(p.vy,.3);
