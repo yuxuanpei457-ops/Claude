@@ -191,7 +191,7 @@ const glassGlowFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine; uniform v
     E=E*(1.-.75*W.a)+W.rgb*W.a;
     // round the court: dark glass and arrows of light that run along the lines
     if(outer>0.){ vec3 A=vec3(.010,.013,.026); if(max(b.x-9.,b.y-16.2)<0.){ vec2 s=vec2(m.x<0.?-1.:1.,m.y<0.?-1.:1.); float u=e.x>e.y?m.y*s.x:-m.x*s.y,v=abs(max(e.x-.78,e.y-1.12)),a=u*1.7+v*1.5,i=floor(a),z=(fp.x+fp.y)*2.2,k=.5+.5*sin(i*.62-t*4.2); a-=i; k*=k;
-        A+=(s1*(.9+3.4*k)+vec3(.05)*k*k)*(smoothstep(0.,z,a)*smoothstep(.36+z,.36,a)*smoothstep(.54,.50,v)); } E=mix(E,mix(A,W.rgb*.6,W.a),outer); }
+        A+=(s1*(.9+3.4*k)+vec3(.05)*k*k)*(smoothstep(0.,z,a)*smoothstep(.36+z,.36,a)*smoothstep(.54,.50,v)*smoothstep(.03,.03+z,abs(e.x-e.y))); } E=mix(E,mix(A,W.rgb*.6,W.a),outer); }
     if(max(b.x,b.y)<4.65&&dot(m,m)>3.){ vec4 L=vec4(0.,-.02217742,-.04435484,0.); vec2 o=vec2(.60546875,.1572); ${FLR_MARKS} E+=(s1*.4+vec3(.01,.02,.05))*max(k.r,k.g*.6)*(1.-in3); }   // a very large emblem round the circle in the middle
     // the light that the lines throw into the glass, and the joints between the panes
     E+=near*(vec3(.10,.16,.34)+s1*.4); if(uGlow.x>0.&&D.z<.999&&D.z>0.) E+=max(${GLASS_RIM},0.)*uGlow.x*vec3(1.3,.75,.16);
