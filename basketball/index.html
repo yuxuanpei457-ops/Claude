@@ -355,43 +355,44 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=65"></script>
-<script src="folds.js?v=65"></script>
-<script src="human.js?v=65"></script>
-<script src="bones.js?v=65"></script>
-<script src="face.js?v=65"></script>
-<script src="gait.js?v=65"></script>
-<script src="motion.js?v=65"></script>
-<script src="handling.js?v=65"></script>
-<script src="touch.js?v=65"></script>
-<script src="clash.js?v=65"></script>
-<script src="post.js?v=65"></script>
-<script src="rebound.js?v=65"></script>
-<script src="block.js?v=65"></script>
-<script src="defense.js?v=65"></script>
-<script src="calm.js?v=65"></script>
-<script src="team.js?v=65"></script>
-<script src="coach.js?v=65"></script>
-<script src="crowd.js?v=65"></script>
-<script src="gfx.js?v=65"></script>
-<script src="floor.js?v=65"></script>
-<script src="hall.js?v=65"></script>
-<script src="flow.js?v=65"></script>
-<script src="hz.js?v=65"></script>
-<script src="look.js?v=65"></script>
-<script src="cam.js?v=65"></script>
-<script src="cut.js?v=65"></script>
-<script src="hoop.js?v=65"></script>
-<script src="courtside.js?v=65"></script>
-<script src="sitter.js?v=65"></script>
-<script src="arena.js?v=65"></script>
-<script src="stage.js?v=65"></script>
-<script src="hud.js?v=65"></script>
-<script src="replay.js?v=65"></script>
-<script src="react.js?v=65"></script>
-<script src="life.js?v=65"></script>
-<script src="sound.js?v=65"></script>
-<script src="news.js?v=65"></script>
+<script src="type.js?v=66"></script>
+<script src="folds.js?v=66"></script>
+<script src="human.js?v=66"></script>
+<script src="bones.js?v=66"></script>
+<script src="face.js?v=66"></script>
+<script src="gait.js?v=66"></script>
+<script src="motion.js?v=66"></script>
+<script src="handling.js?v=66"></script>
+<script src="touch.js?v=66"></script>
+<script src="clash.js?v=66"></script>
+<script src="post.js?v=66"></script>
+<script src="rebound.js?v=66"></script>
+<script src="block.js?v=66"></script>
+<script src="defense.js?v=66"></script>
+<script src="calm.js?v=66"></script>
+<script src="team.js?v=66"></script>
+<script src="coach.js?v=66"></script>
+<script src="crowd.js?v=66"></script>
+<script src="gfx.js?v=66"></script>
+<script src="floor.js?v=66"></script>
+<script src="hall.js?v=66"></script>
+<script src="flow.js?v=66"></script>
+<script src="live.js?v=66"></script>
+<script src="hz.js?v=66"></script>
+<script src="look.js?v=66"></script>
+<script src="cam.js?v=66"></script>
+<script src="cut.js?v=66"></script>
+<script src="hoop.js?v=66"></script>
+<script src="courtside.js?v=66"></script>
+<script src="sitter.js?v=66"></script>
+<script src="arena.js?v=66"></script>
+<script src="stage.js?v=66"></script>
+<script src="hud.js?v=66"></script>
+<script src="replay.js?v=66"></script>
+<script src="react.js?v=66"></script>
+<script src="life.js?v=66"></script>
+<script src="sound.js?v=66"></script>
+<script src="news.js?v=66"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -1122,6 +1123,10 @@ function dunkKnock(p){
   knockBack(d,ux,uz,clamp(.8+.30*hard,1.4,2.7),Math.random()<clamp((hard-2.2)/4,0,.6)); return d;
 }
 function knockBack(d,ux,uz,v,sit){ if(d.state==='steal') d.state='idle'; v=Math.max(v,d.vx*ux+d.vz*uz); d.kb={x:(ux*v-d.vx)/.12,z:(uz*v-d.vz)/.12,t:.12}; d.pax=d.paz=d.ldT=0; const J=d.tj||(d.tj={x:0,z:0,w:0}); J.x+=ux*1.1; J.z+=uz*1.1; d.jvT=0; d.contestT=-1; d.handUpT=0; if(!sit) d.stumbleT=.5; else if(d.y>0) d.down=CLG.time; else d.fall=CLG.time; }   // u: the way he is pushed
+const _dkTo={x:0,z:0};
+function dkTo(p,x,z){   // where he slams it from if he leaves the floor at x, z: half a metre in front of the ring (measured from its middle). Along the baseline he comes in beside the glass, not through it
+  const d=Math.hypot(x-RIM.x,z-RIM.z)||1, R=p.dkTurn?.44:.5, o=_dkTo; o.x=(x-RIM.x)/d*R; o.z=(z-RIM.z)/d*R; if(o.z<BOARD.z+.34-RIM.z){ o.z=BOARD.z+.34-RIM.z; o.x=(x<RIM.x?-1:1)*Math.sqrt(R*R-o.z*o.z); } if(d<R){ o.x=x-RIM.x; o.z=Math.max(o.z,z-RIM.z); } return o;
+}
 function startDunk(p,kind){
   Object.assign(p,{state:'dunk',t:0,jumped:false,released:false,lvA:null,dkMeet:null,dkOver:null,dkOop:false});
   const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, v=clamp(Math.hypot(p.vx,p.vz),2.4,5.6), c=Math.cos(p.yaw), s=Math.sin(p.yaw), rx=(RIM.x-p.x)*c-(RIM.z-p.z)*s;
@@ -1132,13 +1137,12 @@ function startDunk(p,kind){
 }
 function slam(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return; if(b.state==='dead'){ deadThrow(p); return; }
-  const cf=contestAt(p,p.x,p.z), stop=blkDunk(p);
-  const fail=!!stop||Math.random()<(hurt(p)?0.5:(claOff(p)-1)*.10)+(p.dkOop?.05:0)+clamp(0.02+(cf-1)*0.042-(p.a.dunk-80)*0.002,0.01,0.3);   // alone nearly all go in, in a crowd eight out of ten
+  const cf=contestAt(p,p.x,p.z);
+  const fail=Math.random()<(hurt(p)?0.5:(claOff(p)-1)*.10)+(p.dkOop?.05:0)+clamp(0.02+(cf-1)*0.042-(p.a.dunk-80)*0.002,0.01,0.3);   // alone nearly all go in, in a crowd eight out of ten
   const D=distHoop(p)||1, ux=(p.x-RIM.x)/D, uz=Math.abs((p.z-RIM.z)/D);
   launch(p,{x:RIM.x,y:RIM.y+DUNK.at,z:RIM.z},{vx:-ux*1.1,vy:-DUNK.down,vz:-(p.z-RIM.z)/D*1.1,wx:0,wy:0,wz:0},inPts());
   b.slam=1; if(fail){ b.x=RIM.x+ux*(RIM.r+0.04); b.z=RIM.z+uz*(RIM.r+0.04); b.y=RIM.y+0.22; b.vx=-ux*0.6; b.vz=-uz*0.6; b.vy=-3.2; }
   else { b.x=RIM.x+ux*0.03; b.z=RIM.z+uz*0.03; }
-  if(stop){ b.blkT=b.releaseT; b.blk=null; b.x=stop.bk.x; b.y=stop.bk.y; b.z=stop.bk.z; blkHit(b,stop,p,true); p.hang=.05; hangOn(p); game.rimShake=.6; return; }
   const K=DUNKS[p.dk]||DUNKS.one; p.hang=fail?0.05:K.hang; hangOn(p); b.hit=fail?.35:p.dkMeet?1:p.dk==='one'||p.dk==='two'?.70:.85; if(!fail){ const over=p.dkOver=dunkKnock(p); game.cheer=Math.max(game.cheer,over?2.6:p.team===0?1.4:.8); game.cheerT=p.team; if(over){ sCrowd(.5,1.8); floatText('隔扣!!',p.x,3.5,p.z,'#ffd34d',26); } rpNote(p.dkOop?'oop':'dunk',p,(p.dkOop?4:p.dk==='one'||p.dk==='two'?3:3.6)+(over?1.4:0),{text:over?'隔扣 '+over.name:p.dkOop?null:K.n,with:over,t:game.time+.04}); if(p.dkOop&&!over) floatText('空中接力暴扣!',p.x,p.h+1.0,p.z,'#ffd34d',22); }
 }
 // An alley-oop. tf: from the floor to the slam, ts: from the moment he has the ball in his hands above the ring to the slam. He is in the air before the ball is there, catches it at the top of his leap and throws it down
@@ -1166,7 +1170,6 @@ function doJump(p,kind,lx=0,lz=0){
 // ----- dribble moves -----
 function startMove(p,type,side){
   if(p.state!=='idle'||p.passW||game.ball.holder!==p||p.moveCool>0) return false;   // a pass that is on its way out of his hands is not broken off by a move
-  const M=MOVES[type];
   const dh=distHoop(p)||1, fx=(RIM.x-p.x)/dh, fz=(RIM.z-p.z)/dh;
   const lx=-fz, lz=fx;
   const yawF=Math.atan2(fx,fz);
@@ -1177,11 +1180,13 @@ function startMove(p,type,side){
   else if(type==='cross'||type==='btl'||type==='btb'){ const ls1=(lx*Math.cos(yawF)-lz*Math.sin(yawF))>=0?1:-1; s=ls1===-p.ballSide?1:-1; } // swipe along the attack line: switch hands
   else s=Math.random()<0.5?1:-1;
   // which local-x side (player frame) the lateral direction points to
-  const localSide=((lx*s)*Math.cos(yawF)-(lz*s)*Math.sin(yawF))>=0?1:-1;
+  let localSide=((lx*s)*Math.cos(yawF)-(lz*s)*Math.sin(yawF))>=0?1:-1;
+  if(type==='spin'){ const b=(p.ballSide||-1)>0?1:-1, us=isUser(p); if(localSide===b&&(!us||Math.abs(dotL)<=.35)){ s=-s; localSide=-b; } if(!us&&!hdSpinOk(p,yawF,b)) type='cross'; }   // one spins off a man towards the side of the free hand. Who already looks the way he would come out has nothing to spin for
+  const M=MOVES[type];
   p.state='move';
   p.mv={type,t:0,dur:M.dur,fx,fz,lx:lx*s,lz:lz*s,s,fired:false,s0:p.ballSideCur,
     s1:(type==='cross'||type==='btl'||type==='btb')?localSide:(type==='spin'?-p.ballSide:p.ballSide),yaw0:yawF,vx:0,vz:0};
-  p.mv.cap=motMove(p); { const j=angDiff(yawF,p.yaw); p.yawJ=(p.yawJ||0)+j; if(p.syaw!==undefined) p.syaw-=j; } p.yaw=yawF;   // what is drawn turns into it (yawEase). It is drawn between two steps, so the last step has to turn as well, or he twitches for one picture
+  p.mv.cap=motMove(p); if(!hdSpinGo(p,p.mv)){ const j=angDiff(yawF,p.yaw); yawTurn(p,j); if(p.syaw!==undefined) p.syaw-=j; p.yaw=yawF; }   // what is drawn turns into it (yawEase). It is drawn between two steps, so the last step has to turn as well, or he twitches for one picture. A spin starts from the way he looks (hdSpinGo)
   p.combo=p.comboT>0?Math.min(4,p.combo+1):1;
   drain(p,({cross:5,btl:4,btb:4.5,hesi:4.5,spin:7,stepback:6,jab:2.5,inout:4.5})[type]||4);
   sSqueak(0.7,{x:p.x,y:0,z:p.z});
@@ -1196,7 +1201,7 @@ function updateMove(p,dt){
   }
   { const v=moveVel(p,m,m.t,_mvv); m.vx=v.x; m.vz=v.z; }   // gait.js
   if(m.type==='cross'||m.type==='btl'||m.type==='btb') p.ballSideCur=lerp(m.s0,m.s1,smooth((m.t-M.fakeT*0.5)/(m.dur*0.6)));
-  if(m.type==='spin'){ p.yaw=m.yaw0+Math.PI*2*(m.cap?m.cap.dir*motTurn(m.cap,m.t/m.dur):m.s*smooth((m.t-M.fakeT*0.6)/(m.dur-M.fakeT*0.6))); if(m.t>m.dur*0.55) p.ballSideCur=m.s1; }
+  if(m.type==='spin'){ const y=p.yaw; p.yaw=m.A?m.yaw0+m.a0+hdSpun(m,m.t):m.yaw0+Math.PI*2*m.s*smooth((m.t-M.fakeT*0.6)/(m.dur-M.fakeT*0.6)); if(m.A&&dt>0) p.yawV=clamp(angDiff(y,p.yaw)/dt,-16,16); if(m.t>m.dur*0.55) p.ballSideCur=m.s1; }
   if(m.t>=m.dur) endMove(p);
 }
 function endMove(p){
@@ -1561,7 +1566,7 @@ function laneLive(){ const b=game.ball, h=b.holder; return game.mode==='game'&&!
 function laneCount(p,dt){
   if(!inLane(p)||p.fall>0||!laneLive()){ p.lane3=p.lane3D=0; return; }
   const h=game.ball.holder, act=!!h&&(h.state==='shoot'||h.state==='layup'||h.state==='dunk'), leaving=!inLane({x:p.x+p.vx*.3,z:p.z+p.vz*.3});
-  if(p.team===game.off){ p.lane3D=0; if(!act&&!(leaving&&p.lane3>2.5)) p.lane3+=p.pb?dt*PB.lane:dt; }
+  if(p.team===game.off){ p.lane3D=0; if(!act&&!(leaving&&p.lane3>2.5)) p.lane3+=p.pb||DFT[1-p.team].two&&h===p?dt*PB.lane:dt; }
   else { p.lane3=0; if(game.teams[game.off].some(o=>Math.hypot(o.x-p.x,o.z-p.z)<1.35)) p.lane3D=0; else if(!act&&!(leaving&&p.lane3D>2.5)&&!dfRuns(p)) p.lane3D+=dt; }
 }
 function laneCheck(){   // true: the whistle went
@@ -1736,7 +1741,7 @@ function contactFoul(a,c,nx,nz){
     if(b.holder===s&&(s.state==='idle'||s.state==='move')&&Math.hypot(s.vx,s.vz)>2.4){
       a._cT=c._cT=now;
       const dsp=Math.hypot(d.vx,d.vz), into=((s.vx)*(-ux)+(s.vz)*(-uz))/ul, facing=Math.cos(d.yaw)*(-uz/ul)+Math.sin(d.yaw)*(-ux/ul)<0?1:0;
-      if(dsp<0.9&&into>1.8&&distHoop(d)>1.22&&d.y<0.05&&Math.random()<0.07+Math.min(0.06,(into-1.8)*0.03)) { commonFoul(s,d,'charge'); return; }   // set defender outside the restricted area
+      if(dsp<0.9&&into>1.8&&distHoop(d)>1.22&&d.y<0.05&&Math.random()<(0.07+Math.min(0.06,(into-1.8)*0.03))*(DF.on&&HLD.on?HLD.charge:1)) { commonFoul(s,d,'charge'); return; }   // set defender outside the restricted area
       if(close>1.5&&Math.random()<0.045){ commonFoul(d,s,'block'); return; }
       return;
     }
@@ -2263,8 +2268,7 @@ function updatePlayer(p,dt){
     p.t+=dt;
     if(!p.jumped&&p.t>=p.dkT){ p.jumped=true; drain(p,7);
       // aim the flight: body ends ~0.5 m in front of the rim centre, ball hand above the rim when the slam happens
-      const tf=p.dkF||0.3, dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, R=p.dkTurn?.44:.5; let ex=-ux*R, ez=-uz*R; if(ez<BOARD.z+.34-RIM.z){ ez=BOARD.z+.34-RIM.z; ex=(p.x<RIM.x?-1:1)*Math.sqrt(R*R-ez*ez); } if(dh<R){ ex=p.x-RIM.x; ez=Math.max(ez,p.z-RIM.z); }   // along the baseline he comes in beside the glass, not through it
-      const lx=RIM.x+ex-p.x, lz=RIM.z+ez-p.z, v=Math.min(1,6*tf/(Math.hypot(lx,lz)||1))/tf; p.dkY=p.yaw;
+      const tf=p.dkF||0.3, dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, e=dkTo(p,p.x,p.z), lx=RIM.x+e.x-p.x, lz=RIM.z+e.z-p.z, v=Math.min(1,6*tf/(Math.hypot(lx,lz)||1))/tf; p.dkY=p.yaw;
       p.lv={x:lx*v,z:lz*v}; p.lvA={x:p.vx,z:p.vz,t:p.t}; p.dunkUx=ux; p.dunkUz=uz;
       p.vy=clamp((DUNK.up(p)+0.5*G*tf*tf)/tf,2.6,4.9)*(1-0.05*tiredK(p,0.5)); }
     if(!p.released&&p.t>=p.dkT+(p.dkF||0.3)) slam(p);
@@ -2311,8 +2315,8 @@ function updateYaw(p,dt){
   const gone=claTossed(p), air=p.y>.02&&(p.state==='jump'||p.state==='idle'||gone); if(air){ if(p.jy===undefined) p.jy=p.yaw; t=p.jy+(gone&&claAway(p)||clamp(angDiff(p.jy,t),-.5,.5)); } else p.jy=undefined;   // nobody can start to turn in the air: he comes down facing much the same way as he went up
   // spring-driven turning (smooth start and stop, no snapping)
   p.yawT=t;
-  const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=air?9:p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=air?4:p.state==='steal'?9:p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):isUser(p)?sp<1.5?9:11:8;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
-  const v0=p.yawV||0, E=p.state==='idle'&&!p.passW&&!air?calmTurn(p):null, A=E?E[0]:FLT.on?p.state!=='idle'||p.passW?FLT.yaw[2]:isUser(p)?FLT.yaw[0]:FLT.yaw[1]:1e4, vd=Math.sign(d)*Math.min(w*.5*Math.abs(d),Math.sqrt(1.5*A*Math.abs(d)),E?Math.min(V,E[1]):V); p.yawV=v0+clamp((vd-v0)*Math.min(2*w,1/dt),-A,A)*dt;   // and nobody is flung round from one moment to the next: he winds up and slows down again
+  const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=air?9:p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=air?4:p.state==='steal'?9:p.state==='shoot'?FLT.shot[0]:p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):isUser(p)?sp<1.5?9:11:8;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
+  const v0=p.yawV||0, E=p.state==='idle'&&!p.passW&&!air?calmTurn(p):null, A=E?E[0]:FLT.on?p.state==='shoot'?FLT.shot[1]:p.state!=='idle'||p.passW?FLT.yaw[2]:isUser(p)?FLT.yaw[0]:FLT.yaw[1]:1e4, vd=Math.sign(d)*Math.min(w*.5*Math.abs(d),Math.sqrt(1.5*A*Math.abs(d)),E?Math.min(V,E[1]):V); p.yawV=v0+clamp((vd-v0)*Math.min(2*w,1/dt),-A,A)*dt;   // and nobody is flung round from one moment to the next: he winds up and slows down again
   p.yaw+=p.yawV*dt;
 }
 // a player's body vs the ring, backboard and stanchion: the head and shoulders stay out of the cylinder, the chest in front of the glass
@@ -2400,13 +2404,8 @@ function movePlayer(p,dt){
 }
 function massOf(p){ return p.mass||(p.mass=Math.pow(p.h/1.98,2.4)*(0.72+p.a.inside/290)); }   // a big man moves a small one, not the other way round
 const TCH={}, TCV={};   // when two bodies last touched, how fast they were closing when they came near
-// A man on the floor reaches from his shoulders to his feet, the way he faces: the others stop in front of him and go round him, nobody walks over his legs.
-function layClear(f,o,dt){
-  if(o.y>.5||o.hang>0) return; const w=smooth(((f.fall0||f.fall)-f.fall-.08)/.32)*smooth((f.fall-.05)/.5), fx=Math.sin(f.yaw), fz=Math.cos(f.yaw), x=o.x-f.x, z=o.z-f.z, s=clamp(x*fx+z*fz,-.45*w,.78*w), qx=x-fx*s, qz=z-fz*s, d=Math.hypot(qx,qz)||1e-3, R=.40, S=R+.18; if(d>=S) return;
-  const nx=qx/d, nz=qz/d, u=(S-d)/.18, v=o.vx*nx+o.vz*nz, a=Math.min(44,16*u*u+(v<0?-v*22*Math.min(1,u):0))*dt; o.vx+=nx*a; o.vz+=nz*a; if(d<R){ const k=Math.min(R-d,1.7*dt); o.x+=nx*k; o.z+=nz*k; }
-}
 function resolveCollisions(dt){   // bodies give: they press harder the closer they get, so two players who meet slow each other down within a step instead of stopping dead
-  pbStep(dt); const P=game.players, now=game.time; for(const p of P){ bodyFront(p,dt); if(p.clP>0) p.clP=p.clP<.002?0:p.clP*Math.exp(-dt*7); if(p.clP>0||p.clQ>0) p.clQ=Math.max(0,(p.clQ||0)+(p.clP-(p.clQ||0))*Math.min(1,dt*(p.clP>(p.clQ||0)?7:4))-(p.clP>0?0:.002)); if(p.clD) claDown(p); if(p.clL) claLand(p); if(p.fall>0||p.clF) claFloor(p,dt); if(p.stg&&p.stg.dn&&!p.stg.sq) claSqueak(p); }
+  pbStep(dt); const P=game.players, now=game.time; _layN=0; for(const p of P){ if(p.fall>.3||p.clD>0) _layN++; bodyFront(p,dt); if(p.clP>0) p.clP=p.clP<.002?0:p.clP*Math.exp(-dt*7); if(p.clP>0||p.clQ>0) p.clQ=Math.max(0,(p.clQ||0)+(p.clP-(p.clQ||0))*Math.min(1,dt*(p.clP>(p.clQ||0)?7:4))-(p.clP>0?0:.002)); if(p.clD) claDown(p); if(p.clL) claLand(p); if(p.fall>0||p.clF) claFloor(p,dt); if(p.stg&&p.stg.dn&&!p.stg.sq) claSqueak(p); }
   for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){
     const a=P[i],c=P[j], dx=c.x-a.x,dz=c.z-a.z,d=Math.hypot(dx,dz), key=i*16+j; if(d<AHEAD.see&&d>1e-6) bodyAhead(a,c,dx,dz,d,dt); if((a.fall>0)!==(c.fall>0)){ TCV[key]=0; if(d<1.5) layClear(a.fall>0?a:c,a.fall>0?c:a,dt); continue; } if(d>1.0||d<1e-6||Math.abs(a.y-c.y)>1.0){ TCV[key]=0; continue; }
     const dn=a.fall>0||c.fall>0; if(CLA.on&&!dn&&a.team!==c.team&&a.team<2&&c.team<2){ claPair(a,c,key,dt); continue; }   // two opponents: clash.js
@@ -3900,7 +3899,7 @@ function targetPose(p){
   let look=b, ly=b.y; if(p.eye&&(b.state==='dead'||COVER.on)){ look=p.eye; ly=look.y; }
   else if(p.passW){ look=p.passW.t; ly=look.y+look.h*0.75; }
   else if(has&&p.grab&&p.grab.rb&&game.time-p.grab.t<HD_RB.hold+HD_RB.rip+.12){ look={x:p.x+Math.sin(p.yaw),z:p.z+Math.cos(p.yaw)}; ly=p.y+.62*h; }   // his chin goes down over the ball he has just torn down
-  else if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; }
+  else if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; const s=has&&st==='idle'?liveLook(p):null; if(s){ look=s; ly=(s.y||0)+s.h*.78; } }
   else if(b.holder&&b.holder!==p){ const H=b.holder; ly=lerp(ly,H.y+H.h*0.62,0.75*(1-smooth((b.y-H.y-0.80*H.h)/(0.22*H.h)))); }   // when it goes up everybody looks up
   if(p.fall>0) look=null;
   let headYaw=0,pitch=0,gaze=null;
@@ -4327,8 +4326,10 @@ function frameRun(now,mid){   // mid: a picture between two calls of the browser
 requestAnimationFrame(frame);
 
 // render-time interpolation between fixed 120 Hz physics steps
-// the rules turn a man at once when a dribble move starts; what is drawn turns into it (yawJ: how far it still has to go)
-function yawEase(p){ const y=16, e=Math.exp(-y/120), j=(p.yawU||0)+p.yawJ*y; p.yawJ=e*(p.yawJ+j/120); p.yawU=e*((p.yawU||0)-j*y/120); if(Math.abs(p.yawJ)<1e-3&&Math.abs(p.yawU)<1e-2) p.yawJ=p.yawU=0; }
+// the rules turn a man at once when a dribble move starts; what is drawn turns into it (yawJ: how far it still has to go, yawI: one step ago). He does it as a body does: slowly at first, fastest in the middle, never faster than v (rad/s), and he comes to rest in it. T: the shortest and the longest time it takes (s)
+const YTN={v:9,T:[.24,.60]};
+function yawTurn(p,j,u){ const E=p.yE||(p.yE={x:0,v:0,D:0,t:0}); E.x=(p.yawJ||0)+j; E.v=(p.yawU||0)+(u||0); E.D=clamp(1.875*Math.abs(E.x)/YTN.v,YTN.T[0],YTN.T[1]); E.t=0; p.yawJ=E.x; p.yawI=(p.yawI||0)+j; p.yawU=E.v; }   // u: a change of speed that is not to be seen either
+function yawEase(p){ const E=p.yE; p.yawI=p.yawJ||0; if(!E||!(E.D>0)) return; E.t+=1/120; const u=E.t/E.D; if(u>=1){ E.D=0; p.yawJ=p.yawU=0; return; } const a=1-u, b=a*a*a; p.yawJ=b*(E.x*(1+3*u+6*u*u)+E.v*E.D*u*(1+3*u)); p.yawU=E.x/E.D*-30*u*u*a*a+E.v*a*a*(1+2*u-15*u*u); }
 // Should a number ever come out as none at all, whatever remembers it is lost: a man without arms for the rest of the game, and a ball that nobody can reach once he has had it. Then he, or the ball, begins afresh, and the game goes on.
 const BAD={n:0,last:''}, badSay=what=>{ BAD.n++; BAD.last=what; if(BAD.n<4) console.error('bad number: '+what); }, goodPose=()=>{ const q=SK.pos; return isFinite(q[0].y+q[3].y+q[5].x+q[9].x+q[13].x+q[17].x+q[21].x); };
 const badZero=(o,d=0)=>{ for(const k in o){ const v=o[k]; if(typeof v==='number'){ if(isNaN(v)) o[k]=0; } else if(v&&typeof v==='object'&&d<2&&!v.isObject3D&&!v.rig&&k!=='rig'&&k!=='a') badZero(v,d+1); } };   // what else he remembers of it
@@ -4338,8 +4339,8 @@ function badStep(){
   b.x=b.sx=b.rx=h?h.x+.5*Math.sin(h.yaw):0; b.y=b.sy=b.ry=1; b.z=b.sz=b.rz=h?h.z+.5*Math.cos(h.yaw):8; b.vx=b.vy=b.vz=0; b.wx=b.wy=b.wz=0; if(b.state==='pass'||b.state==='shot'){ b.state='loose'; b.bouncePass=false; b.tipT=game.time; }
 }
 const _noRef=[];
-function snapPrev(){ badStep(); for(const p of game.players){ p.sx=p.x; p.sy=p.y; p.sz=p.z; p.syaw=p.yaw; if(p.yawJ) yawEase(p); } const b=game.ball; if(b){ b.sx=b.x; b.sy=b.y; b.sz=b.z; } }
-function interp(a){ game.fa=a; for(const p of game.players){ if(p.sx===undefined){p.rx=p.x;p.ry=p.y;p.rz=p.z;p.ryaw=p.yaw;continue;} p.rx=lerp(p.sx,p.x,a); p.ry=lerp(p.sy,p.y,a); p.rz=lerp(p.sz,p.z,a); p.ryaw=p.syaw+angDiff(p.syaw,p.yaw)*a+(p.yawJ||0); if(GAIT.ready) gaitRoot(p,game.time+(a-1)/120); } const b=game.ball; if(b&&b.sx!==undefined){ b.rx=lerp(b.sx,b.x,a); b.ry=lerp(b.sy,b.y,a); b.rz=lerp(b.sz,b.z,a); } }
+function snapPrev(){ badStep(); for(const p of game.players){ p.sx=p.x; p.sy=p.y; p.sz=p.z; p.syaw=p.yaw; if(p.yawJ||p.yawI) yawEase(p); } const b=game.ball; if(b){ b.sx=b.x; b.sy=b.y; b.sz=b.z; } }
+function interp(a){ game.fa=a; for(const p of game.players){ if(p.sx===undefined){p.rx=p.x;p.ry=p.y;p.rz=p.z;p.ryaw=p.yaw;continue;} p.rx=lerp(p.sx,p.x,a); p.ry=lerp(p.sy,p.y,a); p.rz=lerp(p.sz,p.z,a); p.ryaw=p.syaw+angDiff(p.syaw,p.yaw)*a+(p.yawJ||p.yawI?lerp(p.yawI||0,p.yawJ||0,a):0); if(GAIT.ready) gaitRoot(p,game.time+(a-1)/120); } const b=game.ball; if(b&&b.sx!==undefined){ b.rx=lerp(b.sx,b.x,a); b.ry=lerp(b.sy,b.y,a); b.rz=lerp(b.sz,b.z,a); } }
 function show(id,on){ $(id).classList.toggle('show',on); }
 function goFull(){
   try{
