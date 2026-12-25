@@ -40,14 +40,14 @@ function bowlBuild(root){
         quad([p[0],low,p[1]],[p[0],top,p[1]],[q[0],top,q[1]],[q[0],low,q[1]],f); quad([p[0],top,p[1]],[P[0],top,P[1]],[Q[0],top,Q[1]],[q[0],top,q[1]],[0,1,0]); if(vip&&r===1) for(const [h,k] of [i?0:[p,1],i<n-1?0:[q,-1]].filter(Boolean)) for(const [x,y] of [[0,y1],[BOWL.d,y0]]) quad([h[0]+x,0,h[1]],[h[0]+x,y,h[1]],[h[0]+x-BOWL.d,y,h[1]],[h[0]+x-BOWL.d,0,h[1]],[0,0,-k]); } });   // the last ones: the sides of the steps in the corners, where the low row begins
   }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx);
-  const m=new THREE.Mesh(g,standMaterial('#565d73',{STEP:1})); root.add(m); m.layers.set(L_STANDS);
+  const m=new THREE.Mesh(g,standMaterial('#45434b',{STEP:1})); root.add(m); m.layers.set(L_STANDS);
   // stairs: every row is climbed in two steps. Dark carpet, a strip of warm light on every edge, and along the seats two low sides of steel that carry a line of light up to the top
   const at=[]; for(const [len,,kind,side] of bowlSegs(0)){ const c=kind==='side'?[0,len/2-5.4,len/2+5.4,len]:kind==='end'?[0,len/2-4.4,len/2+4.4,len]:[]; at.push(c); }
   const K=courtKit(), warm=[], cool=[], d=new THREE.Object3D(), W=AISLE*2-.10, face=(f,t,o,w,y0,y1,z0,z1)=>{ const g=new THREE.PlaneGeometry(w,Math.hypot(y1-y0,z1-z0)), [x,z,ry]=f(t); g.rotateX(-Math.atan2(z0-z1,y1-y0)); g.translate(o,(y0+y1)/2,(z0+z1)/2); g.rotateY(ry); g.translate(x,0,z); return g; };   // a strip across the stairs at place t of the path f, from height y0, z0 in front of the path, to y1, z1
   for(let r=1;r<BOWL.rows;r++) bowlSegs(r*BOWL.d-.43).forEach(([len,f,kind,side],s)=>{ const low=kind==='side'&&side<0, y=bowlHeight(r), h=y-.25; if(low&&r<3) return; for(const t of at[s]){
-    const up=(a,b)=>v=>v>(a+b)/2?1:.34; K.put(face(f,t,0,W,h,y,.004,.004),'#4d5468',up(h,y)).put(face(f,t,0,W,y+.004,y+.004,.004,-.43),'#4a5164',1); if(!low||r>3) K.put(face(f,t,0,W,y-.5,h,.43,.43),'#4d5468',up(y-.5,h)); K.put(face(f,t,0,W,h,h,.43,0),'#4a5164',1);   // darker where a step meets the one below
+    const up=(a,b)=>v=>v>(a+b)/2?1:.34; K.put(face(f,t,0,W,h,y,.004,.004),'#3d3b44',up(h,y)).put(face(f,t,0,W,y+.004,y+.004,.004,-.43),'#38363e',1); if(!low||r>3) K.put(face(f,t,0,W,y-.5,h,.43,.43),'#3d3b44',up(y-.5,h)); K.put(face(f,t,0,W,h,h,.43,0),'#38363e',1);   // darker where a step meets the one below
     warm.push(face(f,t,0,W-.10,y+.006,y+.006,.006,-.034),face(f,t,0,W-.10,y-.016,y+.006,.006,.006)); } });
-  bowlSegs(0).forEach(([,,kind,side],s)=>at[s].forEach(t=>{ const r0=kind==='side'&&side<0?2:1, P=(r,u,y)=>{ const [x,z]=bowlSegs(r*BOWL.d-.43)[s][1](t+u); return [x,bowlHeight(r)+y,z]; }; for(const u of [-1,1]){ const a=P(r0,u*(AISLE-.035),-.02), b=P(BOWL.rows-1,u*(AISLE-.035),-.02); K.put(hoopBeam(a,b,.05,.22),'#4a5162',.8); a[1]+=.135; b[1]+=.135; cool.push(hoopBeam(a,b,.03,.022)); } }));
+  bowlSegs(0).forEach(([,,kind,side],s)=>at[s].forEach(t=>{ const r0=kind==='side'&&side<0?2:1, P=(r,u,y)=>{ const [x,z]=bowlSegs(r*BOWL.d-.43)[s][1](t+u); return [x,bowlHeight(r)+y,z]; }; for(const u of [-1,1]){ const a=P(r0,u*(AISLE-.035),-.02), b=P(BOWL.rows-1,u*(AISLE-.035),-.02); K.put(hoopBeam(a,b,.05,.22),'#3c3a42',.8); a[1]+=.135; b[1]+=.135; cool.push(hoopBeam(a,b,.03,.022)); } }));
   const put=(g,m)=>{ const o=new THREE.Mesh(g,m); o.layers.set(L_STANDS); root.add(o); }; put(K.make(),standMaterial('#ffffff',{VCOL:1})); { const nw=warm.reduce((n,g)=>n+g.attributes.position.count,0), g=hoopMerge([...warm,...cool]), n=g.attributes.position.count, c=new Float32Array(n*3); for(let i=0;i<n;i++) c.set(i<nw?[.86,.64,.36]:[.42,.66,1.0],i*3); g.setAttribute('color',new THREE.BufferAttribute(c,3)); put(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide,vertexColors:true})); }   // the warm lights of the steps and the cool ones of the handrails: one mesh, one draw
   const rails=[]; bowlSegs(0).forEach(([,,kind,side],s)=>at[s].forEach(t0=>{ for(const [r0,r1] of [[2,5],[6,9]]){ const sg=r=>{ const [l,f]=bowlSegs(r*BOWL.d)[s], [l0]=bowlSegs(0)[s]; const p=f(t0*l/l0); return [p[0],bowlHeight(r)+.92,p[1]]; }; rails.push([sg(r0),sg(r1)]); } }));
   const rm=new THREE.InstancedMesh(new THREE.CylinderGeometry(.02,.02,1,6),standMaterial('#a9aeb9'),rails.length*4), up=new THREE.Vector3(0,1,0), v=new THREE.Vector3(); let k=0;
@@ -228,6 +228,9 @@ attribute vec4 aC;
 #else
 uniform vec3 uColor;
 #endif
+#ifdef LEATHER
+attribute float aSit;
+#endif
 void main(){ vec4 p=vec4(position,1.); vec3 n=normal;
 #ifdef SIGN
   vS=uv.y<-.5?vec2(-1.):vec2((mod(aS,4.)+uv.x)*.25,1.-(floor(aS*.25+.01)+1.-uv.y)/3.);
@@ -247,10 +250,17 @@ void main(){ vec4 p=vec4(position,1.); vec3 n=normal;
   ao=mix(.25,1.,smoothstep(.05,.9,position.y))*(normal.z<-.5?.5:1.);
 #endif
 #endif
+#ifdef LEATHER
+  ao*=1.-aSit*exp(-position.x*position.x*14.)*smoothstep(1.06,.80,position.y)*step(-.44,position.z);   // darker round whoever sits there
+#endif
   // lamps hang over the court, the floor glows back, the ceiling is dark blue
   vec3 c=vec3(0.,0.,clamp(P.z,3.,25.)), l=c+vec3(0.,13.,0.)-P, b=c-P; float d=dot(l,l), g=dot(b,b), k=clamp(dot(n,l)*inversesqrt(d)*.62+.38,0.,1.); b.y+=.4; k*=k;
   vec3 L=mix(uGround,uSky,n.y*.5+.5)*ao+uKey*k*(190./(60.+d))*mix(ao,1.,.3)+uGlow*max(dot(n,normalize(b))*.6+.4,0.)*ao*(170./(60.+g))+uSky*pow(1.-dot(n,e),3.)*.5*ao;
-  a*=L*(1.25+2.2*smoothstep(6.,15.,P.y)); float off=max(abs(P.x)-10.3,abs(P.z-14.)-17.3); if(off>0.) a=crowdSoft(a,far); vC=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*crowdAir(off)); gl_Position=projectionMatrix*viewMatrix*p; }`;
+  a*=L*(1.25+2.2*smoothstep(6.,15.,P.y));
+#ifdef LEATHER
+  { vec3 h=normalize(e+l*inversesqrt(d)); float q=max(dot(n,h),0.); q*=q; q*=q; q*=q; a+=uKey*(ao*(.030*q+.16*q*q*q)); }   // a soft shine
+#endif
+  float off=max(abs(P.x)-10.3,abs(P.z-14.)-17.3); if(off>0.) a=crowdSoft(a,far); vC=vec4(mix(a,fogColor,smoothstep(fogNear,fogFar,far)),.3+.7*crowdAir(off)); gl_Position=projectionMatrix*viewMatrix*p; }`;
 const STAND_FRAG=`
 #include <common>
 #include <dithering_pars_fragment>
@@ -325,7 +335,7 @@ function crowdPerson(o){
 }
 // The benches: eleven chairs each. Every place from the scorer's table outwards: who sits there, how, how tall he is, what he has with him (1 a towel round his neck, 2 a board on his knees), what he wears if not the colour
 // of the team. The first chair is the head coach's, the other empty one belongs to somebody who plays. seat: where the men sit who really are out of the game (benchStep)
-const BENCH={n:11,w:.76,z:[9.93,17.99],dir:[-1,1],seat:[4,8],gear:[[],[]],cols:[['#7c0f20','#1c080c','#8c6a32'],['#153c84','#081027','#66779a']],who:[
+const BENCH={n:11,w:.76,z:[9.93,17.99],dir:[-1,1],seat:[4,8],gear:[[],[]],cols:[['#8e1226','#24090f','#a87c36'],['#17469c','#0a1532','#7f92b8']],who:[
   [0,[5,'sit5',1,2],[6,'sit0',1],[0,'sit12',1.08],[1,'sit3',1.13],[2,'sit9',1.05],0,[3,'sit6',1.15,1],[0,'sit8',1.10,0,'#8f939d'],[1,'sit5',1.09,1],[2,'sit11',1.06,0,'#24272f']],
   [0,[5,'sit5',1,2],[6,'sit0',1],[3,'sit8',1.10,1],[0,'sit5',1.06],[1,'sit3',1.13],0,[2,'sit2',1.07],[0,'sit12',1.12,0,'#99a1b0'],[1,'sit6',1.05,1],[2,'sit11',1.09,0,'#1b202c']]]};
 const benchAt=(t,i)=>BENCH.z[t]+BENCH.dir[t]*i*BENCH.w;
@@ -432,11 +442,16 @@ function signShapes(draw){   // a sign that is painted with flat colours (flameS
   const L=[], T=[]; let m=[1,1,0,0], P=null; const X=(x,y)=>[x*m[0]+m[2],-y*m[1]-m[3]], g={fillStyle:'#ffffff',save(){ T.push(m.slice()); },restore(){ m=T.pop(); },translate(x,y){ m[2]+=x*m[0]; m[3]+=y*m[1]; },scale(a,b){ m[0]*=a; m[1]*=b; },beginPath(){ P=new THREE.Shape(); },closePath(){},moveTo(x,y){ P.moveTo(...X(x,y)); },lineTo(x,y){ P.lineTo(...X(x,y)); },bezierCurveTo(a,b,c,d,e,f){ P.bezierCurveTo(...X(a,b),...X(c,d),...X(e,f)); },fill(){ const s=new THREE.ShapeGeometry(P,5); s.translate(0,0,L.length*.0016); L.push([s,g.fillStyle]); }}; draw(g); return L;
 }
 const benchSign=(t,h)=>signShapes(g=>t?wolfSign(g,0,0,h*.86,'#f4f7fc','#1a4a9e'):flameSign(g,0,0,h,'#fff6ea','#ffb93e','#c01c2c'));
-function benchChair(t){   // a wide soft seat and a back up to the shoulders: the colour of the team between dark bolsters, piping along every edge, the emblem on both sides, a black frame
-  const K=courtKit(), [C,D,P]=BENCH.cols[t], sh=y=>.42+.58*smooth(clamp((y-.28)/.62,0,1)), bar=(a,b,w=.030,h=.026)=>K.put(hoopBeam(a,b,w,h),'#24272e',lowDim), pad=(w,h,d,r,b,y,z,rx,c,up=0,bs=1)=>{ const g=hoopPad(w,h,d,r,0,0,up,b,bs,5); g.rotateX(rx); g.translate(0,y,z); K.put(g,c,sh); };
-  pad(.67,.56,.130,.10,.045,.390,.020,-Math.PI/2,C,0,2); pad(.690,.580,.014,.109,.004,.398,.020,-Math.PI/2,P); K.put(hoopBox(.54,.05,.44,0,.310,.01),'#101116',.5);
-  const B=[.785,-.392,-.10]; pad(.67,.64,.085,.12,.034,...B,D,0,2); pad(.692,.662,.014,.131,.004,...B,P); pad(.43,.57,.030,.08,.012,...B,C,.042); pad(.50,.50,.014,.08,.006,...B,C,-.040);
-  for(const [s,h,y] of [[1,.150,.145],[-1,.30,.02]]) for(const [g,c] of benchSign(t,h)){ if(s<0) g.rotateY(Math.PI); g.translate(0,y,s>0?.0585:-.0485); g.rotateX(B[2]); g.translate(0,B[0],B[1]); K.put(g,c); }
+function tuft(w,h,r,n,deep=.013){   // upholstery: a panel with round corners, sewn into n upright channels. How deep a spot lies tells how much light gets there
+  const g=new THREE.PlaneGeometry(w,h,n*4,6), p=g.attributes.position, A=g.userData.ao=[]; g.deleteAttribute('uv');
+  for(let i=0;i<p.count;i++){ const u=p.getX(i)/w*2, y=p.getY(i), k=Math.max(0,Math.abs(y)-h/2+r), X=w/2-r+Math.sqrt(Math.max(0,r*r-k*k)), c=Math.pow(Math.abs(Math.sin(Math.PI*(u*.5+.5)*n)),.6), e=smooth(clamp(Math.min(X*(1-Math.abs(u)),h/2-Math.abs(y))/.035,0,1)); p.setXYZ(i,u*X,y,deep*(c*.8+.2)*e); A.push(.42+.58*c*e); }
+  g.computeVertexNormals(); return g;
+}
+function benchChair(t){   // a wide soft seat and a back up to the shoulders: leather in the colour of the team, sewn into channels, between dark bolsters, piping along every edge, the emblem on both sides, a black frame
+  const K=courtKit(), [C,D,P]=BENCH.cols[t], sh=y=>.42+.58*smooth(clamp((y-.28)/.62,0,1)), bar=(a,b,w=.030,h=.026)=>K.put(hoopBeam(a,b,w,h),'#24272e',lowDim), at=(g,y,z,rx)=>{ g.rotateX(rx); g.translate(0,y,z); return g; }, pad=(w,h,d,r,b,y,z,rx,c,up=0,bs=1,v=0)=>K.put(at(hoopPad(w,h,d,r,0,v,up,b,bs,5),y,z,rx),c,sh), sewn=(w,h,r,n,x,up,y,z,rx)=>{ const g=tuft(w,h,r,n), A=g.userData.ao; g.translate(0,x,up); K.put(at(g,y,z,rx),C,(q,i)=>A[i]*(.35+.65*sh(q))); };
+  pad(.67,.56,.130,.10,.045,.390,.020,-Math.PI/2,D,0,2); pad(.690,.580,.014,.109,.004,.398,.020,-Math.PI/2,P); K.put(hoopBox(.54,.05,.44,0,.310,.01),'#101116',.5); sewn(.53,.47,.07,5,-.012,.0655,.390,.020,-Math.PI/2);
+  const B=[.785,-.392,-.10]; pad(.67,.64,.085,.12,.034,...B,D,0,2); pad(.692,.662,.014,.131,.004,...B,P); sewn(.49,.37,.05,5,-.105,.0435,...B); pad(.49,.165,.030,.06,.012,...B,C,.042,1,.178); pad(.50,.50,.014,.08,.006,...B,C,-.040);   // below the shoulders the channels, above them a smooth cushion with the emblem
+  for(const [s,h,y] of [[1,.130,.178],[-1,.30,.02]]) for(const [g,c] of benchSign(t,h)){ if(s<0) g.rotateY(Math.PI); g.translate(0,y,s>0?.0585:-.0485); g.rotateX(B[2]); g.translate(0,B[0],B[1]); K.put(g,c); }
   for(const s of [-1,1]){ bar([s*.27,.31,.20],[s*.285,.02,.245]); bar([s*.27,.31,-.20],[s*.285,.02,-.36]); bar([s*.285,.013,.262],[s*.285,.013,-.378]); bar([s*.24,.32,-.22],[s*.24,.62,-.425]); } bar([-.27,.12,.232],[.27,.12,.232],.020,.020); return K.make();
 }
 function benchCart(K,x,z,dir,t){   // at the end of the bench: a padded cart with the emblem, coolers, cups and a pile of clean towels on it
@@ -464,7 +479,7 @@ function courtBuild(led){   // led: material of the display along the front of t
     rag=(x,z,ry,c)=>{ const A=13, B=11, p=[], q=[], a=r()*6, b=r()*6, hi=[]; for(let j=0;j<B;j++) for(let i=0;i<A;i++){ const u=i/(A-1)*2-1, v=j/(B-1)*2-1, e=1-Math.pow(Math.max(Math.abs(u),Math.abs(v)),4), h=Math.pow(Math.abs(Math.sin(u*3.1+v*1.7+a)),.7)*.6+Math.pow(Math.abs(Math.sin(v*4.3-u*1.3+b)),.7)*.4; p.push(u*.17*(1+.16*Math.sin(3*v+a)),.004+.050*h*e,v*.125*(1+.16*Math.sin(2.6*u+b))); hi.push(h*e); } for(let j=0;j<B-1;j++) for(let i=0;i<A-1;i++){ const o=j*A+i; q.push(o,o+A,o+1,o+1,o+A,o+A+1); }   // one that somebody has thrown down
       const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setIndex(q); g.computeVertexNormals(); K.at(x,0,z,ry).put(g,c,(y,i)=>.42+.42*clamp(hi[i],0,1)); };
   for(const t of [0,1]){ const S=[], dir=BENCH.dir[t], zc=benchAt(t,0), ze=benchAt(t,BENCH.n-1)+dir*.98, d=new THREE.Object3D(); for(let i=0;i<BENCH.n;i++) S.push([X,benchAt(t,i),!BENCH.who[t][i]]);
-    const m=new THREE.InstancedMesh(benchChair(t),standMaterial('#ffffff',{VCOL:1}),S.length); S.forEach((s,i)=>{ d.position.set(s[0],0,s[1]); d.rotation.y=Math.PI/2; d.updateMatrix(); m.setMatrixAt(i,d.matrix); }); m.name='chairs'; m.layers.set(L_MAIN); root.add(m); standsPart(m,new THREE.Box3(new THREE.Vector3(X-.6,0,Math.min(zc,ze)),new THREE.Vector3(X+.4,1.2,Math.max(zc,ze)))); courtShade(S.map(s=>[s[0]+.18,s[1],1.25,.90]));
+    const m=new THREE.InstancedMesh(benchChair(t),standMaterial('#ffffff',{VCOL:1,LEATHER:1}),S.length); m.geometry.setAttribute('aSit',new THREE.InstancedBufferAttribute(Float32Array.from(S,s=>s[2]?0:.62),1)); S.forEach((s,i)=>{ d.position.set(s[0],0,s[1]); d.rotation.y=Math.PI/2; d.updateMatrix(); m.setMatrixAt(i,d.matrix); }); m.name='chairs'; m.layers.set(L_MAIN); root.add(m); standsPart(m,new THREE.Box3(new THREE.Vector3(X-.6,0,Math.min(zc,ze)),new THREE.Vector3(X+.4,1.2,Math.max(zc,ze)))); courtShade(S.map(s=>[s[0]+.18,s[1],1.25,.90]));
     for(const [,z,free] of S){ const k=r(); if(k<.8) benchBottle(K,X+.16+r()*.12,z+(r()-.5)*.24,0,r()<.5?1:0); if(k<.35) benchBottle(K,X+.30,z+.17,0,0); if(k>.80) rag(X+.30,z+(r()-.5)*.2,r()*3,'#e4e6ea'); if(free&&z!==zc) fold(X+.04,.462,z,Math.PI/2+.35,BENCH.cols[t][0]); }
     K.at(X+.03,.462,zc,Math.PI/2+.3); box(.24,.008,.33,0,0,0,'#6a4a2c'); box(.205,.003,.27,0,.006,.01,'#f0efeb'); box(.09,.014,.03,0,.010,-.145,'#a9adb5');   // the coach's clipboard on his chair
     benchCart(K,X-.02,ze,dir,t); courtShade([[X-.02,ze,.85,1.25]]); }

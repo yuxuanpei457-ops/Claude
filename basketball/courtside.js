@@ -594,9 +594,11 @@ function vipBuild(root,led){   // led: the material of the band of moving pictur
   const X=-BOWL.X-1.27, z0=BOWL.cz-(BOWL.Z-BOWL.R), L=2*(BOWL.Z-BOWL.R), put=(g,m,n)=>{ const o=new THREE.Mesh(g,m); o.layers.set(L_STANDS); if(n) o.name=n; root.add(o); return o; }, K=courtKit(), [y0,y1]=VIP.led, W=VIP.wall, zc=BOWL.cz;
   // the wall: panels of dark red cloth between slim gold posts, lighter towards the band above them; a dark rail on top
   const warm=y=>.30+.95*smooth(clamp((y-VIP.y)/(y0-VIP.y),0,1)); K.at(0,0,0); K.put(hoopBox(.06,W-VIP.y,L,X,(W+VIP.y)/2,zc),'#1a1c24',.8); const n=24; for(let i=0;i<n;i++){ const g=hoopPad(L/n-.05,y0-VIP.y-.06,.05,.03,0,0,0,.018,1,2), s=g.attributes.position; g.rotateY(Math.PI/2); g.translate(X+.05,(y0+VIP.y)/2,z0+L/n*(i+.5)); K.put(g,'#6d1826',warm); }
-  K.put(hoopBox(.13,.045,L,X+.01,W+.022,zc),'#33272b',1.1); put(K.make(),standMaterial('#ffffff',{VCOL:1}));
+  K.put(hoopBox(.13,.045,L,X+.01,W+.022,zc),'#33272b',1.1);
+  { const f=new THREE.PlaneGeometry(.844,L,4,1), h=new THREE.PlaneGeometry(L,VIP.y,1,2); f.rotateX(-Math.PI/2); f.translate(X+.452,VIP.y+.004,zc); h.rotateY(Math.PI/2); h.translate(X+.874,VIP.y/2,zc); const F=f.attributes.position; K.put(f,'#3b1019',(y,i)=>.40+.60*smooth(clamp((F.getX(i)-X-.1)/.7,0,1))).put(h,'#221017',y=>.35+.65*y/VIP.y); }   // the step they sit on: dark red carpet
+  put(K.make(),standMaterial('#ffffff',{VCOL:1}));
   { const p=new THREE.PlaneGeometry(L,y1-y0), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setXY(i,u.getX(i)*L/19.2,.055+.89*u.getY(i)); p.rotateY(Math.PI/2); p.translate(X+.072,(y0+y1)/2,zc); VIP.band=put(p,led); }   // without the gold lines of the picture: the mouldings take their place
-  const m=railMake([[X+.080,y0-.012,z0,z0+L,.026,0,0],[X+.080,y1+.012,z0,z0+L,.026,.040,1],[X+.860,VIP.y-.018,z0,z0+L,0,0,1]]); m.layers.set(L_STANDS); root.add(m);   // light: above the upper moulding, and along the edge of the step
+  const m=railMake([[X+.080,y0-.012,z0,z0+L,.026,0,0],[X+.080,y1+.012,z0,z0+L,.026,.040,1],[X+.884,VIP.y-.020,z0,z0+L,0,0,1]]); m.layers.set(L_STANDS); root.add(m);   // light: above the upper moulding, and along the edge of the step
 }
 
 // ---------- the front rows from close by ----------
