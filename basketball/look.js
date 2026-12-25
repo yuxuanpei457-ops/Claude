@@ -157,7 +157,8 @@ function lookBeams(){
 // Lights out, as before a big game: beams of light sweep the hall while the emblems turn on the floor, each side's half glows in its colour and the beams come to rest on its players,
 // then the house lights come back row by row while the camera rises to the place it has during the game. The game waits until it is there; a touch cuts it short.
 const INTRO={t:9,T:6.6,run:false,mid:2.25,rows:4.45,step:.21};   // mid: down among the players; rows: the first row of lamps, step: from one row to the next
-function introStart(){ cutOff(); lastOff(); introEnd(); if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.run=false; INTRO.from=BREAK.on?BREAK.dark:SHOWN.on?COVER.was||COVER.house:1; INTRO.soft=GFX.soft; const z=game.players.filter(p=>p.onCourt!==false).map(p=>p.z); INTRO.cz=game.full?14:z.reduce((a,v)=>a+v,0)/Math.max(1,z.length); }
+function introStart(){ cutOff(); lastOff(); introEnd(); if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.men=null; INTRO.run=false; INTRO.from=BREAK.on?BREAK.dark:SHOWN.on?COVER.was||COVER.house:1; INTRO.soft=GFX.soft; const z=game.players.filter(p=>p.onCourt!==false).map(p=>p.z); INTRO.cz=game.full?14:z.reduce((a,v)=>a+v,0)/Math.max(1,z.length); }
+function introMen(L){ const M=[], P=[...L].sort((a,b)=>a.z-b.z), o=P.length<3?2:0; for(let k=0;k<P.length;k+=2){ const q=P.slice(k,k+2).sort((a,b)=>b.x-a.x); q.forEach((p,i)=>{ M[o+k+i]=p; }); } return M; }   // whose lamp is which: the pairs along the court to the men along the court, each side to its side
 function introHold(){ return INTRO.run&&INTRO.t<INTRO.T-.25; }   // only once pictures are being made (a camera cut, dt 10, does not count): a game run without drawing is never held
 function introEnd(){ if(INTRO.t<INTRO.T){ INTRO.t=INTRO.T; if(INTRO.soft!==undefined) GFX.soft=INTRO.soft; } }
 function introCam(cam,dt){   // called after the game camera has found its place: bends the way towards it
@@ -174,21 +175,56 @@ addEventListener('pointerdown',()=>{ if(INTRO.t>.5) introEnd(); },true);
 
 // Lights are only turned up and down, never added or taken away: that would have every surface compiled anew in the middle of the shot.
 const SHOWN={on:false,rp:false,base:null,own:new Map(),beam:null};   // rp: turned down for a replay
-function showLogos(){   // both emblems side by side, as a lamp throws them
-  const c=document.createElement('canvas'); c.width=1024; c.height=512; const g=c.getContext('2d'); flameSign(g,256,256,400,'#ffffff','#ff9a2a','#b3121f'); wolfSign(g,768,256,400,'#ffffff','#1450d8');
-  for(const x of [256,768]){ g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=9; g.beginPath(); g.arc(x,256,240,0,7); g.stroke(); g.lineWidth=3; g.beginPath(); g.arc(x,256,222,0,7); g.stroke(); } const t=canvasTex(c); t.encoding=THREE.LinearEncoding; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; return t;
+function showLogos(){   // both emblems side by side, as the floor of light shows them and as a lamp throws them on the wood, where the dark ground does nothing. Each in a ring of its own
+  const c=document.createElement('canvas'); c.width=1024; c.height=512; const g=c.getContext('2d'), fade=(...L)=>{ const q=g.createLinearGradient(0,-300,0,300); L.forEach((h,i)=>q.addColorStop(i/(L.length-1),h)); return q; };
+  [['#ff7a1c','#ffd98a','BLAZE'],['#2f7bff','#bfe0ff','WOLVES']].forEach(([ink,pale,name],n)=>{ g.save(); g.translate(256+n*512,256); g.fillStyle='rgba(3,5,14,.93)'; g.beginPath(); g.arc(0,0,246,0,7); g.fill();
+    const arc=(r,w,col,a=0,b=7)=>{ g.strokeStyle=col; g.lineWidth=w; g.beginPath(); g.arc(0,0,r,a,b); g.stroke(); }; arc(241,8,'#ffffff'); arc(196,3,ink); for(let i=0;i<4;i++) arc(218,16,ink,i*Math.PI/2+.62,i*Math.PI/2+.95); for(let i=0;i<72;i++) if([5,6,12,13].includes(i%18)) arc(218,14,pale,i/72*Math.PI*2-.008,i/72*Math.PI*2+.008);
+    for(let k=0;k<4;k++) [...name].forEach((h,i)=>{ g.save(); g.rotate(k*Math.PI/2+(i-(name.length-1)/2)*.115); fitText(g,h,-11,-231,h==='W'?24:20,26,{col:'#ffffff',wide:2}); g.restore(); });
+    if(n){ const q=g.createRadialGradient(0,0,60,0,0,190); q.addColorStop(0,'rgba(40,110,255,.55)'); q.addColorStop(1,'rgba(20,60,200,0)'); g.fillStyle=q; g.beginPath(); g.arc(0,0,190,0,7); g.fill(); wolfSign(g,0,-2,318,'#eaf4ff','#1656ff'); }
+    else { const q=g.createRadialGradient(0,20,60,0,20,190); q.addColorStop(0,'rgba(255,90,20,.60)'); q.addColorStop(1,'rgba(200,20,10,0)'); g.fillStyle=q; g.beginPath(); g.arc(0,0,190,0,7); g.fill(); flameSign(g,0,-16,318,'#fff3d8',fade('#ff2d12','#ff5a14','#ffb52a'),fade('#c0101c','#7a0a18')); }
+    g.restore(); }); const t=canvasTex(c); t.encoding=THREE.LinearEncoding; t.wrapS=THREE.RepeatWrapping; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; return t;
 }
 function showInit(){   // once the hall stands and before anything is drawn
-  SHOWUP.tLogo.value=showLogos(); const S=SHOWN; S.lamps=[]; scene.traverse(o=>{ const m=o.material; if(!m||!m.isMeshBasicMaterial||m.map||S.lamps.includes(m)) return; if(m.color.r+m.color.g+m.color.b>2.6) S.lamps.push(m); });
+  const T=SHOWUP.tLogo; T.value=showLogos(); WORDS.push(()=>{ T.value.image=showLogos().image; T.value.needsUpdate=true; }); const S=SHOWN; S.lamps=[]; scene.traverse(o=>{ const m=o.material; if(!m||!m.isMeshBasicMaterial||m.map||S.lamps.includes(m)) return; if(m.color.r+m.color.g+m.color.b>2.6) S.lamps.push(m); });
   scene.traverse(o=>{ if(o.isMesh&&o.layers.mask===1<<L_BOTH&&(o.name==='scoreboard'||S.lamps.includes(o.material)&&new THREE.Box3().setFromObject(o).min.y>9)){ GFX.mid.push(o); if(o.name==='scoreboard'&&o.material.isMeshBasicMaterial&&o.material.map) GFX.leds.push(o.material); } });   // behind somebody seen from below, the lamps under the roof and the big scoreboard are as far out of focus as the seats
   for(const m of S.lamps){ m.onBeforeCompile=s=>{ s.uniforms.uHouse=SHOWUP.uHouse; s.vertexShader='varying float vHz;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vHz=(modelMatrix*vec4(transformed,1.)).z;'); s.fragmentShader='varying float vHz; '+HOUSE_GLSL+'\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb*=max(house(vHz)-.02,.0);'); }; m.customProgramCacheKey=()=>'houselamp'; }
-  // the beams: open cones from the trusses, all in one draw
-  const P=[],K=[],I=[],N=14; for(let n=0;n<SHOW_N;n++) for(let i=0;i<=N;i++){ const a=i/N*Math.PI*2, b=P.length/3; for(const e of [0,1]){ P.push(Math.cos(a),e,Math.sin(a)); K.push(n); } if(i<N) I.push(b,b+1,b+2,b+2,b+1,b+3); }
-  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('k',new THREE.Float32BufferAttribute(K,1)); g.setIndex(I); const U=S.U={uA:{value:Array.from({length:SHOW_N},()=>new THREE.Vector3(0,14.6,14))},uB:{value:Array.from({length:SHOW_N},()=>new THREE.Vector4(0,0,14,1))},uC:{value:Array.from({length:SHOW_N},()=>new THREE.Vector3())}};
-  const m=S.beam=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,blending:THREE.AdditiveBlending,
-    vertexShader:`attribute float k; uniform vec3 uA[${SHOW_N}],uC[${SHOW_N}]; uniform vec4 uB[${SHOW_N}]; varying vec3 vN,vP,vC; varying float vK; void main(){ int i=int(k+.5); vec3 A=uA[i], B=uB[i].xyz, d=normalize(B-A), x=normalize(cross(d,vec3(.01,.02,1.))), y=cross(x,d), n=x*position.x+y*position.z; vP=mix(A,B,position.y)+n*mix(.14,uB[i].w,position.y); vN=n; vC=uC[i]; vK=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
-    fragmentShader:'varying vec3 vN,vP,vC; varying float vK; void main(){ float e=abs(dot(normalize(vN),normalize(cameraPosition-vP))), a=pow(e,2.2)*(.20+.80*exp(-vK*3.2))*smoothstep(1.,.86,vK)*smoothstep(.6,5.,distance(cameraPosition,vP)); gl_FragColor=vec4(sqrt(max(vC*a,0.))*.62,1.); }'})); m.frustumCulled=false; m.renderOrder=8; m.layers.set(L_MAIN); scene.add(m);
+  showBeams();
 }
+// The beams. Each is one strip of lit haze that keeps its flat side turned to the lens; how bright it is from edge to edge is what a look through a round beam gives, so there are no walls to be seen and every point is drawn only once.
+// The haze drifts and is thicker here than there, and a disc with holes that turns in front of the bulb cuts the coloured beams into rays. At the upper end hangs the lamp, a star that flares up when it points at the lens.
+// Haze hides what is behind it as much as it shines (blendDst): however many beams cross, they keep their colours and never burn out to white. Where a beam falls on the seats, whoever sits there is lit in his own colours (uP)
+const SHOW_INK=[[1,.84,.60],[1,.17,.05],[.10,.34,1]];   // the bulbs: white, the red of the Blaze, the blue of the Wolves
+const SHOW_LAMP=i=>[(i%2?-5.5:5.5),15.1,1+(i>>1)*6.5];   // they hang on the two long bars over the court (hallBuild, arena.js)
+function showHaze(){   // r: haze, the same at opposite edges. g: what the disc with its six holes lets through, from one edge of the beam to the other, while it turns on by one hole
+  const n=64, d=new Uint8Array(n*n*4), O=[[4,.5],[8,.3],[16,.2]].map(([p,k])=>[p,k,Array.from({length:p*p},(_,i)=>{ const h=Math.sin(i*127.1+p*311.7)*43758.5453; return h-Math.floor(h); })]);
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++){ let v=0, g=0; for(const [p,k,R] of O){ const u=x/n*p, w=y/n*p, a=Math.floor(u), b=Math.floor(w), s=smooth(u-a), t=smooth(w-b), q=(i,j)=>R[(j%p)*p+i%p]; v+=k*lerp(lerp(q(a,b),q(a+1,b),s),lerp(q(a,b+1),q(a+1,b+1),s),t); }
+    const e=(x+.5)/n*2-1; for(let j=0;j<7;j++){ const o=j<6?(e-.70*Math.sin((y/n+j)*Math.PI/3))/.21:e/.24; g+=Math.sqrt(Math.max(0,1-o*o))*(j<6?.36:.44); } const o=(y*n+x)*4; d[o]=clamp((v-.5)*2.2+.5,0,1)*255; d[o+1]=Math.min(1,g)*255; d[o+3]=255; }
+  const t=new THREE.DataTexture(d,n,n,THREE.RGBAFormat); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=t.minFilter=THREE.LinearFilter; t.needsUpdate=true; return t;
+}
+function showBeams(){
+  const S=SHOWN, N=SHOW_N, v3=()=>({value:Array.from({length:N},()=>new THREE.Vector3())}), U=S.U={uA:v3(),uC:v3(),uP:v3(),uB:{value:Array.from({length:N},()=>new THREE.Vector4(0,0,14,1))},uT:{value:0},uRay:{value:new Float32Array(N)},tHaze:{value:showHaze()}}, G=S.beam=new THREE.Group(); for(let i=0;i<N;i++) U.uA.value[i].set(...SHOW_LAMP(i));
+  const net=quads=>{ const P=[],K=[],I=[]; for(let n=0;n<N;n++) for(const [a,b,z] of quads){ const o=P.length/3; P.push(-1,a,z, 1,a,z, 1,b,z, -1,b,z); K.push(n,n,n,n); I.push(o,o+1,o+2,o,o+2,o+3); } const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('k',new THREE.Float32BufferAttribute(K,1)); g.setIndex(I); return g; };
+  const add=(g,o,order)=>{ const m=new THREE.Mesh(g,new THREE.ShaderMaterial(Object.assign({uniforms:U,transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,blending:THREE.CustomBlending},o))); m.frustumCulled=false; m.renderOrder=order; m.layers.set(L_MAIN); G.add(m); }, head=`attribute float k; uniform vec3 uA[${N}],uC[${N}],uP[${N}]; uniform vec4 uB[${N}]; uniform float uT,uRay[${N}];`;
+  add(net([...Array.from({length:12},(_,i)=>[i/12*i/12,(i+1)/12*(i+1)/12,0]),[-1,1,1]]),{blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcColorFactor,   // short pieces near the lamp, where everything changes quickly; the last one is the lamp
+    vertexShader:`${head} varying vec3 vQ,vC,vH,vK; void main(){ int i=int(k+.5); vec3 A=uA[i],d=uB[i].xyz-A,P,v; float l=length(d),t=position.y; d/=l;
+      if(position.z<.5){ P=A+d*(l*t); float r=mix(.07,uB[i].w,t); v=P-cameraPosition; float z=length(v); vec3 s=cross(d,v); float q=max(length(s),1e-4); P+=s*(position.x*r/q); vQ=vec3(position.x*r,0.,r); vC=uC[i]*(min(z/q,2.2)*(.13+.87*exp(-t*3.4))*smoothstep(1.,.84,t)*smoothstep(1.,8.,z)); vH=vec3(P.x*.10+P.z*.07+uT*.010,P.y*.13-uT*.017,uT*.21+k*.37); vK=vec3(.55,uRay[i],1.6*exp(-t*2.6)); }
+      else { v=cameraPosition-A; float z=length(v),f=max(dot(v/z,d),0.); f*=f*f; float r=.42+1.5*f; P=A+v/z*.35+(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*position.x+vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*position.y)*r; vQ=vec3(position.xy*r,r); vC=uC[i]*(.35+1.3*f); vH=vec3(0.); vK=vec3(0.,0.,9.); }
+      gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`,
+    fragmentShader:'varying vec3 vQ,vC,vH,vK; uniform sampler2D tHaze; void main(){ vec2 q=vQ.xy/vQ.z; float e=max(1.-dot(q,q),0.),b=e*(.3+.7*e),h=1.+vK.x*(texture2D(tHaze,vH.xy).r*2.-1.); b=mix(b,texture2D(tHaze,vec2(q.x*.5+.5,vH.z)).g*(.35+.65*e),vK.y); e*=e; e*=e; gl_FragColor=vec4(sqrt(1.-exp(-vC*(h*(b+vK.z*e*e)))),1.); }'},8);
+  add(net([[-1,1,0]]),{blendSrc:THREE.DstColorFactor,blendDst:THREE.OneFactor,depthTest:false,   // on the seats: the light doubles what is there. A round patch that lies on the slope, a little over their heads
+    vertexShader:`${head} varying vec2 vQ; varying vec3 vC; void main(){ int i=int(k+.5); vec3 B=uB[i].xyz; vec2 b=vec2(9.,16.),m=vec2(B.x,B.z-14.),o=m-clamp(m,-b,b); o=normalize(o+vec2(1e-4,0.)); vec3 up=normalize(vec3(o.x*.85,.5,o.y*.85)),s=vec3(-o.y,0.,o.x); vec3 P=B+vec3(0.,.9,0.)+(s*position.x+up*position.y*1.15)*(uB[i].w*1.25); vQ=position.xy; vC=uP[i]; gl_Position=dot(vC,vC)>1e-5?projectionMatrix*viewMatrix*vec4(P,1.):vec4(2.,2.,2.,1.); }`,
+    fragmentShader:'varying vec2 vQ; varying vec3 vC; void main(){ float e=max(1.-dot(vQ,vQ),0.); gl_FragColor=vec4(vC*(e*(2.-e)),0.); }'},7);
+  scene.add(G);
+}
+function showSeat(x,z){ const u=Math.max(0,Math.abs(x)-BOWL.X+BOWL.R), w=Math.max(0,Math.abs(z-14)-BOWL.Z+BOWL.R), o=Math.hypot(u,w)-BOWL.R; return o>0?Math.min(o,BOWL.rows*BOWL.d)*BOWL.h/BOWL.d+.2:0; }   // how high the seats are there, 0: the floor
+function showAim(i,x,z,r,c,k,haze,ray=0){   // lamp i on this place, r wide. c: its colour, k: how bright it is there, haze: how much of the beam hangs in the air, ray: how much it is cut into rays
+  const U=SHOWN.U, y=showSeat(x,z), on=Math.min(1,y/.6); U.uA.value[i].set(...SHOW_LAMP(i)); U.uB.value[i].set(x,y+.02,z,r); U.uC.value[i].copy(c).multiplyScalar(haze); U.uP.value[i].copy(c).multiplyScalar(on*Math.min(1,k*.6)); U.uRay.value[i]=ray; SHOWUP.uSpot.value[i].set(x,z,r,k*(1-on)); SHOWUP.uSpotC.value[i].copy(c);
+}
+// What the lamps do while nobody is to be shown. The five pairs along the court move together, one a moment after the other, like the arms of one machine: out over the seats in a fan, crossed over the floor, round the two emblems, in long strokes from the floor up into the seats
+const SHOW_FIG=[(s,j,u)=>[s*(14.2+1.6*Math.sin(u*.7+j*.9)),14+(j-2)*7.6+1.8*Math.sin(u*.5+j*1.3),1.9],(s,j,u)=>[-s*(4.4+1.1*Math.sin(u*.6+j*.8)),14+(j-2)*4.9,1.25],
+  (s,j,u)=>{ const a=u*.7+j*1.257+(s>0?0:Math.PI), o=j<2?-7:j>2?7:0; return [2.7*Math.cos(a),14+o+2.7*Math.sin(a),1.1]; },(s,j,u)=>[s*(8.2-6.4*Math.cos(u*.8-j*.6)),14+(j-2)*6.4,1.5]];
+SHOW_FIG.high=[SHOW_FIG[3],SHOW_FIG[0]];   // over somebody's head
+function showFig(i,u,L){ const F=L||SHOW_FIG, T=6.5, s=i%2?-1:1, j=i>>1, v=u/T, n=Math.floor(v), k=smooth(clamp(((v-n)*T-(T-1.9)-j*.09)/1.5,0,1)), a=F[n%F.length](s,j,u), b=F[(n+1)%F.length](s,j,u); return [lerp(a[0],b[0],k),lerp(a[1],b[1],k),lerp(a[2],b[2],k)]; }
 function showBase(){   // how bright everything is during the game
   const B=SHOWN.base={L:[],V:[],M:[],R:[[scene.fog.color,scene.fog.color.clone()]]};   // R: the roof, and the haze in front of it
    scene.traverse(o=>{ if(o.isLight) B.L.push([o,o.intensity]); const m=o.material; if(m&&m.isMeshBasicMaterial&&m.map&&o.layers.mask===1<<L_STANDS&&!ledTex.includes(m.map)) B.M.push([m,m.color.clone()]); if(m&&m.isMeshBasicMaterial&&!m.map&&m.fog&&o.layers.mask===1<<L_STANDS&&Math.max(m.color.r,m.color.g,m.color.b)<.5&&!B.R.some(q=>q[0]===m.color)) B.R.push([m.color,m.color.clone()]); if(m&&m.uniforms&&m.uniforms.uShaft) B.V.push([m.uniforms.uShaft,m.uniforms.uShaft.value]); });
@@ -199,7 +235,7 @@ function showSet(h,key,rim,sky,folk){   // h: the lamps, folk: the people in the
   const B=SHOWN.base; for(const [l,i] of B.L) l.intensity=i*(l.isHemisphereLight?sky:l===GFX.rim?rim:key); for(const [u,v] of B.V) if(typeof v==='number') u.value=v*h; else u.value.copy(v).multiplyScalar(folk); for(const [m,c] of B.M) m.color.copy(c).multiplyScalar(.30+.70*h); for(const [q,c] of B.R) q.copy(c).multiplyScalar(.16+.84*h); GFX.U.uLamp.value=B.lamp*h;
 }
 function showPlain(){ const S=SHOWN; if(S.tint){ GFX.rim.color.copy(S.tint[0]); GFX.fill.color.copy(S.tint[1]); S.tint=null; } }   // the lamps behind the men have no colour of their own during the game
-function showOff(){ const S=SHOWN; if(!S.on) return; S.on=false; showPlain(); showSet(1,1,1,1,1); for(const [m,c] of S.own) m.color.copy(c); S.own.clear(); S.base=null; SHOWUP.uHouse.value.set(1,9); SHOWUP.uOn.value=0; for(const c of S.U.uC.value) c.set(0,0,0); }
+function showOff(){ const S=SHOWN; if(!S.on) return; S.on=false; showPlain(); showSet(1,1,1,1,1); for(const [m,c] of S.own) m.color.copy(c); S.own.clear(); S.base=null; SHOWUP.uHouse.value.set(1,9); SHOWUP.uOn.value=0; for(const k of ['uC','uP']) for(const c of S.U[k].value) c.set(0,0,0); }
 // The glass floor (floor.js) shines by itself, and whoever stands on it has its colour on his shoes, under his arms and under his chin, where the wood throws back a little warm light. In the dark of a show the floor is the brightest thing in the house.
 // It is the lower half of the light that comes from everywhere, so the picture costs nothing more
 const GLOW={k:1.5,out:new THREE.Vector3(.011,.055,.225),c:new THREE.Vector3(),q:new THREE.Vector3(),wood:null,at:0,cut:true};   // k: how many times what a floor of that light would give (HUM_FORM, human.js, takes half away again from whatever faces down); out: outside the three-point line it is always blue
@@ -216,26 +252,24 @@ function replayLamps(){   // true while a replay is on the screen
   const S=SHOWN, R=RPL; if(RP.on<2){ if(S.rp){ S.rp=false; showOff(); } return false; } if(BREAK.on) breakOff(); if(!S.rp){ showOff(); S.rp=S.on=true; showBase(); showSet(R.house,R.key,R.rim,R.sky,R.folk); } return true;
 }
 function showLamps(){
-  if(replayLamps()) return;
+  if(replayLamps()) return; if(SHOWN.U) SHOWN.U.uT.value=performance.now()/1000%3600;   // the haze drifts
   const S=SHOWN, u=INTRO.t, on=INTRO.run&&u<INTRO.T&&game.mode==='game'; if(BREAK.on&&(on||game.mode!=='game'&&game.mode!=='ended')) breakOff(); else if(breakLights()){ if(S.beam) S.beam.visible=!!GFX.T.post; return; } if(S.beam) S.beam.visible=!!GFX.T.post&&(on||game.mode==='menu'); if(COVER.wait&&game.mode==='menu'){ holdLights(); return; } if(COVER.on&&game.mode==='menu'){ coverLights(); return; } if(S.on&&!INTRO.run&&u<INTRO.T&&game.mode==='game') return;   // straight from the dark hall of the menu into the opening
   if(!on){ if(game.mode!=='game') introEnd(); showOff(); return; }   // in the menu the beams are drawn without light, so that they are ready
   if(!S.on){ S.on=true; showBase(); SHOWUP.uOn.value=1; } showPlain(); const st=x=>smooth(clamp(x,0,1)), rows=(u-INTRO.rows)/INTRO.step; let H=0; const dark=lerp(INTRO.from,.035,st((u-.08)/.30)); for(let k=0;k<6;k++) H+=lerp(dark,1,st((rows-k)/.45))/6; SHOWUP.uHouse.value.set(dark,rows);
   const pop=1+.16*Math.exp(-Math.pow((rows-5.6)/.7,2)), out=1-st((rows-1)/5), m=u-INTRO.mid, A=[st((m-.10)/.35),st((m-.95)/.35)], near=st((m+.55)/.7);   // A: is this side being shown yet
   showSet(H*pop,Math.max(H*pop,.05+.80*near*(1-H)),Math.max(H*pop,.30+.75*near),Math.max(H,.16),lerp(.05,1,H)*pop); const on2=game.players.filter(p=>p.onCourt!==false);
   for(const p of on2){ const t=p.team, a=lerp(lerp(.16,1,A[t]),1,Math.max(1-near,H)), k=near*(1-H)*.30; showTint(p,a*(t?1-k:1+k*.3),a*(1-k*.6),a*(t?1+k*.4:1-k)); }
-  SHOWUP.uHalf.value.set(INTRO.cz,A[0]*.62*out,A[1]*.62*out,u); const big=st((u-.35)/1.6), lo=st((u-.35)/.3)*(1-st((m+.15)/.6)); SHOWUP.uLogo.value.set(u*.9-1.2,(game.full?2.2:1.8)+big*(game.full?3.6:2.0),lo,game.full?7:4.2);
-  const fly=st((u-.30)/.35), Q=SHOWUP.uSpot.value, C=SHOWUP.uSpotC.value, UU=S.U, W=INTRO.w||(INTRO.w=new THREE.Vector3());
-  for(let i=0;i<SHOW_N;i++){ const p=on2[i%on2.length], dup=i>=on2.length, s=i%2?-1:1, w=.9+.13*i, land=st((m+.35-(p.team?-.0:.0))/.7), t=p.team, up=i<4?1:0;   // four of them go over the seats, the others over the floor; then every man has his own
-    const x0=up?s*(15+4*Math.sin(u*w*1.7+i)):6.5*Math.sin(u*w*1.9+i*1.7), z0=up?14+17*Math.sin(u*w*.9+i*2.1):14+12*Math.sin(u*w*1.3+i*2.6), y0=up?4.4:0, x=lerp(x0,p.x,land), z=lerp(z0,p.z,land), y=lerp(y0,0,land), r=lerp(up?1.9:1.35,.95,land);
-    const I=fly*out*lerp(1,A[t]*(dup?0:1),land); W.set(1,.97,.92); if(i%3===1) W.set(1,.16,.14); else if(i%3===2) W.set(.18,.42,1); W.lerp(INTRO.w1||(INTRO.w1=new THREE.Vector3(1,.96,.90)),land);
-    Q[i].set(x,z,r,I*(y>.5?0:1.9)); C[i].copy(W); UU.uA.value[i].set(lerp(s*(6.5+(i%5)*.6),p.x*1.25-1.5,land),14.4,lerp(14+(i-4.5)*3.4,INTRO.cz+(p.z-INTRO.cz)*1.7+(p.team?-1:1)*1.2,land)); UU.uB.value[i].set(x,y+.02,z,r); UU.uC.value[i].copy(W).multiplyScalar(I*lerp(.62,.15,land)); }
+  const mid=game.full?INTRO.cz:9.6; SHOWUP.uHalf.value.set(mid,A[0]*.62*out,A[1]*.62*out,u); const big=st((u-.35)/1.6), lo=st((u-.35)/.3)*(1-st((m+.15)/.6)); SHOWUP.uLogo.value.set(u*.9-1.2,(game.full?2.2:1.8)+big*(game.full?3.6:2.0),lo,game.full?7:4.4);   // on half a court one emblem lies in front of the basket, the other over the one at mid-court
+  const fly=st((u-.30)/.35), W=INTRO.w||(INTRO.w=new THREE.Vector3()), M=INTRO.men||(INTRO.men=introMen(on2)); SHOWUP.swap=GLASS.on&&!game.full&&GLASS.near!==1;   // the floor of light has a colour of its own under the basket: that of the side which has the ball
+  for(let i=0;i<SHOW_N;i++){ const p=M[i], j=i>>1, s=i%2?-1:1, t=p?p.team:0, land=st((m+.35-j*.05)/.7), x=s*(8.0-6.6*Math.cos(u*2.1-j*.55)), z=14+(j-2)*6.2, I=fly*out*lerp(1,p?A[t]:0,land);   // long strokes from the floor up into the seats, one pair after the other; then every man has his own
+    W.set(...SHOW_INK[j===2?0:(j>2)!==SHOWUP.swap?1:2]).lerp(INTRO.w1||(INTRO.w1=new THREE.Vector3(1,.96,.90)),land); showAim(i,p?lerp(x,p.x,land):x,p?lerp(z,p.z,land):z,lerp(1.5,.95,land),W,1.9*I,I*lerp(1.5,.46,land),(j===2?0:.7)*(1-land)); }
   game.cheer=Math.max(game.cheer||0,u<INTRO.rows?.45:.85);   // the hall is loud, and louder when the lights come back
 }
 
 // ---------- the show in the breaks ----------
 // Between the quarters, at half-time and when the home side has won, the hall goes dark as it did before the game: beams wander over the seats, lamps follow whoever performs, the emblem turns on the floor.
 // The lights come back, one row of lamps after the other, before play goes on.
-const BREAK={on:false,k:0,t:0,back:0,at:0,dark:.12,go:new THREE.Vector4(0,1,14,0),to:new THREE.Vector3(),ink:[[1,.97,.92],[1,.14,.10],[1,.56,.14],[.18,.42,1]]};   // k: what is on (breakShow); back: how long the lights have been coming back; go: whom the lamps follow, w: how many of them have found him
+const BREAK={on:false,k:0,t:0,back:0,at:0,dark:.12,go:new THREE.Vector4(0,1,14,0),to:new THREE.Vector3(),ink:[[1,.17,.05],[1,.84,.60],[.10,.34,1]]};   // k: what is on (breakShow); back: how long the lights have been coming back; go: whom the lamps follow, w: how many of them have found him
 function breakShow(){   // 1: between the quarters, 2: half-time, 3: the home side has won, 0: nothing
   if(!CUT.use||CUT.skip||RP.on>0||game.auto&&!CUT.test) return 0; if(game.over) return CUT.on&&CUT.kind==='end'&&game.score[0]>game.score[1]?3:0; if(game.mode!=='game'||!game.qBreak||game.dead<1.5) return 0;
   const s=CUT.on&&CUT.S; return !s||s.hall||s.stunt||s.dance!==undefined?game.quarter===3?2:1:0;   // the hall, the mascot, the dancers in the middle of the court; who sits on a bench is shown in full light
@@ -250,11 +284,9 @@ function breakLights(){   // true while it has its hands on the lamps
   const s=CUT.on&&CUT.S, F=s&&s.stunt?X:null, W=s&&s.dance!==undefined, q=s&&s.who, to=B.to; if(X) X.v[22]=F?B.dim*Math.max(1,.78/folk):B.dim;   /* the mascot is one of the crowd and would go dark with them: the lamps are on him */ if(F) to.set(F.x,F.y,F.z); else if(W) to.set(0,1,14); else if(q){ cutWorld(q.rx??q.x,q.rz??q.z,to); to.y=(q.ry??q.y??0)+1; }
   if(F||W||q){ const e=g.w<.03?1:1-Math.exp(-dt*10); g.x+=(to.x-g.x)*e; g.y+=(to.y-g.y)*e; g.z+=(to.z-g.z)*e; g.w=Math.min(1,g.w+dt*3); } else g.w=Math.max(0,g.w-dt*3);
   const both=B.k===2; SHOWUP.uHalf.value.set(both?14:0,.34*out,both?.34*out:0,u); SHOWUP.uLogo.value.set(u*.5,both?4.6:5.2,.9*out,both?7:14);
-  const Q=SHOWUP.uSpot.value, C=SHOWUP.uSpotC.value, U=S.U;
-  for(let i=0;i<SHOW_N;i++){ const up=i<4, n=i-4, f=!up&&n<(W?5:3)?st(g.w):0, v=.8+.11*i, d=i%2?-1:1, c=B.ink[f>.5&&!W?0:i%3===0?0:i%3===1?1:both?3:2];   // four over the seats, the others over the floor; three of those find him, or five go round the dancers
-    const x0=up?d*(15+4*Math.sin(u*v*1.7+i)):6.5*Math.sin(u*v*1.9+i*1.7), z0=up?14+17*Math.sin(u*v*.9+i*2.1):lerp(14+12*Math.sin(u*v*1.3+i*2.6),14-(g.z-14)*.35+6.5*Math.sin(u*v*1.3+i*2.6),g.w) /* and keep out of his way */, a=u*.8+n*1.257, px=g.x+(W?1.6*Math.sin(a):0), pz=g.z+(W?2.3*Math.cos(a):0), ax=d*(6.5+(i%5)*.6), az=lerp(14+(i-4.5)*3.4,g.z+(n-1)*5.5,f), l=14.4/Math.max(4,14.4-(W?0:g.y));   // from the truss through him and on to the floor
-    const x=lerp(x0,ax+(px-ax)*l,f), z=lerp(z0,az+(pz-az)*l,f), y=up?4.42:.02, r=lerp(up?1.9:1.35,W?1.25:1.1,f), I=out*(up?1:lerp(1,W?1.1:.9,f));
-    Q[i].set(x,z,r,up?0:1.9*I); C[i].set(...c); U.uA.value[i].set(ax,14.4,az); U.uB.value[i].set(x,y,z,r); U.uC.value[i].set(...c).multiplyScalar(I*lerp(up||!q?.62:lerp(.62,.12,g.w),F||W?.06:.012,f)); }   // hardly any haze between a man and a lens close to him
+  const C=B.c||(B.c=new THREE.Vector3()); if(g.w<.03||!B.pick) B.pick=Array.from({length:SHOW_N},(_,i)=>i).sort((a,b)=>Math.abs(SHOW_LAMP(a)[2]-g.z)+(a%2)*.1-Math.abs(SHOW_LAMP(b)[2]-g.z)-(b%2)*.1); SHOWUP.swap=both&&GLASS.on&&GLASS.near!==1;
+  for(let i=0;i<SHOW_N;i++){ const n=B.pick.indexOf(i), f=n<(W?5:3)?st(g.w):0, [ax,ay,az]=SHOW_LAMP(i), v=showFig(i,u*1.5,F||W||q?SHOW_FIG.high:null), a=u*.8+n*1.257, px=g.x+(W?1.6*Math.sin(a):0), pz=g.z+(W?2.3*Math.cos(a):0), l=ay/Math.max(4,ay-(W?0:g.y));   // the nearest three find him, or five go round the dancers: from the lamp through him and on to the floor
+    C.set(...f>.5&&!W?SHOW_INK[0]:B.ink[both?i%3:(i>>1)%3]); const I=out*(f>0?lerp(1,W?1.1:.9,f):1); showAim(i,lerp(v[0],ax+(px-ax)*l,f),lerp(v[1],az+(pz-az)*l,f),lerp(v[2],W?1.25:1.1,f),C,1.9*I,I*lerp(q?lerp(1.4,.5,g.w):1.4,F||W?.20:.04,f),.7*(1-f)); }   // hardly any haze between a man and a lens close to him
   return true;
 }
 
@@ -263,7 +295,7 @@ function breakLights(){   // true while it has its hands on the lamps
 // round everybody and the beams over the seats, then a lamp comes up in front of them. One of them dribbles, the others wait with folded arms or with their hands on the hips.
 const COVER={on:false,wait:false,w:0,dip:0,t:0,cam:[6.7,.78,11.9],to:[0,1.39,12.9],fov:28,soft:2.6,house:.30,lamps:.26,key:.70,sky:.42,folk:.25,edge:9,warm:[1,.50,.22],cool:[.30,.55,1],
   men:[[[4.7,.29,-.10,'ball'],[6.0,.02,.10,'hips'],[5.9,.67,.22,'cross']],[[10.6,.17,.1],[10.0,.48,-.1,'hips'],[11.0,.90,.2,'cross']]],
-  hold:{eye:[-13,7.5,30],to:[.5,2,11],fov:50,soft:.4,house:.07,folk:.22,half:.34,logo:5.2}};   // men: how far from the lens (m), where in the picture (from its middle to its edge: 1; the left part belongs to the buttons), how far turned away from it, what he does
+  hold:{eye:[[-14.6,8.8,31.6],[-11.9,6.1,28.9]],time:24,to:[.5,3.0,11,3.8],fov:50,soft:.4,house:.07,folk:.28,half:.34,logo:5.2}};   // men: how far from the lens (m), where in the picture (from its middle to its edge: 1; the left part belongs to the buttons), how far turned away from it, what he does
 function coverCast(){   // everybody to his place. A game that nobody plays: only its clock runs, for the ball and the hands
   const C=COVER, b=game.ball, [cx,cy,cz]=C.cam, dx=C.to[0]-cx, dz=C.to[2]-cz, l=Math.hypot(dx,dz), fx=dx/l, fz=dz/l, half=Math.tan(C.fov*Math.PI/360)*W/H; introEnd(); C.on=true; C.t=0; C.in=C.wait; C.wait=false; if(!C.in) C.w=0;
   game.teams.forEach((T,t)=>T.forEach((p,i)=>{ const [d,s,a,k]=C.men[t][i], r=s*half*d, x=cx+fx*d-fz*r, z=cz+fz*d+fx*r; resetP(p,x,z); rxClear(p); p.yaw=p.syaw=p.ryaw=Math.atan2(cx-x,cz-z)+a; p.rx=x; p.ry=0; p.rz=z; p.eye={x:cx,z:cz,y:cy+.35};
@@ -277,23 +309,22 @@ function coverCam(cam,dt){
 // glows in its side's colour, both emblems turn on it, beams wander over the floor and the seats. When the men are ready the picture goes dark for a moment (LOOK.fade) and comes back with them in front of the lens:
 // no jump from a bright hall into a dark one.
 function coverWait(cam,dt,ready){   // once a picture, in place of coverCam. true: it is dark now, put the men in their places
-  const C=COVER, H=C.hold, t=C.w+=dt, a=t*.05; if(!C.wait){ C.wait=true; C.dip=0; introEnd(); } C.dip=ready?C.dip+dt:0; LOOK.fade=1-smooth(clamp(C.dip/.32,0,1));
-  cam.fov=H.fov; cam.position.set(H.eye[0]-1.6*Math.sin(a),H.eye[1]-.5*Math.sin(a*.8),H.eye[2]-2.2*Math.sin(a*.6)); cam.lookAt(H.to[0],H.to[1],H.to[2]); GFX.soft=H.soft; return C.dip>.36;
+  const C=COVER, H=C.hold, t=C.w+=dt; if(!C.wait){ C.wait=true; C.dip=0; introEnd(); } C.dip=ready?C.dip+dt:0; LOOK.fade=1-smooth(clamp(C.dip/.32,0,1));
+  const [a,b]=H.eye, q=.5-.5*Math.cos(t*Math.PI/H.time); cam.fov=H.fov; cam.position.set(lerp(a[0],b[0],q),lerp(a[1],b[1],q),lerp(a[2],b[2],q)); cam.lookAt(H.to[0],lerp(H.to[1],H.to[3],q),H.to[2]); GFX.soft=H.soft; return C.dip>.36;
 }
 function holdLights(){   // the lamps of the opening, before anybody is on the floor
-  const S=SHOWN, C=COVER, H=C.hold, u=C.w, fly=smooth(clamp((u-.2)/1.2,0,1)), Q=SHOWUP.uSpot.value, F=SHOWUP.uSpotC.value, U=S.U, w=INTRO.w||(INTRO.w=new THREE.Vector3()), n=(CROWD.ready?1:0)+(FANS.ready?2:0)+(HUM.ready?4:0);
+  const S=SHOWN, C=COVER, H=C.hold, u=C.w, fly=smooth(clamp((u-.2)/1.2,0,1)), w=INTRO.w||(INTRO.w=new THREE.Vector3()), n=(CROWD.ready?1:0)+(FANS.ready?2:0)+(HUM.ready?4:0);
   if(S.on&&S.seen!==n) showOff(); S.seen=n;   // somebody has arrived since the lamps were counted: count again, or he stands there in full light
-  if(!S.on){ S.on=true; showBase(); SHOWUP.uOn.value=1; } showPlain(); SHOWUP.uHouse.value.set(H.house,-1); showSet(H.house,.05,.30,.16,H.folk); SHOWUP.uHalf.value.set(14,H.half*fly,H.half*fly,u); SHOWUP.uLogo.value.set(u*.22,H.logo,fly,7);
-  for(let i=0;i<SHOW_N;i++){ const up=i<4, s=i%2?-1:1, k=.30+.045*i, x=up?s*(15+4*Math.sin(u*k*1.7+i)):6.5*Math.sin(u*k*1.9+i*1.7), z=up?14+17*Math.sin(u*k*.9+i*2.1):14+12*Math.sin(u*k*1.3+i*2.6), r=up?1.9:1.35;   // four of them over the seats, the others over the floor
-    w.set(1,.97,.92); if(i%3===1) w.set(C.warm[0],C.warm[1],C.warm[2]); else if(i%3===2) w.set(C.cool[0],C.cool[1],C.cool[2]); Q[i].set(x,z,r,up?0:1.9*fly); F[i].copy(w); U.uA.value[i].set(s*(6.5+(i%5)*.6),14.4,14+(i-4.5)*3.4); U.uB.value[i].set(x,up?4.42:.02,z,r); U.uC.value[i].copy(w).multiplyScalar(.62*fly); }
+  if(!S.on){ S.on=true; showBase(); SHOWUP.uOn.value=1; } showPlain(); SHOWUP.uHouse.value.set(H.house,-1); showSet(H.house,.05,.30,.16,H.folk); SHOWUP.uHalf.value.set(14,H.half*fly,H.half*fly,u); SHOWUP.uLogo.value.set(u*.22,H.logo,fly,7); SHOWUP.swap=GLASS.on;   // on the floor of light the red half is the far one
+  for(let i=0;i<SHOW_N;i++){ const j=i>>1, [x,z,r]=showFig(i,u), red=(j<2)===GLASS.on; w.set(...SHOW_INK[j===2?0:red?1:2]); showAim(i,x,z,r,w,1.7*fly,(j===2?.8:1.25)*fly,j===2?0:.7); }   // over each half the colour of its side
   game.cheer=.3;
 }
 function coverLights(){   // the same lamps as in the opening
-  const S=SHOWN, C=COVER, u=C.t, st=x=>smooth(clamp(x,0,1)), fly=st((u-.10)/.9), face=st((u-.55)/.8), up=lerp(.35,1,face), Q=SHOWUP.uSpot.value, F=SHOWUP.uSpotC.value, U=S.U, P=game.players, w=INTRO.w||(INTRO.w=new THREE.Vector3());
+  const S=SHOWN, C=COVER, u=C.t, st=x=>smooth(clamp(x,0,1)), fly=st((u-.10)/.9), face=st((u-.55)/.8), up=lerp(.35,1,face), U=S.U, P=game.players, w=INTRO.w||(INTRO.w=new THREE.Vector3());
   if(!S.on){ S.on=true; showBase(); SHOWUP.uOn.value=1; } if(!S.tint) S.tint=[GFX.rim.color.clone(),GFX.fill.color.clone()]; GFX.rim.color.setRGB(...C.warm); GFX.fill.color.setRGB(...C.cool);
   SHOWUP.uHouse.value.set(C.house*up,-1); showSet(C.lamps*up,C.key*face,1,C.sky*lerp(.25,1,face),C.folk*up); SHOWUP.uHalf.value.set(C.to[2],.20*face,.20*face,u); SHOWUP.uLogo.value.set(0,1,0,9);
-  for(let i=0;i<SHOW_N;i++){ const p=P[i], j=i-P.length; if(p){ w.set(1,.95,.88); Q[i].set(p.x,p.z,1.05,face*(p.team?.85:1.1)); U.uA.value[i].set(p.x*1.3-3.4,14.4,14+(p.z-14)*2.6); U.uB.value[i].set(p.x,.02,p.z,1.05); F[i].copy(w); U.uC.value[i].copy(w).multiplyScalar(.03*face); continue; }
-    const c=j%2?C.warm:C.cool, k=.26+.05*j; w.set(c[0],c[1],c[2]); Q[i].set(0,14,1,0); F[i].copy(w); U.uA.value[i].set(-6-(j%2)*2,14.4,[27,12,16,1][j%4]); U.uB.value[i].set(-14-(j%3)+2.2*Math.sin(u*k+j*2),4.2,[22,17,9,3][j%4]+4.5*Math.sin(u*k*.8+j*1.9)+(1-fly)*9,1.9); U.uC.value[i].copy(w).multiplyScalar(.62*fly); }   // a light for every man, the others over the seats
+  for(let i=0;i<SHOW_N;i++){ const p=P[i], j=i-P.length; if(p){ w.set(1,.95,.88); showAim(i,p.x,p.z,1.05,w,face*(p.team?.85:1.1),.05*face); U.uA.value[i].set(p.x*1.3-3.4,14.4,14+(p.z-14)*2.6); continue; }
+    const k=.26+.05*j; showAim(i,-13.4-(j%3)+1.8*Math.sin(u*k+j*2),[26,6.5,19.5,0][j%4]+3.6*Math.sin(u*k*.8+j*1.9)+(1-fly)*9,1.9,w.set(...SHOW_INK[1+j%2]),fly,1.5*fly,.7); }   // a light for every man, the others over the seats
   game.cheer=.3;
 }
 function coverLamps(cam,x,z){   // from gfxFill: one lamp behind the men on each side, wherever the lens is
