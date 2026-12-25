@@ -837,7 +837,7 @@ function screenToWorld(sx,sy){ const k=game.flip?-1:1, C=camS.hold||camS; return
 
 // ===== gameplay =====
 const GATHER=0.24;
-function isUser(p){return !game.auto && p===game.user;}
+function isUser(p){return !game.auto && p===game.user && !game.feet;}   // feet: your thumb is off the stick in defence, he looks after his man by himself (dfFeet in defense.js)
 function opponents(p){return game.players.filter(o=>o.team!==p.team);}
 function teammates(p){return game.players.filter(o=>o.team===p.team&&o!==p);}
 function nearestOpp(p,x=p.x,z=p.z){let best=null,bd=1e9;for(const o of game.players){if(o.team===p.team||o.fall>0)continue;const d=Math.hypot(o.x-x,o.z-z);if(d<bd){bd=d;best=o;}}return {p:best,d:bd};}
@@ -1058,7 +1058,7 @@ function startLayup(p,side,kind){
     if(isUser(p)) floatText('欧洲步',p.x,p.h+0.6,p.z,'#ffffff',15);
     for(const d of opponents(p)){
       const dd=Math.hypot(d.x-p.x,d.z-p.z); if(dd>2.2) continue;
-      let pr=0.45+(p.a.handle-d.a.def)*0.012+(d.team===1?DIFF[game.diff].bite:0); if(isUser(d)) pr*=0.6;
+      let pr=0.45+(p.a.handle-d.a.def)*0.012+(d.team===1?DIFF[game.diff].bite:0); if(d===game.user&&!game.auto) pr*=0.6;
       if(Math.random()<pr){ d.biteT=0.6; d.biteV={x:-p.euro.x*2.4,z:-p.euro.z*2.4}; d.contestT=-1; }
     }
   }
@@ -1224,7 +1224,7 @@ function fireMove(p){
     if(d.team===1) pr+=DIFF[game.diff].bite;
     if(brTeam(d.team)) pr-=brRead(p,m.type);
     const sch=game.defScheme[d.team]; if(sch==='press')pr+=0.08; if(sch==='drop')pr-=0.08;
-    if(isUser(d)) pr*=0.55;
+    if(d===game.user&&!game.auto) pr*=0.55;
     pr-=0.18*tiredK(p,0.55); pr+=0.12*tiredK(d,0.55);                 // a tired handler sells moves worse, a tired defender bites more
     pr=clamp(pr,0.04,0.92);
     if(Math.random()<pr){
@@ -1855,7 +1855,7 @@ function think(p,dt){
     }
   }
   if(p.box&&b.state!=='shot') p.box=null;
-  if(isUser(p)){ const auto=input.dHeld&&game.mode==='game'&&p.team!==game.off; game.autoDefOn=auto; if(!auto){ userControl(p,dt); if(input.mag>.12) p.box=null; else if(b.state==='shot'&&game.mode==='game') boxOut(p); if(b.state==='dead'&&game.mode==='game'&&input.mag<.12) deadAI(p,dt); return; } }
+  if(p===game.user&&!game.auto){ const auto=input.dHeld&&game.mode==='game'&&p.team!==game.off; game.autoDefOn=auto; if(!auto&&!game.feet){ userControl(p,dt); if(input.mag>.12) p.box=null; else if(b.state==='shot'&&game.mode==='game') boxOut(p); if(b.state==='dead'&&game.mode==='game'&&input.mag<.12) deadAI(p,dt); return; } }
   p.desire.mag=0;
   if(b.state==='dead'&&game.mode==='game'){ deadAI(p,dt); giveWay(p); return; }
   if(p.state!=='idle'||p.stumbleT>0||p.fall>0||p.biteT>0) return;
@@ -1864,7 +1864,7 @@ function think(p,dt){
   if(b.state==='shot'||b.state==='loose'){ if(tipBack(p)) giveWay(p); else if(!dfKeep(p)){ if(!rbGo(p)) reboundAI(p,dt); giveWay(p); } return; }
   if(b.holder===p){ if(!atHorn(p)){ handlerAI(p,dt); calmWill(p,dt); } return; }
   if(rbEarly(p)){ giveWay(p); return; }
-  if(p.team===game.off) offBallAI(p,dt); else { defenseAI(p,dt); tipBack(p); blkWatch(p); }
+  if(p.team===game.off) offBallAI(p,dt); else if(game.feet&&p===game.user) defenseAI(p,dt,true); else { defenseAI(p,dt); tipBack(p); blkWatch(p); }
   giveWay(p);
 }
 // The clock runs out: whoever has the ball gets a shot off while there is time for it. Only a team that is ahead at the very end keeps the ball.
@@ -2092,7 +2092,7 @@ function zoneMan(p,holder){
   }
   return best;
 }
-function defenseAI(p,dt){
+function defenseAI(p,dt,feet){   // feet: only where he goes. The hands and the jump are yours
   dfRotate(p.team); dfSwap(p.team); const b=game.ball, off=game.off, dd=DIFF[game.diff], sch=game.size>1?game.defScheme[p.team]:'man';
   const holder=b.holder&&b.holder.team===off?b.holder:(DF.on||brTeam(p.team))&&b.state==='pass'&&b.passTo&&b.passTo.team===off?b.passTo:null;   // a good defender is on his way while the pass is
   const man=sch==='zone'?DF.on?dfZoneMan(p,holder):zoneMan(p,holder):manOf(p);
@@ -2115,7 +2115,7 @@ function defenseAI(p,dt){
       if(!hasBall&&holder){
         const bx=holder.x-man.x,bz=holder.z-man.z,bl=Math.hypot(bx,bz)||1;
         if(sch==='press'){ tx=man.x+bx/bl*0.9+hx/hd*0.3; tz=man.z+bz/bl*0.9+hz/hd*0.3; p.defRole='deny'; }
-        else if(DF.on&&sch!=='zone'){ const O=dfOff(p,man,holder); tx=O.x; tz=O.z; p.defRole=hd>3.6&&bl<6.8?'deny':'help'; }   // between his man and the lane, ready to step in (defense.js)
+        else if(DF.on&&(sch!=='zone'||ZON.match)){ const O=dfOff(p,man,holder); tx=O.x; tz=O.z; p.defRole=hd>3.6&&bl<6.8?'deny':'help'; }   // between his man and the lane, ready to step in (defense.js)
         else if(bl<6.8&&hd>3.6&&sch!=='drop'&&sch!=='zone'){   // one pass away: one foot and one hand in the passing lane
           tx=man.x+bx/bl*0.95+hx/hd*0.35; tz=man.z+bz/bl*0.95+hz/hd*0.35; p.defRole='deny'; }
         else {                                                   // two passes away: sink to the paint, see man and ball (ball-you-man)
@@ -2145,7 +2145,7 @@ function defenseAI(p,dt){
   if(!(dfLobRun(p)||dfLaneRun(p)||dfOut(p)||dfFly(p,holder)||(onMan?dfGuard(p,man,sch):holder&&b.state==='held'&&(dfHelp(p,holder)||dfTrap(p,holder))))){   // the man with the ball: step by step in front of him (defense.js)
   setDesire(p,p.tx,p.tz,Math.hypot(p.tx-p.x,p.tz-p.z)>1.4||beaten||(p.closeT>0&&md>(brain?1.9:2.7)));
   if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); } dfHurry(p,holder); }
-  roundScreen(p);
+  roundScreen(p); if(feet){ dfEase(p,holder); return; }
   let shooter=null;
   for(const o of opponents(p)) if((o.state==='shoot'||o.state==='layup'||o.state==='dunk')&&Math.hypot(o.x-p.x,o.z-p.z)<2.4) shooter=o;
   if(shooter&&p.contestT<0&&p.y===0&&!(p.handUpT>0)&&!(brain&&brWait(p,shooter))){ const sd=Math.hypot(shooter.x-p.x,shooter.z-p.z);
@@ -2683,6 +2683,7 @@ function update(dt){
   readInput();
   if(game.mode==='game') updateJumpBall(dt);
   if(input.swTarget!=null&&game.user&&game.ball.holder!==game.user){ const t=game.teams[game.user.team][input.swTarget]; if(t&&t!==game.user&&!t.inbounder) game.user=t; input.swTarget=null; game.numOpen=0; }   // precise switch: take over exactly that teammate
+  game.feet=dfFeet(dt);
   for(const p of game.players) think(p,dt);
   for(const p of game.players) updatePlayer(p,dt);
   for(const p of game.players) movePlayer(p,dt);
