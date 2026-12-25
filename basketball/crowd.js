@@ -156,7 +156,7 @@ void main(){
 const CROWD_AIR='float crowdAir(float o){ return smoothstep(1.3,2.,o); }';
 const CROWD_SOFT='uniform float uShade; '+CROWD_NEAR+' vec3 crowdSoft(vec3 f,float d){ float k=crowdNear(), r=max(k,uRich); f*=mix(uShade,1.,smoothstep(9.,30.,d)); f*=1.+(r-k)*(clamp(.70+2.4*dot(f,vec3(.3,.6,.1)),.70,1.28)-1.); return f/(1.+mix(1.2,.8,r)*max(0.,dot(f,vec3(.3,.6,.1))-mix(.20,.36,r))); }';
 // The light on people: warm from the lamps over the court, cooler where they turn away from them, and a thin cold edge from the lamps behind. l: towards the lamps, f: how much one looks at the front of the body, c: 1 at the court, where the light is as hard as on the players (LIGHT in gfx.js), 0 in the seats
-const CROWD_LIGHT='vec3 folk(vec3 n,vec3 l,float f,float c){ float k=clamp(dot(n,l)*.80+.20,0.,1.); return mix(vec3(.50,.54,.66)*(1.-.19*c),vec3(1.32,1.25,1.12)*(1.+.10*c),k*k)+vec3(.42,.55,.78)*(1.+.45*c)*pow(1.-max(f,0.),3.)*smoothstep(-.1,.7,n.y); }';
+const CROWD_LIGHT='float crowdFold(float a){ return min(.40+1.65*a,1.45); } vec3 folk(vec3 n,vec3 l,float f,float c){ float k=clamp(dot(n,l)*.80+.20,0.,1.); return mix(mix(vec3(.32,.36,.50),vec3(.405,.437,.535),c),mix(vec3(1.62,1.50,1.30),vec3(1.452,1.375,1.232),c),k*k)+vec3(.42,.55,.78)*(1.+.45*c)*pow(1.-max(f,0.),3.)*smoothstep(-.1,.7,n.y); }';
 const CROWD_FRAG=`
 #include <common>
 #include <dithering_pars_fragment>
@@ -195,7 +195,7 @@ void main(){
 #ifdef CUT
   if(t.a<.25) discard; if(!gl_FrontFacing&&vFlag<.5) a*=.72;   // between the hairs; the inside of a skirt
 #endif
-  a=a*(a*(a*.305306011+.682171111)+.012522878); a*=mix(vec3(1.),vTint,clamp(2.-t.a*2.,0.,1.));   // the soft shadows are in the picture, only the turn of the body towards the lamps is left to do
+  a=a*(a*(a*.305306011+.682171111)+.012522878); float w=clamp(2.-t.a*2.,0.,1.); a*=mix(vec3(1.),vTint*crowdFold(a.g),w);   // the soft shadows are in the picture, only the turn of the body towards the lamps is left to do
 #endif
   if(vFlag>2.5) a=a*vec3(1.20,1.02,.90)+step(vFlag,3.5)*vec3(.016,.012,.010);   // the lamps are warm on a face, and black hair still shows its shape
   float far=distance(cameraPosition,vP);
@@ -231,7 +231,13 @@ uniform vec3 uColor;
 #ifdef LEATHER
 attribute float aSit;
 #endif
+#ifdef SEAT
+varying vec3 vQ;
+#endif
 void main(){ vec4 p=vec4(position,1.); vec3 n=normal;
+#ifdef SEAT
+  vQ=vec3(position.xy,normal.z>.9&&position.z<-.2?1.:0.);
+#endif
 #ifdef SIGN
   vS=uv.y<-.5?vec2(-1.):vec2((mod(aS,4.)+uv.x)*.25,1.-(floor(aS*.25+.01)+1.-uv.y)/3.);
 #endif
@@ -268,7 +274,16 @@ varying vec4 vC;
 #ifdef SIGN
 varying vec2 vS; uniform sampler2D tSign;   // a board in the hands of a spectator (frontMake): what is written on it
 #endif
+#ifdef SEAT
+varying vec3 vQ;
+#endif
 void main(){ gl_FragColor=vC;
+#ifdef SEAT
+  if(vQ.z>.5){   // the back of a seat: a padded shell with round corners, sewn in five channels, lit along its upper edge, with a small brass plate for the number. d: how far outside its outline, e: the size of a point of the picture (m)
+    vec2 q=vec2(abs(vQ.x),vQ.y); float w=.329-.066*(q.y+1.02), e=fwidth(q.y)+.002, d=max(length(max(q-vec2(w-.09,.81),0.))-.09,q.x-w), roll=smoothstep(-.055,-.008,d), s=abs(mod(vQ.x+.0425,.085)-.0425), k=smoothstep(.74,.88,q.y);
+    float seam=smoothstep(.010+e,0.,s)*smoothstep(-.05,-.065,d)*.012/(.012+e); gl_FragColor.rgb*=(1.10-.38*seam+roll*mix(-.45,1.25,k))*(1.-.82*smoothstep(-e,e,d)); vec2 b=smoothstep(vec2(e),vec2(-e),q*vec2(1.,0.)+vec2(0.,abs(q.y-.815))-vec2(.030,.012)); gl_FragColor.rgb+=vec3(.42,.28,.10)*(b.x*b.y);
+  }
+#endif
 #ifdef SIGN
   gl_FragColor.rgb*=vS.x<0.?vec3(.30,.27,.22):pow(texture2D(tSign,vS).rgb,vec3(2.2));
 #endif

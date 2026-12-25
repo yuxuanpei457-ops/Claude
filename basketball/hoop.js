@@ -52,7 +52,7 @@ function hoopPadTex(){   // left: the picture on the tall pad, with slanted band
 }
 let hoopKit=null;
 function hoopParts(){   // both baskets are drawn from the same three shapes: what stands still, the board with everything on it, the ring
-  const as=(hex,r,m=0)=>l=>l.map(g=>[g,hex,r,m]), red=as('#8c1626',.62), dark=as('#1b1e26',.5,.35), cover=as('#15171d',.8), alu=as('#aeb4bd',.38,.75), white=as('#f4f6fa',.45), orange=as('#e0471a',.38,.35);
+  const as=(hex,r,m=0)=>l=>l.map(g=>[g,hex,r,m]), red=as('#8c1626',.62), dark=as('#1b1e26',.5,.35), cover=as('#15171d',.8), alu=as('#aeb4bd',.38,.75), white=as('#f4f6fa',.45), orange=as('#e0471a',.38,.35), steel=as('#4b5262',.27,.88), gold=as('#e2b45c',.30,.85);
   SOLID.U.tPad.value=hoopPadTex(); WORDS.push(()=>{ const t=SOLID.U.tPad.value; t.image=hoopPadTex().image; t.needsUpdate=true; });
   // base: tall pad towards the court, low padded chassis behind it
   const pads=[hoopPad(1.06,1.98,.34,.07,0,1.03,-1.86,.045),hoopPad(1.24,.66,.30,.07,-0,.37,-1.95,.045),hoopPad(.24,.62,1.55,.06,-.55,.35,-2.82,.045),hoopPad(.24,.62,1.55,.06,.55,.35,-2.82,.045)], show=[];
@@ -62,9 +62,10 @@ function hoopParts(){   // both baskets are drawn from the same three shapes: wh
   for(const s of [-1,1]){ show.push(hoopFace([s*.313,.56,-2.95+s*.46],[0,0,-s*.92],[0,.545,0],HOOP_ART.box),hoopFace([s*.6735,.05,-2.82+s*.76],[0,0,-s*1.52],[0,.61,0],HOOP_ART.low)); }
   show.push(hoopFace([.27,.56,-3.453],[-.54,0,0],[0,.545,0],[532,122,722,312]));
   // mast, lifting arms (a parallelogram), hydraulic cylinder, frame behind the board
-  const zE=.93, G=[hoopBar([0,.5,-2.42],[0,2.42,-2.42],.40,.30,.03)], foam=[], metal=[];
+  const zE=.93, G=[], arms=[hoopBar([0,.5,-2.42],[0,2.42,-2.42],.40,.30,.03)], foam=[], metal=[], line=[];
   for(const s of [-1,1]){ const x=s*.19, A=[x,1.98,-2.36], B=[x*.92,3.02,zE], at=(t,dx=0,dy=0)=>[A[0]+(B[0]-A[0])*t+dx,A[1]+(B[1]-A[1])*t+dy,A[2]+(B[2]-A[2])*t], hu=[0,.9535,-.3014];   // hu: upwards across the arm
-    G.push(hoopBar(A,B,.065,.125),hoopBar([x,2.36,-2.62],[x*.92,3.55,zE],.055,.10),hoopBar([x*.92,2.93,zE],[x*.92,3.66,zE+.001],.06,.07));
+    arms.push(hoopBar(A,B,.065,.125,.024),hoopBar([x,2.36,-2.62],[x*.92,3.55,zE],.055,.10,.020),hoopBar([x*.92,2.93,zE],[x*.92,3.66,zE+.001],.06,.07));
+    for(const [y0,z0,y1,t0,t1,h,o] of [[1.98,-2.36,3.02,.03,.63,.054,.0338],[2.36,-2.62,3.55,.02,.985,.026,.0288]]) for(const u of [-h,h]){ const P=t=>[x*(1-.08*t)+s*o,y0+(y1-y0)*t+u*.95,z0+(zE-z0)*t-u*.30]; line.push(hoopBeam(P(t0),P(t1),.004,.007)); }   // a thin line of brass along both edges of either arm
     // the name on the outer side of the arm; foam round its lower edge where somebody may jump into it, with straps
     { const p=at(s>0?.60:.16,s*.0345), q=at(s>0?.16:.60,s*.0345), u=[0,1,2].map(i=>q[i]-p[i]), v=hu.map(c=>c*.098); show.push(hoopFace(p.map((c,i)=>c-v[i]/2),u,v,HOOP_ART.arm)); }
     foam.push(hoopBar(at(.66,0,-.012),at(.985,0,-.012),.115,.165,.035)); for(const t of [.70,.79,.88,.97]) G.push(hoopBar(at(t-.004,0,-.012),at(t+.004,0,-.012),.121,.171,.035));
@@ -80,7 +81,7 @@ function hoopParts(){   // both baskets are drawn from the same three shapes: wh
   // what holds the padding: straps with buckles across the low pads, seams, a kick plate along the floor, wheels under the chassis
   for(const s of [-1,1]){ for(const z of [-2.30,-2.82,-3.34]) G.push(hoopBox(.252,.632,.032,s*.55,.35,z),hoopBox(.012,.075,.060,s*.678,.42,z)); G.push(hoopBox(.006,1.86,.010,s*.5305,1.03,-2.012),hoopBox(.246,.05,1.51,s*.55,.045,-2.82)); for(const z of [-2.2,-3.45]) G.push(hoopTube([s*.60,.035,z],[s*.68,.035,z],.034,14)); }
   G.push(hoopBox(1.075,.055,.352,0,.062,-1.86),hoopBox(1.252,.05,.312,0,.045,-1.95),hoopBox(1.246,.008,.306,0,.52,-1.95));
-  const base=solidGeo([...red(pads),...red(foam),...as('#c9ced6',.34,.7)(metal),...show.map(g=>[g,'#ffffff',.6,0,SOLID_PAD]),...cover(low),...dark(G),...alu([hoopTube([0,1.96,-2.28],[0,2.24,-1.56],.045,16),hoopTube([0,2.24,-1.56],[0,2.50,-.90],.026,16),hoopTube([-.23,1.98,-2.36],[.23,1.98,-2.36],.035,14),hoopTube([-.23,2.36,-2.62],[.23,2.36,-2.62],.03,14)])]);
+  const base=solidGeo([...red(pads),...red(foam),...as('#c9ced6',.34,.7)(metal),...show.map(g=>[g,'#ffffff',.6,0,SOLID_PAD]),...cover(low),...dark(G),...steel(arms),...gold(line),...alu([hoopTube([0,1.96,-2.28],[0,2.24,-1.56],.045,16),hoopTube([0,2.24,-1.56],[0,2.50,-.90],.026,16),hoopTube([-.23,1.98,-2.36],[.23,1.98,-2.36],.035,14),hoopTube([-.23,2.36,-2.62],[.23,2.36,-2.62],.03,14)])]);
   // the board
   const by=(BOARD.y0+BOARD.y1)/2, bh=BOARD.y1-BOARD.y0, bw=BOARD.x1-BOARD.x0, zb=BOARD.z, ln=(w,h,x,y)=>hoopBox(w,h,.004,x,y,zb-.0015), e=.03+.025, yc=BOARD.y1+.33, zc=zb-.34;
   const F=(w,x,zz,ry)=>{ const g=new THREE.PlaneGeometry(w,.45); g.rotateY(ry); g.translate(x,yc,zz); return g; }, board=solidGeo([

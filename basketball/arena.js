@@ -127,7 +127,7 @@ void main(){
   vec4 t=texture2D(map,vUv,-.5); if(t.a<.25) discard; float w=clamp(2.-t.a*2.,0.,1.);   // between the hairs there is nothing
   vec3 a=t.rgb; a=a*(a*(a*.305306011+.682171111)+.012522878); vec3 n=normalize(vN);
 #if BAKE==0
-  a*=folk(n,vec3(.20,.76,.62),n.z,0.)*vAo; gl_FragColor=vec4(sqrt(clamp(a,0.,1.)),1.);
+  a*=mix(1.,crowdFold(a.g),w); a*=folk(n,vec3(.20,.76,.62),n.z,0.)*vAo; gl_FragColor=vec4(sqrt(clamp(a,0.,1.)),1.);
 #else
   gl_FragColor=vec4(vFlag>.5&&vFlag<1.5?w:0.,vFlag>1.5&&vFlag<2.5?w:0.,vFlag>3.5?w:0.,vFlag>2.5&&vFlag<3.5?w:0.);
 #endif
