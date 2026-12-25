@@ -174,7 +174,7 @@ function humPatch(m,key,uni,vPars,vMain,fPars,fMap,opt={}){
     f=f.replace('#include <aomap_fragment>',HUM_AO_FRAG(opt.grey)+(opt.after||''));
     if(opt.cloth) f=f.replace(/gl_FrontFacing/g,'HUM_OUT').replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing','HUM_OUT')).replace('void main() {','#define HUM_OUT (gl_FrontFacing||dot(vNormal,vViewPosition)>0.)\nvoid main() {');   // where a pleat is pressed flat a small triangle can lie on its face: it still belongs to the outside, and looked like a splinter
     if(opt.rough) f=f.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+opt.rough);
-    if(opt.normal) f=f.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+opt.normal);
+    if(opt.normal) f=f.replace('#include <normal_fragment_maps>',(opt.ownNormal?'':'#include <normal_fragment_maps>\n')+opt.normal);
     if(opt.light) f=f.replace('#include <lights_physical_pars_fragment>','#include <lights_physical_pars_fragment>\n'+opt.light);
     if(opt.end) f=f.replace('#include <tonemapping_fragment>',opt.end+'\n#include <tonemapping_fragment>');
     if(opt.farOn){ const o=opt.far; s.vertexShader=HUM_FAR_V(o)+'\n'+s.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\n'+HUM_FAR_VM(o)); f=f.replace('void main() {',HUM_FAR_C(o)+'\nvoid main() {').replace('#include <lights_physical_fragment>',HUM_FAR_F(o)).replace(/#include <lights_fragment_(begin|maps|end)>/g,'').replace(/vec3 outgoingLight = reflectedLight[^;]*;/,'').replace('#include <fog_fragment>','gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,vV.w);'); const i=f.indexOf(HUM_AO_FRAG(opt.grey)); if(i<0) throw new Error('far: '+key); f=f.slice(0,i)+f.slice(i+HUM_AO_FRAG(opt.grey).length); }
@@ -533,7 +533,7 @@ function suitWear(C){
     for(let i=0;i<N;i++){ const k=id[i], m=f[k]; if(!m) continue; const u=clamp((x[k]+.06)/.05,0,1); own(i,1-m); put(5,Math.max(0,1-q[k*2]-q[k*2+1])*m); put(a,q[k*2+1]*(1-u)*m); put(a+1,q[k*2+1]*u*m); put(a+2,q[k*2]*(1-t[k])*m); put(a+3,q[k*2]*t[k]*m); four(i); } }
   // the arm is thinner in the sleeve than it is: swung far back it came through the cloth
   const bp=C.geo.body.attributes.position; for(const s of [0,1]){ const a=s?32:10, sg=s?-1:1, M=C.B.inv[a+2], back=M.clone().invert(); let c=0; for(const i of cuff[s]){ v.fromArray(p,i*3).applyMatrix4(M); c+=(v.x*sg+.063*v.z)/cuff[s].length; }
-    for(let i=0;i<bp.count;i++){ const y=bp.getY(i); if(bp.getX(i)*sg<.07||y<.62||y>.90) continue; v.fromBufferAttribute(bp,i).applyMatrix4(M); const x=v.x*sg, k=1-.3*S((c-.063*v.z-x-.004)/.026); if(k>.9999||x<-.06||Math.hypot(v.y,v.z)>.08) continue; v.y*=k; v.z*=k; v.applyMatrix4(back); bp.setXYZ(i,v.x,v.y,v.z); } }
+    for(let i=0;i<bp.count;i++){ const y=bp.getY(i); if(bp.getX(i)*sg<.07||y<.62||y>.90) continue; v.fromBufferAttribute(bp,i).applyMatrix4(M); const x=v.x*sg, k=1-.38*S((c-.063*v.z-x-.003)/.011); if(k>.9999||x<-.06||Math.hypot(v.y,v.z)>.08) continue; v.y*=k; v.z*=k; v.applyMatrix4(back); bp.setXYZ(i,v.x,v.y,v.z); } }
   // the waist. Y, Q: the upper edge of the trousers all the way round, how high and how far out
   const H=128, CZ=.018, Y=new Float32Array(H), Q=new Float32Array(H), ang=(x,z)=>(Math.atan2(x,z)/(2*Math.PI)+1)%1*H, look=(T,t)=>{ const i=Math.floor(t)%H; return lerp(T[i],T[(i+1)%H],t-Math.floor(t)); }, B=[...rim].map(i=>[ang(p[i*3],p[i*3+2]-CZ),p[i*3+1],Math.hypot(p[i*3],p[i*3+2]-CZ)]).sort((a,b)=>a[0]-b[0]);
   for(let k=0;k<H;k++){ const j=Math.max(0,B.findIndex(b=>b[0]>k)), b=B[j], a=B[(j+B.length-1)%B.length], t=clamp(((k-a[0]+H)%H)/((b[0]-a[0]+H)%H||1),0,1); Y[k]=lerp(a[1],b[1],t); Q[k]=lerp(a[2],b[2],t); }
@@ -554,11 +554,16 @@ function suitMaterial(M){ const n=M.key; if(_suitM[n]) return _suitM[n]; if(n.st
       float cl=smoothstep(.34,.20,dot(diffuseColor.rgb,vec3(.3,.6,.1))), nf=smoothstep(6.,1.2,length(vViewPosition)); vec3 wv=nf>0.?texture2D(tWeave,hUv*150.).rgb:vec3(.5); float f0=texture2D(tFold,vec2(hUv.x*2.1+hUv.y*.5,hUv.y*1.5)).r, f1=texture2D(tFold,vec2(hUv.x*4.3-hUv.y*.9,hUv.y*2.7+.3)).r, fold=(f0-.35)*.0062+(f1-.35)*.0026; fold*=cl; diffuseColor.rgb*=(1.+clamp(fold*38.,-.20,.10))*mix(1.,.86+.26*wv.r,nf*cl);`,
       {grey:true,light:HUM_SKIN_LIGHT,normal:'normal=humBump(normal,-vViewPosition,fold+wv.r*.00022*nf*cl);',after:' reflectedLight.directSpecular*=.5;'+HUM_FORM('vec3(.50)','vec3(.40)'),end:'{ float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.); gl_FragColor.rgb+=diffuseColor.rgb*fz*.30*hAO; }',
        far:{bend:0,low:'vec3(.50)',edge:'vec3(.40)',shine:'.5',glass:'.9',rough:.9,opt:{rough:'roughnessFactor=.98;',end:'gl_FragColor.rgb+=diffuseColor.rgb*(fe*fe*fe*.30*vF.y);'}}}); }
-  const m=new THREE.MeshStandardMaterial({roughness:.85,metalness:0,skinning:true,side:THREE.DoubleSide,map:humTex(n==='ref1'?'ref_suit1_48.jpg':'ref_suit_48.jpg'),normalMap:humTex('ref_suit_n.jpg',{linear:true})});
-  return _suitM[n]=humPatch(m,'suit',{uSss:hU(new THREE.Vector3(.06,.05,.05))},'attribute float aTrim; varying vec3 vTrim;','vTrim=vec3(aTrim,position.xz);','#define HUM_CLOTH\nuniform vec3 uSss; varying vec3 vTrim; float gBelt;',`#include <map_fragment>
-      { float q=vTrim.x, e=fwidth(q)+.02; gBelt=0.;
+  const m=new THREE.MeshStandardMaterial({roughness:.85,metalness:0,skinning:true,side:THREE.DoubleSide,map:humTex(n==='ref1'?'ref_suit1_48.jpg':'ref_suit_48.jpg'),normalMap:humTex('ref_suit_n67.jpg',{linear:true})});   // RG: slope of the creases, B: how much light reaches the cloth there, .5 = as much as flat cloth gets (tools/human/refshirt.py)
+  return _suitM[n]=humPatch(m,'suit',{uSss:hU(new THREE.Vector3(.06,.05,.05)),tWeave:hU(weaveTex())},'attribute float aTrim; varying vec3 vTrim;','vTrim=vec3(aTrim,position.xz);','#define HUM_CLOTH\nuniform vec3 uSss; uniform sampler2D tWeave; varying vec3 vTrim; float gBelt; vec3 gFold;',`#include <map_fragment>
+      gFold=texture2D(normalMap,vUv).xyz; { float q=vTrim.x, e=fwidth(q)+.02; gBelt=0.;
         if(q<1.95){ gBelt=1.-smoothstep(1.-e,1.,q); vec2 b=vec2(abs(vTrim.y),abs(q-.5)); float k=gBelt*step(.03,vTrim.z)*(1.-smoothstep(.0098,.0106,b.x))*max(smoothstep(.0072,.0080,b.x),smoothstep(.30,.36,b.y)); diffuseColor.rgb=mix(mix(vec3(.0036,.0037,.0043),vec3(.0065),gBelt),vec3(.30),k); }   // plain black cloth, a belt and its buckle: the picture is of a pair of jeans, bleached at the thighs and black where a shirt hung over it
-        else { vec3 c=diffuseColor.rgb/max(diffuse,vec3(.02)); diffuseColor.rgb=mix(mix(vec3(.203,.207,.225)*diffuse,diffuseColor.rgb*.215/max(min(c.r,min(c.g,c.b)),.215),smoothstep(5.2,6.6,q)),vec3(.0095),1.-smoothstep(3.-e,3.,q)); } }`,{grey:true,light:HUM_SKIN_LIGHT,normal:'normal=normalize(mix(normal,geometryNormal,.8*gBelt));',rough:'roughnessFactor=mix(roughnessFactor,.42,gBelt);',far:{bend:0,shine:'1.',glass:'1.',rough:.85}}); }
+        else { vec3 c=diffuseColor.rgb/max(diffuse,vec3(.02)); diffuseColor.rgb=mix(mix(vec3(.203,.207,.225)*diffuse,diffuseColor.rgb*.215/max(min(c.r,min(c.g,c.b)),.215),smoothstep(5.2,6.6,q)),vec3(.0095),1.-smoothstep(3.-e,3.,q)); }
+        diffuseColor.rgb*=mix(.5+gFold.z,1.,gBelt);
+        #ifndef HUM_FAR
+          diffuseColor.rgb*=1.+(texture2D(tWeave,vUv*260.).r-.74)*.34*step(2.,q);
+        #endif
+      }`,{grey:true,light:HUM_SKIN_LIGHT,ownNormal:true,normal:'{ vec2 q=gFold.xy*2.-1.; normal=perturbNormal2Arb(-vViewPosition,normal,normalize(vec3(q*(1.-.8*gBelt)*mix(.6,1.,smoothstep(.01,.08,diffuseColor.g)),sqrt(max(.04,1.-dot(q,q))))),faceDirection); }',rough:'roughnessFactor=mix(roughnessFactor,.42,gBelt);',far:{bend:0,shine:'1.',glass:'1.',rough:.85}}); }
 
 // ---------- textures of hair, made on the spot ----------
 let _stub=null;
