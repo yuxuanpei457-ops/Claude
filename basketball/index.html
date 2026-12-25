@@ -582,8 +582,8 @@ const SCHEME_DESC={man:'每人盯防自己的人，遇到掩护跟着挤过去�
   switch:'遇到掩护直接交换防守对象，不会被挡开，但可能出现大个子防后卫的错位。',
   drop:'放远一点保护篮下，能防突破和挡拆顺下，但会放三分。',
   press:'贴身紧逼并封堵传球路线，容易造成失误，但容易被运球招式晃过、被反跑。',
-  zone:'两人防外线左右区域，一人守篮下。不怕单打，怕外线投射。',
-  trap:'持球人一靠近就派第二个人包夹，逼对方传球或失误，但会漏人。'};
+  zone:'每人看住一块，球到哪里整个联防跟着轮转，不会落下谁。盯球的人离得稍远，怕投得准的人直接拔起来投。',
+  trap:'对方拿球久了、停在边角或背身时，派第二个人包夹，逼他传球或失误。球传得快就夹不到。'};
 
 const MOVES={
   jab:{name:'试探步',dur:0.42,fakeT:0.15,lat:0,fwd:0,base:0.40,steal:0.0},
@@ -2131,7 +2131,7 @@ function defenseAI(p,dt,feet){   // feet: only where he goes. The hands and the 
       }
       const pl=game.play;
       if(sch==='drop'&&pl&&pl.screener===man&&pl.stage!=='go'&&pl.type==='pnr'){ tx=RIM.x+(man.x-RIM.x)*0.25; tz=RIM.z+2.4; }
-      if(sch==='trap'&&holder&&!hasBall&&distHoop(holder)<9&&!game.needClear){
+      if(sch==='trap'&&!(DF.on&&TRP.on)&&holder&&!hasBall&&distHoop(holder)<9&&!game.needClear){
         const own=guardOf(holder); let closest=null,cd=1e9;
         for(const q of game.teams[p.team]){ if(q===own||q.fall>0) continue; const d=Math.hypot(q.x-holder.x,q.z-holder.z); if(d<cd){cd=d;closest=q;} }
         if(closest===p){ const ox=own?own.x-holder.x:0, oz=own?own.z-holder.z:1, ol=Math.hypot(ox,oz)||1; tx=holder.x-oz/ol*0.9; tz=holder.z+ox/ol*0.9; dfTrapOn(p,holder); }
@@ -2150,9 +2150,9 @@ function defenseAI(p,dt,feet){   // feet: only where he goes. The hands and the 
   p.wasOn=onMan; if(p.closeT>0){ p.closeT-=dt; if(!onMan||md<1.35) p.closeT=0; }
   // beaten off the dribble: open the hips and run to recover instead of sliding
   const beaten=onMan&&distHoop(man)<distHoop(p)-0.25&&md<3;
-  if(!(dfLobRun(p)||dfLaneRun(p)||dfOut(p)||dfFly(p,holder)||(onMan?dfGuard(p,man,sch):holder&&b.state==='held'&&(dfHelp(p,holder)||dfTrap(p,holder))))){   // the man with the ball: step by step in front of him (defense.js)
+  if(!(dfLobRun(p)||dfLaneRun(p)||dfOut(p)||dfFly(p,holder)||(onMan?dfGuard(p,man,sch):holder&&(b.state==='held'&&(dfHelp(p,holder)||dfTrap(p,holder))||dfRunIn(p,man,holder))))){   // the man with the ball: step by step in front of him (defense.js)
   setDesire(p,p.tx,p.tz,Math.hypot(p.tx-p.x,p.tz-p.z)>1.4||beaten||(p.closeT>0&&md>(brain?1.9:2.7)));
-  if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); } dfHurry(p,holder); }
+  if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); } dfHurry(p,holder); dfEasy(p,man,holder); }
   roundScreen(p); if(feet){ dfEase(p,holder); return; }
   let shooter=null;
   for(const o of opponents(p)) if((o.state==='shoot'||o.state==='layup'||o.state==='dunk')&&Math.hypot(o.x-p.x,o.z-p.z)<2.4) shooter=o;
