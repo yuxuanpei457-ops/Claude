@@ -3,7 +3,7 @@
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
 const HUM={lean:{maxiao:1.4,leiming:1.4,baotie:1.2,sga:.7,curry:.75,wemby:.75,ref0:.45,ref1:.35,coach0:.3,coach1:.3},   // how clearly muscles and veins show under the skin (everybody else 1.15)
-  ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:57,build:15,loaded:0,total:32.19e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+  ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:58,build:15,loaded:0,total:32.19e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   NEW:new Set('gaoxiang maxiao songyu heqing hanxiao luyuan baotie chengfeng ouyang jiangbei leiming'.split(' ')),   // made anew for version 17, under a new file name: who has the other files does not load them again
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
@@ -83,7 +83,11 @@ void RE_Direct_Skin(const in IncidentLight L,const in GeometricContext g,const i
   #ifndef PHYSICALLY_CORRECT_LIGHTS
   is*=PI;
   #endif
+  #ifdef HUM_CLOTH
+  r.directSpecular+=is*BRDF_Specular_GGX(L,g.viewDir,sn,m.specularColor,m.specularRoughness);   // plain cloth has no oil on it that shines on its own
+  #else
   r.directSpecular+=is*(BRDF_Specular_GGX(L,g.viewDir,sn,m.specularColor,m.specularRoughness)*.82+BRDF_Specular_GGX(L,g.viewDir,sn,m.specularColor,max(m.specularRoughness*.60,.12))*.18);
+  #endif
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Skin
@@ -367,6 +371,44 @@ function starMaterial(M){ const u={tHead:hU(null),uTint:hU(new THREE.Vector3(...
     {fx:faceUni(M),light:HUM_SKIN_LIGHT,rough:'roughnessFactor=mix(mix(.66-.10*uSweat,.58,fw),.96,hr*fw)+(pore-.5)*.24;',normal:`float bk=smoothstep(.30,-.55,dot(normal,normalize(vFw)))*fw*(1.-smoothstep(.07,.15,dot(diffuseColor.rgb,vec3(.3,.6,.1))))*(1.-smoothstep(1.35,1.9,diffuseColor.r/max(diffuseColor.b,.004)));   // hair at the back of the head: the picture is grey and smooth there. The face and the hair over it stay the picture
       normal=normalize(mix(normal,normalize(vFw),.34*fw*(1.-bk))); float curl=texture2D(tFur,hUv*34.).g*.6+texture2D(tFur,hUv*71.).r*.4; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(.20+.62*curl),bk);
       normal=humBump(normal,-vViewPosition,(pore*.00025+curl*.0016*bk)*smoothstep(2.2,.5,length(vViewPosition)*.25));`,after:' totalEmissiveRadiance+=diffuseColor.rgb*(.16*fw*uSelf);'}); }
+// ---------- how a referee wears his suit ----------
+// The shirt hung out, and its hem ran in and out of the trousers like a torn edge; in the armpits every corner followed the arm or the ribs, whichever had been nearer, and stuck out as a spike when he swung his arms. Put right when he is loaded, once the skin knows its bones (bnChar):
+//   the shirt is tucked in. Over the last hand's breadth it comes in to the belt, what hung lower is folded away behind it, and belt, hem and the edge of the trousers go with the hips alone: with a share of the thighs in it the waist rose and fell with every step.
+//   round the shoulder the share of the arm is spread evenly over the cloth, from the ribs to the cuff.
+// aTrim: on the trousers how far below their upper edge (0..1 the belt), on the shirt 2 + how far from the neck (2..3 the collar)
+function suitWear(C){
+  const g=C.geo.suit, A=g.attributes, p=A.position.array, N=p.length/3, I=g.index.array, J=A.skinIndex.array, W=A.skinWeight.array, full=W instanceof Uint16Array?65535:255, ao=A.aAO.array, S=x=>{ x=x<0?0:x>1?1:x; return x*x*(3-2*x); };
+  const id=new Int32Array(N), par=new Int32Array(N), at=new Map(), root=i=>{ while(par[i]!==i) i=par[i]=par[par[i]]; return i; }; for(let i=0;i<N;i++){ const k=(Math.round(p[i*3]*2e4+32768)*65536+Math.round(p[i*3+1]*2e4+32768))*65536+Math.round(p[i*3+2]*2e4+32768); let j=at.get(k); if(j===undefined) at.set(k,j=i); par[i]=i; id[i]=j; }   // corners at one place are one
+  const E=new Map(); for(let i=0;i<I.length;i+=3) for(let a=0;a<3;a++){ const u=id[I[i+a]], v=id[I[i+(a+1)%3]], k=u<v?u*N+v:v*N+u; par[root(u)]=root(v); E.set(k,(E.get(k)||0)+1); }
+  const top=new Float32Array(N).fill(-9); for(let i=0;i<N;i++){ const r=root(id[i]); top[r]=Math.max(top[r],p[i*3+1]); } const shirt=i=>top[root(id[i])]>.8;
+  const neck=[], cuff=[[],[]], rim=new Set(); for(const [k,c] of E) if(c===1){ const u=Math.floor(k/N), v=k%N, y=p[u*3+1]; if(!shirt(u)){ if(y>.5) rim.add(u).add(v); } else if(y>.8) neck.push([u,v]); else if(y>.68) cuff[p[u*3]>0?0:1].push(u); }   // the open edges
+  // four bones for every corner, the way bnSkin does it. w: what the bones used want
+  const w=new Float32Array(BN.MAX), used=[], put=(b,x)=>{ if(x>0){ if(w[b]===0) used.push(b); w[b]+=x; } }, own=(i,m)=>{ for(let k=i*4;k<i*4+4;k++) put(J[k],W[k]/full*m); };
+  const four=i=>{ used.sort((a,b)=>w[b]-w[a]); const n=Math.min(4,used.length), y=used.length>4?w[used[4]]:0; let s=0, left=full; for(let j=0;j<n;j++) s+=w[used[j]]-=y-(j?0:1e-6); for(let j=0;j<4;j++){ const x=j<n?Math.round(w[used[j]]/s*full):0; J[i*4+j]=j<n?used[j]:0; W[i*4+j]=x; left-=x; } W[i*4]+=left; for(const b of used) w[b]=0; used.length=0; };
+  // the sleeves
+  const v=new THREE.Vector3(), R=C.B.rest66; for(const s of [0,1]){ const a=s?32:10, o=BN.N+s*14, sg=s?-1:1, arm=new Set([a+2,a+3,a+4,a+5,o,o+1,o+7,o+8,o+9]), len=Math.abs(R[a+4].x-R[a+2].x), f=new Float32Array(N), h=new Float32Array(N), t=new Float32Array(N), x=new Float32Array(N), q=new Float32Array(N*2), d=new Float32Array(N*2), n=new Uint8Array(N), L=[];
+    for(let i=0;i<N;i++){ if(id[i]!==i||p[i*3]*sg<=0||p[i*3+1]<.6||!shirt(i)) continue; v.fromArray(p,i*3).applyMatrix4(C.B.inv[a+2]); x[i]=v.x*sg; t[i]=clamp(x[i]/len*2,0,1); f[i]=clamp((.125-Math.hypot(x[i]-clamp(x[i],0,len),v.y,v.z))/.040,0,1)*clamp((x[i]+.085)/.035,0,1); if(!f[i]) continue;   // in the frame of the arm: how far along it, how near to it
+      let c=9; for(const k of cuff[s]) c=Math.min(c,Math.hypot(p[i*3]-p[k*3],p[i*3+1]-p[k*3+1],p[i*3+2]-p[k*3+2])); h[i]=.6*f[i]*clamp(c/.040-.3,0,1); }   // the cuff holds on to the arm
+    for(let i=0;i<N;i++) if(id[i]===i&&p[i*3]*sg>-.02) for(let k=i*4;k<i*4+4;k++){ const y=W[k]/full; if(arm.has(J[k])) q[i*2]+=y; else if(J[k]===a||J[k]===a+1) q[i*2+1]+=y; }
+    for(const k of E.keys()){ const u=Math.floor(k/N), e=k%N; if(h[u]||h[e]){ L.push(u,e); n[u]++; n[e]++; } }
+    for(let r=0;r<60;r++){ d.fill(0); for(let k=0;k<L.length;k+=2){ const u=L[k]*2, e=L[k+1]*2; d[u]+=q[e]; d[u+1]+=q[e+1]; d[e]+=q[u]; d[e+1]+=q[u+1]; } for(let i=0;i<N;i++) if(h[i]){ q[i*2]+=(d[i*2]/n[i]-q[i*2])*h[i]; q[i*2+1]+=(d[i*2+1]/n[i]-q[i*2+1])*h[i]; } }
+    for(let i=0;i<N;i++){ const k=id[i], m=f[k]; if(!m) continue; const u=clamp((x[k]+.06)/.05,0,1); own(i,1-m); put(5,Math.max(0,1-q[k*2]-q[k*2+1])*m); put(a,q[k*2+1]*(1-u)*m); put(a+1,q[k*2+1]*u*m); put(a+2,q[k*2]*(1-t[k])*m); put(a+3,q[k*2]*t[k]*m); four(i); } }
+  // the arm is thinner in the sleeve than it is: swung far back it came through the cloth
+  const bp=C.geo.body.attributes.position; for(const s of [0,1]){ const a=s?32:10, sg=s?-1:1, M=C.B.inv[a+2], back=M.clone().invert(); let c=0; for(const i of cuff[s]){ v.fromArray(p,i*3).applyMatrix4(M); c+=(v.x*sg+.063*v.z)/cuff[s].length; }
+    for(let i=0;i<bp.count;i++){ const y=bp.getY(i); if(bp.getX(i)*sg<.07||y<.62||y>.90) continue; v.fromBufferAttribute(bp,i).applyMatrix4(M); const x=v.x*sg, k=1-.3*S((c-.063*v.z-x-.004)/.026); if(k>.9999||x<-.06||Math.hypot(v.y,v.z)>.08) continue; v.y*=k; v.z*=k; v.applyMatrix4(back); bp.setXYZ(i,v.x,v.y,v.z); } }
+  // the waist. Y, Q: the upper edge of the trousers all the way round, how high and how far out
+  const H=128, CZ=.018, Y=new Float32Array(H), Q=new Float32Array(H), ang=(x,z)=>(Math.atan2(x,z)/(2*Math.PI)+1)%1*H, look=(T,t)=>{ const i=Math.floor(t)%H; return lerp(T[i],T[(i+1)%H],t-Math.floor(t)); }, B=[...rim].map(i=>[ang(p[i*3],p[i*3+2]-CZ),p[i*3+1],Math.hypot(p[i*3],p[i*3+2]-CZ)]).sort((a,b)=>a[0]-b[0]);
+  for(let k=0;k<H;k++){ const j=Math.max(0,B.findIndex(b=>b[0]>k)), b=B[j], a=B[(j+B.length-1)%B.length], t=clamp(((k-a[0]+H)%H)/((b[0]-a[0]+H)%H||1),0,1); Y[k]=lerp(a[1],b[1],t); Q[k]=lerp(a[2],b[2],t); }
+  const trim=new Float32Array(N), moved=new Uint8Array(N); for(let i=0;i<N;i++){ const x=p[i*3], y=p[i*3+1], z=p[i*3+2]-CZ, sh=shirt(i), t=ang(x,z), yb=look(Y,t), b=look(Q,t)+.0045, r=Math.hypot(x,z)||1e-4, u=(y-yb)/SUIT.high; let q=r, to=y, hold=0;
+    if(sh){ let d=9; if(y>.78) for(const [a,b] of neck){ const ax=p[a*3], ay=p[a*3+1], az=p[a*3+2], ex=p[b*3]-ax, ey=p[b*3+1]-ay, ez=p[b*3+2]-az, k=clamp(((x-ax)*ex+(y-ay)*ey+(z+CZ-az)*ez)/(ex*ex+ey*ey+ez*ez+1e-12),0,1); d=Math.min(d,Math.hypot(x-ax-ex*k,y-ay-ey*k,z+CZ-az-ez*k)); } trim[i]=2+Math.min(d/.0085,8);
+      if(u<1){ if(u>0) q=b-.0012+(r-b)*u*(2-u)+4*u*(1-u)*(1-u)*(SUIT.fold*Math.sin(t/H*6.2832*13+2.1*Math.sin(t/H*6.2832*4))+SUIT.full); else { q=b-.0065; to=yb-Math.min(.016,(yb-y)*.35); } ao[i]=Math.max(ao[i],255*(.74+.26*clamp(u*1.6,0,1))); hold=1-S((y-yb-.006)/.060); } moved[i]=u<1.4?1:0; }
+    else { trim[i]=clamp((yb-y)/SUIT.belt,0,1.7); if(y>.5){ const e=S(1-(yb-y)/.050); q=r+.0045*e; moved[i]=e>0?1:0; hold=1-S((yb-y-.018)/.050); ao[i]=Math.max(ao[i],240*S((y-.505)/.025)); } }   // the shade on the trousers was that of a shirt hanging over them
+    if(hold>0){ own(i,1-hold); put(0,hold); four(i); } if(q!==r||to!==y){ p[i*3]=x*q/r; p[i*3+1]=to; p[i*3+2]=CZ+z*q/r; } }
+  g.setAttribute('aTrim',new THREE.BufferAttribute(trim,1));
+  const F=new Float32Array(N*3), nor=A.normal; for(let i=0;i<I.length;i+=3){ const a=I[i]*3, b=I[i+1]*3, c=I[i+2]*3, ux=p[b]-p[a], uy=p[b+1]-p[a+1], uz=p[b+2]-p[a+2], wx=p[c]-p[a], wy=p[c+1]-p[a+1], wz=p[c+2]-p[a+2]; for(let k=0;k<3;k++){ const o=id[I[i+k]]*3; F[o]+=uy*wz-uz*wy; F[o+1]+=uz*wx-ux*wz; F[o+2]+=ux*wy-uy*wx; } }
+  for(let i=0;i<N;i++) if(moved[i]){ const o=id[i]*3, l=127/(Math.hypot(F[o],F[o+1],F[o+2])||1); nor.setXYZ(i,F[o]*l,F[o+1]*l,F[o+2]*l); }
+}
+const SUIT={high:.075,fold:.0022,full:.0016,belt:.0190};   // in body heights: how far up from the belt the shirt fills out, its folds there, how much it billows; the belt
 const _suitM={};
 function suitMaterial(M){ const n=M.key; if(_suitM[n]) return _suitM[n]; if(n.startsWith('coach')){   // wool: no shine, a soft light rim, a fine weave from close by and folds that are drawn, for the suit is a smooth shape
     const m=new THREE.MeshStandardMaterial({roughness:.92,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.45,map:humTex('coach_suit'+n.slice(5)+'.jpg')});
@@ -374,7 +416,10 @@ function suitMaterial(M){ const n=M.key; if(_suitM[n]) return _suitM[n]; if(n.st
       float cl=smoothstep(.34,.20,dot(diffuseColor.rgb,vec3(.3,.6,.1))), nf=smoothstep(6.,1.2,length(vViewPosition)); vec3 wv=texture2D(tWeave,hUv*150.).rgb; float f0=texture2D(tFold,vec2(hUv.x*2.1+hUv.y*.5,hUv.y*1.5)).r, f1=texture2D(tFold,vec2(hUv.x*4.3-hUv.y*.9,hUv.y*2.7+.3)).r, fold=(f0-.35)*.0062+(f1-.35)*.0026; fold*=cl; diffuseColor.rgb*=(1.+clamp(fold*38.,-.20,.10))*mix(1.,.86+.26*wv.r,nf*cl);`,
       {grey:true,light:HUM_SKIN_LIGHT,normal:'normal=humBump(normal,-vViewPosition,fold+wv.r*.00022*nf*cl);',after:' reflectedLight.directSpecular*=.5;'+HUM_FORM('vec3(.50)','vec3(.40)'),end:'{ float fz=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.); gl_FragColor.rgb+=diffuseColor.rgb*fz*.30*hAO; }'}); }
   const m=new THREE.MeshStandardMaterial({roughness:.85,metalness:0,skinning:true,side:THREE.DoubleSide,map:humTex(n==='ref1'?'ref_suit1_48.jpg':'ref_suit_48.jpg'),normalMap:humTex('ref_suit_n.jpg',{linear:true})});
-  return _suitM[n]=humPatch(m,'suit',{uSss:hU(new THREE.Vector3(.06,.05,.05))},'','','uniform vec3 uSss;','#include <map_fragment>',{grey:true,light:HUM_SKIN_LIGHT}); }
+  return _suitM[n]=humPatch(m,'suit',{uSss:hU(new THREE.Vector3(.06,.05,.05))},'attribute float aTrim; varying vec3 vTrim;','vTrim=vec3(aTrim,position.xz);','#define HUM_CLOTH\nuniform vec3 uSss; varying vec3 vTrim; float gBelt;',`#include <map_fragment>
+      { float q=vTrim.x, e=fwidth(q)+.02; gBelt=0.;
+        if(q<1.95){ gBelt=1.-smoothstep(1.-e,1.,q); vec2 b=vec2(abs(vTrim.y),abs(q-.5)); float k=gBelt*step(.03,vTrim.z)*(1.-smoothstep(.0098,.0106,b.x))*max(smoothstep(.0072,.0080,b.x),smoothstep(.30,.36,b.y)); diffuseColor.rgb=mix(mix(vec3(.0036,.0037,.0043),vec3(.0065),gBelt),vec3(.30),k); }   // plain black cloth, a belt and its buckle: the picture is of a pair of jeans, bleached at the thighs and black where a shirt hung over it
+        else { vec3 c=diffuseColor.rgb/max(diffuse,vec3(.02)); diffuseColor.rgb=mix(mix(vec3(.203,.207,.225)*diffuse,diffuseColor.rgb*.215/max(min(c.r,min(c.g,c.b)),.215),smoothstep(5.2,6.6,q)),vec3(.0095),1.-smoothstep(3.-e,3.,q)); } }`,{grey:true,light:HUM_SKIN_LIGHT,normal:'normal=normalize(mix(normal,geometryNormal,.8*gBelt));',rough:'roughnessFactor=mix(roughnessFactor,.42,gBelt);'}); }
 
 // ---------- textures of hair, made on the spot ----------
 let _stub=null;
@@ -566,7 +611,7 @@ function humLoadChar(key){
     for(const n of ['kit','gear','suit','hair','crown','star','eyes','face','mouth']) if(F.has(n+'_p')){ const g=C.geo[n]=humGeo(F,n); if(n==='eyes'&&C.fx) eyeRest(g,C.fx.u); if(n==='crown') g.setAttribute('aCut',new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count),1,true));
       if(n==='kit'){ g.setAttribute('aKit',new THREE.BufferAttribute(F.raw('kit_k'),4,true)); armGeo(g,C.geo.body); foldGeo(g); } if(n==='gear'||n==='mouth') g.setAttribute('aCol',new THREE.BufferAttribute(F.raw(n+'_c'),4,true)); if(n==='gear'){ shoeShape(g); slvGeo(g,F.meta,F); }
       if(n==='hair'&&F.has('hair_f')){ g.setAttribute('aFur',new THREE.BufferAttribute(F.raw('hair_f'),4,true)); g.setAttribute('aHead',new THREE.BufferAttribute(F.raw('hair_h'),2,true)); beardTrim(g,F.meta); } if(n==='star') g.setAttribute('aFade',new THREE.BufferAttribute(F.raw('star_f'),4,true)); }
-    if(key==='maxiao') TAT.src={g:C.geo.body,at:F.num('bind')}; bnChar(C,F); if(F.meta.strips) C.geo.strips=stripGeo(F); C.ready=true; return C; });
+    if(key==='maxiao') TAT.src={g:C.geo.body,at:F.num('bind')}; bnChar(C,F); if(key.startsWith('ref')) suitWear(C); if(F.meta.strips) C.geo.strips=stripGeo(F); C.ready=true; return C; });
 }
 async function humLoad(){   // fails as a whole, and only where the real people cannot be used at all
   if(typeof DecompressionStream==='undefined') throw new Error('no gzip support');
