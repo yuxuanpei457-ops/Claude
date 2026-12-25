@@ -1122,6 +1122,10 @@ function dunkKnock(p){
   knockBack(d,ux,uz,clamp(.8+.30*hard,1.4,2.7),Math.random()<clamp((hard-2.2)/4,0,.6)); return d;
 }
 function knockBack(d,ux,uz,v,sit){ if(d.state==='steal') d.state='idle'; v=Math.max(v,d.vx*ux+d.vz*uz); d.kb={x:(ux*v-d.vx)/.12,z:(uz*v-d.vz)/.12,t:.12}; d.pax=d.paz=d.ldT=0; const J=d.tj||(d.tj={x:0,z:0,w:0}); J.x+=ux*1.1; J.z+=uz*1.1; d.jvT=0; d.contestT=-1; d.handUpT=0; if(!sit) d.stumbleT=.5; else if(d.y>0) d.down=CLG.time; else d.fall=CLG.time; }   // u: the way he is pushed
+const _dkTo={x:0,z:0};
+function dkTo(p,x,z){   // where he slams it from if he leaves the floor at x, z: half a metre in front of the ring (measured from its middle). Along the baseline he comes in beside the glass, not through it
+  const d=Math.hypot(x-RIM.x,z-RIM.z)||1, R=p.dkTurn?.44:.5, o=_dkTo; o.x=(x-RIM.x)/d*R; o.z=(z-RIM.z)/d*R; if(o.z<BOARD.z+.34-RIM.z){ o.z=BOARD.z+.34-RIM.z; o.x=(x<RIM.x?-1:1)*Math.sqrt(R*R-o.z*o.z); } if(d<R){ o.x=x-RIM.x; o.z=Math.max(o.z,z-RIM.z); } return o;
+}
 function startDunk(p,kind){
   Object.assign(p,{state:'dunk',t:0,jumped:false,released:false,lvA:null,dkMeet:null,dkOver:null,dkOop:false});
   const dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, v=clamp(Math.hypot(p.vx,p.vz),2.4,5.6), c=Math.cos(p.yaw), s=Math.sin(p.yaw), rx=(RIM.x-p.x)*c-(RIM.z-p.z)*s;
@@ -1132,13 +1136,12 @@ function startDunk(p,kind){
 }
 function slam(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return; if(b.state==='dead'){ deadThrow(p); return; }
-  const cf=contestAt(p,p.x,p.z), stop=blkDunk(p);
-  const fail=!!stop||Math.random()<(hurt(p)?0.5:(claOff(p)-1)*.10)+(p.dkOop?.05:0)+clamp(0.02+(cf-1)*0.042-(p.a.dunk-80)*0.002,0.01,0.3);   // alone nearly all go in, in a crowd eight out of ten
+  const cf=contestAt(p,p.x,p.z);
+  const fail=Math.random()<(hurt(p)?0.5:(claOff(p)-1)*.10)+(p.dkOop?.05:0)+clamp(0.02+(cf-1)*0.042-(p.a.dunk-80)*0.002,0.01,0.3);   // alone nearly all go in, in a crowd eight out of ten
   const D=distHoop(p)||1, ux=(p.x-RIM.x)/D, uz=Math.abs((p.z-RIM.z)/D);
   launch(p,{x:RIM.x,y:RIM.y+DUNK.at,z:RIM.z},{vx:-ux*1.1,vy:-DUNK.down,vz:-(p.z-RIM.z)/D*1.1,wx:0,wy:0,wz:0},inPts());
   b.slam=1; if(fail){ b.x=RIM.x+ux*(RIM.r+0.04); b.z=RIM.z+uz*(RIM.r+0.04); b.y=RIM.y+0.22; b.vx=-ux*0.6; b.vz=-uz*0.6; b.vy=-3.2; }
   else { b.x=RIM.x+ux*0.03; b.z=RIM.z+uz*0.03; }
-  if(stop){ b.blkT=b.releaseT; b.blk=null; b.x=stop.bk.x; b.y=stop.bk.y; b.z=stop.bk.z; blkHit(b,stop,p,true); p.hang=.05; hangOn(p); game.rimShake=.6; return; }
   const K=DUNKS[p.dk]||DUNKS.one; p.hang=fail?0.05:K.hang; hangOn(p); b.hit=fail?.35:p.dkMeet?1:p.dk==='one'||p.dk==='two'?.70:.85; if(!fail){ const over=p.dkOver=dunkKnock(p); game.cheer=Math.max(game.cheer,over?2.6:p.team===0?1.4:.8); game.cheerT=p.team; if(over){ sCrowd(.5,1.8); floatText('隔扣!!',p.x,3.5,p.z,'#ffd34d',26); } rpNote(p.dkOop?'oop':'dunk',p,(p.dkOop?4:p.dk==='one'||p.dk==='two'?3:3.6)+(over?1.4:0),{text:over?'隔扣 '+over.name:p.dkOop?null:K.n,with:over,t:game.time+.04}); if(p.dkOop&&!over) floatText('空中接力暴扣!',p.x,p.h+1.0,p.z,'#ffd34d',22); }
 }
 // An alley-oop. tf: from the floor to the slam, ts: from the moment he has the ball in his hands above the ring to the slam. He is in the air before the ball is there, catches it at the top of his leap and throws it down
@@ -2263,8 +2266,7 @@ function updatePlayer(p,dt){
     p.t+=dt;
     if(!p.jumped&&p.t>=p.dkT){ p.jumped=true; drain(p,7);
       // aim the flight: body ends ~0.5 m in front of the rim centre, ball hand above the rim when the slam happens
-      const tf=p.dkF||0.3, dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, R=p.dkTurn?.44:.5; let ex=-ux*R, ez=-uz*R; if(ez<BOARD.z+.34-RIM.z){ ez=BOARD.z+.34-RIM.z; ex=(p.x<RIM.x?-1:1)*Math.sqrt(R*R-ez*ez); } if(dh<R){ ex=p.x-RIM.x; ez=Math.max(ez,p.z-RIM.z); }   // along the baseline he comes in beside the glass, not through it
-      const lx=RIM.x+ex-p.x, lz=RIM.z+ez-p.z, v=Math.min(1,6*tf/(Math.hypot(lx,lz)||1))/tf; p.dkY=p.yaw;
+      const tf=p.dkF||0.3, dh=distHoop(p)||1, ux=(RIM.x-p.x)/dh, uz=(RIM.z-p.z)/dh, e=dkTo(p,p.x,p.z), lx=RIM.x+e.x-p.x, lz=RIM.z+e.z-p.z, v=Math.min(1,6*tf/(Math.hypot(lx,lz)||1))/tf; p.dkY=p.yaw;
       p.lv={x:lx*v,z:lz*v}; p.lvA={x:p.vx,z:p.vz,t:p.t}; p.dunkUx=ux; p.dunkUz=uz;
       p.vy=clamp((DUNK.up(p)+0.5*G*tf*tf)/tf,2.6,4.9)*(1-0.05*tiredK(p,0.5)); }
     if(!p.released&&p.t>=p.dkT+(p.dkF||0.3)) slam(p);
