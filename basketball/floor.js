@@ -217,8 +217,7 @@ const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tGlow,tWo
     #ifdef SHOW
     float zs=p.y-uHalf.x,zg=zs>0.?1.:-1.; ${FLR_LOGO('E=mix(E,t.rgb*t.rgb*1.1,t.a*uLogo.z);')}   // the diodes show the emblem themselves, in its own colours, and nothing else there
     #endif
-    vec3 al=uSun*vec3(.004,.0045,.006),I=E*(1.28*uLed)*mix(.22,1.,clamp(l.a*1.4,0.,1.)),G=l.rgb*(1.5-.6*min(1.,dot(E,vec3(.3,.6,.1)))); G*=G/(G+.065);   // al: how little light the pane itself throws back. What it mirrors only shows where it is bright: a grey veil over everything would turn the red to pink
-   
+    float dim=min(l.a*1.34,1.); vec3 al=uSun*vec3(.004,.0045,.006),I=E*(1.28*uLed)*mix(.08,1.,dim*dim),G=l.rgb*(1.5-.6*min(1.,dot(E,vec3(.3,.6,.1)))); G*=G/(G+.065);   // al: how little light the pane itself throws back. What it mirrors only shows where it is bright: a grey veil over everything would turn the red to pink
     #ifdef SHOW
     vec3 S=texture2D(tLit2,min(gl_FragCoord.xy,uLit.zw)*uLit.xy).rgb; S*=S*8.;
     float hs=house(p.y); vec3 C=al*(l.a*4.*hs)+G*4.+I*mix(2.7,4.,min(1.,hs))+S*.16;   // in the dark the diodes are turned down by a third

@@ -1696,11 +1696,11 @@ function startJumpBall(){
   resetAssign(); b.holder=null; b.state='jb'; b.x=0; b.z=14; b.y=1.55; b.vx=b.vy=b.vz=0;
   game.jb={t:0,tossed:false,tipped:false,jumpers:[cA,cB]}; game.crossed=false;
   if(!game.auto) game.user=cA;
-  game.refs.forEach((r,i)=>{ r.x=i?(game.flip?8.1:-8.1):-0.66; r.z=14; r.vx=r.vz=0; r.yaw=Math.PI/2; r.yawV=0; });
+  const far=game.flip?1:-1; game.refs.forEach((r,i)=>{ r.x=far*(i?8.1:.66); r.z=14; r.vx=r.vz=0; r.yaw=-far*Math.PI/2; r.yawV=0; });   // both stand on the far side of the ball: the camera (tipCam) looks past them at nobody's back
 }
 function updateJumpBall(dt){
   const J=game.jb; if(!J) return; const b=game.ball; J.t+=dt;
-  if(!J.tossed){ b.holder=null; b.state='jb'; b.x=-0.06; b.z=14; b.y=1.42-0.22*smooth((J.t-1.05)/0.45);   // held on the referee's hand, a little dip before the toss
+  if(!J.tossed){ b.holder=null; b.state='jb'; b.x=game.flip?.06:-.06; b.z=14; b.y=1.42-0.22*smooth((J.t-1.05)/0.45);   // held on the referee's hand, a little dip before the toss
     b.vx=b.vy=b.vz=0; if(J.t>1.5){ J.tossed=true; J.t0=game.time; b.vy=7.4; sWhistle(); } return; }
   if(J.tipped) return;
   for(const q of J.jumpers){
@@ -2666,7 +2666,7 @@ function updateRefs(dt){
   const b=game.ball, R2=game.refs; if(!R2||!b) return; if(R2.length>1&&!(game.jb&&!game.jb.tipped)){ if(R2[0].role===undefined){ R2[0].role=0; R2[1].role=1; } const l=R2[0].role?1:0; if(R2[l].z>R2[1-l].z+4){ R2[l].role=1; R2[1-l].role=0; } }   // when the play turns round, the one who trailed is now ahead of it
   game.refs.forEach((r,k0)=>{
     let tx,tz; const i=game.jb&&!game.jb.tipped?k0:r.role??k0, side=game.flip?8.1:-8.1;
-    if(i===0&&game.jb&&!game.jb.tipped){ tx=-0.66; tz=14; }   // he tosses the ball up between the two jumpers
+    if(i===0&&game.jb&&!game.jb.tipped){ tx=game.flip?.66:-.66; tz=14; }   // he tosses the ball up between the two jumpers
     else if(i===0){ tx=clamp(b.x*0.7,-6,6); if(Math.abs(tx)<1.7) tx=(tx<0?-1.7:1.7); tz=-0.9; }   // lead official on the baseline
     else { tx=side; tz=clamp(b.z+1.5,2.5,courtLen()-1); }                                         // trail official on the far sideline
     const jb=game.jb&&!game.jb.tipped, fx=tx, fz=tz;
@@ -4157,7 +4157,7 @@ function updateCamera(dt){
     camera3.position.set(cx,cy,zz); camera3.lookAt(cx+Math.sin(yaw)*10,cy+10*tn,zz+Math.cos(yaw)*10); if(zz<1.5||zz>26.5) GFX.clear=HOOPM[zz>14?1:0].root;   // from behind a basket: its stand would be right in front of the play
     camera3.fov=fov;
   }
-  GFX.near=game.camMode==='broadcast'?14.5:game.camMode==='close'?5:Math.max(.1,Math.abs(camera3.position.z-14)-14); introCam(camera3,dt); camera3.aspect=aspect; camera3.updateProjectionMatrix();
+  GFX.near=game.camMode==='broadcast'?14.5:game.camMode==='close'?5:Math.max(.1,Math.abs(camera3.position.z-14)-14); tipCam(camera3,dt); introCam(camera3,dt); camera3.aspect=aspect; camera3.updateProjectionMatrix();
   camera3.getWorldDirection(_v); const fl=Math.hypot(_v.x,_v.z)||1;
   camS.F={x:_v.x/fl,z:_v.z/fl}; camS.R={x:-camS.F.z,z:camS.F.x}; camShake(); ftCam(camera3,dt); lastCam(camera3,dt); cutCam(camera3,dt);
 }
@@ -4262,7 +4262,7 @@ function drawRuleStatus(y0){
   else if(game.ft&&!game.ft.live) msg=(game.ft.o===u&&!game.auto?'':game.ft.o.name+' ')+game.ft.label+'  第'+(game.ft.total-game.ft.left+1)+'/'+game.ft.total+'次'+(game.ft.o===u&&!game.auto?' · 按住「罚球」，最高点松开':'');
   else if(game.shotFoul) { msg='哨响 · 投篮犯规，看球进不进'; col=HUD.gold; }
   if(!msg) return;
-  const B=game.banner; let yy=y0+5; if(FTC.on) yy=H-SAFE.b-30; else if(B) yy=lerp(yy,Math.max(yy,bannerY()+21),smooth(Math.min(B.t*5,(B.dur-B.t)*4)));   // the line makes room for a banner, and at a free throw for the basket
+  const B=game.banner; let yy=y0+5; if(FTC.on||game.jb&&!game.jb.tipped) yy=H-SAFE.b-30; else if(B) yy=lerp(yy,Math.max(yy,bannerY()+21),smooth(Math.min(B.t*5,(B.dur-B.t)*4)));   // the line makes room for a banner, at a free throw for the basket, at the tip for the ball
   hudPlate(msg,W/2,yy,{col,a:hudClear('rule',W/2-msg.length*6.5,yy,msg.length*13,22)});
 }
 
