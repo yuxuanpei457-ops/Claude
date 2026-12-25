@@ -49,7 +49,7 @@ function dfSolve(p,m,a,b){   // the speed (into _dfv) with which he is in that p
   _dfv.x=vx; _dfv.z=vz; return ok;
 }
 function dfWant(p,vx,vz,run,jog){   // he wants to move with this speed
-  const l=Math.hypot(vx,vz), D=p.desire; if(l<.05){ D.mag=0; D.sprint=false; return; } D.x=vx/l; D.z=vz/l; const dot=D.x*Math.sin(p.yaw)+D.z*Math.cos(p.yaw), j=jog*(dot<-.3?.78:dot<.5?.9:1); D.sprint=l>j; D.mag=Math.min(1,l/(D.sprint?run:j));
+  const l=Math.hypot(vx,vz), D=p.desire; if(l<.05){ D.mag=0; D.sprint=false; return; } D.x=vx/l; D.z=vz/l; const G=p.gd, y=G&&game.time-G.at<.05?G.y:p.yaw/* his hips, when the chest stays on the man (calmGuard) */, dot=D.x*Math.sin(y)+D.z*Math.cos(y), j=jog*(dot<-.3?.78:dot<.5?.9:1); D.sprint=l>j; D.mag=Math.min(1,l/(D.sprint?run:j));
 }
 function dfGap(p,man,sch){ const hd=distHoop(man), threat=hd>6.4?man.a.three:man.a.mid; if(hd>9.5) return 2.1; if(man.state==='shoot') return .74; return DF.gap[sch]*clamp(1.32-(threat-62)/75,.76,1.3)*(brTeam(p.team)?brGap(man):1)+(man.a.speed>86?.12:0); }
 function dfGuard(p,man,sch){   // the man with the ball. true: done
