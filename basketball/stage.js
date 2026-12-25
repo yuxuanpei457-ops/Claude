@@ -142,3 +142,21 @@ function pixUpdate(d){   // from showUpdate, once a picture: what is on, and the
   P.uT.value=X.t; P.uA.value.set(M.fire,M.ice*M.split,M.run,M.beat); P.uB.value.w=M.gold; P.uC.value.set(Math.floor(beat)%2,1-beat%1); P.uD.value.set(M.red,M.blue,M.split,run); X.U.uTall.value=GFX.rt.g?GFX.rt.g.height:renderer.domElement.height;
   const rn=renderer, old=rn.getRenderTarget(); rn.setRenderTarget(X.rt); rn.render(X.scene,X.cam); rn.setRenderTarget(old);
 }
+
+// ---------- the far side in the floor ----------
+// The lacquer shows the benches, the scorer's table, the armchairs and the band of light behind them, as the floor sees them: from below. Nothing of that is drawn a second time while the game runs. Now and then,
+// when somebody has sat down or got up for good, one picture is taken from under the floor, and it hangs upside down in the mirror (LOOK in look.js), where the benches stand.
+const FARSIDE={W:2048,H:128,x:-10.15,z:[-1.6,29.6],top:2.0,rise:.31,far:60,rt:null,cam:null,mesh:null,due:0,n:-1,U:{t:{value:null},uK:{value:0}}};   // top: up to this height; rise: how steeply the floor looks up at them
+function farTake(rn){
+  const F=FARSIDE, c=F.cam||(F.cam=new THREE.PerspectiveCamera(2,1,F.far-1.95,F.far+5)), [a,b]=F.z, h=F.top*Math.cos(F.rise)+.02, L=b-a; if(!F.rt){ F.rt=new THREE.WebGLRenderTarget(F.W,F.H,{minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,stencilBuffer:false}); F.rt.texture.encoding=THREE.sRGBEncoding; F.rt.texture.generateMipmaps=true; F.U.t.value=F.rt.texture; }
+  c.position.set(F.x+F.far*Math.cos(F.rise),F.top/2-F.far*Math.sin(F.rise),(a+b)/2); c.lookAt(F.x,F.top/2,(a+b)/2); c.fov=2*Math.atan(h/2/F.far)*180/Math.PI; c.aspect=L/h; c.updateProjectionMatrix(); c.updateMatrixWorld(); c.fov=40;   // from so far away that nothing gets smaller to the sides; the people are told that it is an ordinary lens, or they would all come in full detail
+  const old=rn.getRenderTarget(), col=rn.getClearColor(new THREE.Color()), al=rn.getClearAlpha(), bg=scene.background, vis=GFX.back.visible; crowdUpdate(0,c,ballMesh.position,CROWD.cheer); c.layers.set(L_BOTH); c.layers.enable(L_MAIN); c.layers.enable(L_STANDS); GFX.back.visible=false; scene.background=null; rn.setClearColor(0x000000,0); rn.setRenderTarget(F.rt); rn.clear(); rn.render(scene,c); rn.setRenderTarget(old); rn.setClearColor(col,al); scene.background=bg; GFX.back.visible=vis; crowdUpdate(0,camera3,ballMesh.position,CROWD.cheer);
+  if(F.mesh) return; const g=new THREE.BufferGeometry(), P=[], T=[], v=new THREE.Vector3(); for(const [y,z] of [[0,a],[0,b],[F.top,b],[F.top,a]]){ P.push(F.x,y,z); v.set(F.x,y,z).project(c); T.push(v.x*.5+.5,v.y*.5+.5); } g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(T,2)); g.setIndex([0,1,2,0,2,3]);   // seen from the court only
+  const m=F.mesh=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:F.U,side:THREE.FrontSide,depthTest:false,depthWrite:false,transparent:true,toneMapped:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
+    vertexShader:'varying vec2 vU; varying float vY; void main(){ vU=uv; vY=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(position.x,-position.y,position.z,1.); }',
+    fragmentShader:`varying vec2 vU; varying float vY; uniform sampler2D t; uniform float uK; void main(){ vec3 c=texture2D(t,vU,.6+vY*1.2).rgb; float a=exp(-vY*.52)*smoothstep(${F.top.toFixed(2)},${(F.top*.72).toFixed(2)},vY); gl_FragColor=vec4(c*(a*uK),a); }`})); m.frustumCulled=false; m.renderOrder=.5; LOOK.scene.add(m);
+}
+function farStep(d){   // from showUpdate, once a picture
+  const F=FARSIDE, quiet=game.mode!=='game'||INTRO.t<INTRO.T||game.dead>0&&RP.on===0&&!CUT.on; if(!LOOK.ready||!FANS.ready||!CROWD.ready) return; if(F.mesh){ F.mesh.visible=CROWD.on; F.U.uK.value=SHOWN.on?clamp(GFX.U.uLamp.value/SHOWN.base.lamp,.06,1):1; } if(!CROWD.on) return;
+  F.due-=d; if(F.mesh&&!(quiet&&(F.due<=0||SIT.n!==F.n&&F.due<16))) return; F.due=20; F.n=SIT.n; farTake(renderer);
+}
