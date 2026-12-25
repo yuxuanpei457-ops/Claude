@@ -3900,6 +3900,7 @@ function targetPose(p){
   else if(p.passW){ look=p.passW.t; ly=look.y+look.h*0.75; }
   else if(has&&p.grab&&p.grab.rb&&game.time-p.grab.t<HD_RB.hold+HD_RB.rip+.12){ look={x:p.x+Math.sin(p.yaw),z:p.z+Math.cos(p.yaw)}; ly=p.y+.62*h; }   // his chin goes down over the ball he has just torn down
   else if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; const s=has&&st==='idle'?liveLook(p):null; if(s){ look=s; ly=(s.y||0)+s.h*.78; } }
+  else if(st==='idle'&&liveLook(p)){ look=liveLook(p); ly=look.h?(look.y||0)+look.h*.78:look.y; }
   else if(b.holder&&b.holder!==p){ const H=b.holder; ly=lerp(ly,H.y+H.h*0.62,0.75*(1-smooth((b.y-H.y-0.80*H.h)/(0.22*H.h)))); }   // when it goes up everybody looks up
   if(p.fall>0) look=null;
   let headYaw=0,pitch=0,gaze=null;
