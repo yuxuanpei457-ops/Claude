@@ -206,6 +206,6 @@ function rpTick(dt){   // called for every picture while a replay runs; true = i
   for(let s=0;s<RP.S;s++) RP.who[s].rig.g.visible=!K.hide[s];
   rpPose(t,K.flip,adv); marksHide();
   for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; crowdUpdate(dt*.7,C,ballMesh.position,Math.max(1.6,game.cheer||0)); cubeUpdate();
-  const s=RP.who.indexOf(RP.E.who); rpAt(s,1,t,_rpv); RP.foc.x=_rpv.x; RP.foc.z=_rpv.z; return true;
+  const s=RP.who.indexOf(RP.E.who); rpAt(s,1,t,_rpv); RP.foc.x=_rpv.x; RP.foc.z=_rpv.z; if(K.kind==='rim') FOC.at.set(RIM.x,RIM.y,K.flip?28-RIM.z:RIM.z); else FOC.at.copy(_rpv); return true;
 }
 const RP_NAME={dunk:'扣篮',oop:'空中接力',block:'封盖',ankle:'晃倒对手',three:'三分命中',layup:'上篮得分',shot:'中投命中',buzzer:'压哨命中',win:'制胜一球',andone:'打进加罚',hit:'撞翻对手'};

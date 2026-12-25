@@ -179,7 +179,7 @@ function humPatch(m,key,uni,vPars,vMain,fPars,fMap,opt={}){
     if(opt.farOn){ const o=opt.far; s.vertexShader=HUM_FAR_V(o)+'\n'+s.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\n'+HUM_FAR_VM(o)); f=f.replace('void main() {',HUM_FAR_C(o)+'\nvoid main() {').replace('#include <lights_physical_fragment>',HUM_FAR_F(o)).replace(/#include <lights_fragment_(begin|maps|end)>/g,'').replace(/vec3 outgoingLight = reflectedLight[^;]*;/,'').replace('#include <fog_fragment>','gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,vV.w);'); const i=f.indexOf(HUM_AO_FRAG(opt.grey)); if(i<0) throw new Error('far: '+key); f=f.slice(0,i)+f.slice(i+HUM_AO_FRAG(opt.grey).length); }
     if(!opt.farOn&&key!=='star'){ s.uniforms.uLens=HUM.lens; f='uniform float uLens;\n#define HUM_FROM (length(vViewPosition)*mix(uLens,1.,smoothstep(9.,13.,length(vViewPosition))))\n'+f.replace(/length\(vViewPosition\)/g,'HUM_FROM'); }
     s.fragmentShader=humLean(f); };
-  m.customProgramCacheKey=()=>'hum_'+key; m.extensions={derivatives:true}; return m;
+  m.customProgramCacheKey=()=>'hum_'+key; m.extensions={derivatives:true}; return focMat(m);
 }
 const hU=v=>({value:v});
 function humColor(hex){ return new THREE.Color(hex).convertSRGBToLinear(); }
