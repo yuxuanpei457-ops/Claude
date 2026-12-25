@@ -355,43 +355,43 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=61"></script>
-<script src="folds.js?v=61"></script>
-<script src="human.js?v=61"></script>
-<script src="bones.js?v=61"></script>
-<script src="face.js?v=61"></script>
-<script src="gait.js?v=61"></script>
-<script src="motion.js?v=61"></script>
-<script src="handling.js?v=61"></script>
-<script src="touch.js?v=61"></script>
-<script src="clash.js?v=61"></script>
-<script src="post.js?v=61"></script>
-<script src="rebound.js?v=61"></script>
-<script src="block.js?v=61"></script>
-<script src="defense.js?v=61"></script>
-<script src="calm.js?v=61"></script>
-<script src="team.js?v=61"></script>
-<script src="coach.js?v=61"></script>
-<script src="crowd.js?v=61"></script>
-<script src="gfx.js?v=61"></script>
-<script src="floor.js?v=61"></script>
-<script src="hall.js?v=61"></script>
-<script src="flow.js?v=61"></script>
-<script src="hz.js?v=61"></script>
-<script src="look.js?v=61"></script>
-<script src="cam.js?v=61"></script>
-<script src="cut.js?v=61"></script>
-<script src="hoop.js?v=61"></script>
-<script src="courtside.js?v=61"></script>
-<script src="sitter.js?v=61"></script>
-<script src="arena.js?v=61"></script>
-<script src="stage.js?v=61"></script>
-<script src="hud.js?v=61"></script>
-<script src="replay.js?v=61"></script>
-<script src="react.js?v=61"></script>
-<script src="life.js?v=61"></script>
-<script src="sound.js?v=61"></script>
-<script src="news.js?v=61"></script>
+<script src="type.js?v=62"></script>
+<script src="folds.js?v=62"></script>
+<script src="human.js?v=62"></script>
+<script src="bones.js?v=62"></script>
+<script src="face.js?v=62"></script>
+<script src="gait.js?v=62"></script>
+<script src="motion.js?v=62"></script>
+<script src="handling.js?v=62"></script>
+<script src="touch.js?v=62"></script>
+<script src="clash.js?v=62"></script>
+<script src="post.js?v=62"></script>
+<script src="rebound.js?v=62"></script>
+<script src="block.js?v=62"></script>
+<script src="defense.js?v=62"></script>
+<script src="calm.js?v=62"></script>
+<script src="team.js?v=62"></script>
+<script src="coach.js?v=62"></script>
+<script src="crowd.js?v=62"></script>
+<script src="gfx.js?v=62"></script>
+<script src="floor.js?v=62"></script>
+<script src="hall.js?v=62"></script>
+<script src="flow.js?v=62"></script>
+<script src="hz.js?v=62"></script>
+<script src="look.js?v=62"></script>
+<script src="cam.js?v=62"></script>
+<script src="cut.js?v=62"></script>
+<script src="hoop.js?v=62"></script>
+<script src="courtside.js?v=62"></script>
+<script src="sitter.js?v=62"></script>
+<script src="arena.js?v=62"></script>
+<script src="stage.js?v=62"></script>
+<script src="hud.js?v=62"></script>
+<script src="replay.js?v=62"></script>
+<script src="react.js?v=62"></script>
+<script src="life.js?v=62"></script>
+<script src="sound.js?v=62"></script>
+<script src="news.js?v=62"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -922,7 +922,7 @@ function setDesire(p,tx,tz,sprint){
   const go=live?calmGo(p,d,dx,dz,tv,sprint):null;   // off the ball he stands until his place is really no longer good (calm.js)
   if(go===false||go===null&&d<(rest?0.36:0.14)&&tv<.4){p.desire.mag=0;p.desire.sprint=false;return;}   // who stands well enough stays there: no step for a hand's breadth
   if(live){   // nobody runs at full speed until he is there and then stops dead: he slows down in time, and goes along with a spot that moves
-    const jog=3.2+p.a.speed*.012, run=5.3+p.a.speed*.016, e=go?Math.max(.1,d-p.calm.near+.12):d, s=(go?Math.min(sprint&&d>1.2?run:jog,Math.sqrt(2*CLM.brake*e),Math.max(CLM.k*e,CLM.slow)):Math.min(sprint&&d>1.2?run:jog,Math.sqrt(2*MOVE.brake*d),MOVE.k*d))/(d||1), f=Math.min(1,4.5/(tv||1))*(go?smooth((tv-CLM.run[0])/(CLM.run[1]-CLM.run[0])):1), x=dx*s+T.vx*f, z=dz*s+T.vz*f, l=Math.hypot(x,z); p.desire.sprint=l>jog*1.02; p.desire.x=l?x/l:0; p.desire.z=l?z/l:0; p.desire.mag=Math.min(1,l/(p.desire.sprint?run:jog)); return; }
+    const hot=calmHot(p), bk=hot?CUTS.brake:go?CLM.brake:MOVE.brake, kk=hot?CUTS.k:go?CLM.k:MOVE.k, jog=3.2+p.a.speed*.012, run=5.3+p.a.speed*.016, e=go?Math.max(.1,d-p.calm.near+.12):d, s=(go?Math.min(sprint&&d>1.2?run:jog,Math.sqrt(2*bk*e),Math.max(kk*e,CLM.slow)):Math.min(sprint&&d>1.2?run:jog,Math.sqrt(2*bk*d),kk*d))/(d||1), f=Math.min(1,4.5/(tv||1))*(go?smooth((tv-CLM.run[0])/(CLM.run[1]-CLM.run[0])):1), x=dx*s+T.vx*f, z=dz*s+T.vz*f, l=Math.hypot(x,z); p.desire.sprint=l>jog*1.02; p.desire.x=l?x/l:0; p.desire.z=l?z/l:0; p.desire.mag=Math.min(1,l/(p.desire.sprint?run:jog)); return; }
   p.desire.x=dx/d;p.desire.z=dz/d;p.desire.mag=Math.min(1,d/(isUser(p)?0.9:1.25));p.desire.sprint=!!sprint&&d>1.2;
 }
 
@@ -2510,6 +2510,7 @@ function ballBodies(b){
 function updateBall(dt){
   const b=game.ball;
   if(b.holder){ if(b.holder.passW) dfLaneWind(b); placeHeldBall(b.holder,dt); blkTrack(b,dt); return; }
+  if(b.pin&&blkPinned(b,dt)) return;   // a hand holds it against the glass (block.js)
   if(b.state==='jb'){ if(game.jb&&game.jb.tossed){ const ev={}; let t=dt; while(t>1e-7){ const h=Math.min(PHYS_DT,t); ballStep(b,h,ev); t-=h; } } return; }
   const ev={};
   if(b.state==='pass') passGuide(b,dt);
