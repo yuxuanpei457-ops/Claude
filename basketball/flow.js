@@ -61,7 +61,8 @@ function* rhWork(){
   { const T=rhTextures(scene); for(let i=0;i<T.length;i++){ renderer.initTexture(T[i]); shown(.12,.38,i,T.length); yield; } }
   { const s=new THREE.Scene(), m=new THREE.MeshBasicMaterial({colorWrite:false,depthTest:false,depthWrite:false}), o=new THREE.Mesh(new THREE.BufferGeometry(),m), G=[]; o.frustumCulled=false; s.add(o); for(const k of keys){ const C=HUM.ch[k]; for(const n in C.geo) for(const g of C.geo[n].lod||[C.geo[n]]) G.push(g); for(const g of C.cast||[]) if(g) G.push(g); }
     for(let i=0;i<G.length;i++){ o.geometry=G[i]; const t=renderer.getRenderTarget(); renderer.setRenderTarget(GFX.rt.none||null); renderer.render(s,camera3); renderer.setRenderTarget(t); shown(.38,.48,i,G.length); if(i%6===5) yield; } m.dispose(); }
-  { const L=rhShown(scene), n=Math.ceil(L.length/14); for(let i=0;i<n;i++){ rhPicture(L.slice(i*14,i*14+14),false); shown(.48,.62,i,n); yield; } rhPicture(L.slice(0,14),true); yield; }
+  { const L=rhShown(scene), n=Math.ceil(L.length/14); for(let i=0;i<n;i++){ rhPicture(L.slice(i*14,i*14+14),false); shown(.48,.59,i,n); yield; } rhPicture(L.slice(0,14),true); yield;
+    const F=L.filter(o=>o.material.userData&&o.material.userData.far); for(let i=0;i<F.length;i+=7){ HUM.far=2; try{ rhPicture(F.slice(i,i+7),false); }finally{ HUM.far=true; } shown(.59,.62,i,F.length); yield; } }   // people once more, as the camera of the game sees them (humSet): they have programs of their own for that
   for(const [mode,ff,n,a,b] of [['full',9,90,.62,.80],['game3',1,110,.80,.94]]){ rhIn(); newGame(mode); game.auto=true; for(let i=0;i<ff*2;i++){ for(let k=0;k<60;k++){ snapPrev(); update(1/120); } yield; }   // straight to where something happens
     for(let i=0;i<n;i++){ rhPlay(4); if(i%7===0) drawHUD(); if(i%18===3) rhDraw(); shown(a,b,i,n); yield; } }
   rhIn(); newGame('full'); game.auto=true; for(let i=0;i<12;i++) rhPlay(2); yield;

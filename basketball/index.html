@@ -355,43 +355,43 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=59"></script>
-<script src="folds.js?v=59"></script>
-<script src="human.js?v=59"></script>
-<script src="bones.js?v=59"></script>
-<script src="face.js?v=59"></script>
-<script src="gait.js?v=59"></script>
-<script src="motion.js?v=59"></script>
-<script src="handling.js?v=59"></script>
-<script src="touch.js?v=59"></script>
-<script src="clash.js?v=59"></script>
-<script src="post.js?v=59"></script>
-<script src="rebound.js?v=59"></script>
-<script src="block.js?v=59"></script>
-<script src="defense.js?v=59"></script>
-<script src="calm.js?v=59"></script>
-<script src="team.js?v=59"></script>
-<script src="coach.js?v=59"></script>
-<script src="crowd.js?v=59"></script>
-<script src="gfx.js?v=59"></script>
-<script src="floor.js?v=59"></script>
-<script src="hall.js?v=59"></script>
-<script src="flow.js?v=59"></script>
-<script src="hz.js?v=59"></script>
-<script src="look.js?v=59"></script>
-<script src="cam.js?v=59"></script>
-<script src="cut.js?v=59"></script>
-<script src="hoop.js?v=59"></script>
-<script src="courtside.js?v=59"></script>
-<script src="sitter.js?v=59"></script>
-<script src="arena.js?v=59"></script>
-<script src="stage.js?v=59"></script>
-<script src="hud.js?v=59"></script>
-<script src="replay.js?v=59"></script>
-<script src="react.js?v=59"></script>
-<script src="life.js?v=59"></script>
-<script src="sound.js?v=59"></script>
-<script src="news.js?v=59"></script>
+<script src="type.js?v=61"></script>
+<script src="folds.js?v=61"></script>
+<script src="human.js?v=61"></script>
+<script src="bones.js?v=61"></script>
+<script src="face.js?v=61"></script>
+<script src="gait.js?v=61"></script>
+<script src="motion.js?v=61"></script>
+<script src="handling.js?v=61"></script>
+<script src="touch.js?v=61"></script>
+<script src="clash.js?v=61"></script>
+<script src="post.js?v=61"></script>
+<script src="rebound.js?v=61"></script>
+<script src="block.js?v=61"></script>
+<script src="defense.js?v=61"></script>
+<script src="calm.js?v=61"></script>
+<script src="team.js?v=61"></script>
+<script src="coach.js?v=61"></script>
+<script src="crowd.js?v=61"></script>
+<script src="gfx.js?v=61"></script>
+<script src="floor.js?v=61"></script>
+<script src="hall.js?v=61"></script>
+<script src="flow.js?v=61"></script>
+<script src="hz.js?v=61"></script>
+<script src="look.js?v=61"></script>
+<script src="cam.js?v=61"></script>
+<script src="cut.js?v=61"></script>
+<script src="hoop.js?v=61"></script>
+<script src="courtside.js?v=61"></script>
+<script src="sitter.js?v=61"></script>
+<script src="arena.js?v=61"></script>
+<script src="stage.js?v=61"></script>
+<script src="hud.js?v=61"></script>
+<script src="replay.js?v=61"></script>
+<script src="react.js?v=61"></script>
+<script src="life.js?v=61"></script>
+<script src="sound.js?v=61"></script>
+<script src="news.js?v=61"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -864,7 +864,8 @@ function contestInfo(p,x,z){
     const dx=d.x-x,dz=d.z-z,dr=Math.hypot(dx,dz), dd=Math.max(0,dr-(dr>0.01&&p.state!=='layup'&&p.state!=='dunk'?0.11*smooth((-(Math.sin(d.yaw)*dx+Math.cos(d.yaw)*dz)/dr-0.45)/0.4)*(1-smooth((dr-0.95)/0.45)):0)); if(dr>ZONE_R) continue;   // a man who looks the shooter in the face stands a head further off (faceRoom), his hand is just as near
     const ang=dr>0.01?Math.acos(clamp((dx*ux+dz*uz)/dr,-1,1)):0;
     let k;
-    if(ang<=ZONE_HALF) k=1-dd/ZONE_R*0.78;            // in front of the shooter: strongest when close and square
+    if(DF.on&&HSIDE.on&&p.state!=='layup'&&p.state!=='dunk'){ k=Math.max(dfSide(ang)*(1-dd/ZONE_R*0.78),dd<ZONE_BACK?(1-dd/ZONE_BACK)*0.62:0); if(!(k>0)) continue; }   // a hand from the side is still a hand (defense.js)
+    else if(ang<=ZONE_HALF) k=1-dd/ZONE_R*0.78;       // in front of the shooter: strongest when close and square
     else if(dd<ZONE_BACK) k=(1-dd/ZONE_BACK)*0.62;    // trailing contest from beside / behind
     else if(under>0) k=0; else continue;
     if(under>0&&ang>ZONE_HALF) k=Math.max(k,under*0.8*(1-dd/ZONE_R*0.78));   // right under the ring there is no behind: a hand from any side is in the way
@@ -1230,9 +1231,9 @@ function fireMove(p){
     if(Math.random()<pr){
       any=true;
       let bx,bz;
-      if(m.type==='hesi'||m.type==='stepback'||m.type==='jab'){ const hx=RIM.x-d.x,hz=RIM.z-d.z,hl=Math.hypot(hx,hz)||1; const sp=m.type==='hesi'?0.6:m.type==='jab'?1.7:2.2; bx=hx/hl*sp; bz=hz/hl*sp; }
+      if(m.type==='hesi'||m.type==='stepback'||m.type==='jab'){ const hx=RIM.x-d.x,hz=RIM.z-d.z,hl=Math.hypot(hx,hz)||1; const sp=DF.on&&BITE.on?dfBack(d,m,hx/hl,hz/hl):m.type==='hesi'?0.6:m.type==='jab'?1.7:2.2; bx=hx/hl*sp; bz=hz/hl*sp; }
       else { bx=-m.lx*2.8; bz=-m.lz*2.8; }
-      d.biteT=DF.on?DF.bite[0]+pr*DF.bite[1]:0.45+pr*0.45; d.biteV={x:bx,z:bz}; d.contestT=-1;
+      d.biteT=DF.on?(DF.bite[0]+pr*DF.bite[1])*(BITE.on&&m.type==='stepback'?BITE.t:1):0.45+pr*0.45; d.biteV={x:bx,z:bz}; d.contestT=-1;
       const ankle=pr>0.5&&(p.a.handle-d.a.def)>-6&&Math.random()<(DF.on?0.10:0.12)+Math.min(3,p.combo-1)*(DF.on?0.07:0.09);
       if(ankle){ d.fall=2.1; d.biteT=0; d.vx=bx*0.5; d.vz=bz*0.5; floatText('晃倒!!',d.x,2.5,d.z,'#ffd34d',24); game.cheer=Math.max(game.cheer,2.4); game.cheerT=p.team; sCrowd(0.5,1.8); banner(p.name+' 晃倒了 '+d.name,1.5); rpNote('ankle',p,3.3,{with:d}); }
       else floatText(p.combo>1?'连招晃开':'晃开',d.x,2.3,d.z,'#7dffb0',16);
@@ -2142,7 +2143,7 @@ function defenseAI(p,dt){
   p.wasOn=onMan; if(p.closeT>0){ p.closeT-=dt; if(!onMan||md<1.35) p.closeT=0; }
   // beaten off the dribble: open the hips and run to recover instead of sliding
   const beaten=onMan&&distHoop(man)<distHoop(p)-0.25&&md<3;
-  if(!(dfLobRun(p)||dfLaneRun(p)||dfOut(p)||(onMan?dfGuard(p,man,sch):holder&&b.state==='held'&&(dfHelp(p,holder)||dfTrap(p,holder))))){   // the man with the ball: step by step in front of him (defense.js)
+  if(!(dfLobRun(p)||dfLaneRun(p)||dfOut(p)||dfFly(p,holder)||(onMan?dfGuard(p,man,sch):holder&&b.state==='held'&&(dfHelp(p,holder)||dfTrap(p,holder))))){   // the man with the ball: step by step in front of him (defense.js)
   setDesire(p,p.tx,p.tz,Math.hypot(p.tx-p.x,p.tz-p.z)>1.4||beaten||(p.closeT>0&&md>(brain?1.9:2.7)));
   if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); } dfHurry(p,holder); }
   roundScreen(p);
@@ -2150,7 +2151,7 @@ function defenseAI(p,dt){
   for(const o of opponents(p)) if((o.state==='shoot'||o.state==='layup'||o.state==='dunk')&&Math.hypot(o.x-p.x,o.z-p.z)<2.4) shooter=o;
   if(shooter&&p.contestT<0&&p.y===0&&!(p.handUpT>0)&&!(brain&&brWait(p,shooter))){ const sd=Math.hypot(shooter.x-p.x,shooter.z-p.z);
     if(sd<1.5||(shooter.state!=='shoot'&&sd<2.0)){ p.contestT=rand(0.06,0.2)*(react/0.22)*(1.3-p.a.def/200); p.contestOn=shooter; }
-    else { p.handUpT=0.9; p.contestOn=shooter; setDesire(p,shooter.x,shooter.z,false); p.desire.mag=Math.min(p.desire.mag,0.5); } }
+    else if(!(DF.on&&FLY.on&&p.fl&&shooter.state==='shoot'&&DFF[p.team].q===p)){ p.handUpT=0.9; p.contestOn=shooter; setDesire(p,shooter.x,shooter.z,false); p.desire.mag=Math.min(p.desire.mag,0.5); } }
   if(p.contestT>=0){
     p.contestT-=dt;
     if(p.contestT<0){ const s=p.contestOn; p.contestT=-1; if(s){ const dx=s.x-p.x,dz=s.z-p.z,l=Math.hypot(dx,dz)||1; { const V=dfTall(p,s); doJump(p,'block',dx/l*Math.min(1.6,l)*V,dz/l*Math.min(1.6,l)*V); } } }
@@ -2158,7 +2159,7 @@ function defenseAI(p,dt){
   if(brain){ if(holder&&!brFoul(p,holder)&&p.stealCool<=0&&brSteal(p,holder,dt)) attemptSteal(p,holder); }
   else if(holder&&p.stealCool<=0&&Math.hypot(holder.x-p.x,holder.z-p.z)<1.2&&(!DF.on||dfReach(p,holder))){
     const ag=(p.team===1?dd.aggr:0.8)*(sch==='press'?1.6:sch==='trap'?1.8:1);
-    if(Math.random()<dt*0.3*(p.a.def/85)*ag*(DF.on?dfDig(p,holder):1)) attemptSteal(p,holder);
+    if(Math.random()<dt*0.3*(p.a.def/85)*ag*(DF.on?dfDig(p,holder)*dfReach(p,holder)*(RCH.on&&dfOwn(p.team,holder)===p?RCH.go:1):1)) attemptSteal(p,holder);
   }
 }
 function reboundAI(p,dt){
@@ -2268,7 +2269,7 @@ function updatePlayer(p,dt){
     if(!p.released&&p.t>=p.dkT+(p.dkF||0.3)) slam(p);
   } else if(p.state==='jump') p.t+=dt;
   else if(p.state==='steal'){ p.t+=dt; if(!p.stealDone&&p.t>=STEAL_T) resolveSteal(p);
-    if(p.t>=STEAL_DUR&&p.state==='steal'){ p.state='idle'; if(p.stealRes==='miss') p.stumbleT=Math.max(p.stumbleT,0.3); } }
+    if(p.t>=STEAL_DUR&&p.state==='steal'){ p.state='idle'; if(p.stealRes==='miss') p.stumbleT=Math.max(p.stumbleT,dfMiss(p)); } }
   if(p.flinchT>0) p.flinchT-=dt; if(p.catchT>0&&!(p.state==='jump'&&p.catchT<(p.grab&&p.grab.rb?HD_RB.keep:0.24))&&!(p.inbounder===true&&game.ball.holder===p)) p.catchT-=dt*(1+1.7*(p.grab&&p.grab.run||0)+(p.grab&&p.grab.rb&&p.state==='idle'&&p.desire.mag>.5?1.2:0));   // caught on the run it goes straight into the first dribble
   else if(p.state==='move') updateMove(p,dt);
   else if(p.state==='oop'){ const o=p.oop; if(!o){ p.state='idle'; }
@@ -2376,7 +2377,7 @@ function movePlayer(p,dt){
     else if(p.state==='oop'&&p.oop){ const o=p.oop, rem=Math.max(0.2,o.T-(game.time-o.t0)), dx=o.ax-p.x, dz=o.az-p.z, dd=Math.hypot(dx,dz)||1, v=Math.min(7.5,dd/rem); tvx=dx/dd*v; tvz=dz/dd*v; F=FORCE.oop; }
     else if(p.state==='move'){ tvx=p.mv.vx; tvz=p.mv.vz; F=FORCE[p.mv.type]; }
     else if(p.state==='jump'){ tvx=p.jv.x; tvz=p.jv.z; F=p.bkD?FORCE.dive:FORCE.jump; }
-    else if(p.state==='steal'){ const k=p.t<STEAL_T?1:Math.max(0,1-(p.t-STEAL_T)/0.18); tvx=p.stealV.x*k; tvz=p.stealV.z*k; F=FORCE.steal; }
+    else if(p.state==='steal'){ const k=p.t<STEAL_T?1:Math.max(0,1-(p.t-STEAL_T)/0.18), q=dfSlide(p,1-k); tvx=p.stealV.x*k+q.x; tvz=p.stealV.z*k+q.z; F=FORCE.steal; }
     else if(p.state==='shoot'){   // he brakes with his last steps and drifts on only a little when he goes up
       if(p.t<dt*1.5||!p.sv){ const k=lerp(.22,.28,smooth((Math.hypot(p.vx,p.vz)-2.5)/3)); p.sv={x:p.vx*k,z:p.vz*k}; } const left=Math.max(0.03,(p.gather||GATHER)-p.t); tvx=p.sv.x; tvz=p.sv.z; if(p.fade&&left<0.16){ const dh=distHoop(p)||1; tvx=-(RIM.x-p.x)/dh*1.3; tvz=-(RIM.z-p.z)/dh*1.3; } F=FORCE.shoot; const a=Math.min(18,Math.hypot(tvx-p.vx,tvz-p.vz)/left*1.15); if(a>F[0]) F=[a,F[1],F[2]*1.4]; }
     if(p.stumbleT>0){ acc=4; F=null; }
@@ -2733,7 +2734,7 @@ function init3D(){
   const glc=document.getElementById('glc');
   const best={alpha:false,depth:false,stencil:false,antialias:false,powerPreference:'high-performance'}; let cv=hzTake(glc), gl2=cv.getContext('webgl2',best); if(!gl2&&HZ.on){ cv=hzBack(); gl2=cv.getContext('webgl2',best); }   // every picture is drawn beside the screen first (GFX.post): the screen itself needs neither depth nor samples
   renderer=new THREE.WebGLRenderer(gl2?Object.assign({canvas:cv,context:gl2},best):{canvas:cv,antialias:true,stencil:false,powerPreference:'high-performance'});
-  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; gfxShadowKind(renderer);
   renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1.16;   // curve: gfx.js
   scene=new THREE.Scene(); scene.background=new THREE.Color(0x07080c); scene.fog=new THREE.Fog(0x27324a,34,140);
   camera3=new THREE.PerspectiveCamera(40,1,0.1,200);
@@ -4151,7 +4152,7 @@ function updateCamera(dt){
   }
   GFX.near=game.camMode==='broadcast'?14.5:game.camMode==='close'?5:Math.max(.1,Math.abs(camera3.position.z-14)-14); introCam(camera3,dt); camera3.aspect=aspect; camera3.updateProjectionMatrix();
   camera3.getWorldDirection(_v); const fl=Math.hypot(_v.x,_v.z)||1;
-  camS.F={x:_v.x/fl,z:_v.z/fl}; camS.R={x:-camS.F.z,z:camS.F.x}; camShake(); ftCam(camera3,dt); cutCam(camera3,dt);
+  camS.F={x:_v.x/fl,z:_v.z/fl}; camS.R={x:-camS.F.z,z:camS.F.x}; camShake(); ftCam(camera3,dt); lastCam(camera3,dt); cutCam(camera3,dt);
 }
 function snapCamera(){ updateCamera(10); updateCamera(10); }
 const headY=p=>(p.ry??p.y)+(p.hy??p.h);   // the top of his head as drawn: lower in a crouch
@@ -4304,7 +4305,7 @@ function frameRun(now,mid){   // mid: a picture between two calls of the browser
   const t0=performance.now(); let dt=clamp(flowDt(now-last),0,0.05); last=now;   // never negative (a long game start can leave the next frame stamp behind)
   if(has3D&&!RH.done&&game.mode==='menu') rhStep();   // behind the menu, before it is drawn
   const live=(game.mode==='game'||game.mode==='practice')&&!game.paused&&H<=W, playing=live&&RP.on<2;   // while a replay is shown the game stands still
-  if(playing) dt*=flowSlow(dt);   // a hard blow holds the game up for an instant
+  if(playing) dt*=Math.min(flowSlow(dt),lastSlow(dt));   // a hard blow holds the game up for an instant, and the last shot takes its time (cam.js)
   if(playing){
     acc+=dt; const step=1/120; let n=0;
     while(acc>=step&&n<8){ snapPrev(); update(step); acc-=step; n++; }
