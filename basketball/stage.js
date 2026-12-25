@@ -92,3 +92,53 @@ function stageCard(g,W,H){
   fitText(g,p.name,290,108,430,112,{han:1,left:1,wide:1.1}); g.fillStyle='#e8b54a'; g.fillRect(290,238,440,5); fitText(g,String(C.pts),290,264,120,84,{left:1,wide:1.2}); fitText(g,'分',424,286,56,56,{han:1,col:'#f2e6cf'}); fitText(g,game.score.join(' : '),540,268,196,72,{wide:1.2,col:'#ffffff'});
   g.fillStyle='rgba(0,0,0,.14)'; for(let y=0;y<H;y+=4) g.fillRect(0,y,W,1); CUBE.t.needsUpdate=true;
 }
+
+// ---------- the lamps on the wrists ----------
+// Everybody in the stands wears a band with a lamp, as in the big halls: some eight thousand of them, one at every seat, are together one screen round the whole house, 160 m long and 32 rows high. What it shows
+// is painted by one small program into a picture of 320 x 32 dots, every lamp looks up its own dot (pixAt in arena.js), and so do the people around it, who are lit by it. Only in a show: before the game and in
+// the menu, in the breaks, for a win, and for two seconds when the home side scores. The rest of the time nothing is drawn and nothing is painted.
+const PIX={W:320,H:32,rt:null,scene:null,cam:null,quad:null,dots:null,t:0,M:{fire:0,ice:0,run:0,beat:0,gold:0,split:0,red:0,blue:0},hit:{t:9,end:0,k:0,ev:null},
+  U:{tPix:{value:null},uPix:{value:0},uGlow:{value:0},uTall:{value:540}},
+  P:{uT:{value:0},uA:{value:new THREE.Vector4()},uB:{value:new THREE.Vector4()},uC:{value:new THREE.Vector2()},uD:{value:new THREE.Vector4(1,1,0,36)}}};   // uA: fire, ice, fronts of light that run along the hall, blocks that change on the beat; uB: a basket: seconds since, the middle of its end (m), strength; gold that twinkles; uC: which beat it is (0 or 1), and how fresh it is; uD: strength of the home half and of the other one, 1 where each half has its own colour, how fast the fronts run (m/s)
+const PIX_PAINT=`varying vec2 vUv; uniform float uT; uniform vec4 uA,uB,uD; uniform vec2 uC;
+float hs(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+float ns(vec2 p,float n){ vec2 i=floor(p), f=fract(p); f*=f*(3.-2.*f); vec2 a=vec2(mod(i.x,n),i.y), b=vec2(mod(i.x+1.,n),i.y); return mix(mix(hs(a),hs(b),f.x),mix(hs(a+vec2(0.,1.)),hs(b+vec2(0.,1.)),f.x),f.y); }   // n: after how many cells it closes round the hall
+vec3 hot(float f){ return f<.32?mix(vec3(0.),vec3(.70,.0,.03),f/.32):f<.62?mix(vec3(.70,.0,.03),vec3(1.,.13,.04),(f-.32)/.30):f<.88?mix(vec3(1.,.13,.04),vec3(1.,.44,.06),(f-.62)/.26):mix(vec3(1.,.44,.06),vec3(1.,.80,.42),(f-.88)/.12); }
+vec3 cold(float f){ return f<.40?mix(vec3(0.),vec3(.0,.06,.62),f/.40):f<.78?mix(vec3(.0,.06,.62),vec3(.02,.42,1.),(f-.40)/.38):mix(vec3(.02,.42,1.),vec3(.72,.96,1.),(f-.78)/.22); }
+float tick(float u,float r,float n){ float t=floor(mod(uT*n,64.)); return hs(vec2(floor(u*2.)+t*3.,r+t*7.)); }   // a new number for every lamp, n times a second
+void main(){
+  float u=vUv.x*160., r=floor(vUv.y*32.), h=r/31., e=abs(u-56.); e=min(e,160.-e); float away=smoothstep(38.8,41.2,e)*uD.z, side=mix(uD.x,uD.y,away); vec3 c=vec3(0.);   // away: 1 in the half of the guests
+  if(uA.x>.003){ float n=.62*ns(vec2(u*.25,r*.20-uT*2.3),40.)+.38*ns(vec2(u*.55,r*.42-uT*3.9),88.), y=.52+.75*ns(vec2(u*.10,uT*.9),16.); c+=hot(clamp((y-h)*.75+(n-.5)*1.45+.16,.16,1.))*uA.x*(1.-away); }   // tongues of flame from the court up to the roof
+  if(uA.y>.003){ float a=u*.2356, w=sin(a-uT*2.6+.9*sin(r*.33+uT*.7))*.5+.5, q=sin(a*2.-r*.55+uT*3.1)*.5+.5, l=w*w*.75+q*q*q*.45; c+=(cold(.22+.66*l)+vec3(.8)*step(.984,tick(u,r,7.)))*uA.y*mix(1.,away,uD.z); }   // cold waves that cross each other
+  if(uA.z>.003){ float m=mix(80.-e,away>.5?80.-e:e,uD.z)+r*.55, x=fract((uT*uD.w-m)/30.), k=exp(-x*3.4)+smoothstep(.96,1.,x); c=mix(c,mix(hot(.20+.80*k),cold(.24+.76*k),away),uA.z); }   // fronts of light with long tails run along the hall, from the far end towards the camera of the opening; where each half has its colour, from either end to the middle
+  if(uA.w>.003){ float i=floor(u*.25)+(r<12.?floor(r/6.):r<22.?3.:4.), on=abs(mod(i,2.)-uC.x); c=mix(c,mix(hot(.30+on*(.40+.30*uC.y)),cold(.34+on*(.36+.30*uC.y)),away),uA.w); }   // a chessboard, four metres to a field, that turns over on every beat
+  c*=side;
+  if(uB.z>.003){ float d=abs(u-uB.y); d=min(d,160.-d)+r*.7; float q=d-uB.x*40.+3., f=exp(-q*q*.045), b=smoothstep(-44.,-1.,q)*step(q,0.); vec3 k=hot(b*.92)*b+vec3(1.,.90,.66)*f; k+=vec3(1.,.78,.36)*step(.90,tick(u,r,9.))*b; c=mix(c,k,min(1.,uB.z)*max(f,b*.9)); }   // a ring of light runs through the whole house from where the ball went in
+  if(uB.w>.003){ float a=hs(vec2(floor(u*2.),r)), t=uT*(1.1+a)+a*31., k=hs(vec2(a*91.,floor(t))), g=fract(t); c+=mix(vec3(1.,.66,.18),vec3(1.,.95,.84),k*k)*step(.70,k)*smoothstep(0.,.12,g)*(1.-g)*uB.w; }
+  gl_FragColor=vec4(min(c,1.),1.);
+}`;
+function pixBuild(rn){   // from fanMake (arena.js), and again when the graphics chip has lost its memory
+  const X=PIX, L=[], R=Math.random, add=(x,y,z,ry)=>{ const o=.30+.10*R(); L.push([R(),x+Math.sin(ry)*o,y+1.05+.22*R(),z+Math.cos(ry)*o,...pixAt(x,y,z),.72+.28*R()]); }; bowlSeats((x,y,z,ry,r)=>{ if(r) add(x,y,z,ry); }); for(const T of TIERS) tierSeats(T,add); L.sort((a,b)=>a[0]-b[0]); X.n=L.length;   // in no order: a slow device draws the first half of them
+  if(X.rt) X.rt.dispose(); X.rt=new THREE.WebGLRenderTarget(X.W,X.H,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,wrapS:THREE.RepeatWrapping,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false}); X.rt.texture.generateMipmaps=false; X.U.tPix.value=X.rt.texture;
+  if(!X.scene){ X.scene=new THREE.Scene(); X.cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1); X.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:X.P,vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',fragmentShader:PIX_PAINT,depthTest:false,depthWrite:false,toneMapped:false})); X.quad.frustumCulled=false; X.scene.add(X.quad); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(L.flatMap(l=>l.slice(1,4)),3)); g.setAttribute('aQ',new THREE.Float32BufferAttribute(L.flatMap(l=>l.slice(4)),3));   // aQ: his dot, how bright his lamp is
+  const m=new THREE.ShaderMaterial({uniforms:X.U,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,
+    vertexShader:`attribute vec3 aQ; uniform sampler2D tPix; uniform float uPix,uTall; varying vec3 vC; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); vC=texture2D(tPix,aQ.xy).rgb*(aQ.z*min(uPix,1.)*smoothstep(6.,13.,-p.z)); gl_Position=max(vC.r,max(vC.g,vC.b))>.02?projectionMatrix*p:vec4(2.,2.,2.,1.); gl_PointSize=clamp((.30+.18*max(vC.r,max(vC.g,vC.b)))*projectionMatrix[1][1]*uTall*.5/max(-p.z,.1),2.,26.); }`,
+    fragmentShader:'varying vec3 vC; void main(){ float d=length(gl_PointCoord-.5)*2., a=max(0.,1.-d); gl_FragColor=vec4(vC*(a*a*.85+smoothstep(.50,.15,d)*.55)+max(vC.r,max(vC.g,vC.b))*vec3(.30)*smoothstep(.34,.05,d),1.); }'});
+  const o=X.dots=new THREE.Points(g,m); o.name='pix'; o.frustumCulled=false; o.renderOrder=3; o.layers.set(L_STANDS); o.visible=false; CROWD.root.add(o); FANS.mesh.push(o);
+}
+function pixUpdate(d){   // from showUpdate, once a picture: what is on, and the picture for it
+  const X=PIX, M=X.M, P=X.P, B=X.hit, u=INTRO.t; if(!X.dots) return; if(game.paused) d=0; X.t=(X.t+d)%251.327; let v=0;   /* forty turns: the waves close */ const st=(a,b)=>smooth(clamp((v-a)/(b-a),0,1));
+  const G={fire:0,ice:0,run:0,beat:0,gold:0,split:0,red:1,blue:1}; let pix=0, glow=0, fast=3, run=36; P.uB.value.z=0;
+  if(game.mode==='menu'){ if(COVER.wait){ v=COVER.w; pix=glow=st(.3,1.8); Object.assign(G,{fire:1,ice:1,run:.7,split:1}); run=9; } else if(COVER.on){ v=COVER.t; pix=.9*st(.4,2); glow=1.1*st(.4,2); Object.assign(G,{fire:1,ice:1,split:1}); } }
+  else if(INTRO.run&&u<INTRO.T&&game.mode==='game'){ const m=u-INTRO.mid; v=u; pix=glow=st(.12,.45)*(1-st(INTRO.rows+.5,INTRO.T-.3)); fast=9; Object.assign(G,{fire:1,ice:1,split:m>-.55?1:0,run:m<-.45?1:0,gold:u>INTRO.rows-.1?1:0,red:m<-.55?1:m<.1?.35:1,blue:m<-.55?1:m<.95?.35:1}); }
+  else if(BREAK.on){ v=BREAK.t; pix=glow=st(.2,.7)*(BREAK.back>0?1-smooth(clamp(BREAK.back/.9,0,1)):1); Object.assign(G,{fire:1,ice:1,split:BREAK.k===2?1:0,run:X.t%6<3?1:0},BREAK.k===3?{gold:1}:CUT.on&&CUT.S&&CUT.S.dance!==undefined?{beat:1}:{}); }
+  else {   // the home side scores
+    const S=STAGE.ev; if(S&&S!==B.ev&&RP.on===0){ B.ev=S; B.t=0; B.end=game.flip?1:0; B.k=S.row===3?.8:1; } else if(!S) B.ev=null; if(RP.on===0) B.t=Math.min(9,B.t+d);
+    let t=B.t, k=B.k, end=B.end; if(RP.on===2){ const K=RP.takes[RP.k], E=RP.E; t=K&&E&&E.who&&E.who.team===0&&/dunk|layup|shot|rim/.test(K.kind)?RP.pt-K.key:9; k=1; end=K&&K.flip?1:0; }
+    if(t>=0&&t<2.4){ pix=.95*k*(1-smooth(clamp((t-1.5)/.9,0,1))); glow=pix*.6; G.gold=t>.25?.8:0; P.uB.value.set(t,end?56:136,1,0); } if(!X.on) for(const n in M) M[n]=0; }
+  const go=(n,to)=>M[n]+=clamp(to-M[n],-d*fast,d*fast); for(const n in G) go(n,G[n]); const beat=DANCE.on?DANCE.t:X.t*2;
+  X.U.uPix.value=pix; X.U.uGlow.value=glow; const on=X.on=pix>.004&&CROWD.on; X.dots.visible=on; if(!on) return; X.dots.geometry.setDrawRange(0,GFX.tier>3?X.n>>1:X.n);
+  P.uT.value=X.t; P.uA.value.set(M.fire,M.ice*M.split,M.run,M.beat); P.uB.value.w=M.gold; P.uC.value.set(Math.floor(beat)%2,1-beat%1); P.uD.value.set(M.red,M.blue,M.split,run); X.U.uTall.value=GFX.rt.g?GFX.rt.g.height:renderer.domElement.height;
+  const rn=renderer, old=rn.getRenderTarget(); rn.setRenderTarget(X.rt); rn.render(X.scene,X.cam); rn.setRenderTarget(old);
+}

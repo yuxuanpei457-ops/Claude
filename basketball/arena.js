@@ -132,11 +132,17 @@ void main(){
   gl_FragColor=vec4(vFlag>.5&&vFlag<1.5?w:0.,vFlag>1.5&&vFlag<2.5?w:0.,vFlag>3.5?w:0.,vFlag>2.5&&vFlag<3.5?w:0.);
 #endif
 }`;
+// Everybody in the stands wears a band with a lamp on his wrist, and all of them together are one screen round the hall (PIX in stage.js). Where a place lies on it: x, metres round the hall (160 in all, from the
+// near side towards the home side, over the corners as if they were 15 m long), and which row of the picture (32: 12 of the lower stands, 9 and 9 of the tiers, dark ones between them), both from 0 to 1.
+const PIX_GLSL=`vec2 pixAt(vec3 p){ vec2 q=vec2(p.x,p.z-14.); float o=0.; if(q.y<-16.||q.x<0.&&q.y<=16.){ q=-q; o=80.; } float w=atan(max(q.y-16.,0.),max(abs(q.x)-9.,0.)+1e-4)*9.549; o+=q.y<=16.?q.y+16.:q.x>9.?32.+w:q.x>-9.?56.-q.x:80.-w;
+  return vec2(o/160.,(p.y<7.?max(p.y*2.-.5,.5):p.y<9.7?12.5:p.y<16.?13.5+(p.y-9.95)/.62:23.5+(p.y-17.6)/.74)/32.); }`;
+function pixAt(x,y,z){ let a=x, b=z-BOWL.cz, o=0; if(b<-16||a<0&&b<=16){ a=-a; b=-b; o=80; } const w=Math.atan2(Math.max(b-16,0),Math.max(Math.abs(a)-9,0)+1e-4)*9.549; o+=b<=16?b+16:a>9?32+w:a>-9?56-a:80-w; return [o/160,(y<7?Math.max(y*2-.5,.5):y<9.7?12.5:y<16?13.5+(y-9.95)/.62:23.5+(y-17.6)/.74)/32]; }
 const FAN_VERT=`
 #include <common>
-attribute vec4 iP,iA,iT,iL; uniform highp sampler2D tK; uniform float uTime,uLevel,uShowT,uWave,uShade; uniform vec2 uRow2,uBeat,uEnd,uRun; uniform vec3 uLook,uNearD; uniform vec4 uMood; varying vec2 vUv; varying vec3 vT,vB,vH; varying float vS,vL,vD;
+attribute vec4 iP,iA,iT,iL; uniform highp sampler2D tK; uniform float uTime,uLevel,uShowT,uWave,uShade; uniform vec2 uRow2,uBeat,uEnd,uRun; uniform vec3 uLook,uNearD; uniform vec4 uMood; uniform sampler2D tPix; uniform float uPix; varying vec3 vG; varying vec2 vUv; varying vec3 vT,vB,vH; varying float vS,vL,vD;
 ${CROWD_HAIR}
 ${CROWD_NEAR}
+${PIX_GLSL}
 vec4 key(float c,int k){ return texelFetch(tK,ivec2(int(c+.5),k),0); }
 float rnd(float n){ return fract(sin(n)*43758.5453); }
 float turn(float a){ return mod(a+PI,PI2)-PI; }
@@ -171,17 +177,17 @@ void main(){
     else if(hold<4.5) P2=h+spin(vec2((q.x-.5)*.34,q.y*.65-.07)*g,.30*sin(t*4.7)-.12*sign(h.x)); else P2=vec2(H.x*m,H.y+.70)+spin(vec2(q.x-.5,(q.y-.5)*.6)*g,.06*sin(t*3.1)); }
   P2.x+=(sin(t*.7)*.022+(fract(ph*23.3)-.5)*.10)*max(P2.y-.5,0.); P2.y+=ch*(1.-up)*.035*abs(sin(uBeat.x*PI))+on*abs(sin(t*4.2))*.09*fract(ph*3.7);
   vec3 P=iP.xyz+(vec3(d.y,0.,-d.x)*P2.x+vec3(d.x,0.,d.y)*off)/max(D,.01)*s; P.y+=P2.y*s; vUv=vec2(uv.x,float(TALL)-uv.y)/vec2(float(SIZE),float(TALL));
-  vT=iT.rgb; vB=iL.rgb; { float h=floor(iT.a*.5); vS=iT.a-2.*h; vH=hair(h*h/256.); } vec3 l=vec3(0.,13.,clamp(P.z,3.,25.))-P; vL=iA.w*(230./(100.+dot(l,l)))*mix(uRow2.x,uRow2.y,smoothstep(.5,6.,iP.y))*(1.-crowdNear()*(.12+.16*smoothstep(2.5,7.,iP.y)))*mix(.50-.16*crowdDeep(),1.,smoothstep(.15,.85+.35*crowdDeep(),P2.y))*(1.+uWave*(1.1*smoothstep(.2,1.,sin((P.x+P.z)*.32-uShowT*5.))-.18)); vD=distance(P,cameraPosition);
+  vT=iT.rgb; vB=iL.rgb; { float h=floor(iT.a*.5); vS=iT.a-2.*h; vH=hair(h*h/256.); } vec3 l=vec3(0.,13.,clamp(P.z,3.,25.))-P; vL=iA.w*(230./(100.+dot(l,l)))*mix(uRow2.x,uRow2.y,smoothstep(.5,6.,iP.y))*(1.-crowdNear()*(.12+.16*smoothstep(2.5,7.,iP.y)))*mix(.50-.16*crowdDeep(),1.,smoothstep(.15,.85+.35*crowdDeep(),P2.y))*(1.+uWave*(1.1*smoothstep(.2,1.,sin((P.x+P.z)*.32-uShowT*5.))-.18)); vD=distance(P,cameraPosition); vG=vec3(0.); if(uPix>.004){ vG=texture2D(tPix,pixAt(iP.xyz)).rgb; vG*=vG*vec3(1.,.74,1.)*(uPix*mix(.45,1.,smoothstep(.2,1.,P2.y))); }   // vG: the light of the bands around him
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`;
 const FAN_FRAG=`
 #include <common>
 #include <dithering_pars_fragment>
-uniform sampler2D tA,tB; uniform vec3 uFolk,fogColor; uniform float fogNear,fogFar,uSat; varying vec2 vUv; varying vec3 vT,vB,vH; varying float vS,vL,vD;
+uniform sampler2D tA,tB; uniform vec3 uFolk,fogColor; uniform float fogNear,fogFar,uSat; varying vec3 vG; varying vec2 vUv; varying vec3 vT,vB,vH; varying float vS,vL,vD;
 ${CROWD_SOFT}
 void main(){
   vec2 e=fwidth(vUv)*vec2(float(SIZE),float(TALL)); float l=max(1.,log2(max(e.x,e.y))-.6); vec4 c=texture2D(tA,vUv,-.6), k=textureLod(tB,vUv,l-1.)/max(textureLod(tA,vUv,l).a,.03); float v=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.); if(v<.12) discard; vec3 a=c.rgb/c.a; k=clamp(k*1.7-.12,0.,1.); a*=a; a*=mix(vec3(1.),vT,k.r)*mix(vec3(1.),vB,k.g)*mix(vec3(1.),vec3(1.06,.97,.90)*vS,k.b)*mix(vec3(1.),vH,k.a);
-  a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,uSat); gl_FragColor=vec4(crowdSoft(a*uFolk*vL,vD),v); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar,vD));
+  a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,uSat); gl_FragColor=vec4(crowdSoft(a*uFolk*vL+(a*.6+.10)*vG,vD),v); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar,vD));
   #include <tonemapping_fragment>
   #include <encodings_fragment>
   #include <dithering_fragment>
@@ -200,7 +206,7 @@ function standsSee(f,cam){   // from crowdUpdate: what the camera does not see c
 }
 function fanSeat(){   // everybody in the stands, sorted into the four sides of the hall, the tiers and stretches of nine metres
   const F=FANS, U=CROWD.U, v4=K=>`${K.w}.,${K.h}.,${K.cols}.,${K.y}.`, G=new Map(), R=Math.random;
-  F.U={uNearD:FRONT.D,uShade:U.uShade,uRich:U.uRich,tA:{value:F.A},tB:{value:F.B},tK:{value:F.K},uTime:U.uTime,uLevel:{value:0},uBeat:{value:new THREE.Vector2()},uMood:MOOD.U.uMood,uLook:MOOD.U.uLook,uEnd:MOOD.U.uEnd,uRun:MOOD.U.uRun,uWave:SHOW.uWave,uShowT:SHOW.uShowT,uRow2:{value:new THREE.Vector2(1.38,2.45)},uSat:{value:.72},uFolk:{value:new THREE.Vector3(2.30,2.25,2.28)},fogColor:U.fogColor,fogNear:{value:45},fogFar:{value:170}};
+  F.U={uNearD:FRONT.D,tPix:PIX.U.tPix,uPix:PIX.U.uGlow,uShade:U.uShade,uRich:U.uRich,tA:{value:F.A},tB:{value:F.B},tK:{value:F.K},uTime:U.uTime,uLevel:{value:0},uBeat:{value:new THREE.Vector2()},uMood:MOOD.U.uMood,uLook:MOOD.U.uLook,uEnd:MOOD.U.uEnd,uRun:MOOD.U.uRun,uWave:SHOW.uWave,uShowT:SHOW.uShowT,uRow2:{value:new THREE.Vector2(1.38,2.45)},uSat:{value:.72},uFolk:{value:new THREE.Vector3(2.30,2.25,2.28)},fogColor:U.fogColor,fogNear:{value:45},fogFar:{value:170}};
   const mat=new THREE.ShaderMaterial({defines:Object.assign({SIZE:F.size,TALL:F.tall,NIDLE:F.nIdle,PXM:F.px+'.',CHEER:F.cheer,CLAP:F.clap,NUP:F.nUp,NSIT:F.nSit,UP0:F.up0,KUP:v4(F.up),KSIT:v4(F.sit),KHEAD:v4(F.head),BUP:F.up.base,BSIT:F.sit.base,HN:F.head.n,NWHO:F.who.length+'.',HSTEP:F.head.step,HPX:F.head.px+'.',HBASE:F.head.base,HELDY:F.held.y+'.'},...['lean','phone','chin','oh','yell'].map(k=>({[k.toUpperCase()]:2+FAN_WAYS.indexOf(k)}))),uniforms:F.U,vertexShader:FAN_VERT,fragmentShader:FAN_FRAG,side:THREE.DoubleSide,alphaToCoverage:true});   // soft outlines out of the four samples of a point
   let last={}, prev={};   // no two neighbours alike, and nobody again one seat further on
   FRONT.list.length=0; const add=(x,y,z,ry,dim,tier,row=9,part=0)=>{ const vip=dim>1.045; const out=!vip&&R()<(x<-BOWL.X&&z>17.5&&z<27.5&&row>2&&row<7?.55:.015); let o=crowdLook(vip,out), n=0, l; while(n++<8&&(o.i===last.i&&o.way===last.way||o.i===last.i&&n<6||o.shirt===last.shirt||o.i===prev.i&&n<6)) o=crowdLook(vip,out); prev=last; last=o; const k=tier+(Math.abs(x)/BOWL.X>Math.abs(z-BOWL.cz)/BOWL.Z?(x>0?'r':'l')+clamp(Math.floor((z+4)/9),0,3):(z>BOWL.cz?'f':'b')+(x<0?0:1)); (G.get(k)||G.set(k,[]).get(k)).push(l=[x,y,z,ry+(R()-.5)*.3,o.i+16*o.hold+(o.guest?256:0),vip?R()*.42:R(),o.s,vip?1.12:dim,...o.a,...o.b]); l.part=part; if(row<7){ l[15]+=Math.sign(l[15])*(row>2?96:row?32:64); frontAdd(l,o); } };
@@ -241,7 +247,7 @@ function moodOf(f){   // the same for one of the bodies in the front rows (court
   o.up=Math.max(st(lv-.30-ph*1.15,.45),M.run*Math.max(0,1-r*r)); o.feet=f.guest||f.vip?0:st(M.stand*1.1-fr(ph*17.1),.12); o.clap=st(lv-.10-fr(ph*7.3)*.55,.08); o.oh=f.guest?0:st(M.oh-.15-fr(ph*9.1)*.85,.2); o.edge=f.guest?0:st(M.edge-.15-fr(ph*5.7)*.85,.2); return o;
 }
 function fanMake(rn){
-  const F=FANS; F.odds=F.who.reduce((a,k)=>a+FOLK[k][2],0); fanBake(rn); fanSeat(); frontMake(); flashBuild(); F.ready=true;
+  const F=FANS; F.odds=F.who.reduce((a,k)=>a+FOLK[k][2],0); fanBake(rn); fanSeat(); frontMake(); flashBuild(); pixBuild(rn); F.ready=true;
 }
 function fanAgain(){ if(!FANS.ready) return; for(const m of FANS.mesh){ CROWD.root.remove(m); if(STANDS.includes(m)) STANDS.splice(STANDS.indexOf(m),1); } FANS.mesh=[]; fanMake(renderer); sitForget(); }   // the graphics chip has forgotten the pictures: take them again
 
@@ -312,7 +318,7 @@ function showMat(o,k,reps=2){   // reps: how often the words stand on one length
 }
 function showUpdate(){   // from cubeUpdate, once a picture. A basket of the home side: red, fast, with a wave over the seats; a free throw: a slow gold; a timeout or the end of a quarter: blue
   const S=SHOW_AT, on=game.mode==='game', t=performance.now()/1000, d=clamp(t-(S.at||t),0,.1); S.at=t; const T=on&&game.timeouts||[0,0], L=S.left||T, a=L[0]-T[0], b=L[1]-T[1]; if(!on) S.to=0; else if(a+b===1&&a*b===0&&game.dead>0&&game.quarter===S.q&&!game.qBreak&&!game.over) S.to=3.2; S.left=[T[0],T[1]]; S.q=game.quarter; if(S.to>0) S.to=Math.max(S.to-d,on&&game.dead>.6?.3:0);   // a timeout is one less for one team while the ball is dead: in the last quarter the rules take some away as well
-  stageUpdate(); const W=STAGE.word, home=on&&(game.cheerT||0)===0?clamp(((game.cheer||0)-.9)/.35,0,1):0, k=W===7?1:!on?0:home>0||W>0&&W<4?1:game.qBreak||S.to>0?2:game.ft?3:W===0?4:W===4?3:0, v=SHOW.uShow.value, to=k===1?Math.max(home,W===7||W>0&&W<4?1:0):k===2?.95:k===3?.85:k===4?.92:0, U=WORD_U.uWord.value;
+  stageUpdate(); pixUpdate(d); const W=STAGE.word, home=on&&(game.cheerT||0)===0?clamp(((game.cheer||0)-.9)/.35,0,1):0, k=W===7?1:!on?0:home>0||W>0&&W<4?1:game.qBreak||S.to>0?2:game.ft?3:W===0?4:W===4?3:0, v=SHOW.uShow.value, to=k===1?Math.max(home,W===7||W>0&&W<4?1:0):k===2?.95:k===3?.85:k===4?.92:0, U=WORD_U.uWord.value;
   if(k&&k!==S.k&&(v.w<.04||k===1)){ S.k=k; const c=[[.86,.035,.05],[.03,.20,.85],[.62,.30,.03],[.80,.05,.06]][k-1]; v.x=c[0]; v.y=c[1]; v.z=c[2]; } v.w=clamp(k&&k!==S.k?0:to,v.w-d*2.5,v.w+d*(k===1?7:2.5)); if(!k&&v.w<=0) S.k=0; if(W>=0&&(v.w<.05||U.y<.01)) U.x=W; if(W>=0&&U.x!==W) U.y=Math.max(0,U.y-d*6); else { const beat=W===0?(game.chant?game.chant.beat%1:t*2.1%1):0; U.y=W<0?Math.max(0,U.y-d*4):Math.min(1,v.w*1.08); U.z=1-.6*beat; }
   if(S.tex){ const q=(S.roll=(S.roll||0)+d)/9, n=Math.floor(q); S.tex[0].offset.x=(n+smooth(clamp((q-n)*9/.9,0,1)))*.5%1; S.tex[1].offset.x=0; }   // the boards round the court hold a picture for nine seconds, then the next one slides in; the table keeps its own (the others run on: syncScene)
   SHOW.uShowT.value=(SHOW.uShowT.value+d*[1,1,.6,.3,.8][S.k||0])%1000; SHOW.uWave.value=S.k===1?v.w:0;
@@ -483,8 +489,8 @@ function markTex(){   // left half: the emblem in the centre circle; right half,
 function flashBuild(){
   const P=[], R=Math.random, some=(n,all)=>(x,y,z,ry)=>{ const r=R(); if(r<all) P.push(x+Math.sin(ry)*.3,y+1.15,z+Math.cos(ry)*.3,r<n?R():-R()); }; bowlSeats(some(.06,.24)); for(const T of TIERS) tierSeats(T,some(.08,.26));   // below nought: only in a dark hall
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P.filter((_,i)=>i%4<3),3)); g.setAttribute('k',new THREE.Float32BufferAttribute(P.filter((_,i)=>i%4===3),1));
-  const m=new THREE.ShaderMaterial({uniforms:{uTime:FANS.U.uTime,uLevel:FANS.U.uLevel,uHouse:SHOWUP.uHouse},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,
-    vertexShader:`attribute float k; uniform float uTime,uLevel; varying float v; ${HOUSE_GLSL} void main(){ float t=uTime*.55+k*97., n=floor(t), h=fract(sin(n*12.9898+k*78.233)*43758.5453), d=1.-house(position.z), g=step(mix(.80,-1.05,min(d*1.2,1.)),k); v=step(0.,k)*step(1.-.05-.10*min(uLevel,2.),h)*exp(-fract(t)*14.); v=max(v,g*(.30+1.15*d*(.7+.3*sin(uTime*1.3+k*61.)))); vec4 p=modelViewMatrix*vec4(position+g*d*vec3(0.,.05*sin(uTime*2.1+k*47.),.16*sin(uTime*1.05+k*9.)),1.); gl_Position=v>.01?projectionMatrix*p:vec4(2.,2.,2.,1.); gl_PointSize=clamp((90.+170.*step(.35,v))/-p.z,1.5,16.); }`,   // d: how dark it is there. In a dark hall most of them hold up their phones with the lamp on, and sway
+  const m=new THREE.ShaderMaterial({uniforms:{uTime:FANS.U.uTime,uLevel:FANS.U.uLevel,uHouse:SHOWUP.uHouse,uPix:PIX.U.uPix},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,
+    vertexShader:`attribute float k; uniform float uTime,uLevel,uPix; varying float v; ${HOUSE_GLSL} void main(){ float t=uTime*.55+k*97., n=floor(t), h=fract(sin(n*12.9898+k*78.233)*43758.5453), d=1.-house(position.z), g=step(mix(.80,-1.05+1.5*min(uPix,1.),min(d*1.2,1.)),k); v=step(0.,k)*step(1.-.05-.10*min(uLevel,2.),h)*exp(-fract(t)*14.); v=max(v,g*(.30+1.15*d*(.7+.3*sin(uTime*1.3+k*61.)))); vec4 p=modelViewMatrix*vec4(position+g*d*vec3(0.,.05*sin(uTime*2.1+k*47.),.16*sin(uTime*1.05+k*9.)),1.); gl_Position=v>.01?projectionMatrix*p:vec4(2.,2.,2.,1.); gl_PointSize=clamp((90.+170.*step(.35,v))/-p.z,1.5,16.); }`,   // d: how dark it is there. In a dark hall most of them hold up their phones with the lamp on, and sway
     fragmentShader:`varying float v; void main(){ float d=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(vec3(.82,.91,1.)*v*pow(max(0.,1.-d),2.),1.); }`});
   const o=new THREE.Points(g,m); o.name='fans'; o.frustumCulled=false; o.layers.set(L_STANDS); o.visible=CROWD.on; CROWD.root.add(o); FANS.mesh.push(o);
 }
