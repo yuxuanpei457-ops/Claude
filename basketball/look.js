@@ -83,6 +83,67 @@ function lookFinish(rn){
   const F=P.fin.uniforms; F.uFade.value=LOOK.fade; F.uVig.value=.17+LAST.dark*LAST.k+(SHOWN.rp?RPL.vig:0); F.uBloom.value=GFX.T.post?.55:0; F.uSharp.value=.55+1.4*(1-GFX.scale); F.t.value=P.main.texture; F.b0.value=P.a2.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
 }
 
+// ---------- what the lens has in focus ----------
+// A replay and a close-up are taken with the lens wide open (GFX.soft>5): sharp is what is about as far away as the man the picture is about; what is farther off melts away little by little, first the men behind him, then the benches and the floor below them.
+// The picture of the stands is blurred anyway, so then it also gets the far part of the court (whatever carries the layer L_OPEN), and its alpha says how far out of focus every point is: .03 to .23, that is q from 0 (still sharp, FOC.a) to 1 (as soft as
+// the stands, FOC.b); the stands themselves have .3 to 1, how much haze lies before them. In the main picture the lens cuts everything off that lies behind q=FOC.c, and what stands behind it (GFX.back, now F.back) is that picture, blurred at every point as wide
+// as its q says. Up to there things are drawn as ever and go over into the soft picture little by little. So a replay costs the chip less than it would with everything sharp, and in the game itself all of this is one question a point.
+// What stands nearer is cut off by the lens (its near plane) while the far part is drawn, so that nobody in front leaves a halo.
+const L_OPEN=4, FOC={at:new THREE.Vector3(),on:false,s:0,near:0,far:0,lens:0,a:.12,b:.60,c:.18,n:-1,rigs:-1,cover:[],all:[],gone:[],left:[],d0:0,d1:0,back:null,plain:null,U:{uFoc:{value:new THREE.Vector4(-1,0,1,1)},uFocR:{value:new THREE.Vector2()},tFoc:{value:null},tFocM:{value:null},tFocS:{value:null}}};   // at: the point the lens looks at (replay.js and cut.js set it); s: how far away it is; a, b: (distance-s)/distance, which is how the blur of a lens grows
+// uFoc: x-y/distance is q; zw: one point of the main picture. uFocR: how wide the blur of the stands is (x<0: the soft picture itself is being drawn). tFoc, tFocM, tFocS: that picture blurred, blurred by .35 of it, and sharp.
+// A man who is nearly sharp must not spread as wide as the stands behind him, or he stands in a glow: so a point only counts as far out as it is out of focus itself (here and in gfxDisc, gfx.js)
+const FOC_BACK=`varying vec4 vA,vB; uniform vec3 air; uniform vec2 k,uFocR; uniform sampler2D tFoc,tFocM,tFocS;
+vec3 disc(sampler2D t,vec2 u,float r1){ vec2 d=vec2(1.,0.); vec4 c=vec4(0.);
+  for(int i=0;i<6;i++){ float r=sqrt((float(i)+.5)/6.)*r1; vec4 s=texture2D(t,u+uFocR*d*r); c+=vec4(s.rgb,1.)*(abs(s.a-.13)>.12?1.:clamp(s.a*20.+.4-4.*r,.01,1.)); d=mat2(-.73737,.67549,-.67549,-.73737)*d; } return c.rgb/c.a; }
+void main(){ vec2 u=(vA.xy+vA.zw)*.5; float a=texture2D(tFocS,u).a, q=a*5.-.15; vec4 c=(texture2D(tFoc,vA.xy)+texture2D(tFoc,vA.zw)+texture2D(tFoc,vB.xy)+texture2D(tFoc,vB.zw))*.25;
+  if(a>.25){ gl_FragColor=vec4(c.rgb*(1.+c.a*k.x)+c.a*(dot(c.rgb,vec3(.3,.55,.15))*k.y+air),1.); return; }   // the stands, as in GFX.back
+  if(q<1.){ vec3 s=q<.35?disc(tFocS,u,max(q,0.)):disc(tFocM,u,sqrt(q*q-.1225)); c.rgb=mix(s,c.rgb,clamp(q*3.3333-2.3333,0.,1.)); } gl_FragColor=vec4(c.rgb,1.); }`;
+function focFrag(f,m,clear){   // a program that can draw things out of focus. clear: glass. What is behind it has a blur of its own; the pane itself just fades away
+  const own=m.transparent||!!(m.defines&&m.defines.PLUSH), mixed=m.transparent&&m.blending===THREE.NormalBlending, cover=m.userData.cover;   // own: its alpha is needed as it is
+  return `uniform vec4 uFoc; uniform vec2 uFocR; uniform sampler2D tFocS;
+`+f.replace(/void\s+main\s*\(\s*\)/,'void focSharp()')+(clear?`
+void main(){ focSharp(); gl_FragColor.a*=1.-clamp((uFoc.x-uFoc.y*gl_FragCoord.w)*${(1/FOC.c).toFixed(4)},0.,1.); }`:`
+void main(){ focSharp();
+  if(uFocR.x!=0.){ float q=uFoc.x-uFoc.y*gl_FragCoord.w; if(uFocR.x>0.){ q=clamp(q*${(1/FOC.c).toFixed(4)},0.,1.); vec4 c=gl_FragColor, s=vec4(texture2D(tFocS,gl_FragCoord.xy*uFoc.zw).rgb,1.); ${mixed?'float a=mix(c.a,1.,q); gl_FragColor=vec4(mix(c.rgb*c.a,s.rgb,q)/a,a);':'gl_FragColor=mix(c,s,q);'} }
+    ${own?'':`else { ${cover?'if(gl_FragColor.a<.5) discard; ':''}gl_FragColor.a=.03+.2*clamp(q,0.,1.); }`} } }`);
+}
+function focMat(m,clear){   // before it is drawn for the first time
+  const U={uFoc:FOC.U.uFoc,uFocR:FOC.U.uFocR,tFocS:FOC.U.tFocS}; m.userData.open=!clear; m.userData.cover=m.alphaToCoverage; if(m.isShaderMaterial){ Object.assign(m.uniforms,U); m.fragmentShader=focFrag(m.fragmentShader,m,clear); return m; }
+  const f=m.onBeforeCompile, k=Object.prototype.hasOwnProperty.call(m,'customProgramCacheKey')?m.customProgramCacheKey():f.toString(); m.onBeforeCompile=(s,r)=>{ f.call(m,s,r); Object.assign(s.uniforms,U); s.fragmentShader=focFrag(s.fragmentShader,m,clear); }; m.customProgramCacheKey=()=>(clear?'pane':'open')+(m.transparent?1:0)+k; return m;
+}
+const _fcB=new THREE.Box3(), _fcV=new THREE.Vector3();
+function focSpan(o,e){   // how far from the lens the nearest and the farthest part of a thing is (F.d0, F.d1). People at the court are drawn many at a time: then where each of them is
+  let a=1e9, b=-1e9; const g=o.geometry, P=g.attributes.iPos, M=o.material.uniforms&&o.material.uniforms.uMan, put=(x,y,z,r)=>{ const d=(e[12]-x)*e[8]+(e[13]-y)*e[9]+(e[14]-z)*e[10]; if(d-r<a) a=d-r; if(d+r>b) b=d+r; };
+  if(P) for(let i=0,A=P.data.array;i<g.instanceCount;i++) put(A[i*28],A[i*28+1]+.7,A[i*28+2],1.3); else if(M) for(let i=0,A=M.value;i<A.length;i+=28){ if(A[i+12]) put(A[i],A[i+1]+.7,A[i+2],1.3); }
+  else if(o.isInstancedMesh) for(let i=0,A=o.instanceMatrix.array;i<o.count;i++) put(A[i*16+12],A[i*16+13],A[i*16+14],1.3);
+  else { if(!g.boundingBox) g.computeBoundingBox(); const B=_fcB.copy(g.boundingBox).applyMatrix4(o.matrixWorld), c=B.getCenter(_fcV), x=c.x, y=c.y, z=c.z, h=B.getSize(_fcV); put(x,y,z,(Math.abs(e[8])*h.x+Math.abs(e[9])*h.y+Math.abs(e[10])*h.z)/2+.3); }
+  FOC.d0=a; FOC.d1=b;
+}
+function focOpen(cam,soft){   // before the stands are drawn: true if the far part of the court belongs to their picture this time
+  const F=FOC, e=cam.matrixWorld.elements, at=F.at; F.on=false; if(soft<=5||!(RP.on>1||CUT.on||RH.on&&!RH.done)) return false; const s=F.s=-((at.x-e[12])*e[8]+(at.y-e[13])*e[9]+(at.z-e[14])*e[10]); if(!(s>.6)) return false;
+  if(F.rigs!==SOFT.rigs.size||F.n--<0){ F.rigs=SOFT.rigs.size; F.n=90; const C=new Set(); F.all.length=0; scene.traverse(o=>{ if(o.isMesh&&o.layers.mask&(1<<L_BOTH|1<<L_MAIN)) for(const m of [].concat(o.material)) if(m.userData.open){ o.layers.enable(L_OPEN); if(m.userData.cover) C.add(m); if(!o.isSkinnedMesh&&!F.all.includes(o)) F.all.push(o); } }); F.cover=[...C]; }
+  F.far=s/(1-F.a-F.c*(F.b-F.a)); F.near=s/(1-F.a)-Math.max(.2,s*.05); standsCut(cam); const R=GFX.rt.g, cut=R.scissorTest?R.scissor.y/R.height:0, p=cam.projectionMatrix.elements, y=(-e[13]/F.near+e[9])/e[5]*p[5], k=clamp((y+1)/2-.04,0,.9);   // how far up the picture the floor is nearer than that: there nothing of the soft picture is seen (as in standsCut, hall.js)
+  for(const t of [GFX.rt.g,GFX.rt.gm,GFX.rt.gb]){ const h=Math.floor(t.height*Math.min(k,cut)); t.scissor.set(0,h,t.width,t.height-h); t.scissorTest=h>0; } return F.on=true;
+}
+// Nothing has to be drawn twice that is wholly near or wholly out of focus. The one is left out of the soft picture, the other of the main one (F.gone, F.left), where the soft picture stands behind everything anyway
+function focFar(rn,cam,t){   // the far part of the court, before the stands are drawn into the same picture t. With its near plane so far out all of it gets a smaller depth than anything in the stands, so that these come to lie behind it
+  const F=FOC, e=cam.matrixWorld.elements, U=GFX.U, L=U.uLit.value, l=[L.x,L.y,L.z,L.w], px=U.uPix.value, end=F.s/(1-F.b), off=[], men=[[],[],[]], mask=cam.layers.mask, show=(k,v)=>{ for(const R of men[k]) R.g.visible=v; }; F.gone.length=F.left.length=0;
+  for(const o of F.all) if(o.visible){ focSpan(o,e); if(F.d1<F.near) off.push(o); else if(F.d0>F.far) F.gone.push([o,o.layers.mask]); }
+  for(const R of SOFT.rigs) if(R.g.visible){ const w=R.g.matrixWorld.elements, d=(e[12]-w[12])*e[8]+(e[13]-w[13]-1)*e[9]+(e[14]-w[14])*e[10]; men[d<F.near-1.2?0:d>end+1.2?2:1].push(R); if(d>F.far+1.2) F.left.push(R); }
+  show(0,false); show(1,false); humLevel(2); show(2,false); show(1,true); humLevel(0); show(2,true); for(const o of off) o.layers.disable(L_OPEN);   // the simplest bodies for those who are nothing but spots of colour
+  L.set(l[0]*(l[2]+1)/t.width,l[1]*(l[3]+1)/t.height,t.width-1,t.height-1); U.uPix.value=px*(l[3]+1)/t.height; F.U.uFocR.value.set(-1,0); focAt(1,1); for(const m of F.cover) m.alphaToCoverage=false;   // the floor looks up its light by the point of the picture
+  cam.near=F.near; cam.updateProjectionMatrix(); cam.layers.set(L_OPEN); t.isWebGLMultisampleRenderTarget=false; rn.render(scene,cam); delete t.isWebGLMultisampleRenderTarget; cam.near=.1; cam.updateProjectionMatrix(); cam.layers.mask=mask;   // or three.js would bring the four samples to one already now, and a phone put the half-drawn picture aside and fetch it back
+  for(const m of F.cover) m.alphaToCoverage=true; for(const o of off) o.layers.enable(L_OPEN); show(0,true); L.set(...l); U.uPix.value=px; focPlain();
+}
+function focAt(w,h){ const F=FOC, k=1/(F.b-F.a); F.U.uFoc.value.set((1-F.a)*k,F.s*k,1/w,1/h); }
+function focMain(rn,cam,q,w,h){   // the main picture may begin. q: how wide the stands are blurred, in points of their picture
+  const F=FOC, U=F.U, t=GFX.rt.g, m=GFX.rt.gm, r=Math.sqrt(Math.max(.2,q*q*.1225-GFX_SOFT4.half)); gfxQuad(rn,t.texture,m,r/t.width,r/t.height,16); U.tFoc.value=GFX.rt.gb.texture; U.tFocM.value=m.texture; U.tFocS.value=t.texture; U.uFocR.value.set(q/t.width,q/t.height); focAt(w,h);
+  if(!F.back){ const B=GFX.back; F.plain=B.material; F.back=new THREE.ShaderMaterial({uniforms:Object.assign(F.plain.uniforms,U),vertexShader:F.plain.vertexShader,fragmentShader:FOC_BACK,depthTest:false,depthWrite:false,toneMapped:false}); } GFX.back.material=F.back; F.lens=cam.far; cam.far=F.far; cam.updateProjectionMatrix();
+  for(const [o] of F.gone) o.layers.set(L_OPEN); for(const R of F.left) R.g.visible=false;
+}
+function focPlain(){ const U=FOC.U; U.uFoc.value.set(-1,0,1,1); U.uFocR.value.set(0,0); U.tFoc.value=U.tFocM.value=U.tFocS.value=null; }   // everything is drawn as ever again
+function focDone(cam){ const F=FOC; focPlain(); GFX.back.material=F.plain; cam.far=F.lens; cam.updateProjectionMatrix(); for(const [o,m] of F.gone) o.layers.mask=m; for(const R of F.left) R.g.visible=true; F.gone.length=F.left.length=0; }
+
 // ---------- shafts of light under the lamps ----------
 function lookBeams(){
   const P=[],K=[],I=[], N=10, cone=(x,y,z,dx,dz,len,r0,r1)=>{ const b=P.length/3; for(let i=0;i<=N;i++){ const a=i/N*Math.PI*2, c=Math.cos(a), s=Math.sin(a); P.push(x+c*r0,y,z+s*r0, x+dx+c*r1,y-len,z+dz+s*r1); K.push(1,0); if(i<N) I.push(b+i*2,b+i*2+1,b+i*2+2,b+i*2+2,b+i*2+1,b+i*2+3); } };
