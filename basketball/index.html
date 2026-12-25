@@ -356,45 +356,45 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=69"></script>
-<script src="folds.js?v=69"></script>
-<script src="human.js?v=69"></script>
-<script src="bones.js?v=69"></script>
-<script src="face.js?v=69"></script>
-<script src="gait.js?v=69"></script>
-<script src="motion.js?v=69"></script>
-<script src="handling.js?v=69"></script>
-<script src="touch.js?v=69"></script>
-<script src="clash.js?v=69"></script>
-<script src="post.js?v=69"></script>
-<script src="rebound.js?v=69"></script>
-<script src="block.js?v=69"></script>
-<script src="dive.js?v=69"></script>
-<script src="defense.js?v=69"></script>
-<script src="calm.js?v=69"></script>
-<script src="team.js?v=69"></script>
-<script src="coach.js?v=69"></script>
-<script src="crowd.js?v=69"></script>
-<script src="gfx.js?v=69"></script>
-<script src="floor.js?v=69"></script>
-<script src="hall.js?v=69"></script>
-<script src="flow.js?v=69"></script>
-<script src="live.js?v=69"></script>
-<script src="hz.js?v=69"></script>
-<script src="look.js?v=69"></script>
-<script src="cam.js?v=69"></script>
-<script src="cut.js?v=69"></script>
-<script src="hoop.js?v=69"></script>
-<script src="courtside.js?v=69"></script>
-<script src="sitter.js?v=69"></script>
-<script src="arena.js?v=69"></script>
-<script src="stage.js?v=69"></script>
-<script src="hud.js?v=69"></script>
-<script src="replay.js?v=69"></script>
-<script src="react.js?v=69"></script>
-<script src="life.js?v=69"></script>
-<script src="sound.js?v=69"></script>
-<script src="news.js?v=69"></script>
+<script src="type.js?v=70"></script>
+<script src="folds.js?v=70"></script>
+<script src="human.js?v=70"></script>
+<script src="bones.js?v=70"></script>
+<script src="face.js?v=70"></script>
+<script src="gait.js?v=70"></script>
+<script src="motion.js?v=70"></script>
+<script src="handling.js?v=70"></script>
+<script src="touch.js?v=70"></script>
+<script src="clash.js?v=70"></script>
+<script src="post.js?v=70"></script>
+<script src="rebound.js?v=70"></script>
+<script src="block.js?v=70"></script>
+<script src="dive.js?v=70"></script>
+<script src="defense.js?v=70"></script>
+<script src="calm.js?v=70"></script>
+<script src="team.js?v=70"></script>
+<script src="coach.js?v=70"></script>
+<script src="crowd.js?v=70"></script>
+<script src="gfx.js?v=70"></script>
+<script src="floor.js?v=70"></script>
+<script src="hall.js?v=70"></script>
+<script src="flow.js?v=70"></script>
+<script src="live.js?v=70"></script>
+<script src="hz.js?v=70"></script>
+<script src="look.js?v=70"></script>
+<script src="cam.js?v=70"></script>
+<script src="cut.js?v=70"></script>
+<script src="hoop.js?v=70"></script>
+<script src="courtside.js?v=70"></script>
+<script src="sitter.js?v=70"></script>
+<script src="arena.js?v=70"></script>
+<script src="stage.js?v=70"></script>
+<script src="hud.js?v=70"></script>
+<script src="replay.js?v=70"></script>
+<script src="react.js?v=70"></script>
+<script src="life.js?v=70"></script>
+<script src="sound.js?v=70"></script>
+<script src="news.js?v=70"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -582,8 +582,8 @@ const SCHEME_DESC={man:'每人盯防自己的人，遇到掩护跟着挤过去�
   switch:'遇到掩护直接交换防守对象，不会被挡开，但可能出现大个子防后卫的错位。',
   drop:'放远一点保护篮下，能防突破和挡拆顺下，但会放三分。',
   press:'贴身紧逼并封堵传球路线，容易造成失误，但容易被运球招式晃过、被反跑。',
-  zone:'两人防外线左右区域，一人守篮下。不怕单打，怕外线投射。',
-  trap:'持球人一靠近就派第二个人包夹，逼对方传球或失误，但会漏人。'};
+  zone:'每人看住一块，球到哪里整个联防跟着轮转，不会落下谁。盯球的人离得稍远，怕投得准的人直接拔起来投。',
+  trap:'对方拿球久了、停在边角或背身时，派第二个人包夹，逼他传球或失误。球传得快就夹不到。'};
 
 const MOVES={
   jab:{name:'试探步',dur:0.42,fakeT:0.15,lat:0,fwd:0,base:0.40,steal:0.0},
@@ -1373,7 +1373,7 @@ function smartType(p,t){
   if(nearMe) return 'bounce';           // the man on you has his hands up: under them
   return d>7.5?'lob':'bounce';
 }
-function passAim(p,t,type,one=-1){ const c=Math.cos(p.yaw), sn=Math.sin(p.yaw), dx=t.x-p.x, dz=t.z-p.z, l=Math.hypot(dx,dz)||1, x=(dx*c-dz*sn)/l, z=(dx*sn+dz*c)/l, W=p.passW; let az=Math.atan2(x,z); const sg=Math.abs(az)>2.2?W?W.sg:one>=0?(one?-1:1):az<0?-1:1:az<0?-1:1; if(W) W.sg=sg; if(az*sg<0) az+=sg*2*Math.PI; p.passDir={x,z,az,sg,y:type==='bounce'?-0.45:type==='lob'||type==='oop'?0.55:0,ry:(type==='bounce'?.52:type==='lob'||type==='oop'?.88:.675)*p.h,one}; }
+function passAim(p,t,type,one=-1){ const c=Math.cos(p.yaw), sn=Math.sin(p.yaw), dx=t.x-p.x, dz=t.z-p.z, l=Math.hypot(dx,dz)||1, x=(dx*c-dz*sn)/l, z=(dx*sn+dz*c)/l, W=p.passW; let az=Math.atan2(x,z); const sg=Math.abs(az)>2.2?W?W.sg:one>=0?(one?-1:1):az<0?-1:1:az<0?-1:1; if(W) W.sg=sg; if(az*sg<0) az+=sg*2*Math.PI; const ov=W?W.ov:type!=='bounce'&&hdInHigh(p); p.passDir={x,z,az,sg,y:type==='bounce'?-0.45:type==='lob'||type==='oop'?0.55:ov?.12:0,ry:(type==='bounce'?.52:ov?1.0:type==='lob'||type==='oop'?.88:.675)*p.h,one,ov}; }
 const PASS_WIND=0.15;
 // from the hands: the ball is drawn in to the chest while his weight goes back, then he steps after it and it leaves with the arms almost straight. Who has only just caught it sends it straight on
 function doPass(p,t,type){
@@ -1381,7 +1381,7 @@ function doPass(p,t,type){
   if(type==='auto'||!type&&DF.on&&LN.on) type=smartType(p,t);
   type=type||'chest'; if(type==='bounce'&&Math.hypot(t.x-p.x,t.z-p.z)<1.8) type='chest';   // nobody bounces it to a man an arm's length away: it would have to go down at 20 m/s and more
   if(p.state!=='idle'&&p.state!=='move'||type==='oop'&&game.inb&&game.inb.p===p){ doPassNow(p,t,type); return; }
-  { let one=window.motBallHand?motBallHand(p):-1; passAim(p,t,type,one); if(one>=0&&(one?-1:1)*p.passDir.x<-.45){ one=-1; passAim(p,t,type,one); } const a=ballLocal(p), q=passRelLocal(p), left=window.motBallLeft?motBallLeft(p):0, hs=p.mo&&p.mo.ball&&p.mo.ball.c1?-1:1, bk=Math.max(0,Math.abs(p.passDir.az)-0.9), rn=smooth((Math.hypot(p.vx,p.vz)-1.2)/1.8), L=lerp(HD_PS.push,.050,rn)+0.15*Math.max(0,Math.hypot(q.x-hs*0.36,q.y-0.48*p.h,q.z-0.45)-0.25)+0.04*bk, tn=(p.catchT>.12?.11:lerp(PASS_WIND,.09,rn))+0.085*bk, T=clamp(Math.max(0.05+0.12*Math.hypot(a.x-q.x,a.y-q.y,a.z-q.z),left>0?left+0.045+L:0),tn,left>0?0.46:Math.max(tn,0.22)); p.passW={t,type,T,L,D:T,T0:game.time,low:a.y<0.62*p.h,one,sg:p.passDir.sg}; p.passAnim=T+0.01; hdPassGo(p,t,T); }   // from the hands it goes at once, on the run sooner still (rn: he does not step into it then); a low dribble has to come up first, and to pass behind him he has to turn his shoulders
+  { let one=window.motBallHand?motBallHand(p):-1; passAim(p,t,type,one); if(one>=0&&(one?-1:1)*p.passDir.x<-.45){ one=-1; passAim(p,t,type,one); } const a=ballLocal(p), q=passRelLocal(p), left=window.motBallLeft?motBallLeft(p):0, hs=p.mo&&p.mo.ball&&p.mo.ball.c1?-1:1, bk=Math.max(0,Math.abs(p.passDir.az)-0.9), rn=smooth((Math.hypot(p.vx,p.vz)-1.2)/1.8), L=lerp(HD_PS.push,.050,rn)+0.15*Math.max(0,Math.hypot(q.x-hs*0.36,q.y-0.48*p.h,q.z-0.45)-0.25)+0.04*bk, tn=(p.catchT>.12?.11:lerp(PASS_WIND,.09,rn))+0.085*bk, T=clamp(Math.max(0.05+0.12*Math.hypot(a.x-q.x,a.y-q.y,a.z-q.z),left>0?left+0.045+L:0),tn,left>0?0.46:Math.max(tn,0.22)); p.passW={t,type,T,L,D:T,T0:game.time,low:a.y<0.62*p.h,one,sg:p.passDir.sg,ov:p.passDir.ov}; p.passAnim=T+0.01; hdPassGo(p,t,T); }   // from the hands it goes at once, on the run sooner still (rn: he does not step into it then); a low dribble has to come up first, and to pass behind him he has to turn his shoulders
 }
 const passTurn=p=>p.passW?smooth((0.32-p.passW.T)/0.10):1;   // with the ball still on its way up from the floor he looks first; the shoulders follow when he can take it with him
 function passRelLocal(p){ const d=p.passDir, a=Math.min(Math.abs(d.az),1.8), fz=Math.max(Math.cos(a),-0.2); let x=d.sg*Math.sin(a)*0.27*p.h; if(d.one>=0){ const so=d.one?-1:1; x=so*Math.max(so*x,0.02*p.h); } return V(x,d.ry,0.12+fz*(d.y>0?0.22:0.31)*p.h); }   // almost as far out as the arms go
@@ -1682,7 +1682,7 @@ function sideInbound(team,spot,opts={}){
   game.crossed=iz<14; game.backT=game.crossed?-99:0;
   // you play a receiver: get open with the stick, then press pass and the inbounder throws it to you
   if(team===0){ game.user=recv.length?(recv.includes(O[0])?O[0]:recv[0]):inb; game.defScheme[1]=pickCpuScheme(); } else { if(!game.user||game.user.team!==0) game.user=game.teams[0][0]; game.pending[1]=pickCpuPlay(); }
-  game.refs.forEach((r,i)=>{ r.x=i?(game.flip?8.1:-8.1):2.5; r.z=i?clamp(iz,2,L-2):-0.9; r.vx=r.vz=0; });
+  game.refs.forEach((r,i)=>{ r.x=i?(game.flip?8.1:-8.1):baseline&&iz<0?refBeside(ix):2.5; r.z=i?clamp(iz,2,L-2):-0.9; r.vx=r.vz=0; });
   banner(TEAMS[team].name+(baseline?' 底线发球':' 边线发球'),1.0);
 }
 function startJumpBall(){
@@ -2131,7 +2131,7 @@ function defenseAI(p,dt,feet){   // feet: only where he goes. The hands and the 
       }
       const pl=game.play;
       if(sch==='drop'&&pl&&pl.screener===man&&pl.stage!=='go'&&pl.type==='pnr'){ tx=RIM.x+(man.x-RIM.x)*0.25; tz=RIM.z+2.4; }
-      if(sch==='trap'&&holder&&!hasBall&&distHoop(holder)<9&&!game.needClear){
+      if(sch==='trap'&&!(DF.on&&TRP.on)&&holder&&!hasBall&&distHoop(holder)<9&&!game.needClear){
         const own=guardOf(holder); let closest=null,cd=1e9;
         for(const q of game.teams[p.team]){ if(q===own||q.fall>0) continue; const d=Math.hypot(q.x-holder.x,q.z-holder.z); if(d<cd){cd=d;closest=q;} }
         if(closest===p){ const ox=own?own.x-holder.x:0, oz=own?own.z-holder.z:1, ol=Math.hypot(ox,oz)||1; tx=holder.x-oz/ol*0.9; tz=holder.z+ox/ol*0.9; dfTrapOn(p,holder); }
@@ -2150,9 +2150,9 @@ function defenseAI(p,dt,feet){   // feet: only where he goes. The hands and the 
   p.wasOn=onMan; if(p.closeT>0){ p.closeT-=dt; if(!onMan||md<1.35) p.closeT=0; }
   // beaten off the dribble: open the hips and run to recover instead of sliding
   const beaten=onMan&&distHoop(man)<distHoop(p)-0.25&&md<3;
-  if(!(dfLobRun(p)||dfLaneRun(p)||dfOut(p)||dfFly(p,holder)||(onMan?dfGuard(p,man,sch):holder&&b.state==='held'&&(dfHelp(p,holder)||dfTrap(p,holder))))){   // the man with the ball: step by step in front of him (defense.js)
+  if(!(dfLobRun(p)||dfLaneRun(p)||dfOut(p)||dfFly(p,holder)||(onMan?dfGuard(p,man,sch):holder&&(b.state==='held'&&(dfHelp(p,holder)||dfTrap(p,holder))||dfRunIn(p,man,holder))))){   // the man with the ball: step by step in front of him (defense.js)
   setDesire(p,p.tx,p.tz,Math.hypot(p.tx-p.x,p.tz-p.z)>1.4||beaten||(p.closeT>0&&md>(brain?1.9:2.7)));
-  if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); } dfHurry(p,holder); }
+  if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); } dfHurry(p,holder); dfEasy(p,man,holder); }
   roundScreen(p); if(feet){ dfEase(p,holder); return; }
   let shooter=null;
   for(const o of opponents(p)) if((o.state==='shoot'||o.state==='layup'||o.state==='dunk')&&Math.hypot(o.x-p.x,o.z-p.z)<2.4) shooter=o;
@@ -2662,12 +2662,13 @@ function rules(dt){
   updatePlay(dt);
 }
 function updateRefsFull(){}
+const refBeside=x=>Math.abs(x)>3.8?x-Math.sign(x)*2.3:x+(x<0?-2.3:2.3);   // he has given the ball to the man behind the baseline and stands beside him, not at his back
 function updateRefs(dt){
   const b=game.ball, R2=game.refs; if(!R2||!b) return; if(R2.length>1&&!(game.jb&&!game.jb.tipped)){ if(R2[0].role===undefined){ R2[0].role=0; R2[1].role=1; } const l=R2[0].role?1:0; if(R2[l].z>R2[1-l].z+4){ R2[l].role=1; R2[1-l].role=0; } }   // when the play turns round, the one who trailed is now ahead of it
   game.refs.forEach((r,k0)=>{
     let tx,tz; const i=game.jb&&!game.jb.tipped?k0:r.role??k0, side=game.flip?8.1:-8.1;
     if(i===0&&game.jb&&!game.jb.tipped){ tx=game.flip?.66:-.66; tz=14; }   // he tosses the ball up between the two jumpers
-    else if(i===0){ tx=clamp(b.x*0.7,-6,6); if(Math.abs(tx)<1.7) tx=(tx<0?-1.7:1.7); tz=-0.9; }   // lead official on the baseline
+    else if(i===0){ tx=clamp(b.x*0.7,-6,6); if(Math.abs(tx)<1.7) tx=(tx<0?-1.7:1.7); tz=-0.9; if(game.inb&&game.inb.p.z<0) tx=refBeside(game.inb.p.x); }   // lead official on the baseline
     else { tx=side; tz=clamp(b.z+1.5,2.5,courtLen()-1); }                                         // trail official on the far sideline
     const jb=game.jb&&!game.jb.tipped, fx=tx, fz=tz;
     if(!jb){ const by=Math.abs(r.x)>7.75||r.z<-.5||r.z>courtLen()+.5; if(!by){ tx=side; tz=clamp(r.z+(tz>r.z?2:-2),-.9,courtLen()+.9); }   // off the floor by the shortest way, then round it, never through the players

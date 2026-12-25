@@ -28,8 +28,8 @@ function bodyGirth(p,nx,nz){ const c=Math.cos(p.yaw), s=Math.sin(p.yaw), f=nx*s+
 // ---------- who has to do with whom ----------
 const TC={near:1.6,see:.10,lead:.055};
 function touchStep(dt){   // once per picture, before anybody is drawn
-  const P=game.players, F=game.refs||[], all=P.concat(F); _tcPic++; TC.dt=dt; for(const p of all){ (p.tl||(p.tl=[])).length=0; tcSpeed(p,dt); }
-  for(let i=0;i<all.length;i++){ const a=all[i]; if(!a.rig||!a.rig.human) continue; const ax=a.rx??a.x, az=a.rz??a.z; for(let j=i+1;j<all.length;j++){ const o=all[j]; if(!o.rig||!o.rig.human) continue; const dx=(o.rx??o.x)-ax, dz=(o.rz??o.z)-az; if(dx*dx+dz*dz<TC.near*TC.near&&Math.abs((o.ry??o.y??0)-(a.ry??a.y??0))<1.4){ a.tl.push(o); o.tl.push(a); tcHeads(a,o); } } }
+  const P=game.players, F=game.refs||[], all=P.concat(F); _tcPic++; TC.dt=dt; for(const p of all){ (p.tl||(p.tl=[])).length=0; tcSpeed(p,dt); hwSee(p,dt); }
+  for(let i=0;i<all.length;i++){ const a=all[i]; if(!a.rig||!a.rig.human) continue; const ax=a.rx??a.x, az=a.rz??a.z; for(let j=i+1;j<all.length;j++){ const o=all[j]; if(!o.rig||!o.rig.human) continue; const dx=(o.rx??o.x)-ax, dz=(o.rz??o.z)-az; if(dx*dx+dz*dz<TC.near*TC.near&&Math.abs((o.ry??o.y??0)-(a.ry??a.y??0))<1.4){ a.tl.push(o); o.tl.push(a); tcHeads(a,o); hwPair(a,o); } } }
   for(const p of P) tcRole(p);
 }
 function tcSpeed(p,dt){   // how fast he moves (m/s) and turns (rad/s) from picture to picture, the way he is drawn
@@ -39,6 +39,22 @@ function tcHeads(a,o){   // two heads that come together go past each other, and
   if(!a.tb||!o.tb) return; const M=a.hs||(a.hs=new Map()), W=o.hs||(o.hs=new Map()), ya=a.ryaw??a.yaw, yo=o.ryaw??o.yaw, ca=Math.cos(ya), sa=Math.sin(ya), co=Math.cos(yo), so=Math.sin(yo), A=a.tb, O=o.tb;
   const dx=(a.rx??a.x)-(o.rx??o.x)+A[25]*ca+A[27]*sa-O[25]*co-O[27]*so, dz=(a.rz??a.z)-(o.rz??o.z)-A[25]*sa+A[27]*ca+O[25]*so-O[27]*co; if(dx*dx+dz*dz>.42){ if(M.size){ M.delete(o); W.delete(a); } return; }
   const l=dx*ca-dz*sa, h=game.ball.holder; let s=M.get(o); if(s===undefined) s=Math.abs(l)>.05?Math.sign(l):h===a||h===o?(h.ballSide>0?-1:1):-1; else if(s*l<-.14) s=-s; M.set(o,s); W.set(a,s); }
+// People do not run their heads together: they see it coming, and each of them takes his to one side in time. Without this it began in the last hand's breadth, when two heads that close at 5 m/s are already in each other, and each went to the side he had been on and not to the one he was on his way to.
+// r: how far apart two heads pass each other, and how far apart they stay nose to nose (body heights), up: from so far above the other one on there is nothing to do; from: from how near on a head gives way (body heights), and how much earlier the faster they come together (s); turn: a side once chosen is left only when the head is so far over on the other one, while there is time, and at any time (m); most: how far at most (m); w: how quickly (1/s); neck: the neck's share of it, and how much that can be (m); ball: how much of his half somebody does who has the ball up to shoot it
+const HWY={on:true, r:[.112,.145], up:.36, from:[.125,.09], turn:[.08,.16], most:.17, w:70, neck:[.40,.05], ball:.4};
+function hwSee(p,dt){   // where his head is going to be drawn, and how fast it moves, without what he does to keep out of the way
+  const W=p.hwy||(p.hwy={x:0,y:0,z:0,vx:0,vy:0,vz:0,X:0,Y:0,Z:0,tx:0,tz:0,kx:0,kz:0,ux:0,uz:0,ok:0}), T=p.tb; W.tx=W.tz=0; if(!T){ W.ok=0; return; } const a=p.ryaw??p.yaw, c=Math.cos(a), s=Math.sin(a), hx=T[25]-W.kx, hz=T[27]-W.kz, x=(p.rx??p.x)+hx*c+hz*s, z=(p.rz??p.z)-hx*s+hz*c, y=(p.ry??p.y??0)+T[26], dx=x-W.x, dy=y-W.y, dz=z-W.z, ok=dt>.002&&dt<.1&&dx*dx+dz*dz<(.05+16*dt)**2;
+  if(ok){ W.vx+=(dx/dt-W.vx)*.6; W.vy+=(dy/dt-W.vy)*.6; W.vz+=(dz/dt-W.vz)*.6; } else W.vx=W.vy=W.vz=0; W.x=x; W.y=y; W.z=z; W.ok=ok?Math.min(9,W.ok+1):0; const D=p.tdr; W.X=x+(ok?(W.vx-D.vx)*dt:0); W.Y=y+(ok?W.vy*dt:0); W.Z=z+(ok?(W.vz-D.vz)*dt:0); }   // X, Y, Z: he is there already, his pose is still that of the last picture
+function hwPair(a,o){   // how much each of the two moves his head (tx, tz: in the hall), so that they pass each other
+  const A=a.hwy, O=o.hwy; if(!HWY.on||!A.ok||!O.ok||a.fall>0||o.fall>0||a.hang>0&&o.hang>0) return; const dx=A.X-O.X, dz=A.Z-O.Z; if(dx*dx+dz*dz>1.4) return;
+  let ux=(a.rx??a.x)-(o.rx??o.x), uz=(a.rz??a.z)-(o.rz??o.z); const d=Math.hypot(ux,uz)||1; ux/=d; uz/=d; const lx=-uz, lz=ux, F=dx*ux+dz*uz, l=dx*lx+dz*lz, vx=A.vx-O.vx, vz=A.vz-O.vz, vf=vx*ux+vz*uz, vl=vx*lx+vz*lz, H=(a.h+o.h)*.5, R=HWY.from[0]*H+HWY.from[1]*Math.hypot(vx,vz), B=u=>{ const q=1-u*u/(R*R); return q>0?q*q:0; }, bF=B(F), bl=B(l);
+  const M=a.hs; let sd=M&&M.get(o)||(l+vl*.08<0?-1:1); if(sd*l<-HWY.turn[bF<.25?0:1]){ sd=-sd; if(M&&o.hs){ M.set(o,sd); o.hs.set(a,sd); } }
+  const dy=(A.Y-O.Y)/(HWY.up*H*.5), hq=1-dy*dy; if(!(hq>0)||!(bF>0||bl>0)) return; const pos=x=>x>0?x*x/(x+.02):0, k=smooth((vf*vf/(vf*vf+vl*vl+.1)-.3)/.4);
+  // who run at each other go past each other on one side; when a head is swung across in front of the other one, or they just stand there, both keep back over their own feet
+  const S=k*sd*pos(HWY.r[0]*H-sd*l)*bF*hq, C=(1-k)*pos(HWY.r[1]*H-F)*bl*hq, ex=lx*S+ux*C, ez=lz*S+uz*C, up=p=>p.hang>0?0:(p.state==='shoot'||p.state==='layup'||p.state==='dunk')&&!p.released?HWY.ball:1, fa=up(a), fo=up(o), q=1/(fa+fo); A.tx+=ex*q*fa; A.tz+=ez*q*fa; O.tx-=ex*q*fo; O.tz-=ez*q*fo; }
+function headWay(p,m,Q,hip,h,dt,put){   // and he does it: out of the spine, the neck adds its part
+  const W=p.hwy; m.hwx=m.hwz=0; if(!W) return; if(put||p.fall>0){ W.kx=W.kz=W.ux=W.uz=0; return; } const a=p.ryaw??p.yaw, c=Math.cos(a), s=Math.sin(a), l=Math.hypot(W.tx,W.tz), f=l>HWY.most?HWY.most/l:1, w=HWY.w; W.kx=tcFol(W.kx,W.ux,(W.tx*c-W.tz*s)*f,w,dt); W.ux=_tcFv; W.kz=tcFol(W.kz,W.uz,(W.tx*s+W.tz*c)*f,w,dt); W.uz=_tcFv;
+  const k=Math.hypot(W.kx,W.kz); if(k<5e-4) return; const n=Math.min(HWY.neck[0],HWY.neck[1]/k); m.hwx=W.kx*n; m.hwz=W.kz*n; const e=(1-n)/TC_M[3]; tcBend(Q,hip,h,0,0,W.kx*e,W.kz*e,m.hwx,m.hwz); }
 function faceRoom(a,o,nx,nz){   // two opponents who look each other in the face stay further apart than two shoulders, or a chest and a back: how much further (n points from a to o)
   if(a.team===o.team||a.y>.05||o.y>.05) return 0; return .095*(a.h+o.h)*.5*smooth((Math.sin(a.yaw)*nx+Math.cos(a.yaw)*nz-.45)/.4)*smooth((-Math.sin(o.yaw)*nx-Math.cos(o.yaw)*nz-.45)/.4); }
 // People see each other coming. Two who are going to run into each other used to notice it in the last hand's breadth and were stopped there as by a wall, harder than any legs could do it. Now whoever is on his way into somebody
@@ -110,7 +126,7 @@ function tcSolve(S,mp,me,mn){   // the same as a shift of the hips, a lean of th
 function tcBend(Q,hip,h,px,pz,x,z,nx,nz){ hip.x+=px; hip.z+=pz; const l=Math.hypot(x,z), n=Math.hypot(nx,nz);
   if(l>3e-4){ const a=Math.min(.5,l/(.0955*h)), ax=_tc1.set(z/l,0,-x/l); for(const [f,L] of _lean) for(const i of L) Q[i].premultiply(_tcq.setFromAxisAngle(ax,a*f)); }
   if(n>5e-4){ const a=Math.min(.55,n/(.16*h)), ax=_tc1.set(nz/n,0,-nx/n); Q[4].premultiply(_tcq.setFromAxisAngle(ax,a)); Q[5].premultiply(_tcq.setFromAxisAngle(ax,a*.8)); } }
-function touchNeck(m,Q,h,dt){ const K=m.tc; if(!K) return; { const V=K.fv||(K.fv={}); K.hx=tcFol(K.hx,V.hx||0,K.gx,19,dt); V.hx=_tcFv; K.hz=tcFol(K.hz,V.hz||0,K.gz,19,dt); V.hz=_tcFv; } if(Math.abs(K.hx)+Math.abs(K.hz)>5e-4) tcBend(Q,_tc3,h,0,0,0,0,K.hx,K.hz); }   // once more after the eyes have found the play: the head stays out of the other one's face
+function touchNeck(m,Q,h,dt){ const K=m.tc; if(!K) return; { const V=K.fv||(K.fv={}); K.hx=tcFol(K.hx,V.hx||0,K.gx,19,dt); V.hx=_tcFv; K.hz=tcFol(K.hz,V.hz||0,K.gz,19,dt); V.hz=_tcFv; } const x=K.hx+(m.hwx||0), z=K.hz+(m.hwz||0); if(Math.abs(x)+Math.abs(z)>5e-4) tcBend(Q,_tc3,h,0,0,0,0,x,z); }   // once more after the eyes have found the play: the head stays out of the other one's face
 function touchTrunk(p,m,Q,hip,B,h,dt){   // bends the trunk (and shifts the hips a little) so that he neither goes into the others nor stays a hand's breadth away from the one he leans on
   claRide(p,m,Q,h,dt,hip); const K=m.tc||(m.tc={px:0,pz:0,ex:0,ez:0,nx:0,nz:0,gx:0,gz:0,hx:0,hz:0,jx:0,jz:0,jw:0,vx:0,vz:0,vw:0,fx:0,fz:0,fw:0,R:[0,1,2,3].map(()=>({x:0,z:0,X:0,Z:0}))}), off=B.off, S=_tcS, on=_tcn&&!(p.fall>0)&&!(p.hang>0), R=p.tk; for(const q of S) q.x=q.z=0;
   if(on){ const O=tcOwn(Q,hip,off,h,m.drop);
