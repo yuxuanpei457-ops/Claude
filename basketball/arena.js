@@ -249,7 +249,7 @@ function moodOf(f){   // the same for one of the bodies in the front rows (court
 function fanMake(rn){
   const F=FANS; F.odds=F.who.reduce((a,k)=>a+FOLK[k][2],0); fanBake(rn); fanSeat(); frontMake(); flashBuild(); pixBuild(rn); F.ready=true;
 }
-function fanAgain(){ if(!FANS.ready) return; for(const m of FANS.mesh){ CROWD.root.remove(m); if(STANDS.includes(m)) STANDS.splice(STANDS.indexOf(m),1); } FANS.mesh=[]; BREAK.on?breakOff():showOff(); fanMake(renderer); sitForget(); }   // the graphics chip has forgotten the pictures: take them again. The lamps of a show count anew whom they dim, or the new people sit there in full light
+function fanAgain(){ if(!FANS.ready) return; for(const m of FANS.mesh){ CROWD.root.remove(m); if(STANDS.includes(m)) STANDS.splice(STANDS.indexOf(m),1); } FANS.mesh=[]; BREAK.on?breakOff():showOff(); fanMake(renderer); sitForget(); FARSIDE.lost=true; }   // the graphics chip has forgotten the pictures: take them again. The lamps of a show count anew whom they dim, or the new people sit there in full light
 
 // ---------- the upper tier ----------
 const TIERS=[{o:10.9,d:.83,y:9.95,h:.62,rows:9},{o:17.6,d:.83,y:17.6,h:.74,rows:9}], ROOF=27;
@@ -314,10 +314,9 @@ function movingTex(art){ const t=canvasTex(art()); t.wrapS=THREE.RepeatWrapping;
 const glowMat=(o,k=1)=>new THREE.MeshBasicMaterial(Object.assign({color:new THREE.Color(k,k,k)},o));
 // When the home side scores, everything that shows a moving picture joins in: bars in the colour of the team run along the boards for two seconds, and a wave of light goes over the seats.
 // Behind the words every panel is alive, in its own colour: tongues of fire climb out of the lower edge of the red ones, sheets of light run through the blue ones, a thin gold line through the black ones. It stands still while the words run past. x: along the band, in heights of the band
-const LED_GLSL=`{ vec3 c=diffuseColor.rgb; float ink=smoothstep(.12,.34,c.g), l=max(c.r,c.b), x=vRaw.x*32., y=vRaw.y, t=uLive; vec3 b=c;
-    if(l<.05){ float s=abs(fract(x*.125-t*.22)-.5)*8.; b+=vec3(1.,.55,.12)*(.42*smoothstep(1.4,.0,s)*smoothstep(.10,.0,min(y,1.-y)))+vec3(.030,.034,.05)*(.5+.5*sin(x*2.2+y*3.-t*1.3)); }
-    else if(c.r>c.b){ float n=sin(x*1.7+t*.9+1.7*sin(x*.61-t*.7)), m=sin(x*4.1-t*1.9+1.3*sin(x*1.3+t*.8)), f=clamp(.52+.30*n+.20*m-y*.85,0.,1.); b=c*(.82+.16*n)+vec3(1.0,.27,.03)*(f*f*.95); }
-    else { float s=fract(x*.115+y*.16-t*.16), q=fract(x*.052-y*.10+t*.075); b=c*(.72+.24*sin(x*.9-t*.8))+vec3(.008,.11,.80)*(smoothstep(.0,.62,s)*smoothstep(1.,.985,s)*.50)+vec3(.02,.24,.90)*(smoothstep(.0,.35,q)*smoothstep(.36,.35,q)*.34); }
+const LED_GLSL=`{ vec3 c=diffuseColor.rgb,b; float ink=smoothstep(.12,.34,c.g),x=vRaw.x*32.,y=vRaw.y,t=uLive,p=sin(x*.61-t*.7),n=sin(x*1.7+t*.9+1.7*p);
+    if(c.r>c.b+.02){ float f=max(.46+.28*n+.18*sin(x*4.1-t*1.9+1.3*p)-y*1.05,0.); b=c*(.84+.16*n)+vec3(1.,.20,.02)*(f*f*1.05); }
+    else { float s=fract(x*.115+y*.16-t*.16),q=fract(x*.052-y*.10+t*.075),e=min(y,1.-y); s*=step(s,.98); q*=step(q,.36)*2.8; b=c.b>.05?c*(.72+.20*p)+vec3(.008,.11,.80)*(s*s*.42)+vec3(.02,.24,.90)*(q*q*.34):c+vec3(1.,.55,.12)*(s*s*step(e,.07)*.55)+vec3(.014,.016,.024)*(1.+n); }
     diffuseColor.rgb=mix(b,c*1.12,ink); }`;
 const SHOW={uShow:{value:new THREE.Vector4(.86,.035,.05,0)},uShowT:{value:0},uWave:{value:0},uLive:{value:0}}, SHOW_AT={at:0,to:0,left:0};
 function showMat(o,k,reps=2){   // reps: how often the words stand on one length of the picture
