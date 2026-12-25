@@ -138,7 +138,17 @@ function showSet(h,key,rim,sky,folk){   // h: the lamps, folk: the people in the
 }
 function showPlain(){ const S=SHOWN; if(S.tint){ GFX.rim.color.copy(S.tint[0]); GFX.fill.color.copy(S.tint[1]); S.tint=null; } }   // the lamps behind the men have no colour of their own during the game
 function showOff(){ const S=SHOWN; if(!S.on) return; S.on=false; showPlain(); showSet(1,1,1,1,1); for(const [m,c] of S.own) m.color.copy(c); S.own.clear(); S.base=null; SHOWUP.uHouse.value.set(1,9); SHOWUP.uOn.value=0; for(const c of S.U.uC.value) c.set(0,0,0); }
-function showUpdateLights(){   // from gfxRender, before every picture
+// The glass floor (floor.js) shines by itself, and whoever stands on it has its colour on his shoes, under his arms and under his chin, where the wood throws back a little warm light. In the dark of a show the floor is the brightest thing in the house.
+// It is the lower half of the light that comes from everywhere, so the picture costs nothing more
+const GLOW={k:1.5,out:new THREE.Vector3(.011,.055,.225),c:new THREE.Vector3(),q:new THREE.Vector3(),wood:null,at:0,cut:true};   // k: how many times what a floor of that light would give (HUM_FORM, human.js, takes half away again from whatever faces down); out: outside the three-point line it is always blue
+function floorGlow(){
+  const G=GLOW, U=GFX.U, c=GFX.hemi.groundColor, now=performance.now()/1000, dt=clamp(now-G.at,0,.1), q=G.q.set(0,0,0); G.at=now; if(!G.wood) G.wood=c.clone(); if(!GLASS.on||!U.uTeam||!G.k){ if(!G.cut) c.copy(G.wood); G.cut=true; return; }
+  const T=U.uTeam.value, two=U.uTurn.value.w>.5, one=CUT.on&&CUT.S&&CUT.S.who, L=one?[one]:game.players; let n=0;   // the colour of the place where each of them stands; in a close-up, where he stands
+  for(const p of L) if(p.onCourt!==false){ const z=game.flip?28-p.z:p.z, o=two&&z>14?3:0, d=Math.hypot(p.x,p.z-(p.z>14?28-RIM.z:RIM.z)), i=1-smooth(clamp((d-5)/3.5,0,1)), h=Math.exp(-d*d*.028); q.addScaledVector(G.out,1-i).addScaledVector(T[o],i*(1-h)).addScaledVector(T[o+1],i*h); n++; }
+  if(!n){ q.copy(G.out); n=1; } const e=G.cut||one!==G.one?1:1-Math.exp(-dt*5), lit=SHOWUP.uOn.value>.5?lerp(.675,1,Math.min(1,SHOWUP.uHouse.value.x)):1, k=5.12*U.uLed.value*lit*G.k/Math.max(.01,GFX.hemi.intensity); G.one=one; G.cut=false; G.c.lerp(q.multiplyScalar(1/n),e); c.setRGB(G.c.x*k,G.c.y*k,G.c.z*k);
+}
+function showUpdateLights(){ showLamps(); floorGlow(); }   // from gfxRender, before every picture
+function showLamps(){
   const S=SHOWN, u=INTRO.t, on=INTRO.run&&u<INTRO.T&&game.mode==='game'; if(BREAK.on&&(on||game.mode!=='game'&&game.mode!=='ended')) breakOff(); else if(breakLights()){ if(S.beam) S.beam.visible=!!GFX.T.post; return; } if(S.beam) S.beam.visible=!!GFX.T.post&&(on||game.mode==='menu'); if(COVER.wait&&game.mode==='menu'){ holdLights(); return; } if(COVER.on&&game.mode==='menu'){ coverLights(); return; } if(S.on&&!INTRO.run&&u<INTRO.T&&game.mode==='game') return;   // straight from the dark hall of the menu into the opening
   if(!on){ if(game.mode!=='game') introEnd(); showOff(); return; }   // in the menu the beams are drawn without light, so that they are ready
   if(!S.on){ S.on=true; showBase(); SHOWUP.uOn.value=1; } showPlain(); const st=x=>smooth(clamp(x,0,1)), rows=(u-INTRO.rows)/INTRO.step; let H=0; const dark=lerp(INTRO.from,.035,st((u-.08)/.30)); for(let k=0;k<6;k++) H+=lerp(dark,1,st((rows-k)/.45))/6; SHOWUP.uHouse.value.set(dark,rows);

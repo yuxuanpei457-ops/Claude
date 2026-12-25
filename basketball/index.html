@@ -355,43 +355,43 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=62"></script>
-<script src="folds.js?v=62"></script>
-<script src="human.js?v=62"></script>
-<script src="bones.js?v=62"></script>
-<script src="face.js?v=62"></script>
-<script src="gait.js?v=62"></script>
-<script src="motion.js?v=62"></script>
-<script src="handling.js?v=62"></script>
-<script src="touch.js?v=62"></script>
-<script src="clash.js?v=62"></script>
-<script src="post.js?v=62"></script>
-<script src="rebound.js?v=62"></script>
-<script src="block.js?v=62"></script>
-<script src="defense.js?v=62"></script>
-<script src="calm.js?v=62"></script>
-<script src="team.js?v=62"></script>
-<script src="coach.js?v=62"></script>
-<script src="crowd.js?v=62"></script>
-<script src="gfx.js?v=62"></script>
-<script src="floor.js?v=62"></script>
-<script src="hall.js?v=62"></script>
-<script src="flow.js?v=62"></script>
-<script src="hz.js?v=62"></script>
-<script src="look.js?v=62"></script>
-<script src="cam.js?v=62"></script>
-<script src="cut.js?v=62"></script>
-<script src="hoop.js?v=62"></script>
-<script src="courtside.js?v=62"></script>
-<script src="sitter.js?v=62"></script>
-<script src="arena.js?v=62"></script>
-<script src="stage.js?v=62"></script>
-<script src="hud.js?v=62"></script>
-<script src="replay.js?v=62"></script>
-<script src="react.js?v=62"></script>
-<script src="life.js?v=62"></script>
-<script src="sound.js?v=62"></script>
-<script src="news.js?v=62"></script>
+<script src="type.js?v=63"></script>
+<script src="folds.js?v=63"></script>
+<script src="human.js?v=63"></script>
+<script src="bones.js?v=63"></script>
+<script src="face.js?v=63"></script>
+<script src="gait.js?v=63"></script>
+<script src="motion.js?v=63"></script>
+<script src="handling.js?v=63"></script>
+<script src="touch.js?v=63"></script>
+<script src="clash.js?v=63"></script>
+<script src="post.js?v=63"></script>
+<script src="rebound.js?v=63"></script>
+<script src="block.js?v=63"></script>
+<script src="defense.js?v=63"></script>
+<script src="calm.js?v=63"></script>
+<script src="team.js?v=63"></script>
+<script src="coach.js?v=63"></script>
+<script src="crowd.js?v=63"></script>
+<script src="gfx.js?v=63"></script>
+<script src="floor.js?v=63"></script>
+<script src="hall.js?v=63"></script>
+<script src="flow.js?v=63"></script>
+<script src="hz.js?v=63"></script>
+<script src="look.js?v=63"></script>
+<script src="cam.js?v=63"></script>
+<script src="cut.js?v=63"></script>
+<script src="hoop.js?v=63"></script>
+<script src="courtside.js?v=63"></script>
+<script src="sitter.js?v=63"></script>
+<script src="arena.js?v=63"></script>
+<script src="stage.js?v=63"></script>
+<script src="hud.js?v=63"></script>
+<script src="replay.js?v=63"></script>
+<script src="react.js?v=63"></script>
+<script src="life.js?v=63"></script>
+<script src="sound.js?v=63"></script>
+<script src="news.js?v=63"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -1494,7 +1494,7 @@ function onMake(){
     floatText(b.touched?'进了':'空心!',RIM.x,RIM.y+0.6,RIM.z,'#ffd34d',20);
     b.state='dead'; game.retT=0; return;
   }
-  if(b.ftShot){ game.score[s.team]+=1; s.stats.pts+=1; s.stats.ftm++; floatText('罚中 +1',RIM.x,RIM.y+0.6,RIM.z,s.team===0?'#ff8a8a':'#8ab8ff',20); b.state='dead'; checkWin(s.team); ftAfter(true); return; }
+  if(b.ftShot){ game.score[s.team]+=1; s.stats.pts+=1; s.stats.ftm++; floatText('罚中 +1',RIM.x,RIM.y+0.6,RIM.z,s.team===0?'#ff8a8a':'#8ab8ff',20); b.state='dead'; checkWin(s.team); ftAfter(true); if(game.over) rxEnd(s); return; }
   if(b.noClear){ turnover(1-s.team,'未清球，进球无效',1.6); return; }
   scoreFG(s,b.pts,null);
 }
@@ -2325,7 +2325,7 @@ function hoopCollide(p){
 }
 function moveAcc(p,dx,dz){   // how hard he can push off: most from a stand, less the faster he already runs; braking and cutting take a little more
   const v=Math.hypot(p.vx,p.vz), l=Math.hypot(dx,dz)||1, k=v>0.3?(dx*p.vx+dz*p.vz)/(l*v):1, us=isUser(p), df=dfHot(p), hu=dfHur(p), on=df||!us&&p.team!==game.off&&manOf(p)===game.user&&game.ball.holder===game.user;
-  if(game.ball.state==='dead'&&!(us&&input.mag>.12)) return !CLM.on||p.desire.sprint?k>0?3.6:5.5:k>0?2.2:3;   // nothing is at stake: he sets off and pulls up easily
+  if(game.ball.state==='dead'&&!(us&&input.mag>.12)) return p.re&&p.re.k==='mob'?k>0?6:6.5:!CLM.on||p.desire.sprint?k>0?3.6:5.5:k>0?2.2:3;   // nothing is at stake: he sets off and pulls up easily
   const hot=p.desire.sprint||game.ball.holder===p||p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.state!=='held', A1=(us?Math.max(df?DF.push[1]:0,(MOVE.user+MOVE.start*Math.max(0,1-v/3))*lerp(MOVE.easy,1,smooth((l-1.2)/3))):p.ref?6:laneLate(p)?MOVE.onb:p.team!==game.off?(df?DF.push[dfLv(p)]:hu?k>0?dfHurA(p,dx,dz):HUR.push[dfLv(p)]:on?MOVE.onb:hot?MOVE.near:MOVE.far):hot?MOVE.off:MOVE.idle)+(p.a?p.a.speed*0.012:0), A=hu?A1:calmPush(p,A1);   // a defender is on his toes; the one you control obeys the thumb
   return k>0?A*(1-0.5*k*Math.min(1,v/7.5)):A*(1-(us?0.12:on?0.3:0.18)*k);
 }
