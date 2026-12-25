@@ -9,8 +9,8 @@ const GFX_TIERS=[
   {name:'中',dpr:1.6,shadow:2048,post:1,bg:.50,bias:.60,cost:.40,folds:true},
   {name:'流畅',dpr:1.3,shadow:1536,post:0,bg:.55,bias:.52,cost:.31,folds:false},
   {name:'省电',dpr:1,shadow:1024,post:0,bg:0,bias:.42,cost:.20,folds:false}];
-// tier, T: the level in use; scale: how much of that level's fineness the picture is drawn with (1: all of it); want: the level the player asked for (-1: the game decides); fps: pictures a second he asked for (0: as many as there can be); moving: textures that change during the game
-const GFX={leds:[],clear:null,ratio:0,scale:1,near:.1,far:[],mid:[],moving:[],tier:0,T:GFX_TIERS[0],want:-1,fps:0,show:true,floor:0,rt:{},w:0,h:0,U:null,key:null,post:null};
+// hard: the chip compares the depths of the shadow map by itself (gfxShadowKind); tier, T: the level in use; scale: how much of that level's fineness the picture is drawn with (1: all of it); want: the level the player asked for (-1: the game decides); fps: pictures a second he asked for (0: as many as there can be); moving: textures that change during the game
+const GFX={leds:[],clear:null,ratio:0,scale:1,near:.1,far:[],mid:[],moving:[],tier:0,T:GFX_TIERS[0],want:-1,fps:0,show:true,floor:0,rt:{},w:0,h:0,U:null,key:null,post:null,hard:false};
 // far: what is always as soft as the stands, though the floor mirrors it; mid: boards round the court, soft only behind a face close by
 const L_BOTH=0, L_STANDS=1, L_MAIN=2, L_CAST=3;   // layers: seen in the floor too / the soft background / only in the main picture / what throws a shadow
 
@@ -30,6 +30,32 @@ THREE.ShaderChunk.shadowmap_pars_fragment=THREE.ShaderChunk.shadowmap_pars_fragm
           +mix(texture2DCompare(shadowMap,uv+vec2(-dx,0.),shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(2.*dx,0.),shadowCoord.z),f.x)+mix(texture2DCompare(shadowMap,uv+vec2(-dx,dy),shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(2.*dx,dy),shadowCoord.z),f.x)
           +mix(texture2DCompare(shadowMap,uv+vec2(0.,-dy),shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(0.,2.*dy),shadowCoord.z),f.y)+mix(texture2DCompare(shadowMap,uv+vec2(dx,-dy),shadowCoord.z),texture2DCompare(shadowMap,uv+vec2(dx,2.*dy),shadowCoord.z),f.y)
           +mix(mix(sA,sB,f.x),mix(sC,sD,f.x),f.y))/9.;`);
+// A chip can do that by itself: given a depth, it compares it with the four places round a point of the map and hands back the four answers mixed. Four such looks, each set between two places so that the mix comes out with the weights of the
+// sixteen above (1-f, 1, 1, f along either side), give the same soft edge for a quarter of the work. The map is then a plain depth picture of sixteen bits, a third of the memory. Some telephones have answered with one place instead of the mix
+// of four, so the chip is asked first (gfxShadowTest), and if anything is not as it should be, everything stays as above. GFX.hard says which of the two it is
+const SHADOW_LOOK=`
+  float getShadow(highp sampler2DShadow m,vec2 n,float bias,float r,vec4 c){ if(c.x<0.||c.x>1.||c.y<0.||c.y>1.) return 1.; vec2 p=c.xy*n-.5, i=floor(p), f=p-i, a=2.-f, b=1.+f, u=(i-.5+1./a)/n, v=(i+2.5-1./b)/n; float z=c.z+bias;
+    return (a.y*(a.x*texture(m,vec3(u,z))+b.x*texture(m,vec3(v.x,u.y,z)))+b.y*(a.x*texture(m,vec3(u.x,v.y,z))+b.x*texture(m,vec3(v,z))))/9.; }`;
+function gfxShadowMap(rn,n){   // a map that is nothing but depth: three.js makes the pair of pictures, the coloured one is taken out again. What the materials are handed as the map (texture) is the depth
+  const gl=rn.getContext(), d=new THREE.DepthTexture(n,n,THREE.UnsignedShortType,undefined,undefined,undefined,THREE.LinearFilter,THREE.LinearFilter), t=new THREE.WebGLRenderTarget(n,n,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,format:THREE.RGBAFormat,depthTexture:d}), old=rn.getRenderTarget(); t.texture.generateMipmaps=false;
+  rn.setRenderTarget(t); const c=rn.properties.get(t.texture); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,null,0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.deleteTexture(c.__webglTexture); c.__webglTexture=undefined;
+  rn.state.bindTexture(gl.TEXTURE_2D,rn.properties.get(d).__webglTexture); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL); t.texture=d; rn.setRenderTarget(old); return t;
+}
+function gfxShadowTest(rn){   // a wall over the left half of a map of eight by eight. Five questions: in front of the wall, behind it, beside it, and at two places where its edge runs between two places that one look mixes
+  const gl=rn.getContext(); while(gl.getError()); const t=gfxShadowMap(rn,8), o=new THREE.WebGLRenderTarget(5,1,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false}), c=new THREE.OrthographicCamera(-1,1,1,-1,0,1), s=new THREE.Scene(), g=new THREE.PlaneGeometry(1,2), w=new THREE.MeshBasicMaterial({fog:false}), a=new THREE.Mesh(g,w), b=new Uint8Array(20);
+  const m=new THREE.ShaderMaterial({uniforms:{m:{value:t.texture}},depthTest:false,depthWrite:false,toneMapped:false,vertexShader:'void main(){ gl_Position=vec4(position.x*2.,position.y,0.,1.); }',fragmentShader:`uniform highp sampler2DShadow m; ${SHADOW_LOOK} void main(){ float x=gl_FragCoord.x; gl_FragColor=vec4(getShadow(m,vec2(8.),0.,0.,vec4(x<2.?.25:x<3.?.75:x<4.?.6:.3875,.4,x<1.?.25:.75,1.))); }`});
+  a.position.set(-.5,0,-.5); a.frustumCulled=false; s.add(a); rn.setRenderTarget(t); rn.render(s,c); a.material=m; rn.setRenderTarget(o); rn.render(s,c); rn.readRenderTargetPixels(o,0,0,5,1,b); rn.setRenderTarget(null);
+  for(const q of [t,o,g,w,m]) q.dispose(); return !gl.getError()&&[255,0,255,195.5,51].every((v,i)=>Math.abs(b[i*4]-v)<12);
+}
+function gfxShadowKind(rn){   // before anything is drawn: the programs are made for one kind of map or for the other
+  if(!rn.capabilities.isWebGL2) return; try{ GFX.hard=gfxShadowTest(rn); }catch(e){ GFX.hard=false; } if(!GFX.hard){ rn.setRenderTarget(null); return; }
+  THREE.ShaderChunk.shadowmap_pars_fragment=`#ifdef USE_SHADOWMAP
+  #if NUM_DIR_LIGHT_SHADOWS > 0
+  uniform highp sampler2DShadow directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ]; varying vec4 vDirectionalShadowCoord[ NUM_DIR_LIGHT_SHADOWS ];
+  struct DirectionalLightShadow { float shadowBias; float shadowNormalBias; float shadowRadius; vec2 shadowMapSize; }; uniform DirectionalLightShadow directionalLightShadows[ NUM_DIR_LIGHT_SHADOWS ];
+  #endif${SHADOW_LOOK}
+#endif`; THREE.ShaderLib.depth.fragmentShader='void main(){ gl_FragColor=vec4(1.); }';   // the depth itself is all that is kept of what is drawn into the map
+}
 THREE.ShaderChunk.lights_fragment_begin=THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.color \*= all\( bvec2\( directLight\.visible, receiveShadow \) \) \? (getShadow\( directionalShadowMap[^;]*?\)) : 1\.0;/,'gfxKey=1.; if(directLight.visible&&receiveShadow){ if(dot(geometry.normal,directLight.direction)>GFX_BACK) gfxKey=max($1,directionalLightShadow.shadowRadius); else gfxKey=0.; } directLight.color *= gfxKey;').replace('irradiance += getLightProbeIrradiance( lightProbe, geometry );','')/* there is no light probe in this game: sixty-five instructions a point that add up to zero */.replace('IncidentLight directLight;','IncidentLight directLight;\n#ifndef GFX_BACK\n#define GFX_BACK 0.\n#endif\n');   // a side that faces away from the lamp stands in its own shadow; under the skin and through hair light creeps a little further round (human.js). shadowRadius, which these soft shadows have no use for, says how much light a shadow lets through: none, but in a close shot a little (gfxFill)
 THREE.ShaderChunk.lights_physical_pars_fragment=THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometry.normal, directLight.direction ) );','float dotNL = saturate( dot( geometry.normal, directLight.direction ) );\n#ifndef CLEARCOAT\n if(dotNL<=0.) return;\n#endif\n');
 THREE.ShaderChunk.lights_fragment_end+=`
@@ -146,13 +172,17 @@ function gfxDepth(rn,t){
   gl.bindRenderbuffer(gl.RENDERBUFFER,q.__webglDepthRenderbuffer); gl.renderbufferStorageMultisample(gl.RENDERBUFFER,Math.min(gl.getParameter(gl.MAX_SAMPLES),t.samples),gl.DEPTH_COMPONENT24,t.width,t.height); gl.bindRenderbuffer(gl.RENDERBUFFER,null);
   if(q.__webglDepthbuffer){ rn.state.bindFramebuffer(gl.FRAMEBUFFER,q.__webglFramebuffer); gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,null); gl.deleteRenderbuffer(q.__webglDepthbuffer); q.__webglDepthbuffer=null; } rn.setRenderTarget(old);
 }
+function gfxAgain(rn){   // a telephone may take the chip's memory away while another app is in front. three.js then sends everything once more, but does not know what was done to its pictures by hand: the two with samples would come back without depth
+  const P=LOOK.post, k=GFX.key.shadow; GFX.rt={}; GFX.rtKey=null; if(P){ P.key=''; for(const n of ['main','a','a2','b','b2']) P[n]=null; }   // (the far leg over the near one, teeth over lips), and the map of the shadows as one of colours. So these are made anew
+  k.map=GFX.hard?gfxShadowMap(rn,k.mapSize.x):null;
+}
 function gfxLast(scene){   // drawn after everything else in a picture with samples: from here on its depth is of no use, and the chip need not write it to memory
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(9),3)); const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({transparent:true,colorWrite:false,depthWrite:false,depthTest:false}));
   m.frustumCulled=false; m.renderOrder=1e9; m.layers.set(L_STANDS); m.layers.enable(L_MAIN); m.onAfterRender=rn=>{ const t=rn.getRenderTarget(); if(t&&t.isWebGLMultisampleRenderTarget&&!GFX.hold) gfxDrop(rn,t); }; scene.add(m);
 }
 function gfxShadows(rn,scene,cam,fx,fz){   // the shadow map in a pass of its own, seen by a camera that sees nothing else. From close by it covers less floor and shows more
   const w=2*Math.hypot(cam.position.x-fx,cam.position.y-1,cam.position.z-fz)*Math.tan(cam.fov*Math.PI/360)*cam.aspect; gfxShadowFollow(fx,fz,w<6?9:w<11?14:22);
-  if(!GFX.sc){ const c=GFX.sc=new THREE.PerspectiveCamera(10,1,.1,1); c.position.y=-500; c.lookAt(0,-501,0); c.layers.set(L_CAST); c.updateMatrixWorld(); const f=rn.shadowMap.render; rn.shadowMap.render=(l,s,k)=>{ const on=rn.shadowMap.needsUpdate; f.call(rn.shadowMap,l,s,k); if(on&&GFX.key.shadow.map) gfxDrop(rn,GFX.key.shadow.map); }; }
+  if(!GFX.sc){ const c=GFX.sc=new THREE.PerspectiveCamera(10,1,.1,1); c.position.y=-500; c.lookAt(0,-501,0); c.layers.set(L_CAST); c.updateMatrixWorld(); const f=rn.shadowMap.render; rn.shadowMap.render=(l,s,k)=>{ const on=rn.shadowMap.needsUpdate; f.call(rn.shadowMap,l,s,k); if(on&&!GFX.hard&&GFX.key.shadow.map) gfxDrop(rn,GFX.key.shadow.map); }; }
   rn.shadowMap.autoUpdate=false; rn.shadowMap.needsUpdate=true; rn.setRenderTarget(GFX.rt.none); rn.render(scene,GFX.sc);
 }
 // The television camera hangs over the near stands, and their steps and heads would cover the court. From the side the picture of the stands begins at a plane along their front edge
@@ -181,12 +211,12 @@ function gfxRender(rn,scene,cam,fx,fz){
   humLevel(0); screen(); rn.autoClearColor=!over; rn.render(scene,cam); rn.autoClearColor=true; if(P) P.finish(rn); scene.background=bg; GFX.back.visible=false; scene.autoUpdate=true; GFX.fill.intensity=lamp; GFX.rim.intensity=edge; GFX.key.intensity=main;
 }
 function gfxInit(rn,scene){
-  const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null},air:{value:new THREE.Vector3()},k:{value:new THREE.Vector2()},d:{value:new THREE.Vector2()}},vertexShader:'varying vec4 vA,vB; uniform vec2 d; void main(){ vec2 e=vec2(-d.x/3.,d.y*3.); vA=vec4(uv+d,uv-d); vB=vec4(uv+e,uv-e); gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec4 vA,vB; uniform sampler2D t; uniform vec3 air; uniform vec2 k; void main(){ vec4 c=(texture2D(t,vA.xy)+texture2D(t,vA.zw)+texture2D(t,vB.xy)+texture2D(t,vB.zw))*.25; gl_FragColor=vec4(c.rgb*(1.+c.a*k.x)+c.a*(dot(c.rgb,vec3(.3,.55,.15))*k.y+air),1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=.85; gfxLast(scene); GFX.ready=true;
+  const b=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:{value:null},air:{value:new THREE.Vector3()},k:{value:new THREE.Vector2()},d:{value:new THREE.Vector2()}},vertexShader:'varying vec4 vA,vB; uniform vec2 d; void main(){ vec2 e=vec2(-d.x/3.,d.y*3.); vA=vec4(uv+d,uv-d); vB=vec4(uv+e,uv-e); gl_Position=vec4(position.xy,1.,1.); }',fragmentShader:'varying vec4 vA,vB; uniform sampler2D t; uniform vec3 air; uniform vec2 k; void main(){ vec4 c=(texture2D(t,vA.xy)+texture2D(t,vA.zw)+texture2D(t,vB.xy)+texture2D(t,vB.zw))*.25; gl_FragColor=vec4(c.rgb*(1.+c.a*k.x)+c.a*(dot(c.rgb,vec3(.3,.55,.15))*k.y+air),1.); }',depthTest:false,depthWrite:false,toneMapped:false})); b.frustumCulled=false; b.renderOrder=-1000; b.visible=false; b.layers.set(L_MAIN); scene.add(b); GFX.back=b; GFX.soft=.85; gfxLast(scene); if(GFX.hard) GFX.key.shadow.map=gfxShadowMap(rn,GFX.key.shadow.mapSize.x); GFX.ready=true;
 }
 
 // ---------- quality level ----------
 function gfxTier(rn,i){   // the size of the picture changes only when the next one is drawn (gfxRender): a new size wipes the canvas, and right after drawing that would be a black flash
-  const T=GFX.T=GFX_TIERS[GFX.tier=clamp(i,GFX.floor,GFX_TIERS.length-1)]; const d=Math.min(window.devicePixelRatio||1,T.dpr), k=GFX.key; GFX.ratio=d; if(k&&k.shadow.mapSize.x!==T.shadow){ k.shadow.mapSize.set(T.shadow,T.shadow); if(k.shadow.map){ k.shadow.map.dispose(); k.shadow.map=null; } }
+  const T=GFX.T=GFX_TIERS[GFX.tier=clamp(i,GFX.floor,GFX_TIERS.length-1)]; const d=Math.min(window.devicePixelRatio||1,T.dpr), k=GFX.key; GFX.ratio=d; if(k&&k.shadow.mapSize.x!==T.shadow){ k.shadow.mapSize.set(T.shadow,T.shadow); if(k.shadow.map){ k.shadow.map.dispose(); k.shadow.map=null; } if(GFX.hard) k.shadow.map=gfxShadowMap(rn,T.shadow); }
   if(typeof CROWD!=='undefined') CROWD.bias=T.bias; GFX.rtKey=null; PACE.skip=4; PACE.n=PACE.ms=PACE.js=0;
 }
 // What the player chose. A level he picked himself stays, whatever the frame rate does; the note about a crash (see below) no longer counts once he picks again.
@@ -247,6 +277,6 @@ function guardInit(cv){
   let d={}; try{ d=JSON.parse(localStorage.getItem(GUARD.key)||'{}')||{}; }catch(_){} if(d.v!==3) d={v:3}; const now=Date.now(); if(d.floor&&now-d.at>72e5) d.floor=d.n=0;
   if(d.open&&now-d.beat<7000){ d.n=(d.n||0)+1; if(d.n>1){ d.floor=Math.min(4,Math.max(d.floor||0,d.tier||0)+1); d.at=now; } } else if(d.open===0) d.n=0; d.open=0; GUARD.d=d; GFX.floor=d.floor||0; guardSave();
   addEventListener('pagehide',()=>guardOpen(false)); document.addEventListener('visibilitychange',()=>{ if(document.hidden) guardOpen(false); });
-  let lost=0; cv.addEventListener('webglcontextlost',e=>{ e.preventDefault(); lost=setTimeout(()=>location.reload(),3000); }); cv.addEventListener('webglcontextrestored',()=>clearTimeout(lost));   // the note stays, so the reload comes back lighter
+  let lost=0; cv.addEventListener('webglcontextlost',e=>{ e.preventDefault(); lost=setTimeout(()=>location.reload(),3000); }); cv.addEventListener('webglcontextrestored',()=>{ clearTimeout(lost); gfxAgain(renderer); });   // the note stays, so the reload comes back lighter
 }
 function guardOpen(on){ on=on?1:0; const D=GUARD.d, t=Date.now(); if((D.open||0)===on&&(!on||D.tier===GFX.tier&&t-D.beat<3000)) return; if(on&&!D.open) D.from=t; D.open=on; D.tier=GFX.tier; D.beat=t; guardSave(); }
