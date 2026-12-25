@@ -81,7 +81,7 @@ function holeGeo(g,body,loop,sg,deg,nb,moved){   // loop: the corners along the 
   // the skin that is under cloth now steps back from the eye, and what is bare lies in the shadow of the edge
   const C=D.aCut&&D.aCut.array, O=D.aAO&&D.aAO.array, T=Float32Array.from(loop,ang), within=(E,T,y,a)=>{ let c=false; for(let i=0,k=l-1;i<l;k=i++){ const p=E[i*3+1], q=E[k*3+1]; if(p>y!==q>y&&a<(T[k]-T[i])*(y-p)/(q-p)+T[i]) c=!c; } return c; };
   for(const j of side){ const x=B[j*3], y=B[j*3+1], z=B[j*3+2]; if(y<lo-.03||y>top+.01||box[j]<0) continue; const a=Math.atan2(z-zc,x*sg); if(!within(E0,T0,y,a)) continue; const e=off(x,y,z); if(within(E,T,y,a)){ if(O) O[j]*=1-.30*Math.exp(-e/.008); } else if(C) C[j]=Math.max(C[j],Math.round(255*st(.008,.028,e))); }   // what was bare in the old hole only: the neck is another opening
-  return {lo:low1,side};
+  return {lo:low1,side,all};
 }
 // The arm hole of a jersey. When the cloth was left to settle it stood off at the side like a wing, a hand's breadth out where the arm hole is lowest. A real one is bound with a ribbed edge that lies
 // against the ribs, and from there the cloth hangs straight down. So the edge is laid a finger's breadth from the skin, and what is below it goes in a straight line from there to where the cloth lies well.
@@ -91,10 +91,10 @@ function armGeo(g,body){
   for(let t=0;t<ix.length;t+=3){ const a=one[ix[t]], b=one[ix[t+1]], c=one[ix[t+2]]; if(uv.array[ix[t]*2+1]<jy||P[a*3+1]<.5) continue; tri.push(a,b,c); deg[a+1]+=2; deg[b+1]+=2; deg[c+1]+=2; }
   for(let i=0;i<n;i++) deg[i+1]+=deg[i]; const nb=new Int32Array(deg[n]), at0=deg.slice(), put=(a,b)=>{ nb[at0[a]++]=b; }; for(let t=0;t<tri.length;t+=3) for(let j=0;j<3;j++){ const a=tri[t+j], b=tri[t+(j+1)%3]; put(a,b); put(b,a); }   // the neighbours of i: nb from deg[i] to deg[i+1], each of them twice, but at an open edge once
   const rim=new Map(); for(let i=0;i<n;i++) for(let e=deg[i];e<deg[i+1];e++){ const w=nb[e]; let c=0; for(let q=deg[i];q<deg[i+1];q++) if(nb[q]===w) c++; if(c===1){ const l=rim.get(i); if(l) l.push(w); else rim.set(i,[w]); } }
-  const seen=new Set(), moved=new Uint8Array(n), dist=new Float32Array(n), pull=new Float32Array(n), r0=new Float32Array(n), r1=new Float32Array(n), r=new Float32Array(n); let any=false;
+  const seen=new Set(), moved=new Uint8Array(n), near=new Uint8Array(n), dist=new Float32Array(n), pull=new Float32Array(n), r0=new Float32Array(n), r1=new Float32Array(n), r=new Float32Array(n); let any=false;
   for(const s0 of rim.keys()){ if(seen.has(s0)) continue; const loop=[], st=[s0]; seen.add(s0); while(st.length){ const v=st.pop(); loop.push(v); for(const w of rim.get(v)) if(!seen.has(w)){ seen.add(w); st.push(w); } }
     let mx=0, my=0, lo=9; for(const v of loop){ mx+=P[v*3]/loop.length; my+=P[v*3+1]/loop.length; lo=Math.min(lo,P[v*3+1]); } if(loop.length<20||Math.abs(mx)<.045||my<.6) continue;   // the two arm holes only
-    const sg=Math.sign(mx), hole=holeGeo(g,body,loop,sg,deg,nb,moved), skin=[]; lo=hole.lo; any=true; for(const j of hole.side){ const i=j*3; if(B[i]*sg>.03&&B[i]*sg<(B[i+1]<lo+.03?.105:.12)&&B[i+1]>lo-.03&&B[i+1]<lo+.14) skin.push(i); }
+    const sg=Math.sign(mx), hole=holeGeo(g,body,loop,sg,deg,nb,moved), skin=[]; lo=hole.lo; any=true; for(const v of hole.all) near[v]=1; for(const j of hole.side){ const i=j*3; if(B[i]*sg>.03&&B[i]*sg<(B[i+1]<lo+.03?.105:.12)&&B[i+1]>lo-.03&&B[i+1]<lo+.14) skin.push(i); }
     // how far the edge has to come in: to 9 mm from the skin all along the lower half of the hole, not at all at the straps
     for(const v of loop){ const x=P[v*3], y=P[v*3+1], z=P[v*3+2]; let m=1e9, s=0; for(const j of skin){ const d=(B[j]-x)**2+(B[j+1]-y)**2+(B[j+2]-z)**2; if(d<m){ m=d; s=j; } } const X=H.getX(s/3), Y=H.getY(s/3), Z=H.getZ(s/3), u=Math.min(1,Math.max(0,(lo+.088-y)/.070)); pull[v]=Math.max(0,Math.abs((x-B[s])*X+(y-B[s+1])*Y+(z-B[s+2])*Z)/Math.hypot(X,Y,Z)-.009*U)*u*u*(3-2*u); }
     for(let q=0;q<16;q++){ const o=loop.map(v=>{ const l=rim.get(v); return (pull[v]*2+pull[l[0]]+pull[l[l.length-1]])/4; }); loop.forEach((v,i)=>{ pull[v]=o[i]; }); }
@@ -105,7 +105,7 @@ function armGeo(g,body){
     const even=(f,k,some)=>{ for(let i=0;i<free.length;i++){ const v=free[i]; let a=0, c=0; for(let q=from[i];q<from[i+1];q++){ const w=ne[q]; if(some&&dist[w]===9) continue; a+=f[w]*nw[q]; c+=nw[q]; } f[v]+=(a/c-f[v])*k; } };
     for(let i=0;i<10;i++) even(pull,1,true); for(const v of all) for(let e=deg[v];e<deg[v+1];e++) if(dist[nb[e]]===9) r[nb[e]]=L(nb[e]); for(const v of all){ r0[v]=L(v); r[v]=r1[v]=r0[v]-pull[v]*(1-dist[v]/R); } for(let i=0;i<34;i++) even(r,1.72,false);
     for(const v of all){ const u=Math.min(1,Math.max(0,(pull[v]/U-.005)/.025)), q=u*u*(3-2*u), f=(r1[v]*(1-q)+r[v]*q)/r0[v]; if(Math.abs(f-1)<1e-5) continue; P[v*3]*=f; P[v*3+2]=zc+(P[v*3+2]-zc)*f; moved[v]=1; any=true; } }
-  if(!any) return; for(let i=0;i<n;i++) if(one[i]!==i&&moved[one[i]]) for(let j=0;j<3;j++) P[i*3+j]=P[one[i]*3+j];
+  if(!any) return; { const A=g.attributes, J=A.skinIndex.array, W=A.skinWeight.array, K=A.aKit.array; for(let i=0;i<n;i++){ const v=one[i]; if(v===i) continue; if(near[v]){ K[i*4]=K[v*4]; K[i*4+2]=K[v*4+2]; } if(!moved[v]) continue; for(let j=0;j<3;j++) P[i*3+j]=P[v*3+j]; for(let j=0;j<4;j++){ J[i*4+j]=J[v*4+j]; W[i*4+j]=W[v*4+j]; } } }   // both copies of a corner on the seam: they stand in one place and hang on the same bones, or the side opens when he moves
   const T=new Float32Array(n*3), turn=moved.slice(); for(let v=0;v<n;v++) if(moved[v]) for(let e=deg[v];e<deg[v+1];e++) turn[nb[e]]=1;
   for(let t=0;t<tri.length;t+=3){ const a=tri[t]*3,b=tri[t+1]*3,c=tri[t+2]*3, ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2], vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2], x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx; for(const q of [a,b,c]){ T[q]+=x; T[q+1]+=y; T[q+2]+=z; } }
   for(let i=0;i<n;i++){ const v=one[i]; if(!turn[v]) continue; const x=T[v*3],y=T[v*3+1],z=T[v*3+2],l=127/(Math.hypot(x,y,z)||1), s=x*N.getX(i)+y*N.getY(i)+z*N.getZ(i)<0?-1:1; N.setXYZ(i,Math.round(x*l*s),Math.round(y*l*s),Math.round(z*l*s)); }
