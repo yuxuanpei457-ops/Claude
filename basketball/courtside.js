@@ -679,7 +679,7 @@ function frontAdd(l,o){ FRONT.list.push({l,o}); }
 function frontMake(){   // once everybody has a seat
   const C=CROWD.C, P=CROWD.F.meta.people, L=FRONT.list; for(const f of L){ const [x,y,z,ry,w16,ph,s,dim,a,b,c,sh,d,e,g]=f.l, w=w16%16, hair=Math.floor(sh/2)**2/256, skin=sh%2, who=FANS.who[w], p=P[who], way=f.o.way, own=way>1?FANS.poses.find(q=>q.who===who&&q.way===FAN_WAYS[way-2]):null, fit=(LADY[who]?p[8].filter(n=>CALM_SIT.includes(n)):p[8]).filter(n=>n!==p[6]), sit=own?['',0,own.row,1]:C[way?fit[w%fit.length]||p[6]:p[6]], cl=C[w%2?'clap1':'clap0'], held=Math.floor(w16/16)%16, up=C[held>4?'board':held&&held<4?'wave':held===4?'pump':FAN_UP[who][Math.floor(ph*87.3)%FAN_UP[who].length]], far=Math.abs(f.l[15]);
     f.who=who; f.w=w; f.guest=w16>255; f.vip=far>64&&far<96?1:0; f.deep=far>96; f.held=held; f.clap=cl; f.act='clap'; f.ph=ph; f.hold=own&&own.hold; f.x=x; f.y=y+.7; f.z=z; f.lod=1; f.c=f.u=0; f.v=new Float32Array([x,y,z,ry, sit[2],sit[3],cl[2],cl[3], up[2],up[3],0,0, s,f.l[15]<0?-1:1,ph*sit[3]*5,.9+ph*.2, a,b,c,hair, skin,0,dim*2,own?(way===2?.5:0):.7, d,e,g,1]); }
-  L.sort((a,b)=>a.deep-b.deep); FRONT.few=L.filter(f=>!f.deep).length; for(const w of new Set(L.map(f=>f.who))) for(const l of [0,1]) crowdPick(w,l,false);   // unpacked now, not in the middle of a replay
+  L.sort((a,b)=>a.deep-b.deep); FRONT.few=L.filter(f=>!f.deep).length; for(const w of new Set(L.map(f=>f.who))) for(const l of [0,1,3]) crowdPick(w,l,false);   // unpacked now, not in the middle of a replay
   // phones, cups and popcorn as three small things that can be drawn many times
   FRONT.props={}; const mk=(k,f)=>{ const K=courtKit(); K.at(0,0,0); f(K); const m=new THREE.InstancedMesh(K.make(),standMaterial('#ffffff',{VCOL:1}),FRONT.most); m.count=0; m.visible=false; m.frustumCulled=false; m.name='fans'; m.layers.set(L_STANDS); CROWD.root.add(m); FRONT.props[k]=m; };
   mk('phone',K=>K.put(hoopPad(.080,.165,.012,.012,0,0,0,.003,1,3),'#1b1d24').put(hoopBox(.072,.152,.002,0,0,-.0065),'#8fc0f5').put(hoopBox(.026,.026,.004,.020,.058,.0065),'#4a4e58'));
@@ -703,7 +703,7 @@ function frontStep(pl,e,k,dt){   // from crowdUpdate, after the people at the co
     const h=(f.ph*7.3)%1, o=moodOf(f), v=f.v, fresh=f.at!==R.tick-1, g=fresh?1:1-Math.exp(-dt*6), act=o.feet>.02?'feet':bt>.02&&h<=bt||o.clap>.5?'clap':o.oh>.02?'oh':o.edge>.02?'edge':'', a=act==='feet'?o.feet:act==='clap'?(f.hold&&f.hold.kind==='phone'&&!(bt>.02&&h<=bt)?0:1):act?o[act]:0;   // one thing at a time: what he does now ends before the next begins. fresh: he was not in the last picture, so he is in the middle of it
     f.at=R.tick; if(act&&act!==f.act&&(fresh||f.c<.03)){ f.act=act; const w=act==='clap'?f.clap:act==='feet'?C.stand:FANS.poses.find(q=>q.who===f.who&&q.way===(act==='oh'?'oh':f.ph*19.3%1<.6?'lean':'yell')); v[6]=w.row??w[2]; v[7]=w.row!==undefined?1:w[3]; }
     f.c+=((act===f.act?a:0)-f.c)*g; f.u+=(o.up-f.u)*g; v[11]=f.u; v[10]=f.c*(1-f.u); const H=k/d; { const feet=f.act==='feet'?f.c:0, yell=f.act==='edge'&&f.ph*19.3%1>=.6||f.act==='oh'?f.c*.75:f.act==='clap'?f.c*.45:0; v[21]=crowdMien(Math.max(f.u,feet*(1-f.u)),Math.max(f.u*(.62+.38*Math.sin(CROWD.t*(5.5+3*f.ph)+f.ph*40)),yell)); }   // his body goes over into the shape of somebody who stands, and he opens his mouth
-    f.lod=H>(f.lod?.34:.30)*(MOOD.close?.80:1)?0:1;
+    { const o=f.lod, c=MOOD.close?.80+.10*GFX.tier:1; f.lod=H>(o?.44:.40)*c?0:H>(o===1?.24:.22)*c?3:1; }
     const s=crowdPick(f.who,f.lod,false); if(s.n>=s.cap) crowdRoom(s,s.cap*2); s.b.array.set(v,s.n*28); s.n++; R.n++;
     if(f.hold&&v[10]+v[11]<.25){ const m=O[f.hold.kind], a=f.hold.at, S=v[12], M=v[13], cs=Math.cos(v[3]), sn=Math.sin(v[3]), x=a.x*M*S, z=a.z*S; if(m.count<R.most){ _fr.q.setFromAxisAngle(_fr.y,v[3]); _fr.p.set(v[0]+x*cs+z*sn,v[1]+a.y*S,v[2]+z*cs-x*sn); if(f.hold.wide) _fr.q.multiply(_ck.q.setFromAxisAngle(_ck.v.set(0,0,1),Math.PI/2)); m.setMatrixAt(m.count++,_fr.m.compose(_fr.p,_fr.q,_fr.s.set(S,S,S))); } }
     if(f.held&&f.u>.55){ const S=v[12]*smooth((f.u-.55)/.4), m=O[f.held>4?'sign':f.held===4?'finger':'towel'+f.held], q=_fr.q, a=frontHand(v,13); if(m.count<R.most){
@@ -717,18 +717,32 @@ function frontStep(pl,e,k,dt){   // from crowdUpdate, after the people at the co
 // ---------- the stands as the picture itself ----------
 // During the game the stands are a soft background, drawn small and in a pass of their own. When the director shows the people in them (cutCrowd in cut.js, MOOD.close) everything that belongs to the stands goes over into the
 // main picture, as fine as the men on the court, and one lamp over the court throws the shadows of the people on each other: a map of depths of their own, taken from the lamp once a picture while this lasts.
-const HOUSE={on:false,list:[],N:1024,rt:null,cam:null,scene:null,mat:null,sets:new Map(),to:new THREE.Vector3(.60,.74,.30).normalize(),half:[10,7],U:{uHouse:{value:new THREE.Vector4()},tCast:{value:null},uCast:{value:new THREE.Matrix4()}}};   // to: towards the lamp; half: half the width and the height of what the map covers (m)
+const HOUSE={on:false,list:[],see:[],N:1024,rt:null,cam:null,scene:null,mat:null,sets:new Map(),geo:{},to:new THREE.Vector3(.60,.74,.30).normalize(),half:[10,7],U:{uHouse:{value:new THREE.Vector4()},tCast:{value:null},uCast:{value:new THREE.Matrix4()}}};   // to: towards the lamp; half: half the width and the height of what the map covers (m)
+function houseMap(rn){   // from crowdInit: the programs of the stands want a map from their first picture on, even if nobody looks at it yet
+  const H=HOUSE; if(!GFX.hard) return; H.rt=gfxShadowMap(rn,H.N); H.U.tCast.value=H.rt.texture; if(!H.ear){ H.ear=true; rn.domElement.addEventListener('webglcontextrestored',()=>houseMap(rn)); }
+}
+function houseMake(rn){   // from fanMake, so that its program is there long before the director looks at the stands
+  const H=HOUSE; H.sets.clear(); H.geo={}; if(!GFX.hard) return; H.scene=new THREE.Scene(); H.cam=new THREE.OrthographicCamera(-H.half[0],H.half[0],H.half[1],-H.half[1],1,40);
+  H.mat=new THREE.ShaderMaterial({defines:{MIEN:1},uniforms:CROWD.matFan.uniforms,vertexShader:CROWD_VERT,fragmentShader:'void main(){ gl_FragColor=vec4(1.); }',side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1.2,polygonOffsetUnits:3}); for(let w=8;w<20;w++) houseGeo(w);
+  const s=crowdPick(8,1,false), n=s.n; s.n=1; houseCast(rn,{position:new THREE.Vector3(0,3,14)}); s.n=n;
+}
+function houseGeo(who){   // a shape that only throws a shadow: about five hundred triangles
+  const H=HOUSE; if(H.geo[who]) return H.geo[who]; const F=CROWD.mid, n=who+'_4_', d=F.num(n+'d'), a=new Float32Array(d.length/3*4), r=F.raw(n+'i'), t=new Uint16Array(r.length); for(let i=0;i<d.length/3;i++) a.set(d.subarray(i*3,i*3+3),i*4); for(let i=0,hi=0;i<r.length;i++){ t[i]=hi-r[i]; if(!r[i]) hi++; }
+  return H.geo[who]={i:new THREE.BufferAttribute(t,1),a:{position:new THREE.BufferAttribute(F.num(n+'p'),3),aP:new THREE.BufferAttribute(a,4),aW:new THREE.BufferAttribute(F.raw(n+'w'),4,false)}};
+}
+function houseBox(o){   // where something that never moves is in the hall
+  let b=o.userData.hall; if(b) return b; const g=o.geometry, W=new THREE.Matrix4(); g.boundingBox||g.computeBoundingBox(); o.updateMatrixWorld(); b=new THREE.Box3(); if(o.isInstancedMesh) for(let i=0;i<o.count;i++){ o.getMatrixAt(i,W); b.union(_houseB.copy(g.boundingBox).applyMatrix4(W.premultiply(o.matrixWorld))); } else b.copy(g.boundingBox).applyMatrix4(o.matrixWorld); return o.userData.hall=b;
+}
+const _houseB=new THREE.Box3();
 function houseStep(cam){   // from crowdUpdate, when everybody has his place in this picture
-  const H=HOUSE, on=MOOD.close>0; if(on!==H.on){ H.on=on; if(on){ H.list=[]; scene.traverse(o=>{ if(o.layers.mask===1<<L_STANDS) H.list.push(o); }); } for(const o of H.list) o.layers.set(on?L_MAIN:L_STANDS); }
+  const H=HOUSE, on=MOOD.close>0; if(on!==H.on){ H.on=on; if(on){ H.list=[]; H.see=[]; scene.traverse(o=>{ const far=o.layers.mask===1<<L_STANDS; if(far) H.list.push(o); if(o.isMesh&&(far||o.layers.mask===1<<L_MAIN)&&!o.frustumCulled&&!o.isSkinnedMesh&&!o.geometry.isInstancedBufferGeometry&&!['fans','staff','sitters'].includes(o.name)) H.see.push([o,o.layers.mask]); }); } for(const o of H.list) o.layers.set(on?L_MAIN:L_STANDS); if(!on) for(const [o,m] of H.see) o.layers.mask=m; }
+  if(on) for(const [o] of H.see) o.layers.mask=_crowdF.f.intersectsBox(houseBox(o))?1<<L_MAIN:0;   // the benches and the armchairs of the other side are drawn as a whole, seen or not: with everybody in the stands there is no room for that
   if(!on){ H.U.uHouse.value.w=0; return; } const cast=GFX.hard&&GFX.T.folds; H.U.uHouse.value.set(H.to.x,H.to.y,H.to.z,cast?1:.5); if(cast) houseCast(renderer,cam);
 }
-function houseMake(rn){
-  const H=HOUSE; H.scene=new THREE.Scene(); H.cam=new THREE.OrthographicCamera(-H.half[0],H.half[0],H.half[1],-H.half[1],1,40); H.rt=gfxShadowMap(rn,H.N); H.U.tCast.value=H.rt.texture;
-  H.mat=new THREE.ShaderMaterial({defines:{MIEN:1,CUT:1},uniforms:CROWD.matFan.uniforms,vertexShader:CROWD_VERT,fragmentShader:'void main(){ gl_FragColor=vec4(1.); }',side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1.2,polygonOffsetUnits:3});
-}
 function houseCast(rn,cam){
-  const H=HOUSE; if(!H.scene) houseMake(rn); const c=H.cam, r=_fr.a, u=_fr.d, P=_fr.p.set(-15.2,3.6,cam.position.z+1.5);
-  for(const s of CROWD.sets){ if(!isFan(s.who)||s.floor) continue; let m=H.sets.get(s); if(!m){ m=new THREE.Mesh(s.g,H.mat); m.frustumCulled=false; H.sets.set(s,m); H.scene.add(m); } m.visible=s.n>0; }
+  const H=HOUSE, c=H.cam, r=_fr.a, u=_fr.d, P=_fr.p.set(-15.2,3.6,cam.position.z+1.5);
+  for(const s of CROWD.sets){ if(!isFan(s.who)||s.floor) continue; let m=H.sets.get(s); if(!m){ const G=houseGeo(s.who), g=new THREE.InstancedBufferGeometry(); g.setIndex(G.i); for(const k in G.a) g.setAttribute(k,G.a[k]); m=new THREE.Mesh(g,H.mat); m.frustumCulled=false; H.sets.set(s,m); H.scene.add(m); }
+    if(m.userData.b!==s.b){ m.userData.b=s.b; for(const a of CROWD_IN) m.geometry.setAttribute(a,s.g.getAttribute(a)); m.geometry._maxInstanceCount=undefined; } m.geometry.instanceCount=s.n; m.visible=s.n>0; }
   c.position.copy(P).addScaledVector(H.to,20); c.lookAt(P); c.updateMatrixWorld(); { const e=c.matrixWorld.elements, px=2*H.half[0]/H.N, py=2*H.half[1]/H.N; r.set(e[0],e[1],e[2]); u.set(e[4],e[5],e[6]); const a=P.dot(r), b=P.dot(u); c.position.addScaledVector(r,Math.round(a/px)*px-a).addScaledVector(u,Math.round(b/py)*py-b); c.updateMatrixWorld(); }   // whole points of the map only, or the edges of the shadows crawl while the camera moves
   H.U.uCast.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); const old=rn.getRenderTarget(); rn.setRenderTarget(H.rt); rn.render(H.scene,c); rn.setRenderTarget(old);
 }

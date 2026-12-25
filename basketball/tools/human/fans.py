@@ -362,10 +362,10 @@ def strands(v, uv, t, want, seen):
         if len(i) > goal: ms = ml.MeshSet(verbose=False); ms.add_mesh(ml.Mesh(vertex_matrix=a, face_matrix=i)); ms.meshing_decimation_quadric_edge_collapse(targetfacenum=goal, qualitythr=.2, preserveboundary=False, boundaryweight=2.5, optimalplacement=False, preservenormal=True); m = ms.current_mesh(); q, i = m.vertex_matrix(), m.face_matrix(); x = x[cKDTree(a).query(q)[1]]; a = q
         V.append(a); X.append(x); T.append(i+k0); k0 += len(a)
     return np.concatenate(V), np.concatenate(X), np.concatenate(T)
-def locks(X, D, scenes):
+def locks(X, D, scenes, wants=(640, 180)):
     """the hair in two versions, as strips of a picture with gaps; the light on it is kept in its corners"""
     h = D['hair'][1]; J = X.P.J; c0 = np.array([0, J['head'][1]+.055, J['head'][2]+.012]); m = cloth.vnormals(h.v0, h.t)[h.t].mean(1); q = h.v0[h.t].mean(1); solid = bake.Rays([(D['skin'][1].v0, D['skin'][1].t), (h.v0, h.t)]); seen = np.maximum(bake.lit(solid, q, m, 16), bake.lit(solid, q, -m, 16))+.02; out = []
-    for want in (640, 180):
+    for want in wants:
         v, uv, t = strands(h.v0, h.uv, h.t, want, seen); r = v-np.stack([np.zeros(len(v)), np.minimum(v[:, 1], c0[1]), np.where(v[:, 1] > c0[1]-.10, c0[2], c0[2]-.03)], 1); r = unit(r); n = cloth.vnormals(v, t); n *= np.where((n*r).sum(1) < 0, -1, 1)[:, None]; n = unit(.5*n+.75*r); w = np.zeros((len(v), 66)); k = sm(J['neck01'][1]-.035, J['neck01'][1]+.055, v[:, 1]); w[:, DI['head']] = k; w[:, DI['neck01']] = (1-k)*.35; w[:, DI['spine01']] = (1-k)*.65; P = [X.pose[s](v, n, w) for s in (0, 1)]
         out.append(dict(v0=v, n0=n, uv=uv, t=t, v=[p[0] for p in P], n=[p[1] for p in P], w=w, l=[np.clip(np.maximum(bake.lit(scenes[s], P[s][0]+P[s][1]*.004, P[s][1], 40), .16), 0, 1.9) for s in (0, 1)]))
     return out
