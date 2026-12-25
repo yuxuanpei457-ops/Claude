@@ -41,7 +41,7 @@ function tmThink(team){   // once for the whole team, three times a second
       if(!lane||dh<5) continue; const over=gd<1.25&&bd<9&&distHoop(g)>distHoop(p)-.9, sleeps=gd>2.7&&k.x*h.x<0;
       if(Math.random()<(over?.16:sleeps?.07:.008)){ tmCut(p,{x:RIM.x+Math.sign(k.x||p.x||1)*.9,z:RIM.z+1.7},over?'back':'slash'); if(over&&game.defScheme[1-team]==='press') floatText('反跑',p.x,p.h+0.5,p.z,'#ffffff',13); break; } } }
   if(b.holder&&!game.needClear&&!game.inb&&h.z<11) for(const p of men){ const k=p.tmK; if(p.act||!k||k.in||now<(p.shakeT||0)||Math.hypot(k.x-p.x,k.z-p.z)>1) continue; const g=guardOf(p), gd=g?Math.hypot(g.x-p.x,g.z-p.z):9; if(gd>2.4||Math.random()>.10) continue;
-    const l=distHoop(p)||1, far=k.c?1.5:1.9; p.shakeT=now+rand(3,6); p.act={k:'shake',t0:now,x:p.x+(RIM.x-p.x)/l*far*(k.c?.45:1),z:p.z+(k.c?far:(RIM.z-p.z)/l*far)}; }   // a few hard steps towards the ring and back out: he shakes his guard off before the ball may come
+    const l=distHoop(p)||1, far=k.c?1.5:1.9; p.shakeT=now+rand(...CUTS.every); p.act={k:'shake',t0:now,x:p.x+(RIM.x-p.x)/l*far*(k.c?.45:1),z:p.z+(k.c?far:(RIM.z-p.z)/l*far)}; }   // a few hard steps towards the ring and back out: he shakes his guard off before the ball may come
   tmPlan(men.filter(p=>!p.act||p.act.k!=='cut'),B,pl);
   if(!pl&&!game.needClear&&h&&h.z<10.6&&now>TM.swapT){ TM.swapT=now+rand(2.6,4.8);   // away from the ball two men change places, so that their guards have something to do
     const away=men.filter(p=>!p.act&&p.tmK&&!p.tmK.in&&p.tmK.x*B.x<=0&&Math.hypot(p.tmK.x-p.x,p.tmK.z-p.z)<1); for(let i=0;i<away.length;i++) for(let j=0;j<away.length;j++){ const p=away[i], q=away[j]; if(p===q||!p.tmK.c||q.tmK.c||p.tmK.x*q.tmK.x<0||p.act||q.act) continue; const d=Math.hypot(p.tmK.x-q.tmK.x,p.tmK.z-q.tmK.z); if(d>6.5) continue; const a=p.tmK, c=q.tmK, s=Math.sign(a.x); p.tmK=c; q.tmK=a; p.act={k:'swap',t0:now,x:s*7.05,z:(a.z+c.z)/2}; q.act={k:'swap',t0:now,x:s*5.0,z:(a.z+c.z)/2}; i=99; break; } }
@@ -51,7 +51,7 @@ function tmOff(p,dt){   // a man without the ball while his team attacks (nobody
   const b=game.ball, h=b.holder, now=game.time; if(TM.off!==p.team||TM.flip!==game.flip||now>=TM.at||TM.at>now+1) tmThink(p.team);
   if(p.act&&p.act.k==='cut'&&!p.spot) p.act=null; const A=p.act; if(A){ const dx=A.x-p.x, dz=A.z-p.z, d=Math.hypot(dx,dz), t=now-A.t0;
     if(A.k==='cut'){ if(d<.7||t>2.6||h&&distHoop(h)<3.6){ tmEnd(p); TM.at=0; } else { setDesire(p,A.x,A.z,true); return; } }
-    else if(d<(A.k==='shake'?.45:.9)||t>(A.k==='shake'?1:1.6)){ p.act=null; if(A.k==='shake') p.popT=now+1.1; } else { setDesire(p,A.x,A.z,false); return; } }
+    else if(d<(A.k==='shake'?.45:.9)||t>(A.k==='shake'?1:1.6)){ p.act=null; if(A.k==='shake') p.popT=now+CUTS.out; } else { setDesire(p,A.x,A.z,false); return; } }
   const k=p.tmK; if(!k){ setDesire(p,p.x,p.z,false); return; }
   if(game.full&&h&&h!==p&&h.z>13.2&&tmFetch(h)===p){ const n=nearestOpp(h), s=n.p&&n.d<3?(n.p.x>h.x?-1:1):Math.sign(p.x-h.x)||1, x=clamp(h.x+s*3.2,-6.2,6.2); setDesire(p,x,Math.max(h.z-1.6,12.4),true); return; }
   if(game.full&&p.z>11.5&&k.z<10){   // up the floor: the wings run wide, the big man straight at the ring
