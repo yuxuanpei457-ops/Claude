@@ -355,43 +355,43 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=54"></script>
-<script src="folds.js?v=54"></script>
-<script src="human.js?v=54"></script>
-<script src="bones.js?v=54"></script>
-<script src="face.js?v=54"></script>
-<script src="gait.js?v=54"></script>
-<script src="motion.js?v=54"></script>
-<script src="handling.js?v=54"></script>
-<script src="touch.js?v=54"></script>
-<script src="clash.js?v=54"></script>
-<script src="post.js?v=54"></script>
-<script src="rebound.js?v=54"></script>
-<script src="block.js?v=54"></script>
-<script src="defense.js?v=54"></script>
-<script src="calm.js?v=54"></script>
-<script src="team.js?v=54"></script>
-<script src="coach.js?v=54"></script>
-<script src="crowd.js?v=54"></script>
-<script src="gfx.js?v=54"></script>
-<script src="floor.js?v=54"></script>
-<script src="hall.js?v=54"></script>
-<script src="flow.js?v=54"></script>
-<script src="hz.js?v=54"></script>
-<script src="look.js?v=54"></script>
-<script src="cam.js?v=54"></script>
-<script src="cut.js?v=54"></script>
-<script src="hoop.js?v=54"></script>
-<script src="courtside.js?v=54"></script>
-<script src="sitter.js?v=54"></script>
-<script src="arena.js?v=54"></script>
-<script src="stage.js?v=54"></script>
-<script src="hud.js?v=54"></script>
-<script src="replay.js?v=54"></script>
-<script src="react.js?v=54"></script>
-<script src="life.js?v=54"></script>
-<script src="sound.js?v=54"></script>
-<script src="news.js?v=54"></script>
+<script src="type.js?v=55"></script>
+<script src="folds.js?v=55"></script>
+<script src="human.js?v=55"></script>
+<script src="bones.js?v=55"></script>
+<script src="face.js?v=55"></script>
+<script src="gait.js?v=55"></script>
+<script src="motion.js?v=55"></script>
+<script src="handling.js?v=55"></script>
+<script src="touch.js?v=55"></script>
+<script src="clash.js?v=55"></script>
+<script src="post.js?v=55"></script>
+<script src="rebound.js?v=55"></script>
+<script src="block.js?v=55"></script>
+<script src="defense.js?v=55"></script>
+<script src="calm.js?v=55"></script>
+<script src="team.js?v=55"></script>
+<script src="coach.js?v=55"></script>
+<script src="crowd.js?v=55"></script>
+<script src="gfx.js?v=55"></script>
+<script src="floor.js?v=55"></script>
+<script src="hall.js?v=55"></script>
+<script src="flow.js?v=55"></script>
+<script src="hz.js?v=55"></script>
+<script src="look.js?v=55"></script>
+<script src="cam.js?v=55"></script>
+<script src="cut.js?v=55"></script>
+<script src="hoop.js?v=55"></script>
+<script src="courtside.js?v=55"></script>
+<script src="sitter.js?v=55"></script>
+<script src="arena.js?v=55"></script>
+<script src="stage.js?v=55"></script>
+<script src="hud.js?v=55"></script>
+<script src="replay.js?v=55"></script>
+<script src="react.js?v=55"></script>
+<script src="life.js?v=55"></script>
+<script src="sound.js?v=55"></script>
+<script src="news.js?v=55"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -622,7 +622,7 @@ function newGame(mode){
   game.mode=mode==='practice'?'practice':'game';
   game.full=mode==='full'; game.size=mode==='full'?5:mode==='game3'?3:1;
   Object.assign(game,{teamFouls:[0,0],tfLast:[0,0],timeouts:game.full?[7,7]:[1,1],halfSwap:false,jbWinner:null,crossed:false,ft:null,inb:null,jb:null,
-    shotFoul:null,pendingFT:null,nextSpot:null,nextOpts:null,run0:0,cpuTO:false,transT:-99,runDead:false,scHorn:false,sudden:false,suddenBase:null,gameClock:game.full?game.qLen:300,quarter:1,clockOut:false,pendEnd:false,qEndAfter:false});
+    shotFoul:null,pendingFT:null,nextSpot:null,nextOpts:null,run0:0,cpuTO:false,transT:-99,runDead:false,scHorn:false,sudden:false,suddenBase:null,gameClock:game.full?game.qLen:300,quarter:1,clockOut:false,qHorn:false,pendEnd:false,qEndAfter:false});
   rpClear(); if(game.flip) setFlip(false);
   game.score=[0,0]; game.over=false; game.time=0; game.paused=false; floats.length=0;
   game.players.concat(game.refs||[],(game.bench&&game.bench[0])||[],(game.bench&&game.bench[1])||[]).forEach(p=>{ if(p.rig&&p.rig.g.parent) p.rig.g.parent.remove(p.rig.g); });
@@ -641,7 +641,7 @@ function newGame(mode){
   if(game.mode==='game') for(let i=0;i<2;i++){ const r=makePlayer({name:'裁判',num:'',h:1.84+i*0.04,skin:i?'#c48b62':'#e2b48c',hair:'#151515',style:'buzz',a:{three:50,mid:50,inside:50,speed:70,handle:50,def:50,reb:50,pass:50,dunk:50,block:50}},2,i,0); r.x=i?-8.1:3; r.z=i?8:-0.9; r.ref=true; r.yaw=0; r.rig=makeRig(r); game.refs.push(r); }
   document.body.classList.toggle('solo',game.size===1);
   if(game.mode==='practice'){ const p=game.user; game.off=0; resetP(p,0,8.6); giveBall(p); banner('练习：右侧滑动试试运球招式',2.2); }
-  else if(game.full){ game.quarter=1; game.gameClock=game.qLen; game.clockOut=false; game.qBreak=false; startJumpBall(); }
+  else if(game.full){ game.quarter=1; game.gameClock=game.qLen; game.clockOut=false; game.qHorn=false; game.qBreak=false; startJumpBall(); }
   else setupCheck(0);
   snapCamera(); introStart();
 }
@@ -681,7 +681,7 @@ function flipWorld(){
 function ensureFrame(team){ if(game.full&&game.flip!==((team===1)!==!!game.halfSwap)) flipWorld(); }   // teams switch baskets at halftime
 function setupInbound(team){ ensureFrame(team); sideInbound(team,{x:1.2,z:28},{baseline:true}); }   // after a made basket: from under the basket
 function startQuarter(){
-  const q=game.quarter; game.gameClock=q>4?game.qLen*5/12:game.qLen; game.clockOut=false; game.qBreak=false;
+  const q=game.quarter; game.gameClock=q>4?game.qLen*5/12:game.qLen; game.clockOut=false; game.qHorn=false; game.qBreak=false;
   const rest=q===3?14:7;   // halftime rests more
   for(const p of game.players.concat(game.bench[0]||[],game.bench[1]||[])){ p.fatigue=Math.max(0,p.fatigue-rest); p.staMax=100-p.fatigue; p.sta=Math.min(p.staMax,p.sta+45); p.exh=false; }
   game.teamFouls=[0,0]; game.tfLast=[0,0];
@@ -692,8 +692,9 @@ function startQuarter(){
   ensureFrame(t); sideInbound(t,{x:-7.9,z:14.6},{});
   banner('第'+q+'节',1.6); sWhistle();
 }
+function qHorn(){ if(!game.qHorn){ game.qHorn=true; sBuzzer(); } }   // the horn of the period goes when its clock is out, while a last shot is still in the air: once, and endQuarter() does not sound it again
 function endQuarter(){
-  const b=game.ball; sBuzzer(); game.clockOut=false;
+  const b=game.ball; qHorn(); game.qHorn=false; game.clockOut=false;
   if(!game.full){ stopBall();
     if(game.score[0]!==game.score[1]){ game.over=true; game.dead=3.6; banner(TEAMS[game.score[0]>game.score[1]?0:1].name+' 时间到 · 获胜!',2.8); rxEnd(); return; }
     game.sudden=true; game.suddenBase=[...game.score]; game.dead=2.2; game.next=Math.random()<0.5?0:1; banner('平局 · 加时：先得2分者获胜',2.2); return; }
@@ -2621,13 +2622,13 @@ function rules(dt){
   const halted=!!(game.inb||(game.jb&&!game.jb.tipped));
   if(game.inb){ game.inb.t+=dt; if(game.inb.t>5){ const ip=game.inb.p; sWhistle(); ip.inbounder='back'; turnover(1-game.inb.team,'5秒违例',1.3,{x:ip.x,z:ip.z}); return; } }
   if(!game.full&&game.mode==='game'&&!halted&&b.state!=='dead'&&!game.sudden){ game.gameClock-=dt;
-    if(game.gameClock<=0){ game.gameClock=0; if(b.state==='shot'&&!b.touched&&!b.scored) game.clockOut=true; else { endQuarter(); return; } } }
+    if(game.gameClock<=0){ game.gameClock=0; if(b.state==='shot'&&!b.touched&&!b.scored){ game.clockOut=true; qHorn(); } else { endQuarter(); return; } } }
   if(!game.full&&game.clockOut&&(b.state==='held'||b.state==='loose'||b.touched&&b.y<2)){ endQuarter(); return; }
   if(!halted&&laneCheck()) return;
   if(game.full){
     if(b.state!=='dead'&&(!halted||(game.inb&&game.inb.run&&!stopOnMake()))){ game.gameClock-=dt;
       if(game.gameClock<=0){ game.gameClock=0;
-        if(b.state==='shot'&&!b.touched&&!b.scored) game.clockOut=true;   // shot in the air at the horn still counts
+        if(b.state==='shot'&&!b.touched&&!b.scored){ game.clockOut=true; qHorn(); }   // shot in the air at the horn still counts
         else { endQuarter(); return; } }
     }
     if(game.clockOut&&(b.state==='held'||b.state==='loose'||b.touched&&b.y<2)){ endQuarter(); return; }
