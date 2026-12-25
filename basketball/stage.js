@@ -168,5 +168,6 @@ function farHang(c){   // both pictures into the mirror, to be seen from the cou
 }
 function farStep(d){   // from showUpdate, once a picture
   const F=FARSIDE, quiet=game.mode!=='game'||INTRO.t<INTRO.T||game.dead>0&&RP.on===0&&!CUT.on; if(!LOOK.ready||!FANS.ready||!CROWD.ready) return; if(F.mesh){ F.U.uK.value=SHOWN.on?clamp(GFX.U.uLamp.value/SHOWN.base.lamp,.06,1):1; F.U.uSoft.value=GLASS.on?.4:1; } if(F.folk!==CROWD.on){ F.folk=CROWD.on; F.lost=true; }   // with or without spectators
-  F.due-=d; if(RP.on||F.mesh&&!F.lost&&!(quiet&&(F.due<=0||SIT.n!==F.n&&F.due<16))) return; F.lost=false; F.due=20; F.n=SIT.n; farTake(renderer);
+  F.due-=d; if(RP.on||F.mesh&&!F.lost&&!(quiet&&(F.due<=0||SIT.n!==F.n&&F.due<16))) return; const s=GFX.key.shadow.map; if(!s||s.texture!==GFX.U.tShadow.value) return;   // the level of quality has just changed: the new picture of the shadows is not drawn yet
+  F.lost=false; F.due=20; F.n=SIT.n; farTake(renderer);
 }
