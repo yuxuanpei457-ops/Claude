@@ -57,7 +57,7 @@ function stageUpdate(){
   if(S.card&&S.clock-S.card.at>4.5){ S.card=null; S.cardN++; } if(S.ev&&S.clock-S.ev.at>2.6) S.ev=null;
   if(game.over&&!S.won&&s[0]>s[1]){ S.won=true; stageFire(2,1.6,3.8); if(S.U) S.U.uPaper.value=0; }
   const b=game.ball, live=!(game.dead>0)&&!game.ft&&!game.jb&&!game.inb, last=game.full&&game.quarter>=4&&game.gameClock<=60&&game.gameClock>0;
-  S.word=S.won?7:S.ev?S.ev.row:game.qBreak?(game.quarter===3?9:8):SHOW_AT.to>0?5:game.ft?6:game.chant&&game.chant.kind==='defense'||live&&game.off===1&&!game.needClear&&game.shotClock<=11&&b.holder?0:game.chant&&game.chant.kind==='letsgo'?3:last?4:-1;
+  S.word=S.won?7:INTRO.run&&INTRO.t<INTRO.mid-.2?3:S.ev?S.ev.row:game.qBreak?(game.quarter===3?9:8):SHOW_AT.to>0?5:game.ft?6:game.chant&&game.chant.kind==='defense'||live&&game.off===1&&!game.needClear&&game.shotClock<=11&&b.holder?0:game.chant&&game.chant.kind==='letsgo'?3:last?4:-1;
 }
 
 // ---------- the replay on the big screen ----------
@@ -110,7 +110,7 @@ void main(){
   float u=vUv.x*160., r=floor(vUv.y*32.), h=r/31., e=abs(u-56.); e=min(e,160.-e); float away=smoothstep(38.8,41.2,e)*uD.z, side=mix(uD.x,uD.y,away); vec3 c=vec3(0.);   // away: 1 in the half of the guests
   if(uA.x>.003){ float n=.62*ns(vec2(u*.25,r*.20-uT*2.3),40.)+.38*ns(vec2(u*.55,r*.42-uT*3.9),88.), y=.52+.75*ns(vec2(u*.10,uT*.9),16.); c+=hot(clamp((y-h)*.75+(n-.5)*1.45+.16,.16,1.))*uA.x*(1.-away); }   // tongues of flame from the court up to the roof
   if(uA.y>.003){ float a=u*.2356, w=sin(a-uT*2.6+.9*sin(r*.33+uT*.7))*.5+.5, q=sin(a*2.-r*.55+uT*3.1)*.5+.5, l=w*w*.75+q*q*q*.45; c+=(cold(.22+.66*l)+vec3(.8)*step(.984,tick(u,r,7.)))*uA.y*mix(1.,away,uD.z); }   // cold waves that cross each other
-  if(uA.z>.003){ float m=mix(80.-e,away>.5?80.-e:e,uD.z)+r*.55, x=fract((uT*uD.w-m)/30.), k=exp(-x*3.4)+smoothstep(.96,1.,x); c=mix(c,mix(hot(.20+.80*k),cold(.24+.76*k),away),uA.z); }   // fronts of light with long tails run along the hall, from the far end towards the camera of the opening; where each half has its colour, from either end to the middle
+  if(uA.z>.003){ float m=mix(80.-e,away>.5?80.-e:e,uD.z)+r*.55, x=fract((uT*uD.w-m)/30.), k=exp(-x*2.7)+smoothstep(.96,1.,x); c=mix(c,mix(hot(.20+.80*k),cold(.24+.76*k),away),uA.z); }   // fronts of light with long tails run along the hall, from the far end towards the camera of the opening; where each half has its colour, from either end to the middle
   if(uA.w>.003){ float i=floor(u*.25)+(r<12.?floor(r/6.):r<22.?3.:4.), on=abs(mod(i,2.)-uC.x); c=mix(c,mix(hot(.30+on*(.40+.30*uC.y)),cold(.34+on*(.36+.30*uC.y)),away),uA.w); }   // a chessboard, four metres to a field, that turns over on every beat
   c*=side;
   if(uB.z>.003){ float d=abs(u-uB.y); d=min(d,160.-d)+r*.7; float q=d-uB.x*40.+3., f=exp(-q*q*.045), b=smoothstep(-44.,-1.,q)*step(q,0.); vec3 k=hot(b*.92)*b+vec3(1.,.90,.66)*f; k+=vec3(1.,.78,.36)*step(.90,tick(u,r,9.))*b; c=mix(c,k,min(1.,uB.z)*max(f,b*.9)); }   // a ring of light runs through the whole house from where the ball went in
@@ -131,7 +131,7 @@ function pixUpdate(d){   // from showUpdate, once a picture: what is on, and the
   const X=PIX, M=X.M, P=X.P, B=X.hit, u=INTRO.t; if(!X.dots) return; if(game.paused) d=0; X.t=(X.t+d)%251.327; let v=0;   /* forty turns: the waves close */ const st=(a,b)=>smooth(clamp((v-a)/(b-a),0,1));
   const G={fire:0,ice:0,run:0,beat:0,gold:0,split:0,red:1,blue:1}; let pix=0, glow=0, fast=3, run=36; P.uB.value.z=0;
   if(game.mode==='menu'){ if(COVER.wait){ v=COVER.w; pix=glow=st(.3,1.8); Object.assign(G,{fire:1,ice:1,run:.7,split:1}); run=9; } else if(COVER.on){ v=COVER.t; pix=.9*st(.4,2); glow=1.1*st(.4,2); Object.assign(G,{fire:1,ice:1,split:1}); } }
-  else if(INTRO.run&&u<INTRO.T&&game.mode==='game'){ const m=u-INTRO.mid; v=u; pix=glow=st(.12,.45)*(1-st(INTRO.rows+.5,INTRO.T-.3)); fast=9; Object.assign(G,{fire:1,ice:1,split:m>-.55?1:0,run:m<-.45?1:0,gold:u>INTRO.rows-.1?1:0,red:m<-.55?1:m<.1?.35:1,blue:m<-.55?1:m<.95?.35:1}); }
+  else if(INTRO.run&&u<INTRO.T&&game.mode==='game'){ const m=u-INTRO.mid; v=u; pix=glow=st(.12,.45)*(1-st(INTRO.rows+.5,INTRO.T-.3)); fast=9; Object.assign(G,{fire:1,ice:1,split:m>-.55?1:0,run:m<-.45?1:0,gold:u>INTRO.rows-.1?1:0,red:m<-.55?1:m<.1?.5:1,blue:m<-.55?1:m<.95?.4:1}); }
   else if(BREAK.on){ v=BREAK.t; pix=glow=st(.2,.7)*(BREAK.back>0?1-smooth(clamp(BREAK.back/.9,0,1)):1); Object.assign(G,{fire:1,ice:1,split:BREAK.k===2?1:0,run:X.t%6<3?1:0},BREAK.k===3?{gold:1}:CUT.on&&CUT.S&&CUT.S.dance!==undefined?{beat:1}:{}); }
   else {   // the home side scores
     const S=STAGE.ev; if(S&&S!==B.ev&&RP.on===0){ B.ev=S; B.t=0; B.end=game.flip?1:0; B.k=S.row===3?.8:1; } else if(!S) B.ev=null; if(RP.on===0) B.t=Math.min(9,B.t+d);

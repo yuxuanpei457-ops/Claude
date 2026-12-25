@@ -187,7 +187,7 @@ uniform sampler2D tA,tB; uniform vec3 uFolk,fogColor; uniform float fogNear,fogF
 ${CROWD_SOFT}
 void main(){
   vec2 e=fwidth(vUv)*vec2(float(SIZE),float(TALL)); float l=max(1.,log2(max(e.x,e.y))-.6); vec4 c=texture2D(tA,vUv,-.6), k=textureLod(tB,vUv,l-1.)/max(textureLod(tA,vUv,l).a,.03); float v=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.); if(v<.12) discard; vec3 a=c.rgb/c.a; k=clamp(k*1.7-.12,0.,1.); a*=a; a*=mix(vec3(1.),vT,k.r)*mix(vec3(1.),vB,k.g)*mix(vec3(1.),vec3(1.06,.97,.90)*vS,k.b)*mix(vec3(1.),vH,k.a);
-  a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,uSat); gl_FragColor=vec4(crowdSoft(a*uFolk*vL+(a*.6+.10)*vG,vD),v); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar,vD));
+  a=mix(vec3(dot(a,vec3(.25,.62,.13))),a,uSat); gl_FragColor=vec4(crowdSoft(a*uFolk*vL+(a*.8+.05)*vG,vD),v); gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar,vD));
   #include <tonemapping_fragment>
   #include <encodings_fragment>
   #include <dithering_fragment>
@@ -249,7 +249,7 @@ function moodOf(f){   // the same for one of the bodies in the front rows (court
 function fanMake(rn){
   const F=FANS; F.odds=F.who.reduce((a,k)=>a+FOLK[k][2],0); fanBake(rn); fanSeat(); frontMake(); flashBuild(); pixBuild(rn); F.ready=true;
 }
-function fanAgain(){ if(!FANS.ready) return; for(const m of FANS.mesh){ CROWD.root.remove(m); if(STANDS.includes(m)) STANDS.splice(STANDS.indexOf(m),1); } FANS.mesh=[]; fanMake(renderer); sitForget(); }   // the graphics chip has forgotten the pictures: take them again
+function fanAgain(){ if(!FANS.ready) return; for(const m of FANS.mesh){ CROWD.root.remove(m); if(STANDS.includes(m)) STANDS.splice(STANDS.indexOf(m),1); } FANS.mesh=[]; BREAK.on?breakOff():showOff(); fanMake(renderer); sitForget(); }   // the graphics chip has forgotten the pictures: take them again. The lamps of a show count anew whom they dim, or the new people sit there in full light
 
 // ---------- the upper tier ----------
 const TIERS=[{o:10.9,d:.83,y:9.95,h:.62,rows:9},{o:17.6,d:.83,y:17.6,h:.74,rows:9}], ROOF=27;
