@@ -23,7 +23,7 @@ function calmGo(p,d,dx,dz,tv,sprint){   // null: he follows his place as before;
   return C.go;
 }
 function moveBand(p){   // how quickly the push of his legs builds up: [per second, how suddenly]. A man who only shifts his place does it in two quick steps
-  const n=isUser(p)?0:p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.holder===p||scrBusy(p)?1:2, C=p.calm; const o=_clB; if(n&&dfHot(p)){ o[0]=DF.w; o[1]=DF.J; } else if(n===2&&C&&C.on&&p.state==='idle'&&game.ball.state!=='dead'){ o[0]=CLM.w; o[1]=CLM.J; } else { o[0]=MOVE.w[n]; o[1]=MOVE.J[n]; } return o;
+  const n=isUser(p)?0:p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.holder===p||scrBusy(p)||dfHur(p)?1:2, C=p.calm; const o=_clB; if(n&&dfHot(p)){ o[0]=DF.w; o[1]=DF.J; } else if(n===2&&C&&C.on&&p.state==='idle'&&game.ball.state!=='dead'){ o[0]=CLM.w; o[1]=CLM.J; } else { o[0]=MOVE.w[n]; o[1]=MOVE.J[n]; } return o;
 }
 const _clB=[0,0];
 function calmPush(p,A){   // how hard a man off the ball pushes himself off and stops himself: a walk to a better place is no sprint. Who cuts, closes out or has lost his man gives all he has
@@ -44,7 +44,8 @@ function calmFace(p,sp,dt){
   F.a+=(q-F.a)*(1-Math.exp(-FACE.k[0]*dt)); t+=F.a;
   // the way he is going to run a moment from now, not the way he wishes to: a wish turns about with every thought. What he looks at pulls on his chest from the side, not from behind: there it would jump from one shoulder to the other
   { const e=1-Math.exp(-FACE.k[1]*dt); F.x+=(p.vx+(p.pax||0)*FACE.lead-F.x)*e; F.z+=(p.vz+(p.paz||0)*FACE.lead-F.z)*e; if(Math.hypot(F.x,F.z)>.5) F.d=Math.atan2(F.x,F.z); }
-  const dir=F.d, a=angDiff(t,dir), can=F.t>FACE.dwell[off?0:1]; F.f=sp>FACE.v[off?0:1]?F.f+dt:0;
+  const hu=!off&&live&&dfHur(p)&&D>HUR.turn; if(hu){ F.d=Math.atan2(T.x-p.x,T.z-p.z); if(!F.go){ F.go=true; F.t=0; } }   // his place is far away: he turns to it at once and does not run there sideways (defense.js)
+  const dir=F.d, a=angDiff(t,dir), can=F.t>FACE.dwell[off?0:1]&&!hu; F.f=sp>FACE.v[off?0:1]?F.f+dt:0;
   if(!off&&live){ const y=dfChest(p,h,t,dir,sp); if(y!==null){ F.go=false; F.f=0; p.runD=false; return GRD.on?calmGuard(p,t,dir,sp,y,dt):y; } }   // the guard in front of the man with the ball keeps his chest to him (defense.js)
   if(F.go){ if((off?D<FACE.near+.12*sp&&sp<3.2||sp<.6&&W.mag<.2:sp<FACE.stop)&&can){ F.go=false; F.t=0; } }
   else if(can&&Math.abs(a)>.5&&(F.f>FACE.hold[off?0:1]||off&&W.mag>.25&&D>FACE.far[W.sprint?1:0]&&!(Math.abs(a)>2.1&&D<FACE.back&&!W.sprint))){ F.go=true; F.t=0; }
