@@ -1,7 +1,7 @@
 // The director. While the ball is dead a broadcast does not stay on the wide picture: it cuts to the man who scored, to the coach, the bench, the crowd, and back before play goes on.
 // It only uses time in which nobody can do anything. Whoever touches the screen is back in the game at once, and .4 s before the ball is his the game camera is there in any case.
 'use strict';
-const CUT={on:false,shots:[],k:0,u:0,wait:0,star:null,key:'',to:null,q:1,kind:'',skip:false,long:false,soft:null,S:null,fx:0,fz:14,use:true,n:0};
+const CUT={on:false,shots:[],k:0,u:0,wait:0,star:null,key:'',to:null,q:1,kind:'',skip:false,long:false,soft:null,S:null,fx:0,fz:14,use:true,n:0,folk:0};
 const CUT_BACK=.40;
 const cutWorld=(x,z,o)=>{ o.x=game.flip?-x:x; o.z=game.flip?28-z:z; return o; };
 function cutMen(v){ for(const p of game.players.concat(game.refs||[])) if(p.rig) p.rig.g.visible=v&&p.onCourt!==false; ballMesh.visible=v; CUT.men=v; }   // while the picture is about the people beside the court nobody walks through it
@@ -39,7 +39,7 @@ function cutStar(p,wait){   // the man of the moment, from in front. The side is
 const cutSide=L=>Object.assign(L[Math.random()<.65?0:1%L.length],{solo:true});   // cameras on the floor that look at the people beside it
 const cutBench=t=>{ const z=t?22:6.2, s=t?-1:1; return cutSide([[-5.2,.9],[-6.4,1.6]].map(([x,o])=>({soft:5,fov:Math.min(46,116/Math.abs(x+10.1)),x,y:1.55,z:z+s*o,mz:-s*.35,at:()=>({x:-10.1,y:1.15,z}),in:.03}))); };
 const cutCoach=t=>{ const z=t?19:9.2, s=t?1:-1; return cutSide([[-5,2.4],[-5.6,.6]].map(([x,o])=>({soft:5.6,fov:Math.min(36,102/Math.hypot(x+9.2,o)),x,y:1.6,z:z+s*o,mz:-s*.12,at:()=>({x:-9.4,y:1.28,z:z+s*.45}),in:.05}))); };
-const cutCrowd=()=>{ const z=9+Math.random()*10; return cutSide([0].map(o=>({soft:2.2,fov:27,x:-3,y:2.5,z:z+o,mz:.5,at:()=>({x:-13.4,y:3.0,z:z+o+1.5}),in:.03}))); };
+const cutCrowd=()=>{ const z=7.5+Math.random()*8.5; return cutSide([0].map(o=>({soft:.5,cheer:1,fov:26,x:-3,y:2.7,z:z+o,mz:.5,at:()=>({x:-13.4,y:3.6,z:z+o+1.5}),in:.03}))); };   // the stands are what this picture is about: they are in focus, and stay on their feet while it lasts (fanMood)
 const cutDance=()=>{ const f=Math.random()<.5; return cutSide((f?[[-4.6,25.2],[-5.5,26.1]]:[[-5.4,2.6],[-4.4,1.8]]).map(([x,z])=>({soft:3.2,fov:f?46:50,x,y:.95,z,mx:-.10,mz:f?.16:-.16,at:()=>f?{x:-7.9,y:1.6,z:29.5}:{x:-8.3,y:1.45,z:-1.3},in:.08}))); };   // the dancers of the home side in their corner, at the far end with the mascot: from some way off, with the stands behind them
 const cutFox=()=>cutSide([[-5.55,28.55],[-5.1,27.7]].map(([x,z])=>({soft:3.2,fov:42,x,y:1.2,z,mx:.05,mz:-.12,at:()=>({x:-8,y:1.35,z:29.55}),in:.05})));   // the mascot
 const cutHall=()=>{ const s=Math.random()<.5?-1:1; return {soft:.4,fov:58,hall:s,at:()=>({x:0,y:9.4,z:14})}; };
@@ -62,7 +62,7 @@ function cutPlan(kind){
   if(kind==='end'){ const p=E&&E.s; CUT.wait=.55; longer(5.8); if(p){ const S=cutMob(p,CUT.wait); if(S) add(()=>S,3.3); add(cutHall,9); } }   // his mates know at once where to run
   else if(kind==='quarter'){ const half=game.quarter===3; longer(half?7.4:5.6); CUT.wait=.7; add(cutHall,2.2); add(cutDance,half?2.2:9); if(half) add(()=>cutBench(game.score[0]>=game.score[1]?0:1),9); }
   else if(kind==='timeout'){ longer(4.6); const t=CUT.who; CUT.wait=.6; add(()=>cutCoach(t),1.9); add(CUT.n%2?cutDance:()=>cutBench(t),9); }
-  else if(kind==='score'&&E.s){ const s=E.s, l=left-CUT.wait; if(l>1.05&&(E.big>=1||E.kind==='three'||E.kind==='dunk'||CUT.n%2)){ if(E.big>=2) longer(2.35+Math.min(.5,E.big*.1)); const S=cutStar(s,CUT.wait), star=()=>S?S.go():cutMan(s); if(S) RX.five=null; if(l>2.4){ add(star,1.6); add(s.team===0?[cutCrowd,cutFox,cutCrowd,cutDance][CUT.n>>1&3]:()=>cutCoach(1),9); } else add(star,9); } }
+  else if(kind==='score'&&E.s){ const s=E.s, l=left-CUT.wait; if(l>1.05&&(E.big>=1||E.kind==='three'||E.kind==='dunk'||CUT.n%2)){ if(E.big>=2) longer(2.35+Math.min(.5,E.big*.1)); if(s.team===0&&E.big>=2&&l<=2.4&&CUT.folk++%2===0){ add(cutCrowd,9); CUT.wait=.42; } else { const S=cutStar(s,CUT.wait), star=()=>S?S.go():cutMan(s); if(S) RX.five=null; if(l>2.4){ add(star,1.6); add(s.team===0?[cutCrowd,cutFox,cutCrowd,cutDance][CUT.n>>1&3]:()=>cutCoach(1),9); } else add(star,9); } } }   // a dead ball is hardly ever long enough for two pictures: after every second big basket of the home side the stands are shown instead of the man, on their feet
   else if(kind==='foul'&&E&&E.cam&&E.cam.length&&game.pendingFT){ longer(2.7); CUT.wait=.45; const [d,q]=E.cam, L=q&&CUT.n%2&&game.ball.holder!==q?[q,d]:[d,q], S=cutStar(L[0],CUT.wait)||L[1]&&cutStar(L[1],CUT.wait); add(()=>S?S.go():cutMan(L[0])||L[1]&&cutMan(L[1]),9); }
   CUT.shots=L; CUT.k=-1; CUT.u=0; CUT.skip=false; CUT.kind=kind;
 }
