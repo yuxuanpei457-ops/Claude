@@ -223,8 +223,8 @@ function blkChase(p){   // true: he is after it (p.desire is set)
 // A ball that has been hit so hard flies until something stops it: the boards round the floor, the table, the benches, the people in the rows. With the first touch it is out. x, z here: the hall (the players' own numbers are turned round when they change ends)
 const BKF={x:9.5,l:13,z:16.66,y:.9,tx:8.68,tl:3.45,ty:.72,bx:9.25};
 function blkFly(b,ev){
-  if(ev.board&&(ev.boardV||0)>4&&game.time-(b.swT??-9)<.5){ game.rimShake=Math.max(game.rimShake,.8); { const P={x:b.x,y:b.y,z:b.z}; sHoard(Math.min(1,ev.boardV/9),P); sBang(Math.min(.85,ev.boardV/13),P,1150); } if(typeof flowHit==='function') flowHit(.45); }   // against the glass: the whole basket shakes
-  if(ev.floor&&ev.floorV>6&&game.time-(b.swT??-9)<1.2){ const P={x:b.x,y:0,z:b.z}; sThud(clamp((ev.floorV-5)/6,.2,1),P); sBang(clamp((ev.floorV-5)/8.5,0,.9),P,1000); }   // driven into the floor: one feels that in the seats
+  if(ev.board&&(ev.boardV||0)>4&&game.time-(b.swT??-9)<.5){ game.rimShake=Math.max(game.rimShake,.8); { const P={x:b.x,y:b.y,z:b.z}; sHoard(Math.min(1,ev.boardV/9),P); sSmash('board',Math.min(1,ev.boardV/12),P); } if(typeof flowHit==='function') flowHit(.45); }   // against the glass: the whole basket shakes
+  if(ev.floor&&ev.floorV>6&&game.time-(b.swT??-9)<1.2){ const P={x:b.x,y:0,z:b.z}; sThud(clamp((ev.floorV-5)/6,.2,1),P); sSmash('bounce',clamp((ev.floorV-4)/9,0,1),P); }   // driven into the floor: one feels that in the seats
   const f=game.flip?-1:1; let x=b.x*f, z=(game.flip?28-b.z:b.z)-14; const ax=Math.abs(x), az=Math.abs(z), R=BALL_R; if(ax<8.3&&az<16.3||game.mode==='menu') return; let vx=b.vx*f, vz=b.vz*f, y=b.y, vy=b.vy, hit=0, soft=0; const v=Math.hypot(vx,vy,vz);
   if(x+R>BKF.x&&x<BKF.x+.4&&az<BKF.l&&y<BKF.y+R*.7){ if(y>BKF.y&&vy<0&&x>BKF.x){ vy*=-.5; y=BKF.y+R*.7; hit=-vy; } else if(vx>0){ x=BKF.x-R; vx*=-.52; vz*=.8; hit=v; } }   // the boards in front of the near seats
   else if(x-R<-BKF.tx&&x>-9.5&&az<BKF.tl&&y<BKF.ty+R){ if(y>BKF.ty&&vy<0){ vy*=-.55; y=BKF.ty+R; hit=v; } else if(vx<0&&x>-BKF.tx-.1){ x=-BKF.tx+R; vx*=-.45; hit=v; } }   // the table
@@ -232,7 +232,7 @@ function blkFly(b,ev){
   else if(az+R>BKF.z&&az<BKF.z+.5&&ax>.85&&ax<9&&y<BKF.y+R*.7){ if(y>BKF.y&&vy<0&&az>BKF.z){ vy*=-.5; y=BKF.y+R*.7; hit=-vy; } else if(vz*z>0){ z=Math.sign(z)*(BKF.z-R); vz*=-.52; vx*=.8; hit=v; } }   // behind the end lines
   else { const qx=ax-(BOWL.X-BOWL.R), qz=az-(BOWL.Z-BOWL.R), ex=Math.max(0,qx), ez=Math.max(0,qz), el=Math.hypot(ex,ez), o=el+Math.min(0,Math.max(qx,qz))-BOWL.R; if(o>-.25&&o<BOWL.rows*BOWL.d){ const top=BOWL.h*(o/BOWL.d+1)+.62;   // the rows
       if(y<top){ const nx=el>.01?ex/el*Math.sign(x):0, nz=el>.01?ez/el*Math.sign(z):0, out=vx*nx+vz*nz; if(out>0||vy<0){ const n=-out*.5+vy*.87, k=n<0?-1.25*n:0; vx+=-nx*.5*k; vz+=-nz*.5*k; vy+=.87*k; vx*=.55; vz*=.55; vy*=.75; vx+=rand(-.4,.4); vz+=rand(-.4,.4); y=Math.max(y,top-.25); soft=v; } } } }
-  if(!hit&&!soft) return; b.swOut=1; b.x=x*f; b.z=game.flip?28-(z+14):z+14; b.vx=vx*f; b.vz=vz*f; b.y=y; b.vy=vy; if(v>1.5&&game.time-(b.swS??-9)>.12){ b.swS=game.time; const P={x:b.x,y:b.y,z:b.z}; if(hit){ sHoard(Math.min(1,v/10),P); sBang(Math.min(.6,(v-3)/14),P,850); } else sThud(Math.min(.8,v/13),P); }
+  if(!hit&&!soft) return; b.swOut=1; b.x=x*f; b.z=game.flip?28-(z+14):z+14; b.vx=vx*f; b.vz=vz*f; b.y=y; b.vy=vy; if(v>1.5&&game.time-(b.swS??-9)>.12){ b.swS=game.time; const P={x:b.x,y:b.y,z:b.z}; if(hit){ sHoard(Math.min(1,v/10),P); sSmash('board',clamp((v-3)/12,0,.8),P); } else sThud(Math.min(.8,v/13),P); }
 }
 function blkHero(){   // the ball is in the seats and the whistle has gone: he lets the hall know whose ring this is
   const b=game.ball, E=RX.ev, d=b.swD; if(!E||E.kind!=='out'||!d||!d.re||d.fall>0||!(game.time-(b.swB??-9)<2.4)) return; const r=Math.random(), M=game.teams[d.team].filter(q=>q!==d&&q.re&&!(q.fall>0)).sort((a,c)=>Math.hypot(a.x-d.x,a.z-d.z)-Math.hypot(c.x-d.x,c.z-d.z));
