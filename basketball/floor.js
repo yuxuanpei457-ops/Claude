@@ -32,8 +32,8 @@ function woodTex(){   // 40 strips of maple, 5.76 cm wide, 4.6 m long; alpha: a 
 }
 
 // ---------- lines and paint ----------
-function floorLines(){   // one quarter of the court, the others are its mirror images. R: the white lines, G: lane and centre circle, B: inside the three-point line, A: the thin gold line in the lane. Dark: inside
-  const W=FLR_W, H=FLR_H, d=new Uint8Array(W*H*4), LW=.0254, h=(a,b)=>Math.sqrt(a*a+b*b), abs=Math.abs, min=Math.min, max=Math.max, put=v=>v<=-FLR_R/2?0:v>=FLR_R/2?255:(v/FLR_R+.5)*255+.5|0;
+function floorLines(){   // one quarter of the court, the others are its mirror images. R: the white lines, G: lane and centre circle, B: inside the three-point line (dark: inside), A: which way the nearest white line looks, 0 along the court, 1 across it
+  const W=FLR_W, H=FLR_H, d=new Uint8Array(W*H*4), N=new Float32Array(W*H), LW=.0254, h=(a,b)=>Math.sqrt(a*a+b*b), abs=Math.abs, min=Math.min, max=Math.max, put=v=>v<=-FLR_R/2?0:v>=FLR_R/2?255:(v/FLR_R+.5)*255+.5|0;
   const bar=(x,y,x0,x1,y0,y1)=>max(max(x0-x,x-x1),max(y0-y,y-y1)), P=.41888, rz=RIM.z;   // a rectangle with square ends
   for(let j=0;j<H;j++) for(let i=0;i<W;i++){ const x=i/FLR_M, y=j/FLR_M-.16, rim=h(x,y-rz), mid=h(x,14-y), fy=y-5.79, f=h(x,fy), ring=(r,k)=>abs(r-k)-LW; let l;
     l=min(bar(x,y,-1,7.5,0,2*LW),bar(x,y,7.5-2*LW,7.5,0,15),max(bar(x,y,-1,7.5,14-LW,15),1.83-mid),ring(mid,1.83),bar(x,y,2.44-LW,2.44+LW,0,5.79+LW),bar(x,y,-1,2.44+LW,5.79-LW,5.79+LW),bar(x,y,1.22-LW,1.22+LW,1.22,rz),bar(x,y,6.6,7.5,8.53-LW,8.53+LW));
@@ -41,7 +41,8 @@ function floorLines(){   // one quarter of the court, the others are its mirror 
     if(fy>=0) l=min(l,ring(f,1.83)); else { const a=Math.atan2(x,-fy), k=Math.round(a/P); if(k<4) l=min(l,max(ring(f,1.83),(abs(a-k*P)-P/4)*1.83)); else l=min(l,max(ring(f,1.83),(2.75-a/P+.5)*P*1.83)); }   // broken in the half towards the basket
     if(y>=rz) l=min(l,ring(rim,1.22)); const three=y<CORNER_Z?x-CORNER_X:rim-THREE_R; l=min(l,max(abs(three)-LW,-y));   // it ends at the end line
     const box=(w,a,b)=>{ const u=x-w, v=abs(y-(a+b)/2)-(b-a)/2; return h(max(u,0),max(v,0))+min(max(u,v),0); }, o=(j*W+i)*4;
-    d[o]=put(l); d[o+1]=put(min(box(2.44,0,5.79),mid-1.83)); d[o+2]=put(three); d[o+3]=put(abs(box(2.30,.14,5.65))-.011); }
+    N[j*W+i]=l; d[o]=put(l); d[o+1]=put(min(box(2.44,0,5.79),mid-1.83)); d[o+2]=put(three); }
+  for(let j=0,o=0;j<H;j++) for(let i=0;i<W;i++,o++){ const l=N[o], a=max(i?abs(N[o-1]-l):0,i<W-1?abs(N[o+1]-l):0), b=max(j?abs(N[o-W]-l):0,j<H-1?abs(N[o+W]-l):0); d[o*4+3]=a/max(1e-6,h(a,b))*255+.5|0; }
   const t=new THREE.DataTexture(d,W,H,THREE.RGBAFormat); t.magFilter=t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.needsUpdate=true; return t;
 }
 
@@ -93,7 +94,7 @@ const FLR_CURVE='C=sqrt(C); C=C*(vec3(.677,.448,1.147)+C*(vec3(12.270,14.588,9.7
 // How far one point of the screen reaches on the floor, across the line of sight and along it (gx, gy), and along the sides of the court (fp). Worked out only where it is needed: the chip could tell, but it would have to do so for every point
 const FLR_FOOT='vec3 v=uEye-vec3(p.x,0.,p.y); float dd=dot(v,v); vec2 vn=normalize(v.xz+1e-4),gx=vec2(-vn.y,vn.x)*(sqrt(dd)*uPix),gy=vn*(dd/v.y*uPix),fp=abs(gx)+abs(gy);';
 // words and emblems: all from one picture (tMark), each place with its own turn and size (L) and place in that picture (o)
-const FLR_MARKS='vec2 k=smoothstep(.3,.7,textureGrad(tMark,vec2(dot(L.xy,m),dot(L.zw,m))+o,vec2(dot(L.xy,gx),dot(L.zw,gx)),vec2(dot(L.xy,gy),dot(L.zw,gy))).rg);', FLR_INK='al=mix(mix(al,uSun*vec3(.676,.416,.096),k.g),uSun*vec3(.786,.759,.777),k.r);';
+const FLR_MARKS='vec2 k=smoothstep(.15,.85,textureGrad(tMark,vec2(dot(L.xy,m),dot(L.zw,m))+o,vec2(dot(L.xy,gx),dot(L.zw,gx)),vec2(dot(L.xy,gy),dot(L.zw,gy))).rg);', FLR_INK='al=mix(mix(al,uSun*vec3(.676,.416,.096),k.g),uSun*vec3(.786,.759,.777),k.r);';
 const floorFS=()=>`varying vec2 vP; uniform sampler2D tWood,tMark,tLine,tLit; uniform vec3 cLane,cApron,uSun,uEye; uniform vec4 uLit; uniform float uFloorT,uPix;
   #ifdef SHOW
   #define RAIL 1.5
@@ -103,16 +104,19 @@ const floorFS=()=>`varying vec2 vP; uniform sampler2D tWood,tMark,tLine,tLit; un
   #define RAIL 1.
   #endif
   void main(){ vec2 p=vP,m=p-vec2(0.,14.),b=abs(m); vec4 D=texture2D(tLine,b*vec2(${(FLR_M/FLR_W).toFixed(9)},${(-FLR_M/FLR_H).toFixed(9)})+vec2(${(.5/FLR_W).toFixed(9)},${((14.16*FLR_M+.5)/FLR_H).toFixed(9)})),l=texture2D(tLit,min(gl_FragCoord.xy,uLit.zw)*uLit.xy); vec3 wd=texture2D(tWood,p*vec2(.43402778,.21701389)).rgb,al=wd*wd; l.rgb*=l.rgb;
-    float f=max(abs(dFdx(D.x))+abs(dFdy(D.x)),1e-4),n=1./f,h=.5+.5*n,in3=clamp(h-D.z*n,0.,1.),outer=0.; al*=mix(uSun*vec3(.821,.688,.660),uSun,in3);   // f: how much of a line's edge one point of the screen covers. Darker outside the three-point line
+    float f=1e-4,n=1e4,h=5000.5,in3=step(D.z,.5),w=0.,gold=0.,outer=0.;   // f: how much of the line picture one point of the screen covers; an edge is two such points wide and soft (n, h), or the lines flicker when the camera moves
+    if(D.x<.999){ ${FLR_FOOT} f=(D.a*fp.x+sqrt(1.-D.a*D.a)*fp.y)*${(1/FLR_R).toFixed(5)}; n=.5/f; h=.5+.5*n; vec2 c=clamp(h-D.xz*n,0.,1.); c*=c*(3.-2.*c); in3=c.y; w=c.x*min(1.,.396875*n+.15);   // only within 13 cm of a white line: all the edges of the paint lie under one
+      vec2 gd=vec2(b.x-2.30,abs(b.y-11.105)-2.755); float gf=gd.x>gd.y?fp.x:fp.y,ga=clamp(.5+(.011-abs(max(gd.x,gd.y)))/(gf*1.7),0.,1.); gold=ga*ga*(3.-2.*ga)*min(1.,.022/gf+.15); }   // the thin gold line in the lane, 14 cm inside its edge
+    al*=mix(uSun*vec3(.821,.688,.660),uSun,in3);   // darker outside the three-point line
     if(max(b.x,b.y)<4.65){ ${FLR_FOOT} float r=dot(m,m); vec4 L=vec4(0.,-.12568306,-.25136612,0.); vec2 o=vec2(.25,.5); if(r>3.24){ L=vec4(0.,-.02217742,-.04435484,0.); o=vec2(.60546875,.1572); }
-      ${FLR_MARKS} if(r>3.24) al*=1.-vec3(.30,.40,.47)*(max(k.r*.55,k.g)*(1.-in3)); al=mix(al,uSun*cLane*(.56+.53*wd.g*wd.g),clamp(h-D.y*n,0.,1.)*.95); if(r<3.24){ ${FLR_INK} } }   // mid-court: the emblem in its circle, and round it a very large one, stained into the wood
-    else if(D.y<.5+.5*f){ float qy=14.-b.y,in1=step(qy,6.5),band=smoothstep(0.,.06,abs(fract((p.x+qy)*.55)-.5)-.25); vec2 c=clamp(h-D.yw*n,0.,1.);
-      al=mix(al,uSun*cLane*((.76+.72*wd.g*wd.g)*mix(1.12,.74,smoothstep(0.,5.8,qy))*(1.-.14*band*in1*c.x)),c.x*.95); al=mix(al,uSun*vec3(.563,.400,.165),.8*c.x*in1*c.y*min(1.,.0859375*n+.15)); }   // the lane grows darker towards the free-throw line and carries slanted bands
+      ${FLR_MARKS} if(r>3.24) al*=1.-vec3(.30,.40,.47)*(max(k.r*.55,k.g)*(1.-in3)); float c=clamp(h-D.y*n,0.,1.); al=mix(al,uSun*cLane*(.56+.53*wd.g*wd.g),c*c*(3.-2.*c)*.95); if(r<3.24){ ${FLR_INK} } }   // mid-court: the emblem in its circle, and round it a very large one, stained into the wood
+    else if(D.y<.5+f){ float qy=14.-b.y,in1=step(qy,6.5),band=smoothstep(0.,.06,abs(fract((p.x+qy)*.55)-.5)-.25),c=clamp(h-D.y*n,0.,1.); c*=c*(3.-2.*c);
+      al=mix(al,uSun*cLane*((.76+.72*wd.g*wd.g)*mix(1.12,.74,smoothstep(0.,5.8,qy))*(1.-.14*band*in1*c)),c*.95); al=mix(al,uSun*vec3(.563,.400,.165),.8*c*in1*gold); }   // the lane grows darker towards the free-throw line and carries slanted bands
     if(max(b.x-7.5,b.y-14.)>(D.x<.999?-.6:0.)){ ${FLR_FOOT} vec2 e=b-vec2(7.5,14.),r=b-vec2(9.,16.2),s=vec2(m.x<0.?-1.:1.,m.y<0.?-1.:1.); float g=wd.g*wd.g,rail=max(r.x,r.y),fr=r.x>r.y?fp.x:fp.y; outer=clamp(.5+rail/fr,0.,1.);
       al=mix(al,uSun*cApron*(.76+.72*g),.96*clamp(.5+(e.x>e.y?e.x/fp.x:e.y/fp.y),0.,1.)); al=mix(al,uSun*vec3(.0542,.0569,.0651)*(.81+1.34*g),outer); rail=(.035-abs(rail))/fr+.5; if(rail>0.) l.rgb+=vec3(.0765,.1318,.2125)*(RAIL*min(1.,rail)*min(1.,.07/fr+.15)*(.75+.8*${FLR_PULSE}));
       vec4 L=vec4(0.); vec2 o=vec2(0.); if(e.y>0.){ if(b.x<4.2&&abs(e.y-1.1)<1.){ L=vec4(-s.y*.05952381,0.,0.,s.y*.19); o=vec2(.75,-2.059); } } else if(b.y<2.85&&abs(b.x-8.06)<.5){ L=vec4(0.,-.08680556,-.25,0.); o=vec2(.75,s.x>0.?2.475:-1.555); }   // both to be read from the side of the cameras
       if(o.x>0.){ ${FLR_MARKS} ${FLR_INK} } }
-    float w=clamp(h-D.x*n,0.,1.)*min(1.,.1984375*n+.15); al=al*(1.-.96*w)+w*(.830*uSun.g-.35*l.g);   // white paint shines a little less than the lacquer
+    if(w>0.){ w*=mix(w,1.,min(2.*al.g/max(uSun.g,1e-5),1.)); al=al*(1.-.96*w)+w*(.830*uSun.g-.35*l.g); }   // white paint shines a little less than the lacquer. On dark paint a half covered point would look all white: there the line is drawn thinner
     #ifdef SHOW
     vec3 S=showFloor(vec3(0.),al/uSun*uFloor*(1.25*l.a),vec3(0.),p,outer),C=al*(l.a*4.*house(p.y))+l.rgb*4.+S*.75+dot(S,vec3(.075,.15,.025)); C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
     #else

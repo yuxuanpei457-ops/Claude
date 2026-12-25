@@ -2,7 +2,7 @@
 // The mirror does not draw the hall a second time. A lacquered floor shows soft shapes, so every limb is one soft stroke in its own colour, painted upside down into a small
 // picture, together with the lit boards and the baskets: a handful of draw calls and a few thousand triangles, cheap enough for the lowest quality level.
 'use strict';
-const LOOK={ready:false,rt:null,key:'',post:null,N:0,col:null,led:[],on:true};
+const LOOK={ready:false,rt:null,key:'',post:null,N:0,col:null,led:[],on:true,fade:1};   // fade: 0 = the whole picture is dark (the menu, while the men come on)
 
 // ---------- colours of a body, limb by limb (order of SOFT_LIMBS) ----------
 function lookPaint(p){
@@ -61,12 +61,12 @@ function lookPost(rn){
       pick:m(`varying vec2 vU; uniform sampler2D t; uniform vec2 d,k; vec3 s(vec2 o){ vec3 c=texture2D(t,min(vU*k+o*d,k-.5*d)).rgb; c*=c; float l=mix(max(c.r,max(c.g,c.b)),min(c.r,min(c.g,c.b)),.35); return c*smoothstep(.62,.95,l); } void main(){ gl_FragColor=vec4((s(vec2(-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.)))*.25,1.); }`,{t:t(),d:d(),k:K}),
       blur:m('varying vec2 vU; uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=texture2D(t,vU).rgb*.227; c+=(texture2D(t,vU+d*1.385).rgb+texture2D(t,vU-d*1.385).rgb)*.316; c+=(texture2D(t,vU+d*3.23).rgb+texture2D(t,vU-d*3.23).rgb)*.0703; gl_FragColor=vec4(c,1.); }',{t:t(),d:d()}),
       mix:m('varying vec2 vU; uniform sampler2D t,b1; uniform vec2 d; void main(){ gl_FragColor=vec4(sqrt(texture2D(t,vU).rgb*d.x+texture2D(b1,vU).rgb*d.y),1.); }',{t:t(),b1:t(),d:d()}),
-      fin:m(`varying vec2 vU,vC; varying float vG; uniform sampler2D t,b0; uniform vec2 d,k; uniform float uBloom,uSharp;
+      fin:m(`varying vec2 vU,vC; varying float vG,vD; uniform sampler2D t,b0; uniform vec2 d,k; uniform float uBloom,uSharp;
         void main(){ vec2 e=k-.5*d,a=min(vC,e),b=min(vC+d,e),l=vC-d; vec3 c=texture2D(t,a).rgb,n=texture2D(t,vec2(b.x,a.y)).rgb+texture2D(t,vec2(l.x,a.y)).rgb+texture2D(t,vec2(a.x,b.y)).rgb+texture2D(t,vec2(a.x,l.y)).rgb; c=clamp(c+clamp(c-n*.25,-.06,.06)*uSharp,0.,1.);
           if(uBloom>0.){ vec3 g=texture2D(b0,vU).rgb; g*=g; c=sqrt(c*c*(1.-.6*g)+g); }
-          gl_FragColor=vec4(c*vG+(fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.00392157-.00196078),1.); }`,{t:t(),b0:t(),d:d(),uBloom:{value:.55},uVig:{value:.17},uSharp:{value:.55},k:K})};
-    // the shade towards the corners changes so slowly that the corners of a coarse net know enough of it: every point of the screen saves the trouble
-    P.fin.vertexShader='uniform vec2 k; uniform float uVig; varying vec2 vU,vC; varying float vG; void main(){ vU=position.xy*.5+.5; vC=vU*k; vG=sqrt(1.-uVig*smoothstep(.30,.78,length((vU-vec2(.5,.47))*vec2(1.,.92)))); gl_Position=vec4(position.xy,0.,1.); }'; P.net=new THREE.PlaneGeometry(2,2,40,20); P.one=g; P.k=K.value; P.mesh.frustumCulled=false; P.scene.add(P.mesh); }
+          gl_FragColor=vec4(c*vG+(fract(52.98292*fract(vD))*.00392157-.00196078),1.); }`,{t:t(),b0:t(),d:d(),s:{value:v},uBloom:{value:.55},uVig:{value:.17},uFade:{value:1},uSharp:{value:.55},k:K})};
+    // the shade towards the corners changes so slowly that the corners of a coarse net know enough of it: every point of the screen saves the trouble. The same for the first half of the little noise that hides the steps between two shades (vD; s: the size of the screen), and for the whole picture going dark and coming back (uFade, LOOK.fade)
+    P.fin.vertexShader='uniform vec2 k,s; uniform float uVig,uFade; varying vec2 vU,vC; varying float vG,vD; void main(){ vU=position.xy*.5+.5; vC=vU*k; vD=dot(vU*s,vec2(.06711056,.00583715)); vG=uFade*sqrt(1.-uVig*smoothstep(.30,.78,length((vU-vec2(.5,.47))*vec2(1.,.92)))); gl_Position=vec4(position.xy,0.,1.); }'; P.net=new THREE.PlaneGeometry(2,2,40,20); P.one=g; P.k=K.value; P.mesh.frustumCulled=false; P.scene.add(P.mesh); }
   if(P.key!==key){ P.key=key; for(const k of ['main','a','a2','b','b2']) if(P[k]) P[k].dispose(); const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,stencilBuffer:false}, small=k=>{ const r=new THREE.WebGLRenderTarget(Math.max(4,mw>>k),Math.max(4,mh>>k),Object.assign({depthBuffer:false},o)); r.texture.generateMipmaps=false; return r; };
     P.main=new THREE.WebGLMultisampleRenderTarget(mw,mh,o); P.main.samples=4; P.main.texture.generateMipmaps=false; P.main.texture.encoding=THREE.sRGBEncoding; gfxDepth(rn,P.main); P.a=small(2); P.a2=small(2); P.b=small(4); P.b2=small(4); }
   { const s=GFX.scale, w=Math.round(mw*s), h=Math.round(mh*s); P.main.viewport.set(0,0,w,h); P.k.set(w/mw,h/mh); }   // a chip that is short of time draws a little coarser (gfxTimed): only into a corner of the same picture, so that nothing has to be made anew
@@ -78,7 +78,7 @@ function lookFinish(rn){
   const P=LOOK.post; P.main.depthBuffer=false;   // from now on only the colours are brought from the four samples to one
   const B=P.blur.uniforms, go=(src,m,to,x,y)=>{ m.uniforms.t.value=src.texture; m.uniforms.d.value.set(x/src.width,y/src.height); lookPass(rn,m,to); };
   if(GFX.T.post){ go(P.main,P.pick,P.a,1,1); go(P.a,P.blur,P.a2,1,0); go(P.a2,P.blur,P.a,0,1); go(P.a,P.blur,P.b,1.5,1.5); go(P.b,P.blur,P.b2,1.2,0); go(P.b2,P.blur,P.b,0,1.2); const M=P.mix.uniforms; M.t.value=P.a.texture; M.b1.value=P.b.texture; M.d.value.set(.50*.55,.45*.55); lookPass(rn,P.mix,P.a2); }
-  const F=P.fin.uniforms; F.uBloom.value=GFX.T.post?.55:0; F.uSharp.value=.55+1.4*(1-GFX.scale); F.t.value=P.main.texture; F.b0.value=P.a2.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
+  const F=P.fin.uniforms; F.uFade.value=LOOK.fade; F.uBloom.value=GFX.T.post?.55:0; F.uSharp.value=.55+1.4*(1-GFX.scale); F.t.value=P.main.texture; F.b0.value=P.a2.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
 }
 
 // ---------- shafts of light under the lamps ----------
@@ -94,7 +94,7 @@ function lookBeams(){
 // Lights out, as before a big game: beams of light sweep the hall while the emblems turn on the floor, each side's half glows in its colour and the beams come to rest on its players,
 // then the house lights come back row by row while the camera rises to the place it has during the game. The game waits until it is there; a touch cuts it short.
 const INTRO={t:9,T:6.6,run:false,mid:2.25,rows:4.45,step:.21};   // mid: down among the players; rows: the first row of lamps, step: from one row to the next
-function introStart(){ cutOff(); introEnd(); if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.run=false; INTRO.from=SHOWN.on?COVER.house:1; INTRO.soft=GFX.soft; const z=game.players.filter(p=>p.onCourt!==false).map(p=>p.z); INTRO.cz=game.full?14:z.reduce((a,v)=>a+v,0)/Math.max(1,z.length); }
+function introStart(){ cutOff(); introEnd(); if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.run=false; INTRO.from=SHOWN.on?COVER.was||COVER.house:1; INTRO.soft=GFX.soft; const z=game.players.filter(p=>p.onCourt!==false).map(p=>p.z); INTRO.cz=game.full?14:z.reduce((a,v)=>a+v,0)/Math.max(1,z.length); }
 function introHold(){ return INTRO.run&&INTRO.t<INTRO.T-.25; }   // only once pictures are being made (a camera cut, dt 10, does not count): a game run without drawing is never held
 function introEnd(){ if(INTRO.t<INTRO.T){ INTRO.t=INTRO.T; if(INTRO.soft!==undefined) GFX.soft=INTRO.soft; } }
 function introCam(cam,dt){   // called after the game camera has found its place: bends the way towards it
@@ -137,7 +137,7 @@ function showSet(h,key,rim,sky,folk){   // h: the lamps, folk: the people in the
 function showPlain(){ const S=SHOWN; if(S.tint){ GFX.rim.color.copy(S.tint[0]); GFX.fill.color.copy(S.tint[1]); S.tint=null; } }   // the lamps behind the men have no colour of their own during the game
 function showOff(){ const S=SHOWN; if(!S.on) return; S.on=false; showPlain(); showSet(1,1,1,1,1); for(const [m,c] of S.own) m.color.copy(c); S.own.clear(); S.base=null; SHOWUP.uHouse.value.set(1,9); SHOWUP.uOn.value=0; for(const c of S.U.uC.value) c.set(0,0,0); }
 function showUpdateLights(){   // from gfxRender, before every picture
-  const S=SHOWN, u=INTRO.t, on=INTRO.run&&u<INTRO.T&&game.mode==='game'; if(S.beam) S.beam.visible=!!GFX.T.post&&(on||game.mode==='menu'); if(COVER.on&&game.mode==='menu'){ coverLights(); return; } if(S.on&&!INTRO.run&&u<INTRO.T&&game.mode==='game') return;   // straight from the dark hall of the menu into the opening
+  const S=SHOWN, u=INTRO.t, on=INTRO.run&&u<INTRO.T&&game.mode==='game'; if(S.beam) S.beam.visible=!!GFX.T.post&&(on||game.mode==='menu'); if(COVER.wait&&game.mode==='menu'){ holdLights(); return; } if(COVER.on&&game.mode==='menu'){ coverLights(); return; } if(S.on&&!INTRO.run&&u<INTRO.T&&game.mode==='game') return;   // straight from the dark hall of the menu into the opening
   if(!on){ if(game.mode!=='game') introEnd(); showOff(); return; }   // in the menu the beams are drawn without light, so that they are ready
   if(!S.on){ S.on=true; showBase(); SHOWUP.uOn.value=1; } showPlain(); const st=x=>smooth(clamp(x,0,1)), rows=(u-INTRO.rows)/INTRO.step; let H=0; const dark=lerp(INTRO.from,.035,st((u-.08)/.30)); for(let k=0;k<6;k++) H+=lerp(dark,1,st((rows-k)/.45))/6; SHOWUP.uHouse.value.set(dark,rows);
   const pop=1+.16*Math.exp(-Math.pow((rows-5.6)/.7,2)), out=1-st((rows-1)/5), m=u-INTRO.mid, A=[st((m-.10)/.35),st((m-.95)/.35)], near=st((m+.55)/.7);   // A: is this side being shown yet
@@ -155,16 +155,32 @@ function showUpdateLights(){   // from gfxRender, before every picture
 // ---------- the menu ----------
 // The cover of the game: the home side at mid-court in front of a dark hall, seen from the height of their knees, so that the men are tall and the whole house stands behind them. First there is only the bright edge
 // round everybody and the beams over the seats, then a lamp comes up in front of them. One of them dribbles, the others wait with folded arms or with their hands on the hips.
-const COVER={on:false,t:0,cam:[6.7,.78,11.9],to:[0,1.39,12.9],fov:28,soft:2.6,house:.30,lamps:.26,key:.70,sky:.42,folk:.25,edge:9,warm:[1,.50,.22],cool:[.30,.55,1],
-  men:[[[4.7,.29,-.10,'ball'],[6.0,.02,.10,'hips'],[5.9,.67,.22,'cross']],[[10.6,.17,.1],[10.0,.48,-.1,'hips'],[11.0,.90,.2,'cross']]]};   // men: how far from the lens (m), where in the picture (from its middle to its edge: 1; the left part belongs to the buttons), how far turned away from it, what he does
+const COVER={on:false,wait:false,w:0,dip:0,t:0,cam:[6.7,.78,11.9],to:[0,1.39,12.9],fov:28,soft:2.6,house:.30,lamps:.26,key:.70,sky:.42,folk:.25,edge:9,warm:[1,.50,.22],cool:[.30,.55,1],
+  men:[[[4.7,.29,-.10,'ball'],[6.0,.02,.10,'hips'],[5.9,.67,.22,'cross']],[[10.6,.17,.1],[10.0,.48,-.1,'hips'],[11.0,.90,.2,'cross']]],
+  hold:{eye:[-13,7.5,30],to:[.5,2,11],fov:50,soft:.4,house:.07,folk:.22,half:.34,logo:5.2}};   // men: how far from the lens (m), where in the picture (from its middle to its edge: 1; the left part belongs to the buttons), how far turned away from it, what he does
 function coverCast(){   // everybody to his place. A game that nobody plays: only its clock runs, for the ball and the hands
-  const C=COVER, b=game.ball, [cx,cy,cz]=C.cam, dx=C.to[0]-cx, dz=C.to[2]-cz, l=Math.hypot(dx,dz), fx=dx/l, fz=dz/l, half=Math.tan(C.fov*Math.PI/360)*W/H; introEnd(); C.on=true; C.t=0;
+  const C=COVER, b=game.ball, [cx,cy,cz]=C.cam, dx=C.to[0]-cx, dz=C.to[2]-cz, l=Math.hypot(dx,dz), fx=dx/l, fz=dz/l, half=Math.tan(C.fov*Math.PI/360)*W/H; introEnd(); C.on=true; C.t=0; C.in=C.wait; C.wait=false; if(!C.in) C.w=0;
   game.teams.forEach((T,t)=>T.forEach((p,i)=>{ const [d,s,a,k]=C.men[t][i], r=s*half*d, x=cx+fx*d-fz*r, z=cz+fz*d+fx*r; resetP(p,x,z); rxClear(p); p.yaw=p.syaw=p.ryaw=Math.atan2(cx-x,cz-z)+a; p.rx=x; p.ry=0; p.rz=z; p.eye={x:cx,z:cz,y:cy+.35};
     if(k==='ball'){ b.holder=p; b.state='held'; } else if(k==='hips') rxPlay(p,'hips',{T:1e6}); else if(k==='cross') for(let j=0;j<2;j++) rxHand(p,j,{loc:true,firm:.9,x:j?-.085:-.095,y:j?.690:.700,z:j?.092:.118,nx:.1,ny:.25,nz:-.96,pole:[.75,-.62,.10],hand:'flat',w:1,up:.01,dn:.3,t1:1e6}); }));
 }
-function coverOff(){ if(!COVER.on) return; COVER.on=false; GFX.soft=.85; for(const p of game.players) rxClear(p); }
+function coverOff(){ const C=COVER; C.was=C.wait?C.hold.house:C.house; C.wait=false; LOOK.fade=1; if(!C.on) return; COVER.on=false; GFX.soft=.85; for(const p of game.players) rxClear(p); }
 function coverCam(cam,dt){
-  const C=COVER, t=C.t+=dt, a=t*.16, in_=.45*Math.exp(-t*.9); cam.fov=C.fov; cam.position.set(C.cam[0]+in_+.22*Math.sin(a),C.cam[1]+.05*Math.sin(a*.7),C.cam[2]+.34*Math.sin(a*.53)); cam.lookAt(C.to[0],C.to[1],C.to[2]+.12*Math.sin(a*.53)); GFX.soft=C.soft;
+  const C=COVER, t=C.t+=dt, a=t*.16, in_=.45*Math.exp(-t*.9); cam.fov=C.fov; cam.position.set(C.cam[0]+in_+.22*Math.sin(a),C.cam[1]+.05*Math.sin(a*.7),C.cam[2]+.34*Math.sin(a*.53)); cam.lookAt(C.to[0],C.to[1],C.to[2]+.12*Math.sin(a*.53)); GFX.soft=C.soft; LOOK.fade=C.in?smooth(clamp(t/.5,0,1)):1;
+}
+// Before the men are here (the download, then the rehearsal behind the curtain): the hall before a big game, seen from high up in a corner, so that the whole house shows. The house lights are down, each half of the floor
+// glows in its side's colour, both emblems turn on it, beams wander over the floor and the seats. When the men are ready the picture goes dark for a moment (LOOK.fade) and comes back with them in front of the lens:
+// no jump from a bright hall into a dark one.
+function coverWait(cam,dt,ready){   // once a picture, in place of coverCam. true: it is dark now, put the men in their places
+  const C=COVER, H=C.hold, t=C.w+=dt, a=t*.05; if(!C.wait){ C.wait=true; C.dip=0; introEnd(); } C.dip=ready?C.dip+dt:0; LOOK.fade=1-smooth(clamp(C.dip/.32,0,1));
+  cam.fov=H.fov; cam.position.set(H.eye[0]-1.6*Math.sin(a),H.eye[1]-.5*Math.sin(a*.8),H.eye[2]-2.2*Math.sin(a*.6)); cam.lookAt(H.to[0],H.to[1],H.to[2]); GFX.soft=H.soft; return C.dip>.36;
+}
+function holdLights(){   // the lamps of the opening, before anybody is on the floor
+  const S=SHOWN, C=COVER, H=C.hold, u=C.w, fly=smooth(clamp((u-.2)/1.2,0,1)), Q=SHOWUP.uSpot.value, F=SHOWUP.uSpotC.value, U=S.U, w=INTRO.w||(INTRO.w=new THREE.Vector3()), n=(CROWD.ready?1:0)+(FANS.ready?2:0)+(HUM.ready?4:0);
+  if(S.on&&S.seen!==n) showOff(); S.seen=n;   // somebody has arrived since the lamps were counted: count again, or he stands there in full light
+  if(!S.on){ S.on=true; showBase(); SHOWUP.uOn.value=1; } showPlain(); SHOWUP.uHouse.value.set(H.house,-1); showSet(H.house,.05,.30,.16,H.folk); SHOWUP.uHalf.value.set(14,H.half*fly,H.half*fly,u); SHOWUP.uLogo.value.set(u*.22,H.logo,fly,7);
+  for(let i=0;i<SHOW_N;i++){ const up=i<4, s=i%2?-1:1, k=.30+.045*i, x=up?s*(15+4*Math.sin(u*k*1.7+i)):6.5*Math.sin(u*k*1.9+i*1.7), z=up?14+17*Math.sin(u*k*.9+i*2.1):14+12*Math.sin(u*k*1.3+i*2.6), r=up?1.9:1.35;   // four of them over the seats, the others over the floor
+    w.set(1,.97,.92); if(i%3===1) w.set(C.warm[0],C.warm[1],C.warm[2]); else if(i%3===2) w.set(C.cool[0],C.cool[1],C.cool[2]); Q[i].set(x,z,r,up?0:1.9*fly); F[i].copy(w); U.uA.value[i].set(s*(6.5+(i%5)*.6),14.4,14+(i-4.5)*3.4); U.uB.value[i].set(x,up?4.42:.02,z,r); U.uC.value[i].copy(w).multiplyScalar(.62*fly); }
+  game.cheer=.3;
 }
 function coverLights(){   // the same lamps as in the opening
   const S=SHOWN, C=COVER, u=C.t, st=x=>smooth(clamp(x,0,1)), fly=st((u-.10)/.9), face=st((u-.55)/.8), up=lerp(.35,1,face), Q=SHOWUP.uSpot.value, F=SHOWUP.uSpotC.value, U=S.U, P=game.players, w=INTRO.w||(INTRO.w=new THREE.Vector3());
