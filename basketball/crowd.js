@@ -234,7 +234,13 @@ attribute float aSit;
 #ifdef SEAT
 varying vec3 vQ;
 #endif
+#ifdef ROW
+attribute vec2 aRow; varying vec2 vRow;
+#endif
 void main(){ vec4 p=vec4(position,1.); vec3 n=normal;
+#ifdef ROW
+  vRow=aRow;
+#endif
 #ifdef SEAT
   vQ=vec3(position.xy,normal.z>.9&&position.z<-.2?1.:0.);
 #endif
@@ -277,7 +283,15 @@ varying vec2 vS; uniform sampler2D tSign;   // a board in the hands of a spectat
 #ifdef SEAT
 varying vec3 vQ;
 #endif
+#ifdef ROW
+varying vec2 vRow;
+#endif
 void main(){ gl_FragColor=vC;
+#ifdef ROW
+  if(vRow.y>-1.5){   // the seats of the upper tiers, a long strip for a whole block (tierBuild). x: counts the seats, y: how far up the back, -1: the pan. q: how far from its side and from its top (m); round corners, a light edge at the top
+    float e=.6*fwidth(vRow.x)+.004; vec2 q=vec2(.30-abs(fract(vRow.x)-.5)*.6,vRow.y<-.5?1.:.46-.46*vRow.y); float d=length(max(vec2(.12)-q,0.))-.095; gl_FragColor.rgb*=(1.12+.9*smoothstep(.10,.03,q.y))*(1.-.85*smoothstep(-e,e,d));
+  }
+#endif
 #ifdef SEAT
   if(vQ.z>.5){   // the back of a seat: a padded shell with round corners, sewn in five channels, lit along its upper edge, with a small brass plate for the number. d: how far outside its outline, e: the size of a point of the picture (m)
     vec2 q=vec2(abs(vQ.x),vQ.y); float w=.329-.066*(q.y+1.02), e=fwidth(q.y)+.002, d=max(length(max(q-vec2(w-.09,.81),0.))-.09,q.x-w), roll=smoothstep(-.055,-.008,d), s=abs(mod(vQ.x+.0425,.085)-.0425), k=smoothstep(.74,.88,q.y);
