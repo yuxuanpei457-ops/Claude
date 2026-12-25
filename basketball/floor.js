@@ -3,9 +3,9 @@
 //  - what the lacquer shows of lamps and stands, and the pale haze of the lamps on it: soft, so a picture of an eighth of the screen will do (floorGloss), made anew for every frame.
 //  - the light: the floor is flat, every lamp lights all of it alike. One colour, worked out here in JavaScript.
 //  - shadows, reflections and smudges: in half the fineness of the screen (floorLit).
-// What is left for every point of the screen: the grain of the wood, the lines, the paint and the words.
+// What is left for every point of the screen: the grain of the wood, the lines, the paint and the words. The other floor, of glass and light, stands at the end of this file.
 'use strict';
-const FLR={g:null,rt:null,play:null,show:null,env:[.3143,.3020,.2855],L:null,v:null,n:0};   // env: the light of the hall from straight above (scene.environment), times .35
+const FLR={g:null,rt:null,play:null,show:null,env:[.3143,.3020,.2855],L:null,v:null,n:0,want:'auto',warm:[]};   // env: the light of the hall from straight above (scene.environment), times .35
 const FLR_M=64, FLR_R=.256, FLR_W=491, FLR_H=907;   // points of the picture of the lines a metre, how much distance it can tell (metres from black to white), its size: 7.66 m from the middle to the side, 14.16 m from just behind the end line to mid-court
 
 // ---------- the wood ----------
@@ -139,10 +139,11 @@ function floorBuild(scene){
   const W=woodTex(), v3=(...a)=>({value:new THREE.Vector3(...a)}), nil=()=>({value:null}), U=GFX.U={tWood:{value:W[0]},tWoodS:{value:W[1]},tMark:{value:markTex()},tLine:{value:floorLines()},tGlo:nil(),tShadow:nil(),uFloorT:{value:0},tRefl:nil(),uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:v3(.440,.440,.452),tStand:nil(),tSoft:nil(),uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:7.6},
     uHouse:SHOWUP.uHouse,uHalf:SHOWUP.uHalf,uSpot:SHOWUP.uSpot,uSpotC:SHOWUP.uSpotC,uLogo:SHOWUP.uLogo,tLogo:SHOWUP.tLogo,uOn:SHOWUP.uOn,cLane:{value:floorInk('#8d1024')},cApron:{value:floorInk('#760f22')},
     uEye:v3(),uKey:v3(),uRest:v3(),uSun:v3(),uShade:{value:1},uPix:{value:.001},tLit:nil(),tLit2:nil(),uLogoR:{value:new THREE.Vector2(1,0)},uLit:{value:new THREE.Vector4()},uGx:v3(),uGz:v3(),uShM:{value:new THREE.Matrix4()},uShN:{value:2048},uFog:{value:scene.fog.color},uFogD:{value:new THREE.Vector2(scene.fog.near,scene.fog.far)}};
-  const mk=(show,fs)=>new THREE.ShaderMaterial({uniforms:U,vertexShader:FLR_VS,fragmentShader:fs,defines:show?{SHOW:1}:{},extensions:{derivatives:true}}), lit=(show,fs)=>{ const m=mk(show,fs||floorLitFS()); m.depthTest=m.depthWrite=m.toneMapped=false; return m; }; FLR.play=mk(false,floorFS()); FLR.show=mk(true,floorFS()); FLR.litPlay=lit(false); FLR.litShow=lit(true); FLR.lamps=lit(true,floorShowFS());
+  const mk=(show,fs)=>new THREE.ShaderMaterial({uniforms:U,vertexShader:FLR_VS,fragmentShader:fs,defines:show?{SHOW:1}:{},extensions:{derivatives:true}}), lit=(show,fs)=>{ const m=mk(show,fs||floorLitFS()); m.depthTest=m.depthWrite=m.toneMapped=false; return m; }; FLR.play=mk(false,floorFS()); FLR.show=mk(true,floorFS()); FLR.litPlay=lit(false); FLR.litShow=lit(true); FLR.lamps=lit(true,floorShowFS()); FLR.warm.push(FLR.show); floorChips();
   const f=new THREE.Mesh(new THREE.PlaneGeometry(BOWL.X*2+.02,BOWL.Z*2-.80),FLR.show); f.rotation.x=-Math.PI/2; f.position.set(-.43,0,14);   /* as far as the front of the stands: it is drawn over their picture and would hide the first rows */ f.layers.set(L_MAIN); scene.add(f); GFX.ground=f; const h=FLR.half=new THREE.Mesh(f.geometry,FLR.litShow); h.matrixAutoUpdate=false; h.frustumCulled=false; f.updateMatrixWorld(); h.matrix.copy(f.matrixWorld); FLR.halfScene=new THREE.Scene(); FLR.halfScene.add(h);
 }
 function floorGloss(rn,cam){   // before the main picture, once the stands and the shadows are drawn
+  floorPick(); if(GLASS.on) glassStep();
   const U=GFX.U, K=GFX.key, h=Math.max(120,Math.round((rn.getDrawingBufferSize(FLR.v||(FLR.v=new THREE.Vector2())).y)/8)), w=Math.round(h*cam.aspect);
   if(!FLR.g){ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3)); const V=()=>[0,1,2].map(()=>new THREE.Vector3()), u=FLR.u={uInv:{value:null},uCam:{value:null},uEye:U.uEye,uLd:{value:V()},uLc:{value:V()},tStand:U.tStand,uVP:U.uVP,uStand:U.uStand,uLamp:U.uLamp};
     const o=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:u,vertexShader:FLR_GLOSS.vs,fragmentShader:FLR_GLOSS.fs,depthTest:false,depthWrite:false,toneMapped:false})); o.frustumCulled=false; FLR.g=new THREE.Scene(); FLR.g.add(o); FLR.cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
@@ -151,14 +152,89 @@ function floorGloss(rn,cam){   // before the main picture, once the stands and t
   const e=FLR.env, R=U.uRest.value.set(e[0],e[1],e[2]).multiplyScalar(.9835), u=FLR.u; for(const s of FLR.sky){ const c=s.color, g=s.groundColor, i=s.intensity; R.x+=c.r*i; R.y+=c.g*i; R.z+=c.b*i; SOLID.U.uSky.value.set(c.r,c.g,c.b).multiplyScalar(i); SOLID.U.uGnd.value.set(g.r,g.g,g.b).multiplyScalar(i); }
   FLR.L.forEach((l,i)=>{ if(i>2) return; const d=u.uLd.value[i].copy(l.position).sub(l.target.position).normalize(), c=u.uLc.value[i].set(l.color.r,l.color.g,l.color.b).multiplyScalar(l.intensity); SOLID.U.uLd.value[i].copy(d); SOLID.U.uLc.value[i].copy(c); c.multiplyScalar(Math.max(0,d.y)*(l.userData.floor||1)); if(l===K) U.uKey.value.copy(c); else R.add(c); });
   U.uEye.value.setFromMatrixPosition(cam.matrixWorld); const m=U.uReflM.value.elements; { const y=U.uEye.value.y, k=y/(y+13); U.uGx.value.set(m[0],m[1],m[3]).multiplyScalar(k); U.uGz.value.set(m[8],m[9],m[11]).multiplyScalar(k); } const s=K.shadow; U.uShM.value=s.matrix; U.uShN.value=s.mapSize.x; U.tShadow.value=s.map?s.map.texture:null;
-  u.uInv.value=cam.projectionMatrixInverse; u.uCam.value=cam.matrixWorld; rn.setRenderTarget(FLR.rt); rn.render(FLR.g,FLR.cam); U.tGlo.value=FLR.rt.texture; const show=U.uOn.value>.5||!FLR.n++; GFX.ground.material=show?FLR.show:FLR.play; FLR.half.material=show?FLR.litShow:FLR.litPlay;   // the very first picture uses the other one as well, so that both are ready
+  u.uInv.value=cam.projectionMatrixInverse; u.uCam.value=cam.matrixWorld; rn.setRenderTarget(FLR.rt); rn.render(FLR.g,FLR.cam); U.tGlo.value=FLR.rt.texture; const show=U.uOn.value>.5||!FLR.n++; { const M=GLASS.on?GLASS:FLR, w=RH.it&&!RH.done&&game.mode!=='menu'&&K.visible&&FLR.warm.pop(); GFX.ground.material=w||(show?M.show:M.play); } FLR.half.material=show?FLR.litShow:FLR.litPlay;   // the very first picture uses the other one as well, so that both are ready
   floorLit(rn,cam,show);
 }
 function floorLit(rn,cam,show){   // the first step. The main picture may use only a corner of its place (GFX.scale): this one does the same
   const U=GFX.U, P=rn.capabilities.isWebGL2&&GFX.post?GFX.post.target(rn):null, W=P?P.width:rn.getDrawingBufferSize(FLR.v).x, H=P?P.height:FLR.v.y, vw=P?P.viewport.z:W, vh=P?P.viewport.w:H, w=Math.ceil(W/2), h=Math.ceil(H/2), a=Math.ceil(vw/2), b=Math.ceil(vh/2);
   for(const k of show?['lit','lit2']:['lit']) if(!FLR[k]||FLR[k].width!==w||FLR[k].height!==h){ if(FLR[k]) FLR[k].dispose(); FLR[k]=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false}); FLR[k].texture.generateMipmaps=false; }   // lit2: the lamps of the show, only while it runs
   FLR.lit.viewport.set(0,0,a,b); U.uLit.value.set(a/vw/w,b/vh/h,vw-1,vh-1); U.uPix.value=2/(cam.projectionMatrix.elements[5]*vh);   // uPix: how wide one point of the screen is, a metre away
-  { const k=U.uKey.value, s=U.uSun.value.copy(k).add(U.uRest.value), l=v=>v.x*.3+v.y*.6+v.z*.1; U.uShade.value=1-.58*l(k)/l(s); s.multiply(U.uFloor.value).multiplyScalar(.25/.8); }   // uSun: all the light, times what the floor takes of it, in quarters; uShade: how much of it is left where the main lamp does not reach
+  { const k=U.uKey.value, s=U.uSun.value.copy(k).add(U.uRest.value), l=v=>v.x*.3+v.y*.6+v.z*.1; U.uShade.value=1-.58*l(k)/l(s); s.multiply(U.uFloor.value).multiplyScalar(.25/.8); if(GLASS.on&&!show) U.uLed.value=s.y; }   // uSun: all the light, times what the floor takes of it, in quarters; uShade: how much of it is left where the main lamp does not reach
   const l=cam.layers.mask; cam.layers.enableAll(); rn.setRenderTarget(FLR.lit); rn.render(FLR.halfScene,cam); U.tLit.value=FLR.lit.texture;
   if(show){ const m=FLR.half.material, g=U.uLogo.value.x; U.uLogoR.value.set(Math.cos(g),Math.sin(g)); FLR.lit2.viewport.set(0,0,a,b); FLR.half.material=FLR.lamps; rn.setRenderTarget(FLR.lit2); rn.render(FLR.halfScene,cam); FLR.half.material=m; U.tLit2.value=FLR.lit2.texture; } cam.layers.mask=l;
+}
+
+// ---------- the floor of light ----------
+// The other court: two panes of safety glass over a field of diodes, as it lies in the newest halls. It can show anything, so it takes part in the game: the half where they play glows in the colour of the side that attacks, every bounce of the ball
+// sends out a ring, a basket a wave, a three lights up its line. It stands on the same shadows and reflections as the wood (tLit); what the wood had to be lit for shines by itself here.
+const GLASS_N=8, GLASS={on:false,waves:[],was:null,arc:0,hot:0,cut:true};
+const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tWord; uniform vec3 uSun,uEye,uWord,uTeam[6]; uniform vec4 uLit,uGlow,uShow,uTurn,uRing[${GLASS_N}],uRingC[${GLASS_N}]; uniform float uFloorT,uPix,uLed,uFade[${GLASS_N}];
+  #ifdef SHOW
+  uniform vec3 uFloor; uniform vec4 uLogo,uHalf; uniform vec2 uLogoR; uniform sampler2D tLogo,tLit2;
+  ${HOUSE_GLSL}
+  #endif
+  float rnd(vec2 p){ return fract(sin(dot(p,vec2(41.31,289.17)))*43758.5453); }
+  void main(){ vec2 p=vP,m=p-vec2(0.,14.),b=abs(m); vec4 D=texture2D(tLine,b*vec2(${(FLR_M/FLR_W).toFixed(9)},${(-FLR_M/FLR_H).toFixed(9)})+vec2(${(.5/FLR_W).toFixed(9)},${((14.16*FLR_M+.5)/FLR_H).toFixed(9)})),l=texture2D(tLit,min(gl_FragCoord.xy,uLit.zw)*uLit.xy); l.rgb*=l.rgb; ${FLR_FOOT}
+    float f=max((D.a*fp.x+sqrt(1.-D.a*D.a)*fp.y)*${(1/FLR_R).toFixed(5)},1e-4),n=.5/f,h=.5+.5*n; vec3 c=clamp(h-D.xyz*n,0.,1.); c*=c*(3.-2.*c); float w=D.x<.999?c.x*min(1.,.396875*n+.15):0.,near=D.x<.999?max(exp((.5-D.x)*7.)-.031,0.):0.,far=length(fp),t=uFloorT;
+    vec2 e=b-vec2(7.5,14.); float outer=clamp(.5+max(e.x/fp.x,e.y/fp.y),0.,1.),in3=c.z*(1.-outer),lane=0.,qy=14.-b.y;
+    // a net of six-sided cells, half a metre wide. cc: the middle of the one this point lies in
+    float net,cell,on,rn; vec2 cc; { vec2 q=m*1.9; const vec2 s=vec2(1.,1.7320508); vec4 C=floor(vec4(q,q-vec2(.5,1.))/s.xyxy)+.5,u=vec4(q-C.xy*s,q-(C.zw+.5)*s); vec2 g=u.xy,id=C.xy; if(dot(u.zw,u.zw)<dot(u.xy,u.xy)){ g=u.zw; id=C.zw+.5; } cc=p-g/1.9; g=abs(g); float r=.5-max(dot(g,s*.5),g.x),k=far*1.9; rn=rnd(id); on=pow(.5+.5*sin(t*(.5+rn)+rn*50.),10.); net=clamp((.014+k*.5-r)/k,0.,1.)*min(1.,.028/k); cell=smoothstep(.0,.12,r); }
+    vec3 s1,s2,s3; if(uTurn.w>.5?m.y<0.:distance(cc,uTurn.xy)<uTurn.z){ s1=uTeam[0]; s2=uTeam[1]; s3=uTeam[2]; } else { s1=uTeam[3]; s2=uTeam[4]; s3=uTeam[5]; }   // on a full court by halves. On half a court the colour of the other side spreads from the ball, cell by cell
+    // the ground: two colours of light that run into each other. Inside the three-point line those of the side that attacks, hottest under the basket, outside blue. Clouds of light drift through both
+    float au=.5+.25*(sin(m.x*.55+t*.35+sin(m.y*.31-t*.22)*1.7)+sin(m.y*.43-t*.28+sin(m.x*.47+t*.19)*1.9)),ds=length(vec2(m.x,b.y-12.6)),hot=exp(-ds*ds*.028);
+    vec3 E=mix(mix(vec3(.010,.026,.140),vec3(.012,.085,.310),au),mix(mix(s3,s1,smoothstep(8.6,3.4,ds+au*1.6-.8)),s2,hot*(.6+.4*au))*(.78+.44*au),in3);
+    E+=(E*2.6+vec3(.02,.04,.08))*(net*(1.-outer)*(.12+.88*pow(.5+.5*sin(m.x*.35+m.y*.62-t*.9),4.)))+E*(.7*on*cell);   // it only shows where a band of light passes through it, and now and then one cell lights up
+    // rings and waves: the ring itself, and the cells it runs through. They do not fade, they go out one by one
+    vec4 W=vec4(0.); for(int i=0;i<${GLASS_N};i++){ if(float(i)>=uGlow.z) break; vec4 q=uRing[i],g=uRingC[i]; float d=(distance(p,q.xy)-q.z)/q.w,o=(distance(cc,q.xy)-q.z)/(q.w+.12),a=g.a*(uFade[i]*exp(-d*d)*(.30+.9*net)+.85*cell*smoothstep(rn*.75,rn*.75+.2,uFade[i]*exp(-o*o)*1.15)); W+=vec4(g.rgb*a,a); } W.rgb/=max(W.a,.001); W.a=min(W.a,1.);
+    // the lane, brighter: bands of light run through it towards the basket
+    if(D.y<.5+f){ lane=c.y; if(b.y>4.){ float s=fract(qy*.42+b.x*.30+t*.45),z=(fp.y*.42+fp.x*.30)*1.5; float band=smoothstep(0.,z,s)*smoothstep(.62+z,.62-z,s)*s*1.6; E=mix(E,mix(s1*1.35,s2*1.25,exp(-qy*.30))*(.66+.62*band),lane*.97); }
+      else { float r=length(m); E=mix(E,vec3(.10,.008,.020)*(1.3-.35*r)+s1*.2,lane); } }
+    E=E*(1.-.75*W.a)+W.rgb*W.a;
+    // round the court: dark glass, the words, and arrows of light that run along the lines
+    if(outer>0.){ vec2 s=vec2(m.x<0.?-1.:1.,m.y<0.?-1.:1.); vec3 A=vec3(.010,.013,.026); vec2 r=b-vec2(9.,16.2); float rail=max(r.x,r.y),fr=r.x>r.y?fp.x:fp.y; if(rail<0.){ float u=e.x>e.y?m.y*s.x:-m.x*s.y,v=max(e.x-.78,e.y-1.12),q=fract(u*.8+abs(v)*.8-t*.5),z=(fp.x+fp.y)*1.2; A+=s1*(.42*smoothstep(0.,z,q)*smoothstep(.22+z,.22-z,q)*step(abs(v),.62));
+        if(uWord.y>.003&&e.x>e.y&&abs(v)<.60){ float y=.5-s.x*v*.8333; vec3 T=uShow.rgb*(.10+.55*smoothstep(0.,z,q)*smoothstep(.62+z,.62-z,q)); T=mix(T,vec3(.95,.92,.86),textureGrad(tWord,vec2(-m.y*.052+t*.11,1.-(uWord.x+1.-clamp(y,.02,.98))*.1),vec2(gx.y*-.052,gx.x*-.08333),vec2(gy.y*-.052,gy.x*-.08333)).r*uWord.z); A=mix(A,T,uWord.y); } }   // what the boards say runs along the sides of the court as well, upright for the cameras
+      E=mix(E,mix(A,W.rgb*.6,W.a),outer); vec4 L=vec4(0.); vec2 o=vec2(0.); if(e.y>0.){ if(b.x<4.2&&abs(e.y-1.1)<1.){ L=vec4(-s.y*.05952381,0.,0.,s.y*.19); o=vec2(.75,-2.059); } } else if(b.y<2.85&&abs(b.x-8.06)<.5){ L=vec4(0.,-.08680556,-.25,0.); o=vec2(.75,s.x>0.?2.475:-1.555); }
+      if(o.x>0.){ ${FLR_MARKS} if(e.y<=0.) k*=1.-uWord.y; E=mix(mix(E,vec3(1.,.50,.08),k.g),vec3(.92,.95,1.),k.r); } rail=(.035-abs(rail))/fr+.5; if(rail>0.) E+=mix(vec3(.25,.50,1.),vec3(1.6,.05,.03),uGlow.y)*(min(1.,rail)*min(1.,.07/fr+.15)*(.8+.8*${FLR_PULSE})); }
+    if(max(b.x,b.y)<4.65){ float r=dot(m,m); vec4 L=vec4(0.,-.12568306,-.25136612,0.); vec2 o=vec2(.25,.5); if(r>3.24){ L=vec4(0.,-.02217742,-.04435484,0.); o=vec2(.60546875,.1572); } ${FLR_MARKS} if(r>3.24) E+=(s1*.4+vec3(.01,.02,.05))*max(k.r,k.g*.6)*(1.-in3); else E=mix(mix(E,vec3(.95,.42,.05),k.g),vec3(.95,.95,1.),k.r)*(1.+1.1*smoothstep(.5,0.,abs((m.x+m.y)*.707-fract(t*.12)*18.+6.))); }
+    // the lines and the light they throw into the glass
+    float th=D.z<.999&&D.z>0.?max(exp(-abs(D.z-.5)*7.)-.031,0.):0.; E+=near*(vec3(.10,.16,.34)+s1*.4)*(1.-w)+th*uGlow.x*vec3(1.3,.75,.16); E=mix(E,vec3(.94,.96,1.)+uGlow.x*th*vec3(.5,.1,-.5),w);
+    // from close by: the single diodes, and the joints between the panes
+    { float k=clamp(1.3-far*150.,0.,1.); if(k>0.){ vec2 u=fract(p*100.)-.5; E*=mix(1.,1.9*smoothstep(.46,.22,length(u)),k); } vec2 g=abs(fract(p*vec2(1.,.5)+vec2(.5,0.))-.5)*vec2(1.,2.); g=.5*vec2(1.,2.)-g; vec2 a=clamp((.003-g)/fp+.5,0.,1.)*min(vec2(1.),.006/fp); E*=1.-.75*max(a.x,a.y); }
+    vec3 al=uSun*vec3(.012,.013,.016),I=E*(1.28*uLed)*mix(.22,1.,clamp(l.a*1.4,0.,1.)),G=max(l.rgb*1.35-.012,0.)*(1.-.45*min(1.,dot(E,vec3(.3,.6,.1))));
+    #ifdef SHOW
+    vec3 S=texture2D(tLit2,min(gl_FragCoord.xy,uLit.zw)*uLit.xy).rgb; S*=S*8.; float zs=p.y-uHalf.x,zg=zs>0.?1.:-1.;
+    if(uLogo.z>.001&&max(abs(p.x),abs(zs-zg*uLogo.w))<1.39*uLogo.y){ vec2 o=vec2(p.x,zs-zg*uLogo.w)/uLogo.y; o=vec2(uLogoR.x*o.x-zg*uLogoR.y*o.y,zg*uLogoR.y*o.x+uLogoR.x*o.y); if(max(abs(o.x),abs(o.y))<.98){ vec4 t=texture2D(tLogo,vec2(.25-o.y*.25+(zg>0.?0.:.5),.5-o.x*.5)); S+=t.rgb*t.rgb*(t.a*uLogo.z*3.2); } }
+    float hs=house(p.y); vec3 C=al*(l.a*4.*hs)+G*4.+I*mix(2.7,4.,min(1.,hs))+S*.16;   // in the dark the diodes are turned down by a third
+    C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
+    #else
+    vec3 C=al*l.a+G+I; ${FLR_CURVE}
+    #endif
+    gl_FragColor=vec4(C,1.); }`;
+const GLASS_C=[[[.215,.018,.012],[.540,.185,.014],[.092,.006,.082]],[[.006,.070,.330],[.008,.260,.420],[.008,.036,.230]]].map(t=>t.map(c=>new THREE.Vector3(...c))), GLASS_W=[[.84,.40,.055],[.09,.53,.84],[.42,.62,1.0]].map(c=>new THREE.Vector3(...c));   // the colours of the two sides: in the middle, under the basket, at the edge; those of their waves, and of a bounce of the ball
+function glassWave(x,z,c,k,speed,wide,life,from=0){ const W=GLASS.waves; if(W.length>=GLASS_N){ const i=W.findIndex(w=>w.k<.45); W.splice(Math.max(i,0),1); } W.push({x,z,c,k,speed,wide,life,r:from,t:0}); }
+function glassStep(){   // once a picture (floorGloss): what the floor has to answer to
+  const G=GLASS, U=GFX.U, now=performance.now()/1000, dt=clamp(now-(G.at??now),0,.1), b=ballMesh.position, X=x=>game.flip?-x:x, Z=z=>game.flip?28-z:z; G.at=now; const live=game.mode==='game', play=live||game.mode==='practice', near=game.full||!play?game.halfSwap&&live?1:0:game.off===1?1:0;   // on a full court each half has the colour of the side that attacks there, on half a court it changes with the ball
+  const T=U.uTeam.value, put=(o,t)=>{ for(let i=0;i<3;i++) T[o+i].copy(GLASS_C[t][i]); }, R=U.uTurn.value, two=game.full||!play; if(two||G.cut||G.two!==two){ put(0,near); put(3,two?1-near:near); R.set(0,14,99,two?1:0); }
+  else { if(near!==G.near){ put(3,G.near); put(0,near); R.set(X(b.x),Z(b.z),0,0); glassWave(R.x,R.y,GLASS_W[near],.5,15,.30,1.4); } R.z=Math.min(99,R.z+dt*15); } G.cut=false; G.two=two; G.near=near;
+  const S=play&&game.score||[0,0], O=G.was||S, d=[S[0]-O[0],S[1]-O[1]], t=d[0]>0?0:1, n=d[t]; G.was=[S[0],S[1]];   // points: waves run out from under the basket, for a three its line lights up as well
+  if(n>0&&n<4){ for(let i=0;i<(n>1?3:1);i++) glassWave(0,Z(RIM.z),GLASS_W[t],n>1?.9-.2*i:.5,9.5,.40,1.9,-1.5*i); if(n===3) G.arc=1; }
+  const v=b.y-(G.y??b.y); if(play&&G.v<-.02&&v>=0&&b.y<.34&&dt>0) glassWave(X(b.x),Z(b.z),GLASS_W[2],clamp(-G.v/dt*.05,.08,.4),2.4,.055,.5,.08); G.y=b.y; G.v=v; G.arc=Math.max(0,G.arc-dt*.6);
+  const h=live&&!(game.dead>0)&&game.ball&&game.ball.holder; if(h&&Math.hypot(h.x-(G.sx||0),h.z-(G.sz||0))>.8){ G.sx=h.x; G.sz=h.z; glassWave(X(h.x),Z(h.z),GLASS_W[h.team===1?1:0],.20,.4,.30,.55,.01); }   // the cells light up under whoever runs with the ball
+  const dance=typeof DANCE!=='undefined'&&DANCE.on, dark=SHOWUP.uOn.value>.5&&SHOWUP.uHouse.value.x<.6&&game.mode!=='menu', win=live&&game.over&&S[0]!==S[1]; G.beat=dance?DANCE.t:(G.beat||0)+dt*2; const c=Math.floor(G.beat); if((dance||dark||win)&&c!==G.count) glassWave(0,14,GLASS_W[win?S[0]>S[1]?0:1:c&1],.6,7,.34,1.9); G.count=c;   // shows, and the end of a game that is won: a ring from the middle on every beat
+  const low=live&&game.shotClock<5&&!(game.dead>0); G.hot+=clamp((low?1:0)-G.hot,-dt*3,dt*6);
+  for(const w of G.waves){ w.t+=dt; w.r+=w.speed*dt; } G.waves=G.waves.filter(w=>w.t<w.life); let m=0; for(const w of G.waves) if(w.r>0){ const k=1-w.t/w.life; U.uRing.value[m].set(w.x,w.z,w.r,w.wide*(1+.8*w.t/w.life)); U.uFade.value[m]=k; U.uRingC.value[m++].set(w.c.x,w.c.y,w.c.z,w.k); }
+  U.uGlow.value.set(G.arc*(.75+.25*Math.sin(now*18)),G.hot*(.55+.45*Math.sin(now*9)),m,0);
+}
+function floorKind(glass){
+  const G=GLASS, U=GFX.U; G.on=glass; if(glass&&!G.play){ const t=new THREE.DataTexture(new Uint8Array(4).fill(128),1,1,THREE.RGBAFormat), V=(n,C)=>({value:Array.from({length:n},()=>new C())}); t.needsUpdate=true; G.flat=t; G.wood=U.tWoodS.value; Object.assign(U,{uShow:SHOW.uShow,uWord:WORD_U.uWord,tWord:wordTex(),uTeam:V(6,THREE.Vector3),uTurn:{value:new THREE.Vector4()},uGlow:{value:new THREE.Vector4()},uRing:V(GLASS_N,THREE.Vector4),uRingC:V(GLASS_N,THREE.Vector4),uFade:{value:new Float32Array(GLASS_N)},uLed:{value:.44}});
+    const mk=show=>new THREE.ShaderMaterial({uniforms:U,vertexShader:FLR_VS,fragmentShader:glassFS(),defines:show?{SHOW:1}:{}}); G.play=mk(false); G.show=mk(true); FLR.warm.push(G.show); }
+  G.cut=true; if(G.play) U.tWoodS.value=glass?G.flat:G.wood;   // glass has no grain: what it mirrors stays sharp
+}
+function floorPick(){ const w=FLR.want, g=w==='glass'||w==='auto'&&(game.mode==='menu'||!game.full); if(g!==GLASS.on) floorKind(g); }   // by itself: the glass for half a court and the title, the wood for the full game of the league
+function floorChoose(w,byHand){ if(!['auto','wood','glass'].includes(w)) w='auto'; FLR.want=w; document.querySelectorAll('.floorChips .chip').forEach(c=>c.classList.toggle('sel',c.dataset.v===w)); if(byHand) try{ localStorage.setItem('cs3_floor',w); }catch(_){} }
+function floorChips(){   // in the settings and in the pause menu, above the choice for the crowd
+  document.querySelectorAll('.crowdChips').forEach(c=>{ const l=c.previousElementSibling, long=!!l&&l.tagName==='DIV', n=document.createElement(long?'div':'span'), b=document.createElement('div'); n.textContent='球场地板'; b.className='chips floorChips';
+    b.innerHTML=`<button class="chip" data-v="auto">自动${long?'（半场发光玻璃，全场木地板）':''}</button><button class="chip" data-v="wood">木地板</button><button class="chip" data-v="glass">发光玻璃</button>`; b.onclick=e=>{ const v=e.target.dataset.v; if(v) floorChoose(v,true); };
+    if(long){ n.className='lbl'; l.before(n,b); } else { const row=document.createElement('div'); row.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px'; n.style.cssText='font-size:13px;font-weight:700;color:var(--muted);letter-spacing:1px;margin-left:8px'; c.before(row); row.append(c,n,b); } });   // the pause menu has no room for another line on a small phone
+  let w=null; try{ w=localStorage.getItem('cs3_floor'); }catch(_){} floorChoose(w,false);
 }
