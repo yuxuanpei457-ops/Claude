@@ -92,7 +92,7 @@ function tmRim(p){   // what his lay-up will be worth when he is there: who can 
 }
 function tmFloat(p){ const D=Math.max(1.6,distHoop(p)-.5), s=(.30-.0024*(p.a.inside+p.a.mid)/2)*(.9+D*.18)*dfFloat(contestAt(p,p.x,p.z)*1.15,p)*(1+.4*tiredK(p,.55)); return 1.94*Math.pow(erf(.2/s/Math.SQRT2),2); }   // and a floater from here
 function tmOut(p,c){   // the best man to give it to
-  let best=null; for(const t of teammates(p)){ if(t.state!=='idle'||t.fall>0||t.inbounder||!laneClear(p,t)) continue; const d=Math.hypot(t.x-p.x,t.z-p.z), dt=distHoop(t); if(d>10||c<d/15+.6||dt>9.4) continue; let near=9; for(const o of opponents(p)) near=Math.min(near,distToSeg(o,p,t)); const risk=near<1?.11:near<1.35?.05:.02;
+  let best=null; for(const t of teammates(p)){ if(t.state!=='idle'||t.fall>0||t.inbounder||!laneClear(p,t)) continue; const d=Math.hypot(t.x-p.x,t.z-p.z), dt=distHoop(t); if(d>10||c<d/15+.6||dt>9.4) continue; let near=9; for(const o of opponents(p)) near=Math.min(near,distToSeg(o,p,t)); const risk=DF.on&&LN.on?dfLaneBest(p,t).r+.01:near<1?.11:near<1.35?.05:.02;
     let v=dt<2.9?KOUT.rim[contestInfo(t,t.x,t.z).level]+(t.a.dunk>=70?.15:0):tmEP(t,d/17+.5); if(brTeam(p.team)) v=brWant(t,t.x,t.z,v); v=v*(1-risk)-risk*.5; if(!best||v>best.v) best={t,v}; } return best; }
 function tmLook(p){   // true: he has done something about it
   const d=distHoop(p); if(!KOUT.on||!DF.on||p.mode!=='drive'||game.size<2||d>KOUT.from||d<KOUT.to||p.state!=='idle'||p.lookT>game.time&&p.lookT<game.time+1) return false; p.lookT=game.time+KOUT.every; if(Math.random()>KOUT.see) return false;
