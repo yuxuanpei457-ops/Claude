@@ -175,7 +175,7 @@ function rpTick(dt){   // called for every picture while a replay runs; true = i
   if(game.mode!=='game'){ rpClear(); return false; }   // he has gone back to the menu in the middle of it
   RP.clock+=dt;
   if(RP.on===1){ if(RP.clock<RP_WIPE) return false; RP.takes=rpPlan(RP.E); if(!RP.takes.length){ rpLeave(); return false; }
-    RP.on=2; RP.clock=0; RP.k=0; RP.u=0; RP.soft=GFX.soft; RP.pt=0; bumpClear(); document.body.classList.add('replay'); simRoot.rotation.y=0; simRoot.position.z=0; if(RP.takes.length) RP.dir=RP.takes[0].dir; }
+    RP.on=2; RP.clock=0; RP.k=0; RP.u=0; cutOff(); RP.soft=GFX.soft; RP.pt=0; bumpClear(); document.body.classList.add('replay'); simRoot.rotation.y=0; simRoot.position.z=0; if(RP.takes.length) RP.dir=RP.takes[0].dir; }
   if(RP.on===3&&RP.clock>=RP_WIPE){ rpLeave(); return false; }
   let K=RP.takes[RP.k]; RP.u+=dt*60; if(RP.u>=K.T.length-1){ if(RP.k<RP.takes.length-1){ K=RP.takes[++RP.k]; RP.u=0; RP.pt=0; bumpClear(); } else { RP.u=K.T.length-1.001; if(RP.on===2) rpOut(); } }
   const i=Math.floor(RP.u), t=lerp(K.T[i],K.T[Math.min(K.T.length-1,i+1)],RP.u-i), adv=RP.pt?clamp(t-RP.pt,0,.05):0; RP.pt=t;
