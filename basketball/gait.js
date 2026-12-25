@@ -123,12 +123,21 @@ const _gs={x:0,z:0,vx:0,vz:0,ax:0,az:0};
 // his way away and gave it back in the course of the next second. keep: what is left of his speed while he loads; out: what it is right after the push and at the end of the move; fk, lat: how much of the feint to
 // the other side, and of the way to the side, is left for a man at full speed; rim: near the rim he brakes (m)
 const RHY={on:true,v:[1.4,2.6],keep:{cross:.70,btl:.68,btb:.68,inout:.80,spin:.66,hesi:.38},out:{cross:[.82,1.05],btl:[.80,1.02],btb:[.80,1.02],inout:[.88,1.08],spin:[.66,.95],hesi:[1,1]},fk:.45,lat:.82,rim:[1.8,2.4],top:6.2};
-const PLT={T:.15,lo:.11,hold:.15,R:.37,b:{btl:.28}, gt:{btl:.78},cross:'side',btl:'side',btb:'side',inout:'side',hesi:'back'};   // T: how long that step takes (s)
+const PLT={T:.15,lo:.11,late:.60,near:.10,own:.075,hold:.15,R:.37,out:{cross:.215,btb:.20,btl:.17,inout:.20},b:{btl:.28}, gt:{btl:.78},cross:'side',btl:'side',btb:'side',inout:'side',hesi:'back'};   // T: how long that step takes (s), lo: at least; late: a foot that is so far on its way already goes out once more from where it is; out: how far out it lands, near, own: how far in front of him and on its own side the other foot comes down, if it is in the air just then (body heights)
+// Between the legs: when the hind foot has thrown him off, the other one steps forward at once and stands there until the ball is through under him. Left where it was it ended up behind him, both feet in a row, and there was no gate at all.
+const BTL={on:true,at:.31,T:.115,lo:.07,fw:.165};   // at: when it comes down (s into the move), T: how long that step takes, lo: with less time than that it stays where it is, fw: how far in front of the hips it lands (body heights)
 const _mvv={x:0,z:0}, _mvs={x:0,z:0};
+// A step back out of a run: first he has to stop. The foot in front comes down hard and holds him, the body comes to rest behind it and is thrown back, and only then does he leave the floor. The clock of the move waits for that:
+// it ran on as if he had stood still, so he hopped straight up in the middle of braking, drifted forwards in the air and was nowhere near where he wanted to be.
+const SBK={on:true,at:.155,v:-1.5,a:18,add:.05,most:.55,lo:.28,down:.45,f:[[.095,-.235,.030],[.105,.080,.050]],in:14,out:9};   // down: when he lands: there he stops, he does not drift on; f: where his feet are by then, the hind and the front one (to the side, forwards from the hips, how high he lifts them on the way; body heights), in, out: how fast they go there and leave it to the capture again; at: the moment of the move that waits (s); v: how fast he goes back by then; a: how hard he brakes and pushes (m/s2); add: until the foot is down; most: he waits no longer than that; lo: the clock runs no slower
+function moveHold(p,m,dt){
+  if(!SBK.on||m.type!=='stepback'||m.t>=SBK.at) return 1; const v=p.vx*m.fx+p.vz*m.fz; if(m.hT===undefined){ m.hT=0; m.hR=v>.8?clamp(SBK.at/((v-SBK.v)/SBK.a+SBK.add),SBK.lo,1):1; } m.hT+=dt;
+  return m.hR<1&&m.t+dt*m.hR>=SBK.at&&v>SBK.v&&m.hT<SBK.most?0:m.hR;
+}
 function moveVel(p,m,t,o){   // the speed he is after, t seconds into the move
   const X=m.type, M=MOVES[X], k=.85+p.a.speed/600, ld=t<M.fakeT, u=clamp((t-M.fakeT)/(m.dur-M.fakeT),0,1); let f=0, l=0;
-  if(ld){ if(X==='cross'||X==='btb'||X==='btl'){ f=.6; l=-1.5; } else if(X==='inout'){ f=.6; l=-1.4; } else if(X==='hesi') f=.4; else if(X==='spin') f=1.2; else if(X==='jab') f=1.7; else if(X==='stepback') f=t>.04?M.fwd*k:.5; }   // stepback: the push comes from the floor, before he flies
-  else if(X==='jab') f=-1.5*(1-u); else { const e=k*(1-.3*smooth(u)); f=M.fwd*e; l=M.lat*e; }
+  if(ld){ if(X==='cross'||X==='btb'||X==='btl'){ f=.6; l=-1.5; } else if(X==='inout'){ f=.6; l=-1.4; } else if(X==='hesi') f=.4; else if(X==='spin') f=1.2; else if(X==='jab') f=1.7; else if(X==='stepback') f=t>.04||m.hR<1?M.fwd*k:.5; }   // stepback: the push comes from the floor, before he flies
+  else if(X==='jab') f=-1.5*(1-u); else if(X==='stepback'&&SBK.on) f=t<SBK.down?M.fwd*k:0; else { const e=k*(1-.3*smooth(u)); f=M.fwd*e; l=M.lat*e; }
   if(m.vf===undefined){ m.vf=Math.max(0,p.vx*m.fx+p.vz*m.fz); m.vl=Math.max(0,p.vx*m.lx+p.vz*m.lz); }   // what he brings along: forwards, and to the side he goes to
   const K=RHY.on&&RHY.keep[X]; if(K){ const O=RHY.out[X], q=ld?K:lerp(O[0],O[1],smooth(u)), a=m.vf*smooth((distHoop(p)-RHY.rim[0])/RHY.rim[1]), r=smooth((a-RHY.v[0])/RHY.v[1]), w=smooth((m.vl-1)/1.6); f=Math.max(f,a*q); l=lerp(l*lerp(1,ld?RHY.fk:RHY.lat,r),Math.max(l,m.vl*q),w); const s=Math.hypot(f,l); if(s>RHY.top){ f*=RHY.top/s; l*=RHY.top/s; } }
   o.x=m.lx*l+m.fx*f; o.z=m.lz*l+m.fz*f; return o;
@@ -188,7 +197,9 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
   if(!sg) G.sg=null; const jam=!sg&&p.jam>game.time&&!(p.fall>0);   // he has run into somebody: the foot that is in the air comes down now, and he catches himself with quick short steps
   const mvd=RHY.on&&p.state==='move'&&!!p.mv&&!!p.mv.cap;
   // the push of a move comes from one foot: while he feints it is set down out there, wide on the side he leaves, or behind him when he bursts straight ahead, and it lands just when he throws himself the other way
-  if(mvd&&!sg&&G.pl!==p.mv){ const V=p.mv, K=PLT[V.type]; if(!K) G.pl=V; else if(V.t>=MOVES[V.type].fakeT-PLT.T){ const on=f=>(f.x-px)*V.fx+(f.z-pz)*V.fz, a=!G.f[0].st, b=!G.f[1].st, i=K==='side'?(V.lx*c-V.lz*s>0?1:0):a||b?(a?0:1):on(G.f[0])<on(G.f[1])?0:1, f=G.f[i], left=f.st?PLT.T:clamp((1-f.w)*(f.md||.16)*1.5,PLT.lo,PLT.T); G.pl=V; G.pf=G.pi=i; G.mv=true; G.fix=false; G.hold=0; G.D=.5; G.T=PLT.T*2; G.hu=0; if(G.fv) G.fv.hu=0; G.sr=PLT.hold; G.go=.5*i+Math.max(G.D+.002,1-left/G.T); } }
+  if(mvd&&!sg&&G.pl!==p.mv){ const V=p.mv, K=PLT[V.type]; if(!K) G.pl=V; else if(V.t>=MOVES[V.type].fakeT-PLT.T){ const on=f=>(f.x-px)*V.fx+(f.z-pz)*V.fz, a=!G.f[0].st, b=!G.f[1].st, i=K==='side'?(V.lx*c-V.lz*s>0?1:0):a||b?(a?0:1):on(G.f[0])<on(G.f[1])?0:1, f=G.f[i], late=!f.st&&f.w>PLT.late, left=f.st||late?PLT.T:clamp((1-f.w)*(f.md||.16)*1.5,PLT.lo,PLT.T); if(late){ f.lx=f.x; f.lz=f.z; f.lyaw=f.yaw; f.w=0; f.nw=true; f.d0=undefined; f.h0=0; } const O=G.f[1-i]; G.nr=null; if(!O.st&&O.w<.85){ O.lx=O.x; O.lz=O.z; O.lyaw=O.yaw; O.w=0; O.nw=true; O.d0=undefined; O.h0=0; G.nr=V; } G.pl=V;   // the other foot, if it is in the air, comes down here and now, not where the stride would have taken it
+     G.pf=G.pi=i; G.mv=true; G.fix=false; G.hold=0; G.D=.5; G.T=PLT.T*2; G.hu=0; if(G.fv) G.fv.hu=0; G.sr=PLT.hold; G.go=.5*i+Math.max(G.D+.002,1-left/G.T); } }
+  if(mvd&&!sg&&BTL.on&&p.mv.type==='btl'&&G.pl===p.mv&&G.bt!==p.mv&&!(G.pi>=0)){ const V=p.mv, i=V.lx*c-V.lz*s>0?0:1, f=G.f[i], left=BTL.at-V.t; if(left<BTL.lo) G.bt=V; else if(!f.st||left<=BTL.T){ G.bt=V; G.bi=G.pf=i; G.mv=true; G.fix=false; G.hold=0; G.D=.5; G.T=clamp(left*2,.22,.56); G.hu=0; if(G.fv) G.fv.hu=0; G.sr=Math.max(PLT.hold,left); G.go=.5*i+Math.max(G.D+.002,1-left/G.T); } }
   if(RVS.on){ const lv=vx*c-vz*s, lw=W.x*c-W.z*s, ok=G.m==='G'&&p.state==='idle'&&!sg&&!jam&&!(p.fall>0); let R=G.rv; if(R&&(!ok||lv*R.sd<-1.1||lw*R.sd>.3||(R.t+=dt)>.9)) R=G.rv=null;
     if(!R&&ok&&!m.up&&sp>RVS.v[0]&&ws>RVS.v[1]&&lv*lw<0&&Math.abs(lv)>.7*sp&&Math.abs(lw)>.6*ws) R=G.rv={i:lv>0?0:1,sd:lv>0?1:-1,t:0,on:false};
     if(R&&lv*R.sd>.2){ const f=G.f[R.i], q=rvTurn(p,W,c*R.sd,-s*R.sd,lv*R.sd,9), T=q.t, at=((f.x-px)*c-(f.z-pz)*s)*R.sd-q.x; if(f.st) R.on=false;
@@ -235,6 +246,9 @@ function gaitStep(p,m,dt,g){   // g: D with the ball, G guarding, N or I or R wi
       f.end=0; if(G.eo&&sp>.6){ const dx=vx/sp, dz=vz/sp, O=G.f[1-i], rem=((G.ex-X0)*dx+(G.ez-Z0)*dz)/h, a=(((O.st?O.x:O.tx)-G.ex)*dx+((O.st?O.z:O.tz)-G.ez)*dz)/h; if(rem<STP.far&&(O.st||O.w>w)){ const to=a>.02&&a<STP.end[1]?-STP.back:STP.front, al=(Math.max(0,rem)+to)*h, la=rz*dx-rx*dz; rx=al*dx-la*dz; rz=al*dz+la*dx; f.end=to>0?1:2; } }
       if(sg&&G.si===i){ if(sg.n) { rx+=sg.x; rz+=sg.z; } else { const k=smooth(sg.w*1.6); rx=lerp(rx,sg.x,k); rz=lerp(rz,sg.z,k); } f.end=3; }
       if(mvd&&G.pi===i&&PLT.b[p.mv.type]){ const b=PLT.b[p.mv.type]*h; rx-=p.mv.fx*b; rz-=p.mv.fz*b; }   // between his legs: one foot in front of the other, or there is no gate for the ball
+      if(mvd&&G.nr===p.mv&&G.pf!==i&&G.pi!==i&&sp>.5){ const a=(rx*vx+rz*vz)/sp-PLT.near*h; if(a>0){ rx-=vx/sp*a; rz-=vz/sp*a; } const V=p.mv, b=PLT.own*h-rx*V.lx-rz*V.lz; if(b>0){ rx+=V.lx*b; rz+=V.lz*b; } }
+      if(mvd&&G.pi===i&&PLT.out[p.mv.type]){ const V=p.mv, d=PLT.out[V.type]*h+rx*V.lx+rz*V.lz; if(d>0){ rx-=V.lx*d; rz-=V.lz*d; } }   // wide enough to throw himself off it
+      if(mvd&&G.bt===p.mv&&G.bi===i){ const V=p.mv, a=BTL.fw*h-rx*V.fx-rz*V.fz; rx+=V.fx*a; rz+=V.fz*a; }
       const r=Math.hypot(rx,rz), M=f.end?STP.Ms*h:Math.max((lerp(lerp(.17,.28,smooth(Math.max(sp-.5,0)/3)),STP.M,Math.max(kb,f.cu||0))+(G.k==='S'?XOV.r:0))*h,G.k==='F'?WALK*smooth((D-WLK.m[0])/WLK.m[1])*(.5*sp*T*D+WLK.m[2]*h):0); if(r>M){ rx*=M/r; rz*=M/r; } let X=X0+rx, Z=Z0+rz;
       if(G.rv&&G.rv.i===i&&G.rv.on&&(vx*c-vz*s)*G.rv.sd>-.3){ f.cu=1; const sd=G.rv.sd, q=rvTurn(p,W,c*sd,-s*sd,Math.max(0,(vx*c-vz*s)*sd),left), a=Math.min(q.x+RVS.out*h,q.l+RVS.far*h)*sd, b=o.x*s+o.z*c; X=px+a*c+b*s; Z=pz-a*s+b*c; }
       { const O=G.f[1-i], dx=X-O.x, dz=Z-O.z, l=Math.hypot(dx,dz), m=Math.max((G.k==='S'?.47+.055*sp:.44+.05*sp)*h,smooth((.58-D)/.12)*Math.hypot(vx+lx,vz+lz)*.5*T*.56)+(p.state==='idle'||mvd?PUSH.st*(f.sl||0)*smooth((.62-D)/.16):0); if(O.st&&l>m){ X=O.x+dx*m/l; Z=O.z+dz*m/l; } }   // no step so long that he sinks into a split; running, he flies from one foot to the other, and the steps are as long as his speed makes them
@@ -367,9 +381,15 @@ function gaitDrive(p,m,dt,Q,hip,c,s,mm,air){
 }
 // Captured men never have both knees bent deep at once, and their hips stay above a certain height however hard they push: with the ball 82 cm, guarding 76, without 88 (tall man), a little lower when they stop
 // dead. Several things take him down here, each with a good reason; together they made him cower. So the sum of them runs out softly.
+// A hesitation sells a shot: he comes up out of his run, tall, chest up and eyes on the rim, and a moment later he is down low and gone. Bent all the way through it was only a slower run.
+const HSI={on:true,y:.955,a:.08,b:.40,k:.90,in:22,out:18,t:[.02,.97],fw:.16,low:[.530,.440]};   // y: how high his hips come (lengths of the leg), a: how far the chest still leans forward (rad), b: and when he goes at most, before he throws himself into it, k: how much of the way there he gets, in, out: how fast up and down again, t: from when to when, fw: how far the hips go forward under the chest; low: as LOW.mv
+function gaitTall(p,m,h,HL,air,dt,Q,hip){
+  const V=p.state==='move'&&p.mv&&p.mv.type==='hesi'?p.mv:null, in1=HSI.on&&V&&!air?1:0, on=in1&&V.t>HSI.t[0]&&V.t<MOVES.hesi.fakeT*HSI.t[1]?1:0; if(m.tl===undefined) m.tl=m.tb=0; if(!in1&&m.tl<.004&&m.tb<.004){ m.tl=m.tb=0; if(m.fv) m.fv.tl=m.fv.tb=0; return; } motFollow(m,'tl',on,on?HSI.in:HSI.out,dt); motFollow(m,'tb',in1,in1?14:7,dt);
+  const w=m.tl*HSI.k, u=_gv.set(0,1,0).applyQuaternion(Q[3]), b=Math.atan2(u.z,u.y), a=lerp(Math.max(0,b-HSI.b)*m.tb,Math.max(0,b-HSI.a),w); hip.y+=Math.max(0,HSI.y*HL-hip.y)*w; hip.z+=a*HSI.fw*h; for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_gq.setFromAxisAngle(SK.X,-a*f));
+}
 const LOW={D:.412,G:.383,N:.428,br:.035,b:.018,mv:[.425,.462],mr:[8,15]};   // mv: in a move with the ball, while he loads and when he pushes off (captured: 42 and 46 to 49 of a hundred)
 function gaitLow(p,m,h,hip,dt,air){
-  const mv=p.state==='move'&&p.mv&&p.mv.cap&&RHY.on?p.mv:null; if(m.lwk===undefined) m.lwk=0; motFollow(m,'lwk',!air&&(p.state==='idle'&&!m.act||mv)&&!(p.fall>0)&&m.ga&&m.ga.on?1:0,12,dt); if(m.lwk<.004) return; const g=m.g==='D'||m.g==='G'?m.g:'N', t=(mv?LOW.mv[mv.t<MOVES[mv.type].fakeT?0:1]:LOW[g]-(m.ga.ws<.3?LOW.br*(m.ga.br||0):0))*h; if(m.lwy===undefined) m.lwy=t; motFollow(m,'lwy',t,mv?LOW.mr[1]:LOW.mr[0],dt);
+  const mv=p.state==='move'&&p.mv&&p.mv.cap&&RHY.on?p.mv:null; if(m.lwk===undefined) m.lwk=0; motFollow(m,'lwk',!air&&(p.state==='idle'&&!m.act||mv)&&!(p.fall>0)&&m.ga&&m.ga.on?1:0,12,dt); if(m.lwk<.004) return; const g=m.g==='D'||m.g==='G'?m.g:'N', t=(mv?(mv.type==='hesi'&&HSI.on?HSI.low:LOW.mv)[mv.t<MOVES[mv.type].fakeT?0:1]:LOW[g]-(m.ga.ws<.3?LOW.br*(m.ga.br||0):0))*h; if(m.lwy===undefined) m.lwy=t; motFollow(m,'lwy',t,mv?LOW.mr[1]:LOW.mr[0],dt);
   const b=LOW.b*h, x=(hip.y-m.lwy)/b; if(x<5) hip.y+=((x<-20?0:b*Math.log(1+Math.exp(x)))+m.lwy-hip.y)*m.lwk;
 }
 // Nor does a man who attacks with the ball lie flat: captured ones lean forward by 45 to 65 degrees at the most. The captured lean and the lean that comes from the push add up to more in the game; the rest runs out softly
@@ -423,6 +443,11 @@ const RBL={on:true,w:.150,up:[1.25,.72],t:[.30,.56,.36],tuck:[.070,.055,.20],in:
 const rblOn=p=>RBL.on&&p.state==='jump'&&p.jumpKind==='reb';
 function gaitWide(p,m,i,L,hip,h,dt){   // his feet come apart while he is in the air, and that is how he lands
   const F=m.feet[i], on=rblOn(p)&&((p.y||0)>.01||p.vy>0)?1:0; if(F.wd===undefined) F.wd=0; if(!on&&F.wd<.003) return; motFollow(F,'wd',on,on?8:5,dt); const sd=i?-1:1, e=RBL.w*h-(L.an.x-hip.x)*sd; if(e>0) L.an.x+=sd*e*smooth(F.wd);
+}
+function gaitHop(p,m,i,L,hip,h,dt){   // thrown back, he reaches behind him with the foot that is behind him already; the one he pushed with stays in front: he lands wide and can go up at once
+  const S=m.sb||(m.sb={w:0,b:0,on:false}), mv=p.state==='move'&&p.mv&&p.mv.type==='stepback'?p.mv:null, on=SBK.on&&mv&&(mv.hop?(p.y||0)>0||p.vy>0:mv.t>=SBK.at*.65); if(!on&&S.w<.004){ S.on=false; S.w=0; if(S.fv) S.fv.w=0; return; }
+  if(on&&!S.on){ S.on=true; const f=m.feet, z=k=>(f[k].ox-(p.rx??p.x))*mv.fx+(f[k].oz-(p.rz??p.z))*mv.fz; S.b=z(0)<z(1)?0:1; } if(i===0) motFollow(S,'w',on?1:0,on?SBK.in:SBK.out,dt);
+  const sd=i?-1:1, T=SBK.f[S.b===i?0:1]; L.an.x+=(hip.x+sd*T[0]*h-L.an.x)*S.w; L.an.z+=(hip.z+T[1]*h-L.an.z)*S.w; if((p.y||0)>0){ const [t,l]=motAir(p), u=clamp(t/Math.max(.1,t+l),0,1), y=Math.sin(Math.PI*u)**2, a=.35*y*S.w; L.an.y+=(p.rig.B.rest[i?20:16].y*h+T[2]*h*y-L.an.y)*S.w; L.q.premultiply(_gq.setFromAxisAngle(SK.X,a)); L.qt.premultiply(_gq); }   // and not along the floor
 }
 function gaitClasp(p,m,air,dt){   // 0..1: he has the ball and closes up over it
   const o=m.rb||(m.rb={k:0}), on=air&&rblOn(p)&&game.ball.holder===p&&motAir(p)[1]>.10?1:0; if(!on&&o.k<.003){ o.k=0; if(o.fv) o.fv.k=0; return 0; } motFollow(o,'k',on,on?RBL.in:RBL.out,dt); return o.k;
