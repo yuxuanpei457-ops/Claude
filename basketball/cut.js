@@ -31,12 +31,16 @@ function cutStep(S,x,z,dt){
   if(fresh) S.turn=B?B.h:0; else if(B){ S.tv=clamp(S.tv+clamp((B.h-S.turn)*STEP.w*STEP.w-2*STEP.w*S.tv,-STEP.a,STEP.a)*dt,-STEP.v,STEP.v); S.turn+=S.tv*dt; }
   if(p.re&&p.re.cam&&CUT.star===p){ if(S.look===undefined) S.look=p.re.cam.a; p.re.cam.a=S.look+S.turn; } return S.turn;   // he goes on playing to the lens
 }
+function cutAim(p,k,j=1){   // what the lens looks at: the point so much (k) of his height above his feet, of a jump only j. A man who is down, or bends far over, is looked for where his head is
+  const q=cutWorld(p.rx??p.x,p.rz??p.z,{}), R=p.rig, H=R&&R.p66&&R.p66[9], w=H?smooth(clamp((.78*p.h-H.y)/(.24*p.h),0,1)):0; q.y=(p.ry??p.y??0)*j+p.h*k; if(!(w>0)) return q;
+  const y=R.g.rotation.y, c=Math.cos(y), n=Math.sin(y), P=cutWorld(R.g.position.x+c*H.x+n*H.z,R.g.position.z-n*H.x+c*H.z,{}); q.x=lerp(q.x,P.x,w*.7); q.z=lerp(q.z,P.z,w*.7); q.y=lerp(q.y,R.g.position.y+H.y-.06*p.h,w); return q;
+}
 function cutMan(p,o={}){   // from the side in front of him, or over the shoulder with the number: never straight into the face
   const all=game.players.concat(game.refs||[]).filter(q=>q.onCourt!==false), sp=Math.hypot(p.vx||0,p.vz||0), spot=RX.ev&&RX.ev.spots&&RX.ev.spots.get(p); let y=p.yaw; if(p.face) y=Math.atan2(p.face.x-p.x,p.face.z-p.z); else if(spot&&Math.hypot(spot.x-p.x,spot.z-p.z)>1.5) y=Math.atan2(spot.x-p.x,spot.z-p.z); else if(sp>.8) y=Math.atan2(p.vx,p.vz);
   if(game.flip) y+=Math.PI; const P=cutWorld(p.x,p.z,{}), D=o.d||4.3, L=[.9,1.8].map(t=>{ const q=cutLater(p,t), w=cutWorld(q.x,q.z,{}); return {t,x:(w.x-P.x)*.55,z:(w.z-P.z)*.55}; }); let B=null;
   for(const a of [-52,52,-66,66,-80,80,-128,128,-145,145]) for(const d of [D,D*.8]){ const w=y+a*Math.PI/180, x=P.x+Math.sin(w)*d, z=P.z+Math.cos(w)*d; if(Math.abs(x)>8.2||z<-1.4||z>29.4) continue; if(all.some(q=>{ const w=cutWorld(q.x,q.z,{}); return q!==p&&Math.hypot(w.x-x,w.z-z)<1.7; })) continue; const g=cutFree(x,z,p,all)*.8+cutFree(x+L[0].x,z+L[0].z,p,all,.9)*.8+cutFree(x+L[1].x,z+L[1].z,p,all,1.8)*.4-(Math.abs(a)>90?.55:Math.abs(a)>70?.12:0)-(d<D?.15:0)+(x>P.x?.15:0)+Math.random()*.1; if(!B||g>B.g) B={g,x,z,a}; }
   if(!B||B.g<1.1) return null; const side=B.a>0?1:-1;
-  return {who:p,soft:11.5,fov:o.fov||16.5,x:B.x,z:B.z,y:o.y||1.5,at:()=>{ const q=cutWorld(p.rx??p.x,p.rz??p.z,{}); q.y=(p.ry??p.y??0)+p.h*.80; return q; },follow:.55,lead:.16*side,in:.05};
+  return {who:p,soft:11.5,fov:o.fov||16.5,x:B.x,z:B.z,y:o.y||1.5,at:()=>cutAim(p,.80),follow:.55,lead:.16*side,in:.05};
 }
 function cutStar(p,wait){   // the man of the moment, from in front. The side is chosen as the ball drops, and he knows it: on his way back he turns to the lens (rxCam), which travels with him
   const all=game.players.concat(game.refs||[]).filter(q=>q.onCourt!==false), e=p.re, s=RX.ev&&RX.ev.spots&&RX.ev.spots.get(p), own=isUser(p)&&input.mag>.12, f=game.flip?Math.PI:0, W=q=>cutWorld(q.x,q.z,{}); if(!e) return null;
@@ -45,7 +49,7 @@ function cutStar(p,wait){   // the man of the moment, from in front. The side is
       for(const w of men[k]) test(w.x,w.z,.36); for(const e of [-2.2,30.2]) for(const h of [0,.8]) test(0,e+(e<0?h:-h),.5); g+=(.9-.15*k)*v; });
     const turn=Math.abs(angDiff(y,a)), walk=Math.abs(angDiff(path,a)); g-=(turn>2?.8:turn>1.3?.3:0)+(walk<1.1?0:own?1.5:walk>2.2?.25:.45)+(d<D?.12:0)-(X>0?.12:0)-Math.random()*.15; if(!B||g>B.g) B={g,a,X,Z}; }
   if(!B||B.g<1.2) return null; const q=Math.abs(angDiff(path,B.a))<1.57?path:path+Math.PI; let o=clamp(angDiff(B.a,q),-.50,.50); if(Math.abs(o)<.28) o=(o||Math.random()-.5)<0?-.28:.28; if(!own){ e.cam={a:B.a+o}; CUT.star=p; }   // a little past the lens, towards where he is going
-  const up=e.g==='three'||e.g==='fists'||e.g==='leap'; return {who:p,soft:11.5,fov:up?21:18,y:1.25,X:B.X,Z:B.Z,at:()=>{ const q=W({x:p.rx??p.x,z:p.rz??p.z}); q.y=(p.ry??p.y??0)*.6+p.h*(up?.86:.80); return q; },follow:1,lead:o<0?.14:-.14,in:.06,go(){ const P=this.at(); this.x=P.x+B.X; this.z=P.z+B.Z; return this; }};
+  const up=e.g==='three'||e.g==='fists'||e.g==='leap'; return {who:p,soft:11.5,fov:up?21:18,y:1.25,X:B.X,Z:B.Z,at:()=>cutAim(p,up?.86:.80,.6),follow:1,lead:o<0?.14:-.14,in:.06,go(){ const P=this.at(); this.x=P.x+B.X; this.z=P.z+B.Z; return this; }};
 }
 const cutSide=L=>Object.assign(L[Math.random()<.65?0:1%L.length],{solo:true});   // cameras on the floor that look at the people beside it
 const cutBench=t=>{ const z=t?22:6.2, s=t?-1:1; return cutSide([[-5.2,.9],[-6.4,1.6]].map(([x,o])=>({soft:5,fov:Math.min(46,116/Math.abs(x+10.1)),x,y:1.55,z:z+s*o,mz:-s*.35,at:()=>({x:-10.1,y:1.15,z}),in:.03}))); };
@@ -75,7 +79,7 @@ function cutMob(p,wait,was){   // the winners round their man. Every place for t
     mobPlaces(L,a+w*2); const S=L.map(o=>[o.x,o.z,o.vx,o.vz]); let g=0, all=0, low=1; for(let t=0;t<wait+3.2;t+=dt){ const m=a+w*Math.max(0,t-wait), n=Math.sin(m), c=Math.cos(m); let v=1; const test=(x,z,r)=>{ const u=1-(x*n+z*c)/D; if(u>-.10&&u<.93) v=Math.min(v,clamp((Math.abs(x*c-z*n)-r-.9*Math.max(0,.55-u))/.5,0,1)); };   /* nobody in front of him, and near the lens nobody at all */
       if(t>=wait){ S.forEach(s=>test(s[0],s[1],.36)); for(const r of rest) test(...r); const k=t<wait+.7?3:1; g+=k*v; all+=k; low=Math.min(low,v); } L.forEach((o,k)=>mobStep(o,S[k],m,D,t0+t,dt,goal)); }
     const h=Math.abs(angDiff(y,a)); g=g/all+low*.35-(h>1.9?.16:h>1.3?.05:0)+(D>5?.03:0)+(was?.15*Math.max(0,1-Math.abs(angDiff(a0,a))*2.5):Math.random()*.03); if(!B||g>B.g) B={g,a,D,w}; }
-  if(!B) return was||null; mobPlaces(L,B.a+B.w*2); const S={who:p,mob:L,soft:9.5,fov:26.5,x:P.x+Math.sin(B.a)*B.D,z:P.z+Math.cos(B.a)*B.D,t0:P,y:1.05,at:()=>{ const q=cutWorld(p.rx??p.x,p.rz??p.z,{}); q.y=(p.ry??p.y??0)*.5+p.h*.70; return q; },follow:.8,orbit:B.w,lead:0,in:.12}; cutPlace(S,P,B.a,B.D); return S;   // his mates know at once where to run
+  if(!B) return was||null; mobPlaces(L,B.a+B.w*2); const S={who:p,mob:L,soft:9.5,fov:26.5,x:P.x+Math.sin(B.a)*B.D,z:P.z+Math.cos(B.a)*B.D,t0:P,y:1.05,at:()=>cutAim(p,.70,.5),follow:.8,orbit:B.w,lead:0,in:.12}; cutPlace(S,P,B.a,B.D); return S;   // his mates know at once where to run
 }
 function cutPlace(S,P,m,D){ const G={}; for(const o of S.mob) if(o.q.re){ const w=cutWorld(o.q.x,o.q.z,{}); mobGoal(w.x-P.x,w.z-P.z,m,D,o.d,o.r,G); o.q.re.at=cutWorld(P.x+G.x,P.z+G.z,{}); } }   // seen from the lens everybody keeps his place while it goes round. The same turn round takes it back into the coordinates of the game
 
@@ -103,7 +107,7 @@ function cutCam(cam,dt){   // after the game camera has found its place, which i
   if(CUT.skip||!CUT.shots.length) return; if(game.paused) dt=0; CUT.u+=dt; if(!CUT.on){ if(CUT.u<CUT.wait||CUT.k>=CUT.shots.length) return; if(!cutNext()) return; } else if(CUT.u>CUT.shots[CUT.k][1]&&(over||game.dead-CUT_BACK>.9)) { if(!cutNext()) { cutOff(); return; } }
   { const Q=CUT.S; if(Q.who){ Q.age=(Q.age||0)+dt; Q.hid=cutFree(Q.px??Q.x,Q.pz??Q.z,Q.who,game.players.concat(game.refs||[]).filter(q=>q.onCourt!==false))<(Q.mob?.05:.4)?(Q.hid||0)+dt:0;   // somebody has walked in front of him: another camera, or back to the game when there is no time left (not in the last .4 s: the wipe is about to close over it)
     if(over){ if(Q.hid>.4&&Q.age>.8){ const R=Q.k?null:cutStar(Q.who,.05); if(R){ CUT.S=R.go(); R.k=1; R.t=R.at(); } else if(!cutNext()){ cutOff(); return; } } } else if(Q.hid>.25&&Q.age>.7&&game.dead>CUT_BACK){ cutFar(); const R=game.dead-CUT_BACK>.9?cutStar(Q.who,.05):null, N=R?R.go():game.dead-CUT_BACK>.9?cutMan(Q.who):null; if(N){ CUT.S=N; N.t=N.at(); } else { CUT.shots=[]; cutOff(); return; } } } }
-  if(CUT.S.solo) cutMen(false); const S=CUT.S, u=CUT.u, t=S.at(), k=1-Math.exp(-dt*7); if(S.follow&&u>0){ const dx=(t.x-S.t.x)*k, dz=(t.z-S.t.z)*k; S.x+=dx*S.follow; S.z+=dz*S.follow; } S.t.x+=(t.x-S.t.x)*k; S.t.y+=(t.y-S.t.y)*k*.6; S.t.z+=(t.z-S.t.z)*k;
+  if(CUT.S.solo) cutMen(false); const S=CUT.S, u=CUT.u, t=S.at(), k=1-Math.exp(-dt*7); if(S.follow&&u>0){ const dx=(t.x-S.t.x)*k, dz=(t.z-S.t.z)*k; S.x+=dx*S.follow; S.z+=dz*S.follow; } S.t.x+=(t.x-S.t.x)*k; S.t.y+=(t.y-S.t.y)*k*Math.min(1.6,.6+1.2*Math.abs(t.y-S.t.y)); S.t.z+=(t.z-S.t.z)*k;
   const w=.004, wx=w*Math.sin(u*1.9), wy=w*.7*Math.sin(u*2.6+1); let x=S.x+(S.mx||0)*u, z=S.z+(S.mz||0)*u, y=S.y, tx=S.t.x, tz=S.t.z;
   const go=a=>{ if(!a) return; const c=Math.cos(a), n=Math.sin(a), ax=x-tx, az=z-tz; x=tx+ax*c+az*n; z=tz+az*c-ax*n; }; go((S.orbit||0)*u); if(S.mob) cutPlace(S,cutWorld(S.who.x,S.who.z,{}),Math.atan2(x-tx,z-tz),Math.hypot(x-tx,z-tz)); if(S.who) go(cutStep(S,x,z,dt));   // slowly round him, and out of the way of whoever comes between
   if(S.hall){ x=S.hall*(8-u*2.6); z=40.6-u*.7; y=16.6-u*.35; }   // under the roof, the big screen and the floor in one picture
