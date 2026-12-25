@@ -49,9 +49,9 @@ function rhShown(root){   // one thing for each kind of surface in each of the p
 }
 function rhPicture(L,near){   // a picture of these things alone, wherever they are, hidden or not
   const U=[], S=new Set(L); for(const o of L) for(let p=o.parent;p;p=p.parent) S.add(p);
-  scene.traverse(o=>{ const v=S.has(o); if(o!==scene&&o.visible!==v){ const w=o.visible; U.push(()=>{ o.visible=w; }); o.visible=v; } if(!v) return; if(o.frustumCulled){ U.push(()=>{ o.frustumCulled=true; }); o.frustumCulled=false; } const g=o.geometry; if(!g) return;
+  scene.traverse(o=>{ const v=S.has(o)||!!o.isLight; if(o!==scene&&o.visible!==v){ const w=o.visible; U.push(()=>{ o.visible=w; }); o.visible=v; } if(!v) return; if(o.frustumCulled){ U.push(()=>{ o.frustumCulled=true; }); o.frustumCulled=false; } const g=o.geometry; if(!g) return;
     if(o.isInstancedMesh){ if(!(o.count>0)){ const c=o.count; U.push(()=>{ o.count=c; }); o.count=1; } } else if(g.isInstancedBufferGeometry&&!(g.instanceCount>0)){ const c=g.instanceCount; U.push(()=>{ g.instanceCount=c; }); g.instanceCount=1; } });
-  const soft=GFX.soft, n=GFX.near; if(near){ GFX.soft=6; GFX.near=.1; } try{ gfxRender(renderer,scene,camera3,0,7); } finally{ for(let i=U.length;i--;) U[i](); GFX.soft=soft; GFX.near=n; }
+  const soft=GFX.soft, n=GFX.near, hn=humNear; humNear=()=>{}; if(near){ GFX.soft=6; GFX.near=.1; } try{ gfxRender(renderer,scene,camera3,0,7); } finally{ humNear=hn; for(let i=U.length;i--;) U[i](); GFX.soft=soft; GFX.near=n; }
 }
 function* rhWork(){
   const keys=Object.keys(HUM.ch).filter(k=>HUM.ch[k].ready), shown=(a,b,i,n)=>{ RH.k=lerp(a,b,i/n); };
