@@ -79,6 +79,20 @@ function camDrive(dt){
 }
 function camShake(){ const B=BUMP; if(!B.on) return; camera3.rotateX(B.p[0]); camera3.rotateY(B.y[0]); camera3.rotateZ(B.r[0]); camera3.fov*=1+B.l[0]; camera3.updateProjectionMatrix(); camera3.updateMatrixWorld(); }
 
+// ---------- the tip-off ----------
+// Every game on the whole floor starts with this picture: two tall men, the ball between them, and behind them the lit hall up to its second tier. The camera stands low beside the court, the opening shot (introCam) ends there.
+// Shortly before the referee lets go it opens and looks up, so that the top of the ball's flight, the moment to press, stands free below the score. With the tap it rises to its place over the court.
+// at: where it stands (m from the middle: out to the side, up, along the court), slide: how far along the court it drifts meanwhile. near, wide: the lowest and the highest place (m over the middle of the court) in the picture before the toss and with the ball at its highest. from: when it opens (s, the toss comes at 1.5), w: how quickly; rise: s from the tap until the game camera has the picture; blur: how soft the stands are
+const TIP={k:0,t:0,soft:null,at:[11.4,1.35,1.1],slide:.7,near:[-.20,3.35],wide:[-.16,4.64],from:1.15,w:5.2,rise:1.05,cut:2.3,blur:3.2}, _tpP=new THREE.Vector3(), _tpQ=new THREE.Vector3(), _tpR=new THREE.Vector3();
+function tipCam(cam,dt){   // called once the game camera has found its place
+  const C=TIP, J=game.jb, on=!!J&&!J.tipped&&game.mode==='game'&&game.camMode!=='behind', snap=!(dt<.5);
+  if(on){ if(C.soft===null){ cutOff(); lastOff(); C.soft=GFX.soft; } if(C.k<1||snap){ C.k=1; C.t=0; if(snap) C.z=0; } } else if(!(C.k>0)) return; else { C.t+=snap?9:dt; const x=clamp(C.t/C.rise,0,1); C.k=game.mode!=='game'?0:1-x*x*x*(x*(x*6-15)+10); if(!(C.k>0)){ C.k=0; GFX.soft=C.soft; C.soft=null; return; } }
+  if(on) camSpring('tw',J.tossed||J.t>C.from?1:0,C.w,snap?10:dt); C.z+=(1-C.z)*(1-Math.exp(-(snap||INTRO.t<INTRO.T?0:dt)*.8));
+  const k=C.k, w=camS.tw, lo=lerp(C.near[0],C.wide[0],w), hi=lerp(C.near[1],C.wide[1],w), z=14+C.at[2]-C.slide*C.z, P=_tpP.set(C.at[0],C.at[1],z), Q=_tpQ.set(0,(lo+hi)/2,14), d=P.distanceTo(Q), T=(hi-lo)/2/d;
+  cam.getWorldDirection(_tpR).multiplyScalar(cam.position.x/Math.max(.2,-_tpR.x)).add(cam.position); _tpR.lerp(Q,k); cam.fov=2*Math.atan(lerp(Math.tan(cam.fov*Math.PI/360),T,k))*180/Math.PI; cam.position.lerp(P,k); cam.lookAt(_tpR);
+  GFX.near=lerp(GFX.near,C.cut,k); GFX.soft=lerp(C.soft,C.blur,k);
+}
+
 // ---------- the last shot ----------
 // The horn has gone and the ball is still in the air, or it is the one that wins the game: the whole hall holds its breath. The operator closes in on the ball and the ring, the stands behind them get soft, and from the top of its flight the game goes slower, until the ball has dropped through or sprung away.
 // ph: 1 it is on its way, 2 it is over and the picture stays for a moment; k: how far he has closed in (0 to 1), v: how fast, to: how far he wants to; s: how fast the game goes just now; t, dt: s on your watch; r, in: the shot that has been looked at, and whether it is going to drop; soft: how soft the stands were before; ball: how much he goes with the ball, less and less once it has dropped

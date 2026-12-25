@@ -55,7 +55,7 @@ function brPickArm(T,prior,adj){   // tries what looks best, now and then someth
 }
 function brLocal(){   // the built-in coach
   const X=brMix(), top=X.use[0], solo=game.size===1, neg=o=>{ const q={}; for(const k in o) q[k]=-o[k]; return q; };
-  const a3=X.r3-.4, ar=X.rr-.4, one=top?top.u-1/game.size:0, hot=X.use.some(q=>brHot(q.s)), scheme=solo?'man':brPickArm(Object.fromEntries(Object.entries(BR.D).map(([k,e])=>[k,[e[0],-e[1]]])),neg(BR_PRIOR),neg({drop:.7*a3-.6*ar+(hot?.5:0),zone:.9*a3-.6*ar+(hot?.8:0)+(game.size===3?.3:0),press:-.4*a3+.5*ar,switch:-.3*a3,trap:-.7*one+(hot?.4:0),man:0}));
+  const a3=X.r3-.4, ar=X.rr-.4, one=top?top.u-1/game.size:0, hot=X.use.some(q=>brHot(q.s)), scheme=solo?'man':brPickArm(Object.fromEntries(Object.entries(BR.D).map(([k,e])=>[k,[e[0],-e[1]]])),neg(BR_PRIOR),neg({drop:.7*a3-.6*ar+(hot?.5:0),zone:.4*a3-.4*ar+(hot?.4:0)+(game.size===3?.1:0),press:-.4*a3+.5*ar,switch:-.3*a3,trap:-.7*one+(hot?.4:0),man:0}));
   const guards={}; for(const q of X.use){ const t=q.s.zone.three, n=q.p.stats.fga; guards[q.p.num]=brHot(q.s)?'chase':q.p.a.three>=82&&!(n>4&&t[0]/n<.15)||t[1]>=2?'tight':q.p.a.three<64&&t[1]<1?'sag':'normal'; }
   let L=0,R=0; for(const q of X.use){ L+=q.s.left; R+=q.s.right; } const shade=L+R>=3&&Math.abs(L-R)/(L+R)>.35?(R>L?'right':'left'):'none';
   const dbl=!solo&&top&&top.pts>=8&&top.pts/Math.max(1,game.score[0])>.55&&scheme!=='zone'?top.p.num:null, match={};
@@ -85,8 +85,8 @@ const BR_RULES=`你是一支篮球队的主教练，正在一款 3D 篮球游戏
 只回复一个 JSON 对象，不要别的文字：
 {"def":{"scheme":"man|switch|drop|press|zone|trap","guards":{"红队球衣号":"chase|tight|normal|sag"},"double":红队球衣号或null,"shade":"left|right|none","match":{"蓝队球衣号":红队球衣号},"gamble":0到1,"patience":0到1},"off":{"plays":[{"play":"pnr|pnp|iso|offscreen|motion","ball":蓝队球衣号,"partner":蓝队球衣号}],"hunt":红队球衣号或null,"shots":"three|rim|balanced","pace":"push|normal|slow","crash":0到1},"say":"","why":""}
 含义：
-- scheme：man 人盯人；switch 遇掩护换防；drop 收缩内线，怕三分；press 紧逼断传球线，怕突破和反跑；zone 联防，3v3 时两侧三分会很空，对手投得准就别用；trap 包夹持球人，会漏人。
-- guards：每个红队球员怎么防，chase 贴身不让投三分（宁可放他突破，专治投得准的人），tight 贴住（防投射，不容易被后撤步骗，但更容易被变向过掉），sag 放远一步（防突破）。double：他持球时派第二个人去包夹。shade：堵住对手爱走的那一侧（以进攻人自己的左右手为准）。match：谁盯谁，可以只写要改的。
+- scheme：man 人盯人；switch 遇掩护换防；drop 收缩内线，怕三分；press 紧逼断传球线，怕突破和反跑；zone 联防，每人管一块，跟着球轮转，盯球的人离得稍远，怕原地拔起来投；trap 对手拿球久了、停在边角或背身就派第二个人夹，球传得快就夹不到。
+- guards：每个红队球员怎么防，chase 贴身不让投三分（宁可放他突破，专治投得准的人），tight 贴住（防投射，不容易被后撤步骗，但更容易被变向过掉），sag 放远一步（防突破）。double：他拿球稍久就派第二个人去包夹。shade：堵住对手爱走的那一侧（以进攻人自己的左右手为准）。match：谁盯谁，可以只写要改的。
 - gamble：多大胆去掏球（大了会犯规、会被过）。patience：对手爱用假投时调高，防守人不会乱跳。
 - plays：按顺序跑的 1 到 4 个战术。pnr 挡拆顺下，pnp 挡拆外弹，iso 单打，offscreen 无球掩护给 partner 投，motion 自由进攻。ball 是持球人，partner 是掩护人（或 offscreen 的投手）。hunt：专门攻击哪个红队防守人。crash：冲抢前场篮板的比重，大了退防会慢。
 - say：对玩家说的一句话，中文，18 个字以内，像场边教练，要点出你看到的他的真实打法或你的调整，可以有点挑衅但有风度，不要编造数据里没有的事。why：给玩家看的一句话解释，40 字以内。
@@ -191,7 +191,7 @@ function brGuard(p,man,holder,tx,tz){   // the place that defenseAI has found, m
   const P=BR.plan; if(!P) return null; const on=holder===man, hx=RIM.x-man.x, hz=RIM.z-man.z, hd=Math.hypot(hx,hz)||1, lead=on?.17:.12; let x=tx+man.vx*lead, z=tz+man.vz*lead;
   if(on){ if(P.def.shade!=='none'&&hd>3){ const s=P.def.shade==='right'?1:-1; x+=s*Math.abs(hz)/hd*.24; }
     if(hd<4.2){ const k=clamp((4.2-hd)/2,0,1)*.35; x+=(RIM.x+hx/hd*-.9-x)*k*.4; z+=(RIM.z-hz/hd*.9-z)*k*.4; } }
-  else if(holder){ const D=brNum(0,P.def.double); if(D===holder&&distHoop(holder)<8.8&&holder.z<11&&!game.needClear&&game.defScheme[1]!=='trap'&&brDoubler(holder)===p){ const own=guardOf(holder), ox=own?own.x-holder.x:0, oz=own?own.z-holder.z:1, l=Math.hypot(ox,oz)||1, s=(p.x-holder.x)*-oz+(p.z-holder.z)*ox>=0?1:-1; dfTrapOn(p,holder); return {x:holder.x-oz/l*.95*s,z:holder.z+ox/l*.95*s,role:'ball'}; } }
+  else if(holder){ const D=brNum(0,P.def.double); if(D===holder&&!(DF.on&&TRP.on)&&distHoop(holder)<8.8&&holder.z<11&&!game.needClear&&game.defScheme[1]!=='trap'&&brDoubler(holder)===p){ const own=guardOf(holder), ox=own?own.x-holder.x:0, oz=own?own.z-holder.z:1, l=Math.hypot(ox,oz)||1, s=(p.x-holder.x)*-oz+(p.z-holder.z)*ox>=0?1:-1; dfTrapOn(p,holder); return {x:holder.x-oz/l*.95*s,z:holder.z+ox/l*.95*s,role:'ball'}; } }
   if(!on&&holder&&!DF.on){ const g=brGap(man), sh=(man.a.three>=74||g<.6)&&hd>4.6, mx=(sh?1.7:3.3)*g, dx=x-man.x, dz=z-man.z, l=Math.hypot(dx,dz); if(l>mx){ x=man.x+dx/l*mx; z=man.z+dz/l*mx; } }   // a shooter is not left alone for help that others can give
   return {x,z};
 }
