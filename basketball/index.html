@@ -1447,7 +1447,7 @@ function resolveSteal(d){
   if(Math.random()<clamp(pr,0.02,0.7)){ d.stealRes='hit'; pokeSteal(d,h); }
   else { sSwipe(0.5); }
 }
-function tryStealUser(p){ const h=game.ball.holder; if(!h||h.team===p.team||game.ball.state==='dead') return; attemptSteal(p,h); }
+function tryStealUser(p){ const h=game.ball.holder, lane=DF.on&&dfLanePress(p); if(!h||h.team===p.team||game.ball.state==='dead') return; if(lane&&Math.hypot(h.x-p.x,h.z-p.z)>1.5) return; attemptSteal(p,h); }   // a pass on its way: he goes for the pass (defense.js); the man himself only when he is near enough to reach
 function switchUser(){
   const b=game.ball; let best=null,bd=1e9;
   for(const p of game.teams[0]){ if(p===game.user) continue; const d=Math.hypot(p.x-b.x,p.z-b.z); if(d<bd){bd=d;best=p;} }
