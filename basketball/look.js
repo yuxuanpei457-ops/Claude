@@ -80,7 +80,7 @@ function lookFinish(rn){
   const P=LOOK.post; P.main.depthBuffer=false;   // from now on only the colours are brought from the four samples to one
   const B=P.blur.uniforms, go=(src,m,to,x,y)=>{ m.uniforms.t.value=src.texture; m.uniforms.d.value.set(x/src.width,y/src.height); lookPass(rn,m,to); };
   if(GFX.T.post){ go(P.main,P.pick,P.a,1,1); go(P.a,P.blur,P.a2,1,0); go(P.a2,P.blur,P.a,0,1); go(P.a,P.blur,P.b,1.5,1.5); go(P.b,P.blur,P.b2,1.2,0); go(P.b2,P.blur,P.b,0,1.2); const M=P.mix.uniforms; M.t.value=P.a.texture; M.b1.value=P.b.texture; M.d.value.set(.50*.55,.45*.55); lookPass(rn,P.mix,P.a2); }
-  const F=P.fin.uniforms; F.uFade.value=LOOK.fade; F.uVig.value=.17+LAST.dark*LAST.k; F.uBloom.value=GFX.T.post?.55:0; F.uSharp.value=.55+1.4*(1-GFX.scale); F.t.value=P.main.texture; F.b0.value=P.a2.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
+  const F=P.fin.uniforms; F.uFade.value=LOOK.fade; F.uVig.value=.17+LAST.dark*LAST.k+(SHOWN.rp?RPL.vig:0); F.uBloom.value=GFX.T.post?.55:0; F.uSharp.value=.55+1.4*(1-GFX.scale); F.t.value=P.main.texture; F.b0.value=P.a2.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
 }
 
 // ---------- shafts of light under the lamps ----------
@@ -112,13 +112,14 @@ function introCam(cam,dt){   // called after the game camera has found its place
 addEventListener('pointerdown',()=>{ if(INTRO.t>.5) introEnd(); },true);
 
 // Lights are only turned up and down, never added or taken away: that would have every surface compiled anew in the middle of the shot.
-const SHOWN={on:false,base:null,own:new Map(),beam:null};
+const SHOWN={on:false,rp:false,base:null,own:new Map(),beam:null};   // rp: turned down for a replay
 function showLogos(){   // both emblems side by side, as a lamp throws them
   const c=document.createElement('canvas'); c.width=1024; c.height=512; const g=c.getContext('2d'); flameSign(g,256,256,400,'#ffffff','#ff9a2a','#b3121f'); wolfSign(g,768,256,400,'#ffffff','#1450d8');
   for(const x of [256,768]){ g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=9; g.beginPath(); g.arc(x,256,240,0,7); g.stroke(); g.lineWidth=3; g.beginPath(); g.arc(x,256,222,0,7); g.stroke(); } const t=canvasTex(c); t.encoding=THREE.LinearEncoding; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; return t;
 }
 function showInit(){   // once the hall stands and before anything is drawn
   SHOWUP.tLogo.value=showLogos(); const S=SHOWN; S.lamps=[]; scene.traverse(o=>{ const m=o.material; if(!m||!m.isMeshBasicMaterial||m.map||S.lamps.includes(m)) return; if(m.color.r+m.color.g+m.color.b>2.6) S.lamps.push(m); });
+  scene.traverse(o=>{ if(o.isMesh&&o.layers.mask===1<<L_BOTH&&(o.name==='scoreboard'||S.lamps.includes(o.material)&&new THREE.Box3().setFromObject(o).min.y>9)){ GFX.mid.push(o); if(o.name==='scoreboard'&&o.material.isMeshBasicMaterial&&o.material.map) GFX.leds.push(o.material); } });   // behind somebody seen from below, the lamps under the roof and the big scoreboard are as far out of focus as the seats
   for(const m of S.lamps){ m.onBeforeCompile=s=>{ s.uniforms.uHouse=SHOWUP.uHouse; s.vertexShader='varying float vHz;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vHz=(modelMatrix*vec4(transformed,1.)).z;'); s.fragmentShader='varying float vHz; '+HOUSE_GLSL+'\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb*=max(house(vHz)-.02,.0);'); }; m.customProgramCacheKey=()=>'houselamp'; }
   // the beams: open cones from the trusses, all in one draw
   const P=[],K=[],I=[],N=14; for(let n=0;n<SHOW_N;n++) for(let i=0;i<=N;i++){ const a=i/N*Math.PI*2, b=P.length/3; for(const e of [0,1]){ P.push(Math.cos(a),e,Math.sin(a)); K.push(n); } if(i<N) I.push(b,b+1,b+2,b+2,b+1,b+3); }
@@ -148,7 +149,13 @@ function floorGlow(){
   if(!n){ q.copy(G.out); n=1; } const e=G.cut||one!==G.one?1:1-Math.exp(-dt*5), lit=SHOWUP.uOn.value>.5?lerp(.675,1,Math.min(1,SHOWUP.uHouse.value.x)):1, k=5.12*U.uLed.value*lit*G.k/Math.max(.01,GFX.hemi.intensity); G.one=one; G.cut=false; G.c.lerp(q.multiplyScalar(1/n),e); c.setRGB(G.c.x*k,G.c.y*k,G.c.z*k);
 }
 function showUpdateLights(){ showLamps(); floorGlow(); }   // from gfxRender, before every picture
+// A replay looks the way television and the big games show it: the seats a good deal darker than the men, and those lit as for a close-up (gfxFill), with little light from everywhere, so that muscles and folds stand out. While play goes on the hall is as bright as ever; the wipe hides the change.
+const RPL={house:.80,key:1,rim:1.4,sky:.55,folk:.56,vig:.14,wide:16,edge:.6};   // the first five as in showSet; vig: how much darker the corners are; wide: up to a picture so many metres wide the lamps are set up for one man; edge: how much of the two lamps behind him is used, for here men turn their backs to the lens as well, and pale skin must not go white
+function replayLamps(){   // true while a replay is on the screen
+  const S=SHOWN, R=RPL; if(RP.on<2){ if(S.rp){ S.rp=false; showOff(); } return false; } if(BREAK.on) breakOff(); if(!S.rp){ showOff(); S.rp=S.on=true; showBase(); showSet(R.house,R.key,R.rim,R.sky,R.folk); } return true;
+}
 function showLamps(){
+  if(replayLamps()) return;
   const S=SHOWN, u=INTRO.t, on=INTRO.run&&u<INTRO.T&&game.mode==='game'; if(BREAK.on&&(on||game.mode!=='game'&&game.mode!=='ended')) breakOff(); else if(breakLights()){ if(S.beam) S.beam.visible=!!GFX.T.post; return; } if(S.beam) S.beam.visible=!!GFX.T.post&&(on||game.mode==='menu'); if(COVER.wait&&game.mode==='menu'){ holdLights(); return; } if(COVER.on&&game.mode==='menu'){ coverLights(); return; } if(S.on&&!INTRO.run&&u<INTRO.T&&game.mode==='game') return;   // straight from the dark hall of the menu into the opening
   if(!on){ if(game.mode!=='game') introEnd(); showOff(); return; }   // in the menu the beams are drawn without light, so that they are ready
   if(!S.on){ S.on=true; showBase(); SHOWUP.uOn.value=1; } showPlain(); const st=x=>smooth(clamp(x,0,1)), rows=(u-INTRO.rows)/INTRO.step; let H=0; const dark=lerp(INTRO.from,.035,st((u-.08)/.30)); for(let k=0;k<6;k++) H+=lerp(dark,1,st((rows-k)/.45))/6; SHOWUP.uHouse.value.set(dark,rows);
