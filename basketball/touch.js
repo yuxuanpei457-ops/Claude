@@ -47,15 +47,15 @@ function faceRoom(a,o,nx,nz){   // two opponents who look each other in the face
 const AHEAD={on:true,see:3.2,t:.85,soft:.7,brake:6,most:13,side:4.5,gap:.12};
 function bodyAhead(a,c,dx,dz,d,dt){
   if(!AHEAD.on||a.fall>0||c.fall>0||a.y>.3&&c.y>.3||Math.abs(a.y-c.y)>.9||a.hang>0||c.hang>0) return; const rx=c.vx-a.vx, rz=c.vz-a.vz, vv=rx*rx+rz*rz, t=-(dx*rx+dz*rz)/(vv||1); if(!(t>0)||t>AHEAD.t||vv<1.2) return;
-  const mx=dx+rx*t, mz=dz+rz*t, miss=Math.hypot(mx,mz), nx=dx/d, nz=dz/d, H=bodyGirth(a,nx,nz)+bodyGirth(c,-nx,-nz); if(miss>H+AHEAD.gap) return; const h=game.ball.holder||game.ball.passTo, scr=a.screenSet||c.screenSet, tight=a.team!==c.team&&(a===h&&manOf(c)===a||c===h&&manOf(a)===c)||a.box===c||c.box===a;
+  const mx=dx+rx*t, mz=dz+rz*t, miss=Math.hypot(mx,mz), nx=dx/d, nz=dz/d, H=bodyGirth(a,nx,nz)+bodyGirth(c,-nx,-nz); const bmp=CLJ.on&&claStepIn(a,c,mx,mz,miss,H,t); if(!bmp&&miss>H+AHEAD.gap) return; const h=game.ball.holder||game.ball.passTo, scr=a.screenSet||c.screenSet, tight=bmp||a.team!==c.team&&(a===h&&manOf(c)===a||c===h&&manOf(a)===c)||a.box===c||c.box===a;
   const own=p=>!p.ref&&p.team<2&&(p.state==='idle'||p.state==='steal')&&p.y<.02&&!(p.biteT>0)&&!(p.stumbleT>0);
-  const biz=claBiz(a,c), soft=biz?CLA.soft[biz-1]:AHEAD.soft; if(!scr&&miss<H){ const v=Math.sqrt(vv), s=Math.max(.05,v*t-Math.sqrt(H*H-miss*miss)), need=v>soft?(v-soft)**2/(2*s):0; if(need>AHEAD.brake){ const f=Math.min(need,AHEAD.most)*dt, va=a.vx*nx+a.vz*nz, vc=-(c.vx*nx+c.vz*nz), A=own(a)&&a!==game.ball.holder?Math.max(0,va):0, C=own(c)&&c!==game.ball.holder?Math.max(0,vc):0, S=Math.max(0,va)+Math.max(0,vc)||1; if(A){ const q=Math.min(A,f*A/S); a.vx-=nx*q; a.vz-=nz*q; } if(C){ const q=Math.min(C,f*C/S); c.vx+=nx*q; c.vz+=nz*q; } } }   // each of them brakes what he himself runs towards the other; only the man with the ball does not: he drives
+  const biz=bmp?1:claBiz(a,c), soft=biz?CLA.soft[biz-1]:AHEAD.soft; if(!scr&&miss<H){ const v=Math.sqrt(vv), s=Math.max(.05,v*t-Math.sqrt(H*H-miss*miss)), need=v>soft?(v-soft)**2/(2*s):0; if(need>AHEAD.brake){ const f=Math.min(need,AHEAD.most)*dt, va=a.vx*nx+a.vz*nz, vc=-(c.vx*nx+c.vz*nz), A=own(a)&&a!==game.ball.holder?Math.max(0,va):0, C=own(c)&&c!==game.ball.holder?Math.max(0,vc):0, S=Math.max(0,va)+Math.max(0,vc)||1; if(A){ const q=Math.min(A,f*A/S); a.vx-=nx*q; a.vz-=nz*q; } if(C){ const q=Math.min(C,f*C/S); c.vx+=nx*q; c.vz+=nz*q; } } }   // each of them brakes what he himself runs towards the other; only the man with the ball does not: he drives
   if(tight||scr||miss<1e-3) return; const k=Math.min(AHEAD.side,2*(H+AHEAD.gap-miss)/(t*t))*smooth((AHEAD.t-t)/.25)*dt, ex=mx/miss, ez=mz/miss, go=p=>own(p)&&!isUser(p)&&p!==h&&!laneLate(p)?smooth((Math.hypot(p.vx,p.vz)-.9)/.8):0, ka=go(a), kc=go(c), n=ka+kc||1;   // round each other: the way they are going to miss each other anyway
   a.vx-=ex*k*ka/n; a.vz-=ez*k*ka/n; c.vx+=ex*k*kc/n; c.vz+=ez*k*kc/n;
 }
-const ROOM={d:1.02,k:3,out:1.1}, _room={x:0,z:0};
-function ownRoom(p,x,z){   // away from the ball a defender keeps an arm's length from the man he watches: he does not walk into him, and gives way when the man comes closer (x,z: the speed he wants)
-  const v=_room, b=game.ball; v.x=x; v.z=z; claStand(p,v); if(p.team>1||p.team===game.off||p.box||game.mode!=='game'||b.state!=='held'&&b.state!=='pass') return v;
+const ROOM={d:1.02,k:3,out:1.1}, _room={x:0,z:0,f:null};
+function ownRoom(p,x,z){   // away from the ball a defender keeps an arm's length from the man he watches: he does not walk into him, and gives way when the man comes closer (x,z: the speed he wants; f: how hard he goes for it, if that is not as usual)
+  const v=_room, b=game.ball; v.x=x; v.z=z; v.f=null; if(p.bmp&&!p.bmp.hit&&game.time-p.bmp.u<.03&&claGives(p)){ v.x=p.bmp.x; v.z=p.bmp.z; v.f=FORCE.jab; return v; } claStand(p,v); if(p.team>1||p.team===game.off||p.box||game.mode!=='game'||b.state!=='held'&&b.state!=='pass') return v;
   for(const o of game.players){ if(o.team===p.team||o===b.holder||o===b.passTo||o.screenSet||o.fall>0||o.y>.05||o.state!=='idle') continue; const dx=o.x-p.x, dz=o.z-p.z, d=Math.hypot(dx,dz); if(d>1.6||d<.05) continue;
     const nx=dx/d, nz=dz/d, c=(v.x-o.vx)*nx+(v.z-o.vz)*nz-(d-ROOM.d*(p.h+o.h)*.25)*ROOM.k; if(c>0){ const q=Math.min(c,ROOM.out); v.x-=nx*q; v.z-=nz*q; } } return v; }
 function tcGap(a,o){ if(CLA.on&&a.team!==o.team&&a.team<2&&o.team<2) return claGap(a,o)-.05; const dx=(o.rx??o.x)-(a.rx??a.x), dz=(o.rz??o.z)-(a.rz??a.z), d=Math.hypot(dx,dz)||1e-3; return d-bodyGirth(a,dx/d,dz/d)-bodyGirth(o,-dx/d,-dz/d)-faceRoom(a,o,dx/d,dz/d); }   // how much room there is between two bodies
@@ -69,6 +69,7 @@ function tcRole(p){   // what he does with the man next to him: p.tk {k what, o 
     else if(shot&&(o=p.tl.find(q=>q.box===p))){ k='boxed'; w=near(o,.35); }
     else if(best&&has&&(p.state==='idle'||p.state==='move')){ k='drive'; o=best; w=near(o,.30); }
     else if(best&&best===b.holder&&(p.state==='idle'||p.state==='steal')){ k='guard'; o=best; w=near(o,.26); }
+    else if(claGives(p)&&p.state==='idle'&&p.tl.includes(p.bmp.o)){ k='bump'; o=p.bmp.o; w=near(o,.50); }
     else if(best&&best.screenSet&&p.state==='idle'){ k='hit'; o=best; w=near(o,.28); }
     else if(best&&p.state==='idle'&&!shot&&Math.hypot(best.vx-p.vx,best.vz-p.vz)<2.6){ k=p.team===game.off?'held':'off'; o=best; w=near(o,.20); }
     else o=best;
@@ -251,7 +252,7 @@ function touchHands(p,m,h,pos,Q,dt,has){   // a forearm on the man he leans on, 
     else if(k==='drive'){ const B1=m.ball, busy=B1.ph===2?[B1.hd,B1.c1]:[B1.hd], i=busy.includes(0)?busy.includes(1)?-1:1:0; m.tc&&(m.tc.free=i<0?undefined:i); if(i>=0){ const sd=i?-1:1, x=-ux, z=-uz; if(x*sd>-.45||z>.45) hold(i,w*.95,TC_ARM.barF,TC_ARM.barS,smooth((x*sd-.15)/.6),14); } }   // the arm that does not dribble keeps him off: elbow towards him, forearm across
     else if(k==='box'){ const s=M.lo=Math.abs(x2)<.07&&M.lo!==undefined?M.lo:x2>=0?0:1, f=.62+.38*smooth((Math.abs(x2)-.06)/.18); hold(s,Math.min(1,w*1.1),TC_ARM.high,TC_ARM.low,f+sway(s)*.6,13); hold(1-s,Math.min(1,w*1.1),TC_ARM.high,TC_ARM.low,.14+sway(1-s),13); }   // elbows out; the lower arm feels where the man behind him wants to go
     else if(k==='boxed'){ const X=x2/h; let i=M.bi; if(M.bt!==R.t0){ M.bt=R.t0; i=Math.abs(X)>.11?(X>0?0:1):(p.goS||1)>0?1:0; } else if(X*(i?-1:1)<-.22&&game.time-(M.bs||0)>.8){ i=1-i; M.bs=game.time; } M.bi=i; const go=1-i, sd=i?-1:1; lay(i,w*.95,1,.30,.95,15); hold(go,Math.min(1,w*1.1),TC_ARM.over,TC_ARM.ready,.2+sway(go),12); }   // the hand on his side of him goes on his hip, the other one over the top
-    else if(k==='hit') hold(near(x2),w*.9,TC_ARM.barF,TC_ARM.barS,smooth((Math.abs(x2)-.10)/.25),16);
+    else if(k==='hit'||k==='bump') hold(near(x2),w*.9,TC_ARM.barF,TC_ARM.barS,smooth((Math.abs(x2)-.10)/.25),16);
     else if(k==='off'&&front<.75) lay(near(x2),w*.85,1,.40,.92,13); }
   else if(free&&!air&&!has&&!p.ref){ const w=tcReady(p); if(w>.02) for(let i=0;i<2;i++) hold(i,w*.85,TC_ARM.ready,TC_ARM.high,.12+sway(i),9); }
   let any=false; for(let i=0;i<2;i++){ const q=W[i], K=M[i], D=_tcD[i]; { const V=K.fv||(K.fv={}); K.w=tcFol(K.w,V.w||0,q.w,q.w>K.w?q.up*(p.landT>0?.5:1):9,dt); V.w=_tcFv; } if(K.w<.004){ K.w=Math.max(0,K.w); _tcD.w[i]=0; if(!(q.w>0)) { K.on=false; continue; } }
