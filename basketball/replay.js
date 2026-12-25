@@ -202,7 +202,7 @@ function rpTick(dt){   // called for every picture while a replay runs; true = i
   // the camera moves on its rail, breathes a little, and feels the blow
   const M=K.pos.length, v=clamp(RP.u/(K.T.length-1),0,1)*(M-1), a=Math.min(M-2,Math.floor(v)), w=v-a, C=camera3, T=(RP.wob=(RP.wob||0)+dt), i0=Math.max(0,a-1), i3=Math.min(M-1,a+2), at=A=>rpCurve(A[i0],A[a],A[a+1],A[i3],w), P=K.pos; bumpStep(dt);
   C.position.set(rpCurve(P[i0].x,P[a].x,P[a+1].x,P[i3].x,w),rpCurve(P[i0].y,P[a].y,P[a+1].y,P[i3].y,w),rpCurve(P[i0].z,P[a].z,P[a+1].z,P[i3].z,w)); const y=at(K.yaw)+.0028*Math.sin(T*1.7)+.0016*Math.sin(T*3.9+1), p=at(K.pit)+.0022*Math.sin(T*2.1+.6); C.up.set(0,1,0);
-  C.lookAt(C.position.x+Math.sin(y)*Math.cos(p),C.position.y+Math.sin(p),C.position.z+Math.cos(y)*Math.cos(p)); C.fov=at(K.fov); C.aspect=W/H; C.updateProjectionMatrix(); C.updateMatrixWorld(); camShake(); GFX.near=.1; GFX.clear=null; GFX.soft=K.kind==='face'?10:lerp(9.2,5.3,clamp((C.fov-18)/30,0,1));   // wide open: only the men are sharp. Always above 5, from where on boards, scoreboard and lamps are soft as well (gfxRender)
+  C.lookAt(C.position.x+Math.sin(y)*Math.cos(p),C.position.y+Math.sin(p),C.position.z+Math.cos(y)*Math.cos(p)); C.fov=at(K.fov); C.aspect=W/H; C.updateProjectionMatrix(); C.updateMatrixWorld(); camShake(); GFX.near=.1; GFX.clear=null; GFX.soft=K.kind==='face'?13:lerp(12.5,7.4,clamp((C.fov-18)/30,0,1));   // wide open: only the men are sharp. Always above 5, from where on boards, scoreboard and lamps are soft as well (gfxRender)
   for(let s=0;s<RP.S;s++) RP.who[s].rig.g.visible=!K.hide[s];
   rpPose(t,K.flip,adv); marksHide();
   for(const l of ledTex) l.offset.x=(l.offset.x+dt*.03)%1; crowdUpdate(dt*.7,C,ballMesh.position,Math.max(1.6,game.cheer||0)); cubeUpdate();
