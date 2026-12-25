@@ -67,6 +67,7 @@ function dfFly(p,s){   // true: he is on his way to the shooter
   if(!p.fl||Math.abs(p.fl.k-k)>.06) p.fl={k,at:game.time+(p.team===1?DIFF[game.diff].react:.2)*(1.25-p.a.def/200)*rand(.8,1.3)*FLY.see}; if(game.time<p.fl.at) return false;
   const run=(5.3+p.a.speed*.016)*(1-.2*tiredK(p,.7)), v=Math.min(run,Math.sqrt(2*FLY.brake*Math.max(0,l-FLY.stop))), go=(p.vx*x+p.vz*z)/l; dfWant(p,x/l*v+s.vx*.5,z/l*v+s.vz*.5,run,3.2+p.a.speed*.012);
   const q=s.pump?null:blkSpot(s); if(!q||q.t>FLY.up[0]||p.contestT>=0||p.y>0) return true; if(q.t<FLY.up[1]){ if(l<2.4){ p.handUpT=Math.max(p.handUpT||0,.5); p.contestOn=s; } return true; }   // too late to leave the floor: only the hand
+  if(game.feet&&p===game.user){ if(l<2.4){ p.handUpT=Math.max(p.handUpT||0,.5); p.contestOn=s; } return true; }   // the jump is yours
   if(!(brTeam(p.team)&&brWait(p,s))&&l-Math.max(2.5,go+.8)*q.t<FLY.reach&&!blkDive(p,s,q,null)){ p.contestOn=s; p.handUpT=0; doJump(p,'block',x/l*1.6,z/l*1.6); if(p.state==='jump'&&!p.bkD){ const m=Math.max(.3,(l-FLY.land)/(.12+p.jvy/4.905)), a=(p.jv.x*x+p.jv.z*z)/l-m; if(a>0){ p.jv.x-=x/l*a; p.jv.z-=z/l*a; } } }   // and he comes down in front of him, not on his feet
   return true;
 }
@@ -142,7 +143,7 @@ function dfLost(g,h,d){   // the guard no longer stands between the man and the 
 }
 const dfOwn=(team,h)=>game.size>1&&game.defScheme[team]==='zone'?dfZone(team,h):guardOf(h);   // who has the man with the ball
 // In a zone everybody has a place and not a man, but somebody has to have the ball. He keeps it as long as he stands in front of the man and is not drawn too far out of his place; if he is passed, whoever can be there first takes over
-const DFZ=[0,1].map(()=>({t:-9,h:null,on:null})), ZON={far:6.4, keep:.35, home:.10};
+const DFZ=[0,1].map(()=>({t:-9,h:null,on:null})), ZON={match:true, far:6.4, keep:.35, home:.10};
 function dfZone(team,h){
   const Z=DFZ[team], now=game.time; if(Z.h===h&&now>=Z.t&&now-Z.t<.05) return Z.on; if(now<Z.t) Z.on=null; Z.t=now; Z.h=h; const H=game.size>=5?ZONE_HOME5:ZONE_HOME3, d=distHoop(h), S=dfSee(DFT[team].see,h), far=clamp(d/3,.5,1.5), off=q=>{ const o=H[q.idx]; return o?Math.hypot(h.x-o.x,h.z-o.z):9; };
   const O=Z.on; if(O&&dfUp(O)&&Math.hypot(O.x-h.x,O.z-h.z)<3.4&&off(O)<ZON.far&&!dfLost(O,h,d)) return O; let best=null, bs=1e9;
@@ -191,7 +192,7 @@ const ROT={on:true, late:[.80,.50], here:.3, off:.8, gain:.25, again:1.4, far:9.
 function dfCover(q,o){ const d=distHoop(o)||1, k=Math.min(1.0,d*.4), T=game.ball.state==='pass'&&game.ball.passTo===o?.15:.25; return dfGoT(q,o.x+(o.vx||0)*T+(RIM.x-o.x)/d*k,o.z+(o.vz||0)*T+(RIM.z-o.z)/d*k); }   // in how many seconds he stands in front of him
 const dfBusy=p=>Math.max(p.fall>0?1.2:0,p.biteT||0,p.stumbleT||0,p.screenedT||0,p.state==='steal'?.25:p.state==='jump'?.45:0);   // so long he cannot move as he wants (s)
 function dfRotate(team){
-  const R=DFR[team], now=game.time; if(now-R.t<.08&&now>=R.t) return; R.t=now; if(now<R.last) R.last=R.say=-9; if(!DF.on||!ROT.on||game.size<2||game.mode!=='game'||game.inb||game.defScheme[team]==='zone'||now-R.last<ROT.again) return;
+  if(dfShare(team)) return; dfLateAll(team); const R=DFR[team], now=game.time; if(now-R.t<.08&&now>=R.t) return; R.t=now; if(now<R.last) R.last=R.say=-9; if(!DF.on||!ROT.on||game.size<2||game.mode!=='game'||game.inb||game.defScheme[team]==='zone'||now-R.last<ROT.again) return;
   const b=game.ball, x=b.state==='held'?b.holder:b.state==='pass'?b.passTo:null; if(!x||x.team===team||x.team>1||distHoop(x)>ROT.far||x.z>13||x.state==='layup'||x.state==='dunk'||x.state==='shoot') return; const A=game.assign[team], i=A.indexOf(x), g=i<0?null:game.teams[team][i]; if(!g) return;
   const near=Math.hypot(g.x-x.x,g.z-x.z), tg=dfCover(g,x)+dfBusy(g), slow=tg>=ROT.late[game.size>3&&!isUser(g)?1:0]; if(tg<ROT.late[1]) return; let best=null, bs=tg-ROT.gain; for(const q of game.teams[team]){ if(q===g||!dfUp(q)) continue; if(isUser(q)&&!game.autoDefOn){ if(dfCover(q,x)<tg-.1) return; continue; } const m=manOf(q); if(!m||m===x) continue; const w=distHoop(m)<3.2?ROT.w[2]:lerp(ROT.w[0],ROT.w[1],clamp((m.a.three-60)/28,0,1)), c=dfCover(q,x), v=c+w*Math.max(0,dfCover(g,m)-dfCover(q,m)); if(v<bs&&(slow||c<ROT.here)&&(g.fall>0||Math.hypot(q.x-x.x,q.z-x.z)<near+ROT.off)){ bs=v; best=q; } }
   if(!best) return; const j=best.idx, m=A[j]; A[j]=x; A[i]=m; R.last=now; best.reactT=g.reactT=0; best.dfRun=now+1.2; if(g.dfRun>now) g.dfRun=now; if(DFT[team].q===best) DFT[team].q=null; if(tg-dfCover(best,x)>ROT.say[0]&&now-R.say>ROT.say[1]){ R.say=now; floatText('补防',best.x,best.h+.5,best.z,'#8ab8ff',14); }
@@ -200,7 +201,7 @@ function dfRotate(team){
 // every: looked at so often (s); gain: so many seconds have to be won by it, for both together; again: not twice within; tall: what it costs to leave a tall man to a small one (s per metre); say as in ROT
 const SWAP={on:true, every:.25, gain:.55, again:.8, tall:1.6}, DFW=[{t:-9,last:-9},{t:-9,last:-9}];
 function dfSwap(team){
-  const R=DFW[team], now=game.time; if(now-R.t<SWAP.every&&now>=R.t) return; R.t=now; if(now<R.last) R.last=-9; if(!DF.on||!SWAP.on||game.size<2||game.mode!=='game'||game.inb||game.defScheme[team]==='zone'||now-R.last<SWAP.again) return;
+  if(SHR.on&&dfThumb(team)) return; const R=DFW[team], now=game.time; if(now-R.t<SWAP.every&&now>=R.t) return; R.t=now; if(now<R.last) R.last=-9; if(!DF.on||!SWAP.on||game.size<2||game.mode!=='game'||game.inb||game.defScheme[team]==='zone'||now-R.last<SWAP.again) return;
   const b=game.ball, h=b.state==='held'?b.holder:b.state==='pass'?b.passTo:null, T=game.teams[team], A=game.assign[team], D=DFT[team]; if(!h||h.team===team||h.team>1) return; let bi=-1, bj=-1, bg=SWAP.gain; const small=(p,m)=>Math.max(0,m.h-p.h-.06)*SWAP.tall, no=(p,m)=>!m||m===h||!dfUp(p)||D.q===p||isUser(p)&&!game.autoDefOn;
   for(let i=0;i<T.length;i++) if(!no(T[i],A[i])) for(let j=i+1;j<T.length;j++){ const p=T[i], q=T[j], m=A[i], n=A[j]; if(no(q,n)) continue; const g=dfCover(p,m)+dfCover(q,n)-dfCover(p,n)-dfCover(q,m)-small(p,n)-small(q,m)+small(p,m)+small(q,n); if(g>bg){ bg=g; bi=i; bj=j; } }
   if(bi<0) return; const m=A[bi]; A[bi]=A[bj]; A[bj]=m; R.last=now; T[bi].reactT=T[bj].reactT=0;
@@ -231,6 +232,37 @@ function dfStand(p,h,D){   // he gets there and stands. false: the man is past h
   const ax=h.x-RIM.x, az=h.z-RIM.z, d=Math.hypot(ax,az)||1, dx=p.x-RIM.x, dz=p.z-RIM.z, al=(dx*ax+dz*az)/d; if(al>d-.12) return false; const x=D.wx-p.x, z=D.wz-p.z, e=Math.hypot(x,z), run=5.3+p.a.speed*.016, jog=3.2+p.a.speed*.012, near=Math.hypot(h.x-p.x,h.z-p.z)<1.5;
   if(e<.13||near&&e<.3){ dfWant(p,0,0,run,jog); return true; } let v=Math.min(run,Math.sqrt(2*DF.brake*e)), vx=x/e*v, vz=z/e*v; if(near){ const ux=ax/d, uz=az/d, b=vx*ux+vz*uz; if(b<0){ vx-=ux*b; vz-=uz*b; } }   // he does not go back when the man is there
   dfWant(p,vx,vz,run,jog); return true; }
+// ----- you and the others -----
+// The man under the thumb goes where the thumb points, and that is mostly to the ball, away from the man he had. The others see that and share the men out again at once, everybody with the one he is nearest to, so that nobody is left alone behind your back.
+// all: a team without a thumb does the last part too: whoever is late for his man has somebody who keeps an eye on that man; every: looked at so often (s); ball, other, near, three: how much it matters that somebody is with the man with the ball (or the one who gets it), with another one, more with one near the ring, more with a good shooter; cap: later than that is simply too late (s); stay, gain, again: they do not change for a trifle (s), and not twice within;
+// you: how far the others trust you to be there in time (your time counts so much longer, and so much more, s), turn: and so much longer when your thumb points another way; tall: as in SWAP; late: from here on somebody else keeps an eye on your man too (s), mid: he moves so far between him and his own, lean: in the middle, more towards the better shooter (per point), and towards the one the ball reaches sooner (per m); keep: he stays with it until something else is so much better (s), ease: and goes there and back gradually (so much each time); say: the word over his head, not again within (s); idle: so long after the thumb has left the stick your man goes with his man by himself (s), press: a button gives him back to you for so long (s), slow: right in front of the ball he does it without sprinting (m): to stay with a man who runs past he needs your thumb
+const SHR={on:true, all:true, every:.08, ball:3, other:.8, near:.5, three:.4, cap:3, stay:.15, gain:.5, again:.5, you:[1.1,.05], turn:.9, tall:1.6, late:[.7,1.2], mid:.8, lean:[.5,.007,.03], keep:.2, ease:[.25,.10], say:5, idle:.45, press:.8, slow:2.6}, DFC=[0,1].map(()=>({t:-9,last:-9,say:-9,x:null,s:null,f:0,x0:null,s0:null,f0:0,at:-9}));
+const dfThumb=team=>{ const u=game.user; return u&&u.team===team&&isUser(u)&&!game.autoDefOn?u:null; };   // the one of this team who goes where the thumb points
+function dfFeet(dt){   // your thumb is off the stick: he does not stand there like a post, he looks after his man by himself until you steer again. true: he does
+  const p=game.user, b=game.ball, h=b.state==='held'?b.holder:b.state==='pass'?b.passTo:null; if(!p) return false; if(game.feetP!==p){ game.feetP=p; p.idT=0; } if(input.aDown||input.bDown||input.cDown||input.aHeld||input.cHeld||input.keep){ p.idT=-SHR.press; return false; }
+  if(!DF.on||!SHR.on||game.auto||game.mode!=='game'||p.team===game.off||game.inb||game.ft||input.dHeld||input.mag>.12||p.state!=='idle'||!h||h.team===p.team||h.team>1){ p.idT=Math.min(0,(p.idT||0)+dt); return false; } p.idT=Math.min(SHR.idle,(p.idT||0)+dt); return p.idT>=SHR.idle; }
+function dfEase(p,h){ if(h&&Math.hypot(h.x-p.x,h.z-p.z)<SHR.slow&&(manOf(p)===h||DFT[p.team].q===p)) p.desire.sprint=false; }
+function dfYouT(u,o){   // in how many seconds you will be with him, the way your thumb points just now
+  const d=distHoop(o)||1, k=Math.min(1,d*.4), x=o.x+(RIM.x-o.x)/d*k-u.x, z=o.z+(RIM.z-o.z)/d*k-u.z, D=Math.hypot(x,z), W=u.desire; return (dfCover(u,o)+dfBusy(u))*SHR.you[0]+SHR.you[1]+SHR.turn*Math.min(1,Math.max(0,D-.6)/1.6)*(W.mag>.12?1-(W.x*x+W.z*z)/(D||1):1); }
+const _shC=[], _shP=[], _shB=[]; let _shV=0;
+function dfShareTry(i,n,v,used){ if(v>=_shV) return; if(i===n){ _shV=v; for(let k=0;k<n;k++) _shB[k]=_shP[k]; return; } for(let j=0;j<n;j++) if(!(used>>j&1)){ _shP[i]=j; dfShareTry(i+1,n,v+_shC[i*n+j],used|1<<j); } }   // who takes whom: every way there is
+function dfShare(team){   // true: you are one of them, and this is who looks after whom
+  const R=DFC[team], u=dfThumb(team), now=game.time, sch=game.defScheme[team]; if(!DF.on||!SHR.on||!u||game.size<2||game.mode!=='game'||sch==='zone'||sch==='trap') return false; if(now-R.t<SHR.every&&now>=R.t) return true; R.t=now; if(now<R.last) R.last=R.say=-9; R.x=R.s=null; R.f=0;
+  const b=game.ball, h=b.state==='held'?b.holder:b.state==='pass'?b.passTo:null, T=game.teams[team], A=game.assign[team], n=T.length, D=DFT[team]; if(!h||h.team===team||h.team>1||game.inb||A.length!==n||A.some(m=>!m)||h.state==='shoot'||h.state==='layup'||h.state==='dunk') return true; let now0=0; _shV=0;
+  for(let j=0;j<n;j++){ const m=A[j], d=distHoop(m), w=m===h?SHR.ball:SHR.other+(d<3.4?SHR.near:d>5.6?SHR.three*clamp((m.a.three-62)/24,0,1):0); for(let i=0;i<n;i++){ const q=T[i], t=q===u?dfYouT(u,m):dfCover(q,m)+dfBusy(q)+Math.max(0,m.h-q.h-.06)*SHR.tall*(d<4?1:.4); _shC[i*n+j]=w*Math.min(SHR.cap,t)-(i===j?SHR.stay:0); } now0+=_shC[j*n+j]; }
+  if(now-R.last>SHR.again){ _shV=now0-SHR.gain; _shB[0]=-1; const v0=_shV; for(let k=0;k<n*n;k++) _shC[k]+=1; _shV+=n; dfShareTry(0,n,0,0); for(let k=0;k<n*n;k++) _shC[k]-=1;
+    if(_shB[0]>=0){ const g=A.indexOf(h), N=T.map((q,i)=>A[_shB[i]]); for(let i=0;i<n;i++) if(N[i]!==A[i]){ T[i].reactT=0; if(N[i]===h) T[i].dfRun=now+1.2; else if(T[i].dfRun>now) T[i].dfRun=now; } for(let i=0;i<n;i++) A[i]=N[i]; R.last=now; if(D.q&&A[D.q.idx]===h) D.q=null;
+      const o=g>=0?T[g]:null; if(o&&A[g]!==h&&o!==u&&now-R.say>SHR.say){ R.say=now; floatText('换防',o.x,o.h+.5,o.z,'#8ab8ff',14); } } }
+  dfFree(team,h,u); return true;
+}
+function dfFree(team,h,u){   // who is late for his man: he helps, he doubles, he has been passed, or it is you. Somebody without the ball to look after stands between that man and his own. He keeps to it for a while and does not change his mind with every step of the others
+  const R=DFC[team], T=game.teams[team], A=game.assign[team], D=DFT[team], old=game.time-R.at<.3&&game.time>=R.at, x0=old?R.x0:null, s0=old?R.s0:null; let x=null, xt=SHR.late[0], f0=old?R.f0:0;
+  for(const q of T){ const m=A[q.idx]; if(!m||m===h||m.z>13) continue; const t=(q===u?dfYouT(u,m):dfCover(q,m)+dfBusy(q))+(m===x0?SHR.keep:0); if(t>xt){ xt=t; x=m; } } if(!x&&f0>.08&&x0!==h) x=x0; if(!x) return; if(x!==x0) f0*=.5;
+  let s=null, bs=9; for(const q of T){ const m=A[q.idx]; if(q===u||!m||m===x||m===h||D.q===q||q.dfT>game.time&&q.dfT<game.time+1||!dfUp(q)) continue; const t=dfCover(q,x)+dfCover(q,m)*.3-(q===s0?SHR.keep:0); if(t<bs){ bs=t; s=q; } } if(!s) return;
+  R.x=R.x0=x; R.s=R.s0=s; R.at=game.time; R.f=R.f0=clamp(SHR.mid*smooth((xt-SHR.late[0])/(SHR.late[1]-SHR.late[0])),f0-SHR.ease[1],f0+SHR.ease[0]);
+}
+function dfLateAll(team){   // the same for a team without a thumb
+  const R=DFC[team], b=game.ball, now=game.time; if(now-R.t<SHR.every&&now>=R.t) return; R.t=now; R.x=R.s=null; R.f=0; const h=b.state==='held'?b.holder:b.state==='pass'?b.passTo:null; if(!DF.on||!SHR.on||!SHR.all||game.size<3||game.mode!=='game'||game.inb||game.defScheme[team]==='zone'||!h||h.team===team||h.team>1||h.z>13) return; dfFree(team,h,null); }
 // ----- passing lanes -----
 // A pass has to get past the men in its way. A body stops it. A hand that is there in time knocks it down, and who has seen it coming early enough takes it. He reads it from the moment the passer winds up, so a hard pass past his ear gets through and a slow one over the whole floor does not.
 // rt: until his hands move (s; by difficulty), me: the same for the man under the thumb, rs: how much it varies, back: so much later when he does not look that way; v: how fast a hand goes out (m/s); arm: as far from the shoulder as it goes, to the middle of the ball (body heights), lean, low: and so far the trunk goes with it, for a low ball further (m);
@@ -323,7 +355,7 @@ function dfLobHit(b){   // the lob is in the air. true: a defender has got his f
   return false;
 }
 function dfLobRun(p){   // true: he goes for a lob that is on its way to the ring: under it, and up when it is time
-  const b=game.ball, r=b.passTo, o=r&&r.oop; if(!DF.on||!LN.on||!LOB.on||b.state!=='pass'||b.passType!=='oop'||!o||r.state!=='oop'||r.team===p.team||!dfUp(p)||isUser(p)&&!game.autoDefOn) return false;
+  const b=game.ball, r=b.passTo, o=r&&r.oop; if(!DF.on||!LN.on||!LOB.on||b.state!=='pass'||b.passType!=='oop'||!o||r.state!=='oop'||r.team===p.team||!dfUp(p)||game.feet&&p===game.user||isUser(p)&&!game.autoDefOn) return false;
   const L=dfLaneSet(p,b), now=game.time, left=o.t0+o.T-now; if(L.rt>8||L.up===false||now-b.ln0<L.rt+LN.legs) return false;
   const dx=p.x-o.ax, dz=p.z-o.az, l=Math.hypot(dx,dz)||1, k=Math.min(l,LOB.spot), sx=o.ax+dx/l*k, sz=o.az+dz/l*k, ex=sx-p.x, ez=sz-p.z, e=Math.hypot(ex,ez), up=dfLobUp(p);
   if(L.up===null) L.up=left>LOB.rise-.06&&dfLobOver(p,k,o.dk?oopTop(r):3.25,up)>.02&&dfGoT(p,sx,sz)<left-LOB.rise+LOB.late; if(!L.up) return false;
@@ -385,7 +417,9 @@ function dfTrapOn(p,h){ const s=(p.x-h.x)*-(RIM.z-h.z)+(p.z-h.z)*(RIM.x-h.x); if
 function dfTrap(p,h){ if(!DF.on||!(p.dfT>game.time)||p.dfT>game.time+1||distHoop(h)>11) return false; p.defRole='ball'; dfTrack(p,h,.34,.90*p.dfTs); return true; }
 // Away from the ball: as far off his own man as the pass to him takes to get there, on the side of the lane the man with the ball would drive through. The far side stands with one foot in the lane.
 const OFF={near:[2.75,1.70], far:[4.7,3.0], lane:2.3};
-function dfOff(p,man,h){
+function dfOff(p,man,h){   // his place, and when somebody is late for his man: between that man and his own
+  const o=dfOffOwn(p,man,h), R=DFC[p.team], x=R.x; if(R.s!==p||!x||game.time-R.t>.3||game.time<R.t) return o; const d=distHoop(x)||1, k=Math.min(1,d*.4), e=distHoop(man)||1, q=Math.min(1,e*.4), L=SHR.lean, w=clamp(L[0]+(x.a.three-man.a.three)*L[1]+(Math.hypot(man.x-h.x,man.z-h.z)-Math.hypot(x.x-h.x,x.z-h.z))*L[2],.25,.8), mx=lerp(man.x+(RIM.x-man.x)/e*q,x.x+(RIM.x-x.x)/d*k,w), mz=lerp(man.z+(RIM.z-man.z)/e*q,x.z+(RIM.z-x.z)/d*k,w); o.x+=(mx-o.x)*R.f; o.z+=(mz-o.z)*R.f; return o; }
+function dfOffOwn(p,man,h){
   if(WALL.on&&dfPlan(p.team).low===p) return dfHome(p,man,h,_dff);
   const o=_dff, hx=RIM.x-man.x, hz=RIM.z-man.z, hd=Math.hypot(hx,hz)||1, bx=h.x-man.x, bz=h.z-man.z, bl=Math.hypot(bx,bz)||1, sh=clamp((man.a.three-62)/24,0,1), g=brTeam(p.team)?clamp(brGap(man),.6,1.25):1;
   if(hd<3.6){ const k=Math.min(.62,hd*.4); o.x=man.x+hx/hd*k+bx/bl*.42; o.z=man.z+hz/hd*k+bz/bl*.42; return o; }   // under the ring he stays with him, half in front
