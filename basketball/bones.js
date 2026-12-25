@@ -33,7 +33,7 @@ function bnRest(B,F){   // the place of every new bone in the model as it was sc
   for(const o of BN.list) B.inv[o.i]=new THREE.Matrix4().makeRotationFromQuaternion(Q(o.a).slerp(Q(o.b),.5)).multiply(new THREE.Matrix4().makeTranslation(-b[o.j*3],-b[o.j*3+1],-b[o.j*3+2]));
 }
 function bnSkin(g,B,cloth){   // hands part of the skin of one mesh over to the new bones
-  const A=g.attributes, P=A.position.array, J0=A.skinIndex.array, W0=A.skinWeight.array, n=P.length/3, full=W0 instanceof Uint16Array?65535:255, J=new Uint8Array(n*4), W=new W0.constructor(n*4), w=new Float32Array(BN.MAX), used=[], R=B.rest66, v=_bnV, u=_bnE;
+  const A=g.attributes, P=A.position.array, J0=A.skinIndex.array, W0=A.skinWeight.array, n=P.length/3, full=W0 instanceof Uint16Array?65535:255, J=new Uint8Array(n*4), W=new W0.constructor(n*4), w=new Float32Array(BN.MAX), used=[], R=B.rest66, v=_bnV, u=_bnE, L=BN.list.filter(o=>!cloth||!['quad','ham','sho'].includes(o.n)), PART=new Int32Array(BN.MAX), ASK=new Int32Array(L.length); { const at=new Map(); L.forEach((o,j)=>{ const q=o.A.join(); if(!at.has(q)) at.set(q,1<<at.size); ASK[j]=at.get(q); for(const i of o.A) PART[i]|=ASK[j]; }); }   // PART: which groups of bones a bone belongs to, one bit for each; ASK: which group a new bone lives on
   const put=(i,x)=>{ if(w[i]===0&&x>0&&!used.includes(i)) used.push(i); w[i]+=x; }, sum=a=>{ let s=0; for(const i of a) s+=w[i]; return s; }, take=(a,x,s)=>{ for(const i of a) if(w[i]>0) w[i]=Math.max(0,w[i]-x*w[i]/s); };
   for(let k=0;k<n;k++){
     used.length=0; for(let j=0;j<4;j++){ const x=W0[k*4+j]/full; if(x>0) put(J0[k*4+j],x); }
@@ -42,7 +42,8 @@ function bnSkin(g,B,cloth){   // hands part of the skin of one mesh over to the 
     // between neck and shoulder the skin and the straps of the jersey go with the collarbone and the shoulder blade; the arm pulled at them so hard that the neckline broke when he lifted it
     for(const a of [10,32]){ const y=w[a+2]+w[a+3]; if(y<.004) continue; v.set(P[k*3],P[k*3+1],P[k*3+2]).applyMatrix4(B.inv[a]).add(R[a]); const x=(v.x-R[a+2].x)*(a===32?-1:1), m=cloth?.92*(1-bnStep(-.030,.050,x)):.80*(1-bnStep(-.060,.004,x)); if(m>0){ w[a+2]*=1-m; w[a+3]*=1-m; put(a+1,m*y); } }
     // cloth hangs over the thighs and from the collarbones: what goes on below it is none of its business
-    for(const o of BN.list){ if(cloth&&(o.n==='quad'||o.n==='ham'||o.n==='sho')) continue; const a=sum(o.A); if(a<.004) continue;
+    let mark=0; for(let j=0;j<used.length;j++) mark|=PART[used[j]];   // most corners hang on two or three bones, and most new bones have nothing to do with those
+    for(let j=0;j<L.length;j++){ if(!(mark&ASK[j])) continue; const o=L[j], a=sum(o.A); if(a<.004) continue;
       if(o.kind==='half'){ const b=sum(o.B); if(b<.004) continue; let h=Math.pow(Math.pow(a,-3)+Math.pow(b,-3),-1/3); let f=1; if(o.n==='sho'){ v.set(P[k*3],P[k*3+1],P[k*3+2]).applyMatrix4(B.inv[o.a]).add(R[o.a]); f=(.02+.88*bnStep(-.035,.045,v.y-R[o.j].y))*bnStep(-.055,.012,(v.x-R[o.j].x)*(o.s?-1:1)); }   // the armpit is a fold and stays one, and the straps of the jersey stay on the collarbone
         h*=f; take(o.A,h,a); take(o.B,h,b); put(o.i,2*h); continue; }
       v.set(P[k*3],P[k*3+1],P[k*3+2]).applyMatrix4(B.inv[o.a]).add(R[o.a]); let x=0;
