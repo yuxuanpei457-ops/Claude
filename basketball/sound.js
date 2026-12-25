@@ -88,10 +88,14 @@ function sSlam(pos){ pos=pos||ballPos(); if(sndHere()) return void sndOne('slam'
 function sWhoosh(){ if(sndHere()) return void sndPlay('whoosh',.42,{wet:.1}); noise('bandpass',420,.8,.34,.20,.12,0,null,.2); noise('bandpass',1500,.9,.26,.10,.16,.05,null,.2); }   // the wipe before and after a replay
 function sSwipe(v=1,pos){ noise('bandpass',1700,1.4,.1,.05*v,.01,0,pos,.15); }
 function sPoke(pos){ pos=pos||ballPos(); if(sndHere()) return void sndOne('hands',3,.60,{pos,wet:.10}); noise('lowpass',1500,.7,.05,.38,.001,0,pos,.3); }
+// The part of a hard blow that a small speaker can play. A phone has nothing below 400 Hz, and there the thump of a blow has nearly all its force: what is left of it is a click that the crowd covers. This is a broad crack in the middle, the ring of the air inside the ball (950 and 1520 Hz), and what comes back from the stands less than a tenth of a second later, softly: that says how loud it was.
+// v: how hard (0 to 1), f: how bright (Hz)
+function sBang(v,pos,f=1500){ if(!(v>.02)) return; pos=pos||ballPos(); const G=3*v;
+  noise('bandpass',f,.5,.09,G,.0005,0,pos,3,'hit'); noise('bandpass',f*.48,1.1,.12,G,.0008,0,pos,3,'hit'); tone('triangle',960,905,.10,.15*G,0,pos,.6,.0008,'hit'); tone('sine',1525,1480,.08,.08*G,0,pos,.6,.0008,'hit'); noise('bandpass',f*.62,.7,.28,.24*G,.024,.066,pos,1.5,'hit'); }
 // A flat hand on the ball. pow: 0 a finger tip, 1 the whole arm behind it: then it is the loudest thing in the hall, and the hall is quiet for that moment
 function sBlock(pos,pow=.75){ pos=pos||ballPos(); const k=clamp(pow,0,1.2), big=clamp((k-.35)/.4,0,1), hard=big>.02, to=hard?'hit':'fx', g=hard?.12+.62*k:1; if(hard&&AC.ctx) SND.duck=AC.ctx.currentTime+.06+.12*k;
-  if(sndHere()){ sndOne('block',2,(.60+.75*k)*g,{pos,wet:.10+.16*k,rate:1.08-.16*k,bus:to}); if(hard){ sndOne('hands',3,1.05*big*g,{pos,wet:.18,rate:.66,bus:to}); sndOne('body',2,.60*big*g,{pos,wet:.10,rate:.80,bus:to}); } }
-  noise('highpass',2100,.7,.014,(.14+.46*k)*g,.0006,0,pos,.3,to); noise('bandpass',950,.9,.05,(.16+.62*k)*g,.0008,0,pos,.4,to); tone('triangle',310,120,.07,(.10+.34*k)*g,0,pos,.3,.001,to); if(hard) tone('sine',128,44,.20,.60*big*g,0,pos,.25,.002,to); }
+  if(sndHere()){ sndOne('block',2,(.60+.75*k)*g,{pos,wet:.10+.16*k,rate:1.08-.16*k,bus:to}); if(hard){ sndOne('hands',3,1.05*big*g,{pos,wet:.18,rate:.66,bus:to}); sndOne('body',2,.60*big*g,{pos,wet:.10,rate:.80}); } }
+  noise('highpass',2100,.7,.014,(.14+.46*k)*g,.0006,0,pos,.3,to); noise('bandpass',950,.9,.05,(.16+.62*k)*g,.0008,0,pos,.4,to); tone('triangle',310,120,.07,(.10+.34*k)*g,0,pos,.3,.001); if(hard) tone('sine',128,44,.20,.60*big*g,0,pos,.25,.002); sBang(hard?clamp(k,.55,1.1):.6*k,pos); }
 function sHoard(v,pos){ if(sndHere()){ sndOne('board',2,.25+.70*v,{pos,wet:.16,rate:.74}); sndOne('body',2,.20+.45*v,{pos,wet:.10,rate:.9}); } else noise('lowpass',900,.7,.10,.12+.3*v,.001,0,pos,.3); tone('sine',150,58,.14,.10+.34*v,0,pos,.25,.002); }   // into the boards round the floor
 function sThud(v,pos){ if(sndHere()) sndOne('body',2,.20+.5*v,{pos,wet:.10,rate:.85}); tone('sine',96,42,.17,.10+.48*v,0,pos,.2,.002); }
 function sSlap(pos){ if(sndHere()) return void sndOne('hands',3,.42,{pos,wet:.12,rate:1.25}); noise('bandpass',1500,.8,.045,.55,.001,0,pos,.3); }   // two hands meet

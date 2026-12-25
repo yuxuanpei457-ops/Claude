@@ -21,12 +21,14 @@ function blkSpot(s){   // where a man who goes up with the ball will let go of i
   if(s.state==='layup'&&s.lay){ const L=s.lay, K=LAYUPS[L.k]||LAYUPS.std, V=s.lvF||s.lv, l=Math.hypot(V.x,V.z)||1, run=s.jumped?0:Math.max(0,L.jt-s.t), air=L.jt+L.rel-Math.max(s.t,L.jt), g=s.euro||s.floater||L.k==='rev'?1:Math.min(.7,1.8/l), r=s.euro?.8:.92;
     x+=V.x*r*run; z+=V.z*r*run; if(s.euro&&run>0){ const a=Math.max(0,.14-s.t), e=-1.9*Math.min(a,run)+2.3*Math.max(0,run-a); x+=s.euro.x*e; z+=s.euro.z*e; } if(s.jumped){ x+=s.lv.x*air; z+=s.lv.z*air; } else { x+=V.x*g*air; z+=V.z*g*air; }
     o.t=run+air; f=BLK.off[L.k]||0; o.sy=Math.max(0,layVy(s)*L.rel-4.905*L.rel*L.rel); o.y=(BLK.at[L.k]||1.24)*h+o.sy; }
-  else if(s.state==='shoot'){ o.t=(isUser(s)&&s.userShot?s.idealT:s.aiRelease)-s.t; f=(s.hdV||hdSig(s)).en[2]+.008; o.sy=Math.max(0,s.jumpV*(s.idealT-s.gather)-4.905*(s.idealT-s.gather)**2); o.y=(hdRelH(s)-.022)*h+o.sy; }
+  else if(s.state==='shoot'){ o.t=(isUser(s)&&s.userShot?s.idealT:s.aiRelease)-s.t; { const T=Math.max(0,o.t), L=s.jumped?0:clamp((s.gather||.35)-s.t,0,T), e=distHoop(s)||1, F=s.fade&&!s.jumped, tx=s.jumped||!s.sv?s.vx:F?(s.x-RIM.x)/e*1.3:s.sv.x, tz=s.jumped||!s.sv?s.vz:F?(s.z-RIM.z)/e*1.3:s.sv.z; x+=(s.vx+tx)*.5*L+tx*(T-L); z+=(s.vz+tz)*.5*L+tz*(T-L); }   // he drifts on, and when he fades away he pushes himself off that way
+    f=(s.hdV||hdSig(s)).en[2]+.008; o.sy=Math.max(0,s.jumpV*(s.idealT-s.gather)-4.905*(s.idealT-s.gather)**2); o.y=(hdRelH(s)-.022)*h+o.sy; }
   else if(s.state==='dunk'){ o.t=(s.dkT||0)+(s.dkF||.3)-s.t; const dx=s.x-RIM.x, dz=s.z-RIM.z, l=Math.hypot(dx,dz)||1; o.x=RIM.x+dx/l*.16; o.z=RIM.z+dz/l*.16; o.y=RIM.y+.27; o.sx=s.x+s.vx*o.t; o.sz=s.z+s.vz*o.t; o.sy=Math.max(.5,s.y); return o; }
   else return null; o.sx=x; o.sz=z;   // and where he is himself then
   const dx=RIM.x-x, dz=RIM.z-z, l=Math.hypot(dx,dz)||1, r=s.state==='shoot'?(s.hdV||hdSig(s)).en[0]*(hdLeft(s)?-h:h):-(BLK.side[s.floater?'float':s.lay.k]||0)*(s.lay.hand||1)*h; o.x=x+dx/l*f*h-dz/l*r; o.z=z+dz/l*f*h+dx/l*r;
-  if(o.t<.14&&game.ball.holder===s){ const T=BLK.go.T, K=BLK.go[s.state==='shoot'?'shoot':s.floater?'float':s.lay.k]||BLK.go.std, t=Math.max(0,o.t); let i=0; while(i<T.length-2&&t>T[i+1]) i++; const u=clamp((t-T[i])/(T[i+1]-T[i]),0,1), A=K[i], B=K[i+1], k=smooth((.14-t)/.05), b=game.ball, g=(s.state==='shoot'?hdLeft(s)?-1:1:-(s.lay.hand||1))*h, F=lerp(A[0],B[0],u)*h, S=(s.state==='shoot'?-1:1)*lerp(A[1],B[1],u)*g, y0=o.y-(s.state==='shoot'?hdRelH(s)-.022:BLK.at[s.floater?'float':s.lay.k]||1.18)*h;
+  if(o.t<.14&&game.ball.holder===s){ const T=BLK.go.T, K=BLK.go[s.state==='shoot'?'shoot':s.floater?'float':s.lay.k]||BLK.go.std, t=Math.max(0,o.t); let i=0; while(i<T.length-2&&t>T[i+1]) i++; const u=clamp((t-T[i])/(T[i+1]-T[i]),0,1), A=K[i], B=K[i+1], k=smooth(s.state==='shoot'?(.06-t)/.04:(.14-t)/.05), b=game.ball, g=(s.state==='shoot'?hdLeft(s)?-1:1:-(s.lay.hand||1))*h, F=lerp(A[0],B[0],u)*h, S=(s.state==='shoot'?-1:1)*lerp(A[1],B[1],u)*g, y0=o.y-(s.state==='shoot'?hdRelH(s)-.022:BLK.at[s.floater?'float':s.lay.k]||1.18)*h;
     o.x=lerp(o.x,x+b.x-s.x+dx/l*F-dz/l*S,k); o.z=lerp(o.z,z+b.z-s.z+dz/l*F+dx/l*S,k); o.y=lerp(o.y,y0+b.y-s.y+lerp(A[2],B[2],u)*h,k); }   // the last moment before it leaves: from where it is now it goes on as it always does
+  o.y+=.07;   // when a hand gets to it it has just left the other man's fingers and is on its way up
   if(s.state==='layup'&&!s.floater){ const ex=o.x-RIM.x, ez=o.z-RIM.z, e=Math.hypot(ex,ez)||1; if(e<.55){ o.x=RIM.x+ex/e*.55; o.z=RIM.z+ez/e*.55; } if(o.z<BOARD.z+.2) o.z=BOARD.z+.2; } return o;
 }
 const blkBusy=s=>s&&(s.state==='shoot'||s.state==='layup'||s.state==='dunk');
@@ -83,8 +85,9 @@ const _bkf={r:0,dy:0,f:0,ok:false,back:false}, blkSees=(d,s)=>d.state==='jump'&&
 const blkOdds=(d,s,mg)=>{ if(BLK.sure>=0) return BLK.sure; const K=(BLK.k[blkKind(s)]||.3)*(s.fade?.4:1); return clamp((blkMe(d)?BLK.me*(s.state==='shoot'?.38:.86*K/.33):s.state==='shoot'?K:K*BLK.ai)*(.45+.55*clamp(mg,0,1))*(1+(d.a.block-62)*.012)*(1-(s.state==='shoot'?0:(s.a.inside-76)*.008))*(1-.3*tiredK(d,.5)),.02,.85); };   // how often he gets it when his hand can be there: a little less than half for a good one, more when the ball is well inside his reach, and more for the man you jump with yourself
 const blkFoul=(d,s)=>game.mode==='game'&&!game.shotFoul&&Math.random()<clamp(.03+.06*tiredK(d,.5)+(Math.hypot(d.x-s.x,d.z-s.z)<.7?.05:0)+(d.h<s.h-.05?.02:0),.02,.16)*(blkMe(d)?.7:1);   // he gets the arm, not the ball
 const blkHigh=(d,t)=>{ const w=d.jw>0?d.jw:0, u=t-w, v=w>0?d.jvy:d.vy; return u>0?Math.max(0,(w>0?0:d.y)+v*u-4.905*u*u):d.y; };   // how high he will be in t seconds
-function blkDrift(d,W){   // his arm is a hand's breadth too short: he has pushed himself off that much nearer to the ball. No faster than a slow walk, nobody sees it
-  const q=W.far, dt=clamp(game.time-(W.dr??game.time),0,.02); W.dr=game.time; if(!q||!(q[2]>.01)||!(d.y>.04)||!(dt>0)) return; const n=Math.hypot(q[0],q[1]); if(n<.05) return; const c=Math.cos(d.yaw), s=Math.sin(d.yaw), v=Math.min(1.1,q[2]/Math.max(.05,W.at-game.time))*Math.min(1,n/.2)*dt/n; d.x+=(q[0]*c+q[1]*s)*v; d.z+=(-q[0]*s+q[1]*c)*v;
+function blkDrift(d,W){   // his arm is a hand's breadth too short: he has pushed himself off that much nearer to the ball, and that much harder. No faster than a slow walk, nobody sees it
+  const q=W.far, dt=clamp(game.time-(W.dr??game.time),0,.02); W.dr=game.time; if(!q||!(q[2]>.01)||!(d.y>.04)||!(dt>0)) return; const n=Math.hypot(q[0],q[1]), r=Math.hypot(n,q[3])||1, t=Math.max(.05,W.at-game.time), v=Math.min(1.3,q[2]/t*(.35+.65*n/r))*Math.min(1,n/.2)*dt/(n||1), c=Math.cos(d.yaw), s=Math.sin(d.yaw); d.x+=(q[0]*c+q[1]*s)*v; d.z+=(-q[0]*s+q[1]*c)*v;
+  if(q[3]>0) d.y+=Math.min(.85,q[2]/t*q[3]/r)*dt;
 }
 function blkPre(s){   // a fifth of a second before the ball leaves the hands it is settled who gets it: that is the time he needs to draw his arm back and to go through the ball with it. A hand that gets there too late, or does not get there, stays up in front of it or goes past it
   const k=game.time-s.t, q=blkSpot(s); if(s.ftShot||!q||q.t>SWT.pre) return; const t=Math.max(0,q.t), dunk=s.state==='dunk';
@@ -105,7 +108,7 @@ function blkGo(b){   // the ball has just left the hands: who gets to it, where 
   for(const d of opponents(s)){ if(!blkSees(d,s)) continue; const old=d.bkp&&d.bkp.s===s?d.bkp:null, pre=old&&Math.abs(old.at-game.time)<.13?old:null, late=old&&d.bsw&&old.at<game.time-.03, i0=pre&&pre.hit?clamp(Math.round((pre.at-game.time)*120),0,9):0;   // late: his arm has gone through already, the ball comes after it
     const h=d.h, c=Math.cos(d.yaw), sn=Math.sin(d.yaw), sg=d.bkS||1, R=blkArm(d,.88), K=d.mo&&d.mo.pq&&d.mo.pq[sg>0?0:1]; let y=d.y, vy=d.vy, w=d.jw||0, T=-1, r0=9, bt=0, mg=0; const W0=d.bsw||q;
     for(let i=0;i<=n&&i<P.length;i++){ const t=i/120, o=P[i], F=blkFit(d,o.x,o.y,o.z,t,y), r=F.r; if(r<r0){ r0=r; bt=i; }
-      if((T<0||T<4)&&!late&&i>=i0&&y>.06&&r<R+(pre&&pre.hit&&i<i0+5?.04:0)&&F.ok){ const l=pre&&pre.hit?Math.max(0,Math.hypot(o.x-W0.x,o.y-W0.y,o.z-W0.z)-SWT.late)*.9:K?Math.hypot(o.x-(d.x+K.x*c+K.z*sn),o.y-(d.y+K.y),o.z-(d.z-K.x*sn+K.z*c))-BALL_R:.2; if(l<.05+t*9){ T=i; mg=(R-r)/(.10*h); if(pre&&pre.hit) break; } } if(w>0){ w-=1/120; if(w<=0) vy=d.jvy; } else { vy-=9.81/120; y=Math.max(0,y+vy/120); } }
+      if((T<0||T<4)&&!late&&i>=i0&&y>.06&&r<R+(pre&&pre.hit&&i<i0+5?.13:0)&&F.ok){ const l=pre&&pre.hit?Math.max(0,Math.hypot(o.x-W0.x,o.y-W0.y,o.z-W0.z)-SWT.late)*.9:K?Math.hypot(o.x-(d.x+K.x*c+K.z*sn),o.y-(d.y+K.y),o.z-(d.z-K.x*sn+K.z*c))-BALL_R:.2; if(l<.05+t*9){ T=i; mg=(R-r)/(.10*h); if(pre&&pre.hit) break; } } if(w>0){ w-=1/120; if(w<=0) vy=d.jvy; } else { vy-=9.81/120; y=Math.max(0,y+vy/120); } }
     const o=P[T>=0?T:bt]; d.bk={t0:game.time,T:(T>=0?T:bt)/120,x:o.x,y:o.y,z:o.z,hit:false,near:T>=0,at:0,mg}; if(T<0&&!(pre&&pre.foul)) continue;
     if(!game.shotFoul&&(pre?pre.foul:blkFoul(d,s))){ registerFoul(d,'shoot'); if(typeof claFouled==='function') claFouled(s,d); game.shotFoul={d,o:s,pts:b.pts}; for(const o of opponents(s)) if(o.bk) o.bk.hit=false; if(!b.green&&Math.random()<.6){ const a=Math.random()*6.283; b.vx+=Math.cos(a)*.45; b.vz+=Math.sin(a)*.45; } best=null; break; }
     if(b.green||game.shotFoul) continue;
@@ -220,8 +223,8 @@ function blkChase(p){   // true: he is after it (p.desire is set)
 // A ball that has been hit so hard flies until something stops it: the boards round the floor, the table, the benches, the people in the rows. With the first touch it is out. x, z here: the hall (the players' own numbers are turned round when they change ends)
 const BKF={x:9.5,l:13,z:16.66,y:.9,tx:8.68,tl:3.45,ty:.72,bx:9.25};
 function blkFly(b,ev){
-  if(ev.board&&(ev.boardV||0)>4&&game.time-(b.swT??-9)<.5){ game.rimShake=Math.max(game.rimShake,.8); sHoard(Math.min(1,ev.boardV/9),{x:b.x,y:b.y,z:b.z}); if(typeof flowHit==='function') flowHit(.45); }   // against the glass: the whole basket shakes
-  if(ev.floor&&ev.floorV>6&&game.time-(b.swT??-9)<1.2) sThud(clamp((ev.floorV-5)/6,.2,1),{x:b.x,y:0,z:b.z});   // driven into the floor: one feels that in the seats
+  if(ev.board&&(ev.boardV||0)>4&&game.time-(b.swT??-9)<.5){ game.rimShake=Math.max(game.rimShake,.8); { const P={x:b.x,y:b.y,z:b.z}; sHoard(Math.min(1,ev.boardV/9),P); sBang(Math.min(.85,ev.boardV/13),P,1150); } if(typeof flowHit==='function') flowHit(.45); }   // against the glass: the whole basket shakes
+  if(ev.floor&&ev.floorV>6&&game.time-(b.swT??-9)<1.2){ const P={x:b.x,y:0,z:b.z}; sThud(clamp((ev.floorV-5)/6,.2,1),P); sBang(clamp((ev.floorV-5)/8.5,0,.9),P,1000); }   // driven into the floor: one feels that in the seats
   const f=game.flip?-1:1; let x=b.x*f, z=(game.flip?28-b.z:b.z)-14; const ax=Math.abs(x), az=Math.abs(z), R=BALL_R; if(ax<8.3&&az<16.3||game.mode==='menu') return; let vx=b.vx*f, vz=b.vz*f, y=b.y, vy=b.vy, hit=0, soft=0; const v=Math.hypot(vx,vy,vz);
   if(x+R>BKF.x&&x<BKF.x+.4&&az<BKF.l&&y<BKF.y+R*.7){ if(y>BKF.y&&vy<0&&x>BKF.x){ vy*=-.5; y=BKF.y+R*.7; hit=-vy; } else if(vx>0){ x=BKF.x-R; vx*=-.52; vz*=.8; hit=v; } }   // the boards in front of the near seats
   else if(x-R<-BKF.tx&&x>-9.5&&az<BKF.tl&&y<BKF.ty+R){ if(y>BKF.ty&&vy<0){ vy*=-.55; y=BKF.ty+R; hit=v; } else if(vx<0&&x>-BKF.tx-.1){ x=-BKF.tx+R; vx*=-.45; hit=v; } }   // the table
@@ -229,7 +232,7 @@ function blkFly(b,ev){
   else if(az+R>BKF.z&&az<BKF.z+.5&&ax>.85&&ax<9&&y<BKF.y+R*.7){ if(y>BKF.y&&vy<0&&az>BKF.z){ vy*=-.5; y=BKF.y+R*.7; hit=-vy; } else if(vz*z>0){ z=Math.sign(z)*(BKF.z-R); vz*=-.52; vx*=.8; hit=v; } }   // behind the end lines
   else { const qx=ax-(BOWL.X-BOWL.R), qz=az-(BOWL.Z-BOWL.R), ex=Math.max(0,qx), ez=Math.max(0,qz), el=Math.hypot(ex,ez), o=el+Math.min(0,Math.max(qx,qz))-BOWL.R; if(o>-.25&&o<BOWL.rows*BOWL.d){ const top=BOWL.h*(o/BOWL.d+1)+.62;   // the rows
       if(y<top){ const nx=el>.01?ex/el*Math.sign(x):0, nz=el>.01?ez/el*Math.sign(z):0, out=vx*nx+vz*nz; if(out>0||vy<0){ const n=-out*.5+vy*.87, k=n<0?-1.25*n:0; vx+=-nx*.5*k; vz+=-nz*.5*k; vy+=.87*k; vx*=.55; vz*=.55; vy*=.75; vx+=rand(-.4,.4); vz+=rand(-.4,.4); y=Math.max(y,top-.25); soft=v; } } } }
-  if(!hit&&!soft) return; b.swOut=1; b.x=x*f; b.z=game.flip?28-(z+14):z+14; b.vx=vx*f; b.vz=vz*f; b.y=y; b.vy=vy; if(v>1.5&&game.time-(b.swS??-9)>.12){ b.swS=game.time; const P={x:b.x,y:b.y,z:b.z}; if(hit) sHoard(Math.min(1,v/10),P); else sThud(Math.min(.8,v/13),P); }
+  if(!hit&&!soft) return; b.swOut=1; b.x=x*f; b.z=game.flip?28-(z+14):z+14; b.vx=vx*f; b.vz=vz*f; b.y=y; b.vy=vy; if(v>1.5&&game.time-(b.swS??-9)>.12){ b.swS=game.time; const P={x:b.x,y:b.y,z:b.z}; if(hit){ sHoard(Math.min(1,v/10),P); sBang(Math.min(.6,(v-3)/14),P,850); } else sThud(Math.min(.8,v/13),P); }
 }
 function blkHero(){   // the ball is in the seats and the whistle has gone: he lets the hall know whose ring this is
   const b=game.ball, E=RX.ev, d=b.swD; if(!E||E.kind!=='out'||!d||!d.re||d.fall>0||!(game.time-(b.swB??-9)<2.4)) return; const r=Math.random(), M=game.teams[d.team].filter(q=>q!==d&&q.re&&!(q.fall>0)).sort((a,c)=>Math.hypot(a.x-d.x,a.z-d.z)-Math.hypot(c.x-d.x,c.z-d.z));
@@ -239,6 +242,9 @@ function blkHero(){   // the ball is in the seats and the whistle has gone: he l
 }
 // The ball stays in and one of his own has it: he may show it while they walk away with it. p: how often, k: what (up to which share)
 const BRG={p:.72, k:[['wag',.42],['pump',.72],['chest',.88],['crowd',1]]};
+function blkHush(){   // once a picture: the hall holds its breath just before a hard block, then there is nothing but the smack (SND.duck: until when it is turned down)
+  if(AC.ctx&&SND.state===2) for(const d of game.players){ const W=d.bsw, u=W&&W.hit&&W.kind!=='tip'?W.at-game.time:-1; if(u>0&&u<.09) SND.duck=Math.max(SND.duck||0,AC.ctx.currentTime+u+.03); }
+}
 function blkBrag(){   // once a picture
   const b=game.ball, d=b.swD, u=game.time-(b.swB??-9); if(!d||d.brag===b.swB||!(u>.7)) return; const h=b.holder; if(u>4.5||game.mode!=='game'||b.state==='dead'){ d.brag=b.swB; return; }
   if(!h||h.team!==d.team||h===d||b.state!=='held') return; if(d.state!=='idle'||d.y>.02||d.fall>0||d.stumbleT>0||d.rc||d.gs||Math.hypot(h.x-d.x,h.z-d.z)<1.6) return;
@@ -370,7 +376,7 @@ function blkStreakMake(){
   const o=STK.m=new THREE.Mesh(g,m); o.name='streak'; o.matrixAutoUpdate=false; o.frustumCulled=false; o.visible=false; o.layers.set(L_MAIN); o.renderOrder=2; simRoot.add(o);
 }
 function blkStreak(dt){   // once a picture, when the ball has its place in it. dt: seconds of the game
-  blkKeep(); blkBrag(); const S=STK, o=S.m; if(!o) return; const b=game.ball, q=ballMesh.position, H=S.h, u=game.time-(b.swT??-9), on=!b.holder&&b.state!=='dead'&&u>=0&&u<S.off[1]&&!OPR.calm; if(!on){ o.visible=false; H.length=0; return; }
+  blkKeep(); blkBrag(); blkHush(); const S=STK, o=S.m; if(!o) return; const b=game.ball, q=ballMesh.position, H=S.h, u=game.time-(b.swT??-9), on=!b.holder&&b.state!=='dead'&&u>=0&&u<S.off[1]&&!OPR.calm; if(!on){ o.visible=false; H.length=0; return; }
   if(dt>0){ S.t+=dt/Math.max(.1,HIT.s); H.unshift([q.x,q.y,q.z,S.t]); if(H.length>14) H.pop(); } if(H.length<2){ o.visible=false; return; }   // where it was drawn, by your watch
   { const a=H[0], c=H[1], x=a[0]-c[0], y=a[1]-c[1], z=a[2]-c[2], l=Math.hypot(x,y,z); if(l>.02) for(let i=2;i<H.length;i++){ const p=H[i-1], q=H[i], X=p[0]-q[0], Y=p[1]-q[1], Z=p[2]-q[2], m=Math.hypot(X,Y,Z); if(m>.02&&x*X+y*Y+z*Z<.88*l*m){ H.length=i; break; } } }   // it hit something on its way: the streak begins there
   let i=1; while(i<H.length-1&&H[0][3]-H[i][3]<S.sh) i++; const A=H[i-1], B=H[i], k=clamp((S.sh-(H[0][3]-A[3]))/Math.max(1e-4,A[3]-B[3]),0,1.6), d=S.a.set(lerp(A[0],B[0],k)-q.x,lerp(A[1],B[1],k)-q.y,lerp(A[2],B[2],k)-q.z), L=d.length(); if(L<.03){ o.visible=false; return; }
