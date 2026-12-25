@@ -3,7 +3,7 @@
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
 const HUM={lean:{maxiao:1.4,leiming:1.4,baotie:1.2,sga:.7,curry:.75,wemby:.75,ref0:.45,ref1:.35,coach0:.3,coach1:.3},   // how clearly muscles and veins show under the skin (everybody else 1.15)
-  ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:56,build:15,loaded:0,total:32.19e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+  ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:57,build:15,loaded:0,total:32.19e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   NEW:new Set('gaoxiang maxiao songyu heqing hanxiao luyuan baotie chengfeng ouyang jiangbei leiming'.split(' ')),   // made anew for version 17, under a new file name: who has the other files does not load them again
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
@@ -431,7 +431,8 @@ function tatArt(kind){
     const star=(x,y,r,a=0)=>{ g.save(); g.translate(x,y); g.rotate(a); g.beginPath(); for(let i=0;i<10;i++){ const q=i%2?r*.42:r, t=i*Math.PI/5; g.lineTo(Math.sin(t)*q,-Math.cos(t)*q); } g.closePath(); g.fill(); g.restore(); }, feather=(x,y,l,a)=>{ g.save(); g.translate(x,y); g.rotate(a); g.beginPath(); g.moveTo(0,0); g.quadraticCurveTo(l*.24,-l*.42,0,-l); g.quadraticCurveTo(-l*.24,-l*.42,0,0); g.fill(); cut(()=>{ g.lineWidth=2.6; g.beginPath(); g.moveTo(0,-l*.04); g.lineTo(0,-l*.93); for(let i=1;i<8;i++){ const Y=-l*(.08+i*.10); g.moveTo(0,Y); g.lineTo(l*.13,Y-l*.10); g.moveTo(0,Y); g.lineTo(-l*.13,Y-l*.10); } g.stroke(); }); g.restore(); };
     for(let k=0;k<2;k++) for(let i=-4;i<=4;i++) feather(128+i*(k?17:23),236-Math.abs(i)*(k?7:12)-k*16,k?112:150,i*(k?.20:.27)); star(128,262,22); for(const [x,y,r] of [[236,120,15],[262,176,10],[22,128,14],[6,184,9],[300,104,9],[212,300,12],[44,300,12],[330,210,13],[384,150,10],[420,240,15],[470,170,9]]) star(x,y,r,x*.1);
     bar(338,7); each(16,w=>{ g.lineWidth=6; g.beginPath(); g.ellipse(w/2,366,w*.62,11,0,0,7); g.stroke(); }); bar(388,7); for(let i=0;i<9;i++) star(28+i*57,430,i%2?9:14);
-    g.save(); g.translate(128,738); g.rotate(-Math.PI/2); g.textAlign='center'; g.textBaseline='middle'; for(const [t,y,s,w] of [['COURAGE',-34,'900 96px',306],['one more game',30,'700 46px',250]]){ g.save(); g.font='italic '+s+' Georgia, "Times New Roman", serif'; g.translate(0,y); g.scale(w/g.measureText(t).width,1); g.fillText(t,0,0); g.restore(); } g.restore();
+    // The words are drawn as their mirror image, from the elbow to the wrist: once round the arm leads from the front over the outside to the back, and on a right arm (hanxiao) that is from right to left for whoever looks at it
+    g.save(); g.translate(128,738); g.scale(1,-1); g.rotate(-Math.PI/2); g.textAlign='center'; g.textBaseline='middle'; for(const [t,y,s,w] of [['COURAGE',-34,'900 96px',306],['one more game',30,'700 46px',250]]){ g.save(); g.font='italic '+s+' Georgia, "Times New Roman", serif'; g.translate(0,y); g.scale(w/g.measureText(t).width,1); g.fillText(t,0,0); g.restore(); } g.restore();
     for(const [x,y,r] of [[300,600,22],[356,664,14],[286,690,11],[330,760,20],[392,730,10],[300,838,13],[372,820,17],[420,640,12],[440,790,9]]) star(x,y,r,y*.07); g.lineWidth=5; for(const y of [560,908]){ g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); } each(13,w=>{ g.lineWidth=7; g.beginPath(); g.ellipse(w/2,942,w*.62,13,0,0,7); g.stroke(); });
   }
   return g.getImageData(0,0,W,H).data;
@@ -605,7 +606,7 @@ function humSolve(p,R,pos,Q,dt){   // pos (metres, player frame) and Q (rotation
     rel.copy(G.fo).invert().multiply(bnHand(R,s,Q[c+3],Q[3],dt,q[b+6])); const a=bnEven(J&&J.wri,turned(rel));
     q[b+4].copy(G.fo).multiply(turn(t,a*.18)); P[b+4].copy(G.E); q[b+5].copy(G.fo).multiply(turn(t,a*.72)); P[b+5].copy(off[b+5]).multiplyScalar(h).applyQuaternion(G.fo).add(P[b+4]);
     P[b+6].copy(G.W);
-    const F=R.fing[s], sd=s?-1:1; for(let f=0;f<5;f++) for(let j=0;j<3;j++){ const i=b+7+f*3+j, a=F[f*3+j]; q[i].setFromAxisAngle(B.fax[i],a); if(j===0&&f>0) q[i].premultiply(t.setFromAxisAngle(_up,sd*(f-2.4)*-.055*(R.close?.[s]??1))); q[i].premultiply(q[par[i]]); chain(i); }
+    const F=R.fing[s], sd=s?-1:1; for(let f=0;f<5;f++) for(let j=0;j<3;j++){ const i=b+7+f*3+j, a=F[f*3+j]; q[i].setFromAxisAngle(B.fax[i],a); if(j===0) q[i].premultiply(f?t.setFromAxisAngle(_up,sd*(f-2.4)*-.055*(R.close?.[s]??1)):t.setFromAxisAngle(_east,-(R.flat?.[s]||0))); q[i].premultiply(q[par[i]]); chain(i); }
     const l=s?18:14, d=s?60:54;   // leg: hip twist spreads down the thigh, foot twist up the shin
     rel.copy(Q[0]).invert().multiply(Q[l]); t.set(0,rel.y,0,rel.w); if(t.lengthSq()>1e-9) t.normalize(); else t.set(0,0,0,1); if(t.w<0) t.set(0,-t.y,0,-t.w); sw.copy(rel).multiply(_hq[4].copy(t).invert());
     q[d].copy(sw).multiply(_hq[4].copy(ID).slerp(t,.45)).premultiply(Q[0]); P[d].copy(pos[l]); q[d+1].copy(Q[l]); P[d+1].copy(off[d+1]).multiplyScalar(h).applyQuaternion(Q[l]).add(P[d]);
@@ -642,9 +643,11 @@ function humMatrices(R,h){
 // finger is bent a little more than the one before it. HAND_CLOSE: how near the fingers are to each other (0 as they grow, more = closer)
 const HAND_POSE={ relax:[.14,.24,.18, .30,.46,.24, .42,.58,.30, .50,.66,.32, .54,.64,.30], ball:[-.20,.12,.10, .06,.24,.16, .08,.26,.18, .10,.27,.18, .12,.28,.18], open:[-.04,.10,.08, .10,.22,.12, .14,.26,.14, .18,.28,.15, .20,.26,.14],
   run:[.28,.42,.32, .64,.90,.46, .74,.98,.50, .80,1.02,.52, .82,1.0,.50], follow:[.05,.12,.08, .24,.30,.15, .32,.34,.17, .36,.36,.18, .36,.34,.17], snap:[.02,.16,.10, .18,.30,.16, .24,.36,.18, .30,.40,.20, .34,.42,.20], reach:[-.02,.12,.10, .16,.28,.15, .22,.33,.17, .27,.36,.18, .30,.34,.17],
-  fist:[.42,.62,.55, 1.30,1.62,.95, 1.36,1.66,1.0, 1.36,1.66,1.0, 1.32,1.62,1.0], point:[.42,.62,.50, .02,.08,.05, 1.24,1.52,.90, 1.30,1.56,.92, 1.30,1.56,.92], three:[.45,.70,.55, -.02,.07,.04, .00,.07,.04, .04,.10,.05, 1.25,1.55,.90], flat:[-.02,.10,.08, .10,.16,.10, .12,.18,.10, .15,.20,.11, .18,.20,.11] };
-const HAND_CLOSE={relax:1.7,run:1.6,follow:.8,snap:.9,reach:.5,flat:.6,open:-.2,ball:-.5,fist:1.2,point:1,three:0};
+  fist:[.42,.62,.55, 1.30,1.62,.95, 1.36,1.66,1.0, 1.36,1.66,1.0, 1.32,1.62,1.0], point:[.42,.62,.50, .02,.08,.05, 1.24,1.52,.90, 1.30,1.56,.92, 1.30,1.56,.92], three:[.45,.70,.55, -.02,.07,.04, .00,.07,.04, .04,.10,.05, 1.25,1.55,.90], flat:[-.02,.10,.08, .10,.16,.10, .12,.18,.10, .15,.20,.11, .18,.20,.11],
+  clap:[-.08,.06,.05, -.08,.11,.05, -.07,.12,.05, -.06,.13,.06, -.05,.14,.06] };
+const HAND_CLOSE={relax:1.7,run:1.6,follow:.8,snap:.9,reach:.5,flat:.6,clap:.9,open:-.2,ball:-.5,fist:1.2,point:1,three:0};
+const HAND_FLAT={flat:.72,clap:.80}, _east=new THREE.Vector3(1,0,0);   // how far the thumb is laid back into the plane of the palm (radians). As it grows it stands 45 degrees in front of the palm, seven centimetres: when two palms meet it came out at the back of the other hand
 function humFingers(R,s,name,k,lift,who){   // lift: how far the wrist is bent back; a hand that hangs from a bent wrist opens, one that is bent back closes by itself
-  const T=HAND_POSE[name]||HAND_POSE.relax, F=R.fing[s], C=R.close||(R.close=[1,1]), free=name==='relax'||name==='open'||name==='reach'||name==='run'||name==='follow', t=game.time*.9+(who||0)*1.7+s*2.6; C[s]+=((HAND_CLOSE[name]??1)-C[s])*k;
+  const T=HAND_POSE[name]||HAND_POSE.relax, F=R.fing[s], C=R.close||(R.close=[1,1]), free=name==='relax'||name==='open'||name==='reach'||name==='run'||name==='follow', t=game.time*.9+(who||0)*1.7+s*2.6; C[s]+=((HAND_CLOSE[name]??1)-C[s])*k; const L=R.flat||(R.flat=[0,0]); L[s]+=((HAND_FLAT[name]||0)-L[s])*k;
   for(let i=0;i<15;i++){ const f=(i/3)|0, own=free&&f?1+.13*Math.sin((who||0)*2.3+f*1.9+s*4.1)+.10*Math.sin(t*(.7+.13*f)+f*2.2):1; F[i]+=(T[i]*own+(free&&f&&i%3<2?.30*clamp(lift||0,-.5,.7):0)-F[i])*k; }
 }
