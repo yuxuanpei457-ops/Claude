@@ -96,10 +96,12 @@ const FLR_CURVE='C=sqrt(C); C=C*(vec3(.677,.448,1.147)+C*(vec3(12.270,14.588,9.7
 const FLR_FOOT='vec3 v=uEye-vec3(p.x,0.,p.y); float dd=dot(v,v); vec2 vn=normalize(v.xz+1e-4),gx=vec2(-vn.y,vn.x)*(sqrt(dd)*uPix),gy=vn*(dd/v.y*uPix),fp=abs(gx)+abs(gy);';
 // words and emblems: all from one picture (tMark), each place with its own turn and size (L) and place in that picture (o)
 const FLR_MARKS='vec2 k=smoothstep(.15,.85,textureGrad(tMark,vec2(dot(L.xy,m),dot(L.zw,m))+o,vec2(dot(L.xy,gx),dot(L.zw,gx)),vec2(dot(L.xy,gy),dot(L.zw,gy))).rg);', FLR_INK='al=mix(mix(al,uSun*vec3(.676,.416,.096),k.g),uSun*vec3(.786,.759,.777),k.r);';
+// the turning emblems of the show: t is the point of the picture that lies here (uLogo, see SHOWUP_GLSL in gfx.js). uLogoR: how far it is turned; z: .5 when the two sides have changed places (SHOWUP.swap)
+const FLR_LOGO=put=>`if(uLogo.z>.001&&max(abs(p.x),abs(zs-zg*uLogo.w))<1.39*uLogo.y){ vec2 o=vec2(p.x,zs-zg*uLogo.w)/uLogo.y; o=vec2(uLogoR.x*o.x-zg*uLogoR.y*o.y,zg*uLogoR.y*o.x+uLogoR.x*o.y); if(max(abs(o.x),abs(o.y))<.98){ vec4 t=texture2D(tLogo,vec2(.25-o.y*.25+(zg>0.?0.:.5)+uLogoR.z,.5-o.x*.5)); ${put} } }`;
 const floorFS=()=>`varying vec2 vP; uniform sampler2D tWood,tMark,tLine,tLit; uniform vec3 cLane,cApron,uSun,uEye; uniform vec4 uLit; uniform float uFloorT,uPix;
   #ifdef SHOW
   #define RAIL 1.5
-  uniform vec3 uFloor; uniform vec4 uLogo,uHalf; uniform vec2 uLogoR; uniform sampler2D tLogo,tLit2;
+  uniform vec3 uFloor,uLogoR; uniform vec4 uLogo,uHalf; uniform sampler2D tLogo,tLit2;
   ${HOUSE_GLSL}
   #else
   #define RAIL 1.
@@ -120,7 +122,7 @@ const floorFS=()=>`varying vec2 vP; uniform sampler2D tWood,tMark,tLine,tLit; un
     if(w>0.){ w*=mix(w,1.,min(2.*al.g/max(uSun.g,1e-5),1.)); al=al*(1.-.96*w)+w*(.830*uSun.g-.35*l.g); }   // white paint shines a little less than the lacquer. On dark paint a half covered point would look all white: there the line is drawn thinner
     #ifdef SHOW
     vec3 S=texture2D(tLit2,min(gl_FragCoord.xy,uLit.zw)*uLit.xy).rgb; S*=S*8.; float zs=p.y-uHalf.x,zg=zs>0.?1.:-1.;   // the coloured halves and the wandering lamps come from the half-size picture (floorShowFS); only the emblems are too fine for it
-    if(uLogo.z>.001&&max(abs(p.x),abs(zs-zg*uLogo.w))<1.39*uLogo.y){ vec2 o=vec2(p.x,zs-zg*uLogo.w)/uLogo.y; o=vec2(uLogoR.x*o.x-zg*uLogoR.y*o.y,zg*uLogoR.y*o.x+uLogoR.x*o.y); if(max(abs(o.x),abs(o.y))<.98){ vec4 t=texture2D(tLogo,vec2(.25-o.y*.25+(zg>0.?0.:.5),.5-o.x*.5)); S+=t.rgb*t.rgb*(t.a*uLogo.z*3.2); } }
+    ${FLR_LOGO('S+=t.rgb*t.rgb*(t.a*uLogo.z*3.2);')}
     S*=al/uSun*uFloor*(1.25*l.a); vec3 C=al*(l.a*4.*house(p.y))+l.rgb*4.+S*.75+dot(S,vec3(.075,.15,.025)); C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
     #else
     vec3 C=al*l.a+l.rgb; ${FLR_CURVE}
@@ -128,8 +130,8 @@ const floorFS=()=>`varying vec2 vP; uniform sampler2D tWood,tMark,tLine,tLit; un
     gl_FragColor=vec4(C,1.); }`;
 // The show before the game and the menu: each half of the floor glows in its side's colour and lamps wander over it (SHOWUP in gfx.js, look.js sets it). That light is soft everywhere, so it is worked out in a picture
 // of half the size, like the shadows: every point of the floor used to go through all the lamps, 400 instructions more than in the game. rgb: the root of an eighth of the light, so that the dark end keeps its steps fine
-const floorShowFS=()=>`varying vec2 vP; uniform vec4 uHalf,uSpot[${SHOW_N}]; uniform vec3 uSpotC[${SHOW_N}];
-  void main(){ vec2 p=vP,r=abs(p-vec2(0.,14.))-vec2(9.,16.2); float s=p.y-uHalf.x,side=smoothstep(-.12,.12,s),ray=.62+.38*sin(atan(p.x,s)*14.+uHalf.w*1.7)*smoothstep(1.,5.,length(vec2(p.x,s)));
+const floorShowFS=()=>`varying vec2 vP; uniform vec3 uLogoR; uniform vec4 uHalf,uSpot[${SHOW_N}]; uniform vec3 uSpotC[${SHOW_N}];
+  void main(){ vec2 p=vP,r=abs(p-vec2(0.,14.))-vec2(9.,16.2); float s=p.y-uHalf.x,side=smoothstep(-.12,.12,s*(1.-4.*uLogoR.z)),ray=.62+.38*sin(atan(p.x,s)*14.+uHalf.w*1.7)*smoothstep(1.,5.,length(vec2(p.x,s)));
     vec3 L=(vec3(1.7,.05,.07)*(side*uHalf.y)+vec3(.10,.62,6.4)*((1.-side)*uHalf.z))*(ray*(1.-.8*smoothstep(-.05,.05,max(r.x,r.y))));
     for(int i=0;i<${SHOW_N};i++){ vec4 q=uSpot[i]; float d=distance(p,q.xy)/q.z; L+=uSpotC[i]*(q.w*(smoothstep(1.,.72,d)+.10*exp(-d*d*.5))); }
     gl_FragColor=vec4(sqrt(L*.125)+(fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.00392157-.00196078),1.); }`;
@@ -138,7 +140,7 @@ function floorBuild(scene){
   WORDS.push(()=>{ const t=GFX.U.tMark.value; GFX.U.tMark.value=markTex(); t.dispose(); });
   const W=woodTex(), v3=(...a)=>({value:new THREE.Vector3(...a)}), nil=()=>({value:null}), U=GFX.U={tGlow:nil(),tWood:{value:W[0]},tWoodS:{value:W[1]},tMark:{value:markTex()},tLine:{value:floorLines()},tGlo:nil(),tShadow:nil(),uFloorT:{value:0},tRefl:nil(),uReflM:{value:new THREE.Matrix4()},uRefl:{value:0},uFloor:v3(.440,.440,.452),tStand:nil(),tSoft:nil(),uSoft:{value:0},uSoftBox:{value:SOFT.box},uVP:{value:new THREE.Matrix4()},uPool:{value:new THREE.Vector2(0,14)},uStand:{value:0},uLamp:{value:7.6},
     uHouse:SHOWUP.uHouse,uHalf:SHOWUP.uHalf,uSpot:SHOWUP.uSpot,uSpotC:SHOWUP.uSpotC,uLogo:SHOWUP.uLogo,tLogo:SHOWUP.tLogo,uOn:SHOWUP.uOn,cLane:{value:floorInk('#8d1024')},cApron:{value:floorInk('#760f22')},
-    uEye:v3(),uKey:v3(),uRest:v3(),uSun:v3(),uShade:{value:1},uPix:{value:.001},tLit:nil(),tLit2:nil(),uLogoR:{value:new THREE.Vector2(1,0)},uLit:{value:new THREE.Vector4()},uGx:v3(),uGz:v3(),uShM:{value:new THREE.Matrix4()},uShN:{value:2048},uFog:{value:scene.fog.color},uFogD:{value:new THREE.Vector2(scene.fog.near,scene.fog.far)}};
+    uEye:v3(),uKey:v3(),uRest:v3(),uSun:v3(),uShade:{value:1},uPix:{value:.001},tLit:nil(),tLit2:nil(),uLogoR:{value:new THREE.Vector3(1,0,0)},uLit:{value:new THREE.Vector4()},uGx:v3(),uGz:v3(),uShM:{value:new THREE.Matrix4()},uShN:{value:2048},uFog:{value:scene.fog.color},uFogD:{value:new THREE.Vector2(scene.fog.near,scene.fog.far)}};
   const mk=(show,fs)=>new THREE.ShaderMaterial({uniforms:U,vertexShader:FLR_VS,fragmentShader:fs,defines:show?{SHOW:1}:{},extensions:{derivatives:true}}), lit=(show,fs)=>{ const m=mk(show,fs||floorLitFS()); m.depthTest=m.depthWrite=m.toneMapped=false; return m; }; FLR.play=mk(false,floorFS()); FLR.show=focMat(mk(true,floorFS())); FLR.litPlay=lit(false); FLR.litShow=lit(true); FLR.lamps=lit(true,floorShowFS()); FLR.warm.push(FLR.show); floorChips();
   const f=new THREE.Mesh(new THREE.PlaneGeometry(BOWL.X*2+.02,BOWL.Z*2-.80),FLR.show); f.rotation.x=-Math.PI/2; f.position.set(-.43,0,14);   /* as far as the front of the stands: it is drawn over their picture and would hide the first rows */ f.layers.set(L_MAIN); scene.add(f); GFX.ground=f; const h=FLR.half=new THREE.Mesh(f.geometry,FLR.litShow); h.matrixAutoUpdate=false; h.frustumCulled=false; f.updateMatrixWorld(); h.matrix.copy(f.matrixWorld); FLR.halfScene=new THREE.Scene(); FLR.halfScene.add(h);
 }
@@ -162,7 +164,7 @@ function floorLit(rn,cam,show){   // the first step. The main picture may use on
   { const k=U.uKey.value, s=U.uSun.value.copy(k).add(U.uRest.value), l=v=>v.x*.3+v.y*.6+v.z*.1; U.uShade.value=1-.58*l(k)/l(s); s.multiply(U.uFloor.value).multiplyScalar(.25/.8); if(GLASS.on&&!show) U.uLed.value=s.y; }   // uSun: all the light, times what the floor takes of it, in quarters; uShade: how much of it is left where the main lamp does not reach
   const l=cam.layers.mask; cam.layers.enableAll(); rn.setRenderTarget(FLR.lit); rn.render(FLR.halfScene,cam); U.tLit.value=FLR.lit.texture;
   const also=(k,mat,u)=>{ const m=FLR.half.material; FLR[k].viewport.set(0,0,a,b); FLR.half.material=mat; rn.setRenderTarget(FLR[k]); rn.render(FLR.halfScene,cam); FLR.half.material=m; u.value=FLR[k].texture; };
-  if(show){ const g=U.uLogo.value.x; U.uLogoR.value.set(Math.cos(g),Math.sin(g)); also('lit2',FLR.lamps,U.tLit2); } if(GLASS.on) also('glow',GLASS.glow||(GLASS.glow=new THREE.ShaderMaterial({uniforms:U,vertexShader:FLR_VS,fragmentShader:glassGlowFS(),depthTest:false,depthWrite:false,toneMapped:false})),U.tGlow); cam.layers.mask=l;
+  if(show){ const g=U.uLogo.value.x; U.uLogoR.value.set(Math.cos(g),Math.sin(g),SHOWUP.swap?.5:0); also('lit2',FLR.lamps,U.tLit2); } if(GLASS.on) also('glow',GLASS.glow||(GLASS.glow=new THREE.ShaderMaterial({uniforms:U,vertexShader:FLR_VS,fragmentShader:glassGlowFS(),depthTest:false,depthWrite:false,toneMapped:false})),U.tGlow); cam.layers.mask=l;
 }
 
 // ---------- the floor of light ----------
@@ -199,7 +201,7 @@ const glassGlowFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine; uniform v
     gl_FragColor=vec4(sqrt(E*.5)+(fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.00392157-.00196078),1.); }`;
 const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tGlow,tWord; uniform vec3 uSun,uEye,uWord; uniform vec4 uLit,uGlow,uShow; uniform float uFloorT,uPix,uLed;
   #ifdef SHOW
-  uniform vec3 uFloor; uniform vec4 uLogo,uHalf; uniform vec2 uLogoR; uniform sampler2D tLogo,tLit2;
+  uniform vec3 uFloor,uLogoR; uniform vec4 uLogo,uHalf; uniform sampler2D tLogo,tLit2;
   ${HOUSE_GLSL}
   #endif
   void main(){ vec2 p=vP,m=p-vec2(0.,14.),b=abs(m),uv=min(gl_FragCoord.xy,uLit.zw)*uLit.xy; ${glassTell},l=texture2D(tLit,uv); vec3 E=texture2D(tGlow,uv).rgb; l.rgb*=l.rgb; E*=E*2.;
@@ -211,10 +213,12 @@ const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tGlow,tWo
       vec4 L=vec4(0.); vec2 o=vec2(0.); if(e.y>0.){ if(b.x<4.2&&abs(e.y-1.1)<1.){ L=vec4(-s.y*.05952381,0.,0.,s.y*.19); o=vec2(.75,-2.059); } } else if(b.y<2.85&&abs(b.x-8.06)<.5){ L=vec4(0.,-.08680556,-.25,0.); o=vec2(.75,s.x>0.?2.475:-1.555); }
       if(o.x>0.){ ${FLR_MARKS} if(e.y<=0.) k*=1.-uWord.y; E=mix(mix(E,vec3(1.,.50,.08),k.g),vec3(.92,.95,1.),k.r); } rail=(.035-abs(rail))/fr+.5; if(rail>0.) E+=mix(vec3(.25,.50,1.),vec3(1.6,.05,.03),uGlow.y)*(min(1.,rail)*min(1.,.07/fr+.15)*(.8+.8*${FLR_PULSE})); }
     { vec3 v=uEye-vec3(p.x,0.,p.y); float k=1.3-150.*sqrt(dot(v,v)*(1.+dot(v,v)/(v.y*v.y)))*uPix; if(k>0.){ vec2 u=fract(p*100.)-.5; E*=mix(1.,1.9*smoothstep(.46,.22,length(u)),min(k,1.)); } }   // from close by: the single diodes
+    #ifdef SHOW
+    float zs=p.y-uHalf.x,zg=zs>0.?1.:-1.; ${FLR_LOGO('E=mix(E,t.rgb*t.rgb*1.1,t.a*uLogo.z);')}   // the diodes show the emblem themselves, in its own colours, and nothing else there
+    #endif
     vec3 al=uSun*vec3(.012,.013,.016),I=E*(1.28*uLed)*mix(.22,1.,clamp(l.a*1.4,0.,1.)),G=max(l.rgb*1.35-.012,0.)*(1.-.45*min(1.,dot(E,vec3(.3,.6,.1))));
     #ifdef SHOW
-    vec3 S=texture2D(tLit2,min(gl_FragCoord.xy,uLit.zw)*uLit.xy).rgb; S*=S*8.; float zs=p.y-uHalf.x,zg=zs>0.?1.:-1.;
-    if(uLogo.z>.001&&max(abs(p.x),abs(zs-zg*uLogo.w))<1.39*uLogo.y){ vec2 o=vec2(p.x,zs-zg*uLogo.w)/uLogo.y; o=vec2(uLogoR.x*o.x-zg*uLogoR.y*o.y,zg*uLogoR.y*o.x+uLogoR.x*o.y); if(max(abs(o.x),abs(o.y))<.98){ vec4 t=texture2D(tLogo,vec2(.25-o.y*.25+(zg>0.?0.:.5),.5-o.x*.5)); S+=t.rgb*t.rgb*(t.a*uLogo.z*3.2); } }
+    vec3 S=texture2D(tLit2,min(gl_FragCoord.xy,uLit.zw)*uLit.xy).rgb; S*=S*8.;
     float hs=house(p.y); vec3 C=al*(l.a*4.*hs)+G*4.+I*mix(2.7,4.,min(1.,hs))+S*.16;   // in the dark the diodes are turned down by a third
     C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
     #else
