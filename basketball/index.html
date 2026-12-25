@@ -355,43 +355,43 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=56"></script>
-<script src="folds.js?v=56"></script>
-<script src="human.js?v=56"></script>
-<script src="bones.js?v=56"></script>
-<script src="face.js?v=56"></script>
-<script src="gait.js?v=56"></script>
-<script src="motion.js?v=56"></script>
-<script src="handling.js?v=56"></script>
-<script src="touch.js?v=56"></script>
-<script src="clash.js?v=56"></script>
-<script src="post.js?v=56"></script>
-<script src="rebound.js?v=56"></script>
-<script src="block.js?v=56"></script>
-<script src="defense.js?v=56"></script>
-<script src="calm.js?v=56"></script>
-<script src="team.js?v=56"></script>
-<script src="coach.js?v=56"></script>
-<script src="crowd.js?v=56"></script>
-<script src="gfx.js?v=56"></script>
-<script src="floor.js?v=56"></script>
-<script src="hall.js?v=56"></script>
-<script src="flow.js?v=56"></script>
-<script src="hz.js?v=56"></script>
-<script src="look.js?v=56"></script>
-<script src="cam.js?v=56"></script>
-<script src="cut.js?v=56"></script>
-<script src="hoop.js?v=56"></script>
-<script src="courtside.js?v=56"></script>
-<script src="sitter.js?v=56"></script>
-<script src="arena.js?v=56"></script>
-<script src="stage.js?v=56"></script>
-<script src="hud.js?v=56"></script>
-<script src="replay.js?v=56"></script>
-<script src="react.js?v=56"></script>
-<script src="life.js?v=56"></script>
-<script src="sound.js?v=56"></script>
-<script src="news.js?v=56"></script>
+<script src="type.js?v=57"></script>
+<script src="folds.js?v=57"></script>
+<script src="human.js?v=57"></script>
+<script src="bones.js?v=57"></script>
+<script src="face.js?v=57"></script>
+<script src="gait.js?v=57"></script>
+<script src="motion.js?v=57"></script>
+<script src="handling.js?v=57"></script>
+<script src="touch.js?v=57"></script>
+<script src="clash.js?v=57"></script>
+<script src="post.js?v=57"></script>
+<script src="rebound.js?v=57"></script>
+<script src="block.js?v=57"></script>
+<script src="defense.js?v=57"></script>
+<script src="calm.js?v=57"></script>
+<script src="team.js?v=57"></script>
+<script src="coach.js?v=57"></script>
+<script src="crowd.js?v=57"></script>
+<script src="gfx.js?v=57"></script>
+<script src="floor.js?v=57"></script>
+<script src="hall.js?v=57"></script>
+<script src="flow.js?v=57"></script>
+<script src="hz.js?v=57"></script>
+<script src="look.js?v=57"></script>
+<script src="cam.js?v=57"></script>
+<script src="cut.js?v=57"></script>
+<script src="hoop.js?v=57"></script>
+<script src="courtside.js?v=57"></script>
+<script src="sitter.js?v=57"></script>
+<script src="arena.js?v=57"></script>
+<script src="stage.js?v=57"></script>
+<script src="hud.js?v=57"></script>
+<script src="replay.js?v=57"></script>
+<script src="react.js?v=57"></script>
+<script src="life.js?v=57"></script>
+<script src="sound.js?v=57"></script>
+<script src="news.js?v=57"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -667,7 +667,7 @@ function flipWorld(){
   const L=28, fx=o=>{ for(const k of ['x','sx','rx','tx']) if(o[k]!==undefined) o[k]=-o[k]; for(const k of ['z','sz','rz','tz']) if(o[k]!==undefined) o[k]=L-o[k]; };
   for(const p of game.players.concat(game.refs||[])){
     fx(p); p.vx=-p.vx; p.vz=-p.vz; p.pvx=-(p.pvx||0); p.pvz=-(p.pvz||0); p.accX=-(p.accX||0); p.accZ=-(p.accZ||0);
-    p.yaw+=Math.PI; if(p.syaw!==undefined) p.syaw+=Math.PI; if(p.ryaw!==undefined) p.ryaw+=Math.PI; if(p.jy!==undefined) p.jy+=Math.PI; if(p.tj){ p.tj.x=-p.tj.x; p.tj.z=-p.tj.z; } p.bk=p.bkp=null; blkFlip(p); if(p.yh) p.yh.y=null; if(p.fc){ p.fc.x=-p.fc.x; p.fc.z=-p.fc.z; p.fc.d+=Math.PI; } if(p.fb) p.fb.d+=Math.PI; if(p.mo&&p.mo.bq) p.mo.bq.t=-9; if(p.jv){ p.jv.x=-p.jv.x; p.jv.z=-p.jv.z; }
+    p.yaw+=Math.PI; if(p.syaw!==undefined) p.syaw+=Math.PI; if(p.ryaw!==undefined) p.ryaw+=Math.PI; if(p.jy!==undefined) p.jy+=Math.PI; if(p.tj){ p.tj.x=-p.tj.x; p.tj.z=-p.tj.z; } p.bk=p.bkp=p.gd=null; blkFlip(p); if(p.yh) p.yh.y=null; if(p.fc){ p.fc.x=-p.fc.x; p.fc.z=-p.fc.z; p.fc.d+=Math.PI; } if(p.fb) p.fb.d+=Math.PI; if(p.mo&&p.mo.bq) p.mo.bq.t=-9; if(p.jv){ p.jv.x=-p.jv.x; p.jv.z=-p.jv.z; }
     for(const v of [p.lv,p.lvF,p.biteV,p.euro,p.stealV,p.ldV,p.kb,p.cj,p.clft,p.clw,p.clU]) if(v){ v.x=-v.x; v.z=-v.z; } if(p.hg){ const H=p.hg; H.x=-H.x; H.z=L-H.z; H.ex=-H.ex; H.ez=-H.ez; } if(p.stealPt){ p.stealPt.x=-p.stealPt.x; p.stealPt.z=L-p.stealPt.z; }
     if(p.mv){ const m=p.mv; m.fx=-m.fx; m.fz=-m.fz; m.lx=-m.lx; m.lz=-m.lz; m.vx=-m.vx; m.vz=-m.vz; m.yaw0+=Math.PI; }
     if(p.feet) for(const f of p.feet){ f.px=-f.px; f.pz=L-f.pz; if(f.sw){ const w=f.sw; w.fx=-w.fx; w.fz=L-w.fz; w.tx=-w.tx; w.tz=L-w.tz; w.rx0=-w.rx0; w.rz0=-w.rz0; if(w.ox!==undefined){ w.ox=-w.ox; w.oz=L-w.oz; } } }   // a foot in mid-swing keeps swinging through the change of ends
