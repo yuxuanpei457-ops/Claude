@@ -121,7 +121,7 @@ function focSpan(o,e){   // how far from the lens the nearest and the farthest p
 }
 function focOpen(cam,soft){   // before the stands are drawn: true if the far part of the court belongs to their picture this time
   const F=FOC, e=cam.matrixWorld.elements, at=F.at; F.on=false; if(soft<=5||!(RP.on>1||CUT.on||RH.on&&!RH.done)) return false; const s=F.s=-((at.x-e[12])*e[8]+(at.y-e[13])*e[9]+(at.z-e[14])*e[10]); if(!(s>.6)) return false;
-  if(F.rigs!==SOFT.rigs.size||F.n--<0){ F.rigs=SOFT.rigs.size; F.n=90; const C=new Set(); F.all.length=0; scene.traverse(o=>{ if(o.isMesh&&o.layers.mask&(1<<L_BOTH|1<<L_MAIN)) for(const m of [].concat(o.material)) if(m.userData.open){ o.layers.enable(L_OPEN); if(m.userData.cover) C.add(m); if(!o.isSkinnedMesh&&!F.all.includes(o)) F.all.push(o); } }); F.cover=[...C]; }
+  if(F.rigs!==SOFT.rigs.size||F.n--<0){ F.rigs=SOFT.rigs.size; F.n=90; const C=new Set(); F.all.length=0; scene.traverse(o=>{ if(o.isMesh&&o.layers.mask&(1<<L_BOTH|1<<L_MAIN)) for(const m of [].concat(o.material)) if(m.userData.open||o===GFX.ground){ o.layers.enable(L_OPEN); if(m.userData.cover) C.add(m); if(!o.isSkinnedMesh&&!F.all.includes(o)) F.all.push(o); } }); F.cover=[...C]; }   // the floor in any case: it may still be wearing the material for the game (FLR.play), and would be missing, black, until they are collected again
   F.far=s/(1-F.a-F.c*(F.b-F.a)); F.near=s/(1-F.a)-Math.max(.2,s*.05); standsCut(cam); const R=GFX.rt.g, cut=R.scissorTest?R.scissor.y/R.height:0, p=cam.projectionMatrix.elements, y=(-e[13]/F.near+e[9])/e[5]*p[5], k=clamp((y+1)/2-.04,0,.9);   // how far up the picture the floor is nearer than that: there nothing of the soft picture is seen (as in standsCut, hall.js)
   for(const t of [GFX.rt.g,GFX.rt.gm,GFX.rt.gb]){ const h=Math.floor(t.height*Math.min(k,cut)); t.scissor.set(0,h,t.width,t.height-h); t.scissorTest=h>0; } return F.on=true;
 }
@@ -157,7 +157,13 @@ function lookBeams(){
 // Lights out, as before a big game: beams of light sweep the hall while the emblems turn on the floor, each side's half glows in its colour and the beams come to rest on its players,
 // then the house lights come back row by row while the camera rises to the place it has during the game. The game waits until it is there; a touch cuts it short.
 const INTRO={t:9,T:6.6,run:false,mid:2.25,rows:4.45,step:.21};   // mid: down among the players; rows: the first row of lamps, step: from one row to the next
-function introStart(){ cutOff(); lastOff(); introEnd(); if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.men=null; INTRO.run=false; INTRO.from=BREAK.on?BREAK.dark:SHOWN.on?COVER.was||COVER.house:1; INTRO.soft=GFX.soft; const z=game.players.filter(p=>p.onCourt!==false).map(p=>p.z); INTRO.cz=game.full?14:z.reduce((a,v)=>a+v,0)/Math.max(1,z.length); }
+function introStart(){ cutOff(); lastOff(); introEnd(); if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.men=null; INTRO.run=false; INTRO.from=BREAK.on?BREAK.dark:SHOWN.on?COVER.was||COVER.house:1; INTRO.soft=GFX.soft; const z=game.players.filter(p=>p.onCourt!==false).map(p=>p.z); INTRO.cz=game.full?14:z.reduce((a,v)=>a+v,0)/Math.max(1,z.length); INTRO.duo=introDuo(); }
+// On half a court there is no toss: a game begins with two men face to face, one with the ball and one who guards him. The camera goes round them close by, from over the shoulder of the one with the ball to over that of the other, while the light comes on over the one and then the other.
+// R: how far away it is (m), eye, look: how high it stands and looks, from, turn: where on the circle it is as it comes down (degrees, 0: both seen from the side) and how quickly it goes round (a second); key, rim: less light from the front and more from behind than in the other opening shot
+const DUO={R:4.4,fov:30,eye:1.40,look:1.16,from:-20,turn:24,soft:4.6,key:.6,rim:1.8,haze:1.1,pale:.6};
+function introDuo(){   // the middle between the two and the way from the one with the ball to the other
+  const h=game.ball&&game.ball.holder; let o=null, m=4; if(game.full||!h) return null; for(const p of game.teams[1-h.team]){ const d=Math.hypot(p.x-h.x,p.z-h.z); if(d<m){ m=d; o=p; } } return o&&m>.2?{men:[h,o],x:(h.x+o.x)/2,z:(h.z+o.z)/2,nx:(o.x-h.x)/m,nz:(o.z-h.z)/m}:null;
+}
 function introMen(L){ const M=[], P=[...L].sort((a,b)=>a.z-b.z), o=P.length<3?2:0; for(let k=0;k<P.length;k+=2){ const q=P.slice(k,k+2).sort((a,b)=>b.x-a.x); q.forEach((p,i)=>{ M[o+k+i]=p; }); } return M; }   // whose lamp is which: the pairs along the court to the men along the court, each side to its side
 function introHold(){ return INTRO.run&&INTRO.t<INTRO.T-.25; }   // only once pictures are being made (a camera cut, dt 10, does not count): a game run without drawing is never held
 function introEnd(){ if(INTRO.t<INTRO.T){ INTRO.t=INTRO.T; if(INTRO.soft!==undefined) GFX.soft=INTRO.soft; } }
@@ -168,8 +174,9 @@ function introCam(cam,dt){   // called after the game camera has found its place
   const k=ease((u-INTRO.mid+.75)/1.5), q=ease((u-INTRO.rows+.1)/(INTRO.T-INTRO.rows)), r=u-INTRO.mid;
   a.set(-7+u*1.6,17-u*.5,41-u*.9); c.set(0,11.6-u*.7,13);                       // under the roof
   d.set(s*(8.9-r*.25),1.75+r*.10,cz+1.1-r*.75); e.set(0,1.45,cz+.35-r*.25);     // beside the court, at the height of the players' eyes
-  a.lerp(d,k); a.x+=s*Math.sin(k*Math.PI)*5; c.lerp(e,k); a.lerp(cam.position,q); c.lerp(b,q); cam.position.copy(a); cam.lookAt(c); cam.fov=lerp(lerp(60,46,k),fov,q);
-  GFX.soft=lerp(lerp(.3,3.4,k),INTRO.soft,q); GFX.near=lerp(.1,GFX.near,smooth(clamp((q-.7)/.25,0,1)));
+  const D=INTRO.duo; if(D){ const f=(DUO.from+DUO.turn*(r<2.1?r:2.1+.8*(1-Math.exp((2.1-r)/.8))))*Math.PI/180, m=D.nz*s>0?-1:1, p=Math.cos(f)*DUO.R*m, n=Math.sin(f)*DUO.R; d.set(D.x-D.nz*p+D.nx*n,DUO.eye,D.z+D.nx*p+D.nz*n); e.set(D.x,DUO.look,D.z); }
+  a.lerp(d,k); a.x+=s*Math.sin(k*Math.PI)*5; c.lerp(e,k); a.lerp(cam.position,q); c.lerp(b,q); cam.position.copy(a); cam.lookAt(c); cam.fov=lerp(lerp(60,D?DUO.fov:46,k),fov,q);
+  GFX.soft=lerp(lerp(.3,D?DUO.soft:3.4,k),INTRO.soft,q); GFX.near=lerp(.1,GFX.near,smooth(clamp((q-.7)/.25,0,1)));
 }
 addEventListener('pointerdown',()=>{ if(INTRO.t>.5) introEnd(); },true);
 
@@ -257,12 +264,12 @@ function showLamps(){
   if(!on){ if(game.mode!=='game') introEnd(); showOff(); return; }   // in the menu the beams are drawn without light, so that they are ready
   if(!S.on){ S.on=true; showBase(); SHOWUP.uOn.value=1; } showPlain(); const st=x=>smooth(clamp(x,0,1)), rows=(u-INTRO.rows)/INTRO.step; let H=0; const dark=lerp(INTRO.from,.035,st((u-.08)/.30)); for(let k=0;k<6;k++) H+=lerp(dark,1,st((rows-k)/.45))/6; SHOWUP.uHouse.value.set(dark,rows);
   const pop=1+.16*Math.exp(-Math.pow((rows-5.6)/.7,2)), out=1-st((rows-1)/5), m=u-INTRO.mid, A=[st((m-.10)/.35),st((m-.95)/.35)], near=st((m+.55)/.7);   // A: is this side being shown yet
-  showSet(H*pop,Math.max(H*pop,.05+.80*near*(1-H)),Math.max(H*pop,.30+.75*near),Math.max(H,.16),lerp(.05,1,H)*pop); const on2=game.players.filter(p=>p.onCourt!==false);
+  const du=INTRO.duo?1-H:0; showSet(H*pop,Math.max(H*pop,.05+.80*near*(1-H)*(1-(1-DUO.key)*du)),Math.max(H*pop,.30+.75*near*(1+(DUO.rim-1)*du)),Math.max(H,.16),lerp(.05,1,H)*pop); const on2=game.players.filter(p=>p.onCourt!==false);
   for(const p of on2){ const t=p.team, a=lerp(lerp(.16,1,A[t]),1,Math.max(1-near,H)), k=near*(1-H)*.30; showTint(p,a*(t?1-k:1+k*.3),a*(1-k*.6),a*(t?1+k*.4:1-k)); }
   const mid=game.full?INTRO.cz:9.6; SHOWUP.uHalf.value.set(mid,A[0]*.62*out,A[1]*.62*out,u); const big=st((u-.35)/1.6), lo=st((u-.35)/.3)*(1-st((m+.15)/.6)); SHOWUP.uLogo.value.set(u*.9-1.2,(game.full?2.2:1.8)+big*(game.full?3.6:2.0),lo,game.full?7:4.4);   // on half a court one emblem lies in front of the basket, the other over the one at mid-court
   const fly=st((u-.30)/.35), W=INTRO.w||(INTRO.w=new THREE.Vector3()), M=INTRO.men||(INTRO.men=introMen(on2)); SHOWUP.swap=GLASS.on&&!game.full&&GLASS.near!==1;   // the floor of light has a colour of its own under the basket: that of the side which has the ball
-  for(let i=0;i<SHOW_N;i++){ const p=M[i], j=i>>1, s=i%2?-1:1, t=p?p.team:0, land=st((m+.35-j*.05)/.7), x=s*(8.0-6.6*Math.cos(u*2.1-j*.55)), z=14+(j-2)*6.2, I=fly*out*lerp(1,p?A[t]:0,land);   // long strokes from the floor up into the seats, one pair after the other; then every man has his own
-    W.set(...SHOW_INK[j===2?0:(j>2)!==SHOWUP.swap?1:2]).lerp(INTRO.w1||(INTRO.w1=new THREE.Vector3(1,.96,.90)),land); showAim(i,p?lerp(x,p.x,land):x,p?lerp(z,p.z,land):z,lerp(1.5,.95,land),W,1.9*I,I*lerp(1.5,.46,land),(j===2?0:.7)*(1-land)); }
+  for(let i=0;i<SHOW_N;i++){ const p=M[i], hero=INTRO.duo&&INTRO.duo.men.includes(p), j=i>>1, s=i%2?-1:1, t=p?p.team:0, land=st((m+.35-j*.05)/.7), x=s*(8.0-6.6*Math.cos(u*2.1-j*.55)), z=14+(j-2)*6.2, I=fly*out*lerp(1,p?A[t]:0,land);   // long strokes from the floor up into the seats, one pair after the other; then every man has his own
+    W.set(...SHOW_INK[j===2?0:(j>2)!==SHOWUP.swap?1:2]).lerp(INTRO.w1||(INTRO.w1=new THREE.Vector3(1,.96,.90)),hero?land*DUO.pale:land); showAim(i,p?lerp(x,p.x,land):x,p?lerp(z,p.z,land):z,lerp(1.5,.95,land),W,1.9*I,I*lerp(1.5,hero?DUO.haze:.46,land),(j===2?0:.7)*(1-land)); }
   game.cheer=Math.max(game.cheer||0,u<INTRO.rows?.45:.85);   // the hall is loud, and louder when the lights come back
 }
 

@@ -621,9 +621,9 @@ function warmArt(t){   // what is printed on them: across the chest of a player,
 }
 function warmMaterial(t,kind){
   const key=t+kind; if(WARM.mat[key]) return WARM.mat[key]; const L=WARM.look[kind][t], u={uSss:hU(new THREE.Vector3(.06,.05,.05)),tFold:hU(foldTex()),uKind:hU({top:0,crew:1,table:2}[kind])}; L.forEach((c,i)=>{ u['uW'+i]=hU(humColor(c)); });
-  const m=new THREE.MeshStandardMaterial({roughness:.80,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.6,map:warmArt(t),normalMap:humTex('ref_suit_n.jpg',{linear:true})});
+  const m=new THREE.MeshStandardMaterial({roughness:.80,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.6,map:warmArt(t),normalMap:humTex('ref_suit_n67.jpg',{linear:true})});   // the creases of the referees' clothes, see suitMaterial
   return WARM.mat[key]=humPatch(m,'warm',u,'attribute float aTrim; varying vec3 vTrim; varying vec2 hUv;','vTrim=vec3(aTrim,position.xy); hUv=uv;',`#define HUM_CLOTH
-uniform vec3 uSss,uW0,uW1,uW2,uW3,uW4; uniform float uKind; varying vec3 vTrim; varying vec2 hUv; uniform sampler2D tFold; vec2 gFold;
+uniform vec3 uSss,uW0,uW1,uW2,uW3,uW4; uniform float uKind; varying vec3 vTrim; varying vec2 hUv; uniform sampler2D tFold; vec2 gFold; vec3 gCrease;
 float crease(vec2 P){ return (texture2D(tFold,vec2(P.x*.0021+P.y*.0005,P.y*.0015)).r-.35)*.0040+(texture2D(tFold,vec2(P.x*.0043-P.y*.0009,P.y*.0027+.3)).r-.35)*.0016; }`+HUM_BUMP+`
 float upTo(float d,float e){ return clamp(.5-d/e,0.,1.); }`,`{ vec2 P=vec2(hUv.x,1.-hUv.y)*1024.; float q=vTrim.x, e=max(length(vec2(dFdx(P.x),dFdy(P.x))),length(vec2(dFdx(P.y),dFdy(P.y))))*1.1+.01, rib=0.; vec3 c=uW0; vec4 k=vec4(0.), a=vec4(0.), b=vec4(1.);
         if(q>25.){ c=mix(uW1,uW2,upTo(abs(P.y-300.)-7.,e)); }   // the collar, piping along its upper edge
@@ -635,7 +635,7 @@ float upTo(float d,float e){ return clamp(.5-d/e,0.,1.); }`,`{ vec2 P=vec2(hUv.x
             vec2 o=(P-b.xy)/b.zw; if(max(abs(o.x-.5),abs(o.y-.5))<.499){ vec2 g=a.zw/b.zw; k=textureGrad(map,a.xy+o*a.zw,dFdx(P)*g,dFdy(P)*g); if(back) k.rgb=uKind<.5?pow(uW1,vec3(.4545)):uKind>1.5?vec3(.91,.71,.29):k.rgb; } } }
         else if(q<1.){ c=uW1; rib=1.; }   // the hem of the top
         else { float d=abs(P.x-(P.x>395.?625.:200.)); c=mix(mix(uW3,uW4,upTo(d-13.,e)),uW2,upTo(abs(d-13.)-1.5,e))*(1.-.85*smoothstep(.050,.020,abs(vTrim.y))*smoothstep(.455,.480,vTrim.z)); }
-        rib*=(.5+.5*sin(P.x*.9))*smoothstep(2.6,1.1,e); float f0=crease(P); gFold=vec2(crease(P+dFdx(P)),crease(P+dFdy(P)))-f0; c*=1.+clamp(f0*34.,-.14,.07); c=mix(c,pow(k.rgb,vec3(2.2)),k.a); diffuseColor.rgb=c*(1.-.22*rib); }`,{cloth:true,grey:true,light:HUM_SKIN_LIGHT,normal:'normal=humSlope(normal,-vViewPosition,gFold);',after:' reflectedLight.directSpecular*=.35;',end:'gl_FragColor.rgb/=1.+.95*max(0.,dot(gl_FragColor.rgb,vec3(.3,.6,.1))-.50);',far:{bend:0,shine:'1.',glass:'1.',rough:.82}});
+        rib*=(.5+.5*sin(P.x*.9))*smoothstep(2.6,1.1,e); float f0=crease(P); gFold=vec2(crease(P+dFdx(P)),crease(P+dFdy(P)))-f0; c*=1.+clamp(f0*34.,-.14,.07); c=mix(c,pow(k.rgb,vec3(2.2)),k.a); gCrease=texture2D(normalMap,vUv).xyz; diffuseColor.rgb=c*(1.-.22*rib)*(.5+gCrease.z); }`,{cloth:true,grey:true,light:HUM_SKIN_LIGHT,ownNormal:true,normal:'{ vec2 q=gCrease.xy*2.-1.; normal=perturbNormal2Arb(-vViewPosition,normal,normalize(vec3(q,sqrt(max(.04,1.-dot(q,q))))),faceDirection); } normal=humSlope(normal,-vViewPosition,gFold);',after:' reflectedLight.directSpecular*=.35;',end:'gl_FragColor.rgb/=1.+.95*max(0.,dot(gl_FragColor.rgb,vec3(.3,.6,.1))-.50);',far:{bend:0,shine:'1.',glass:'1.',rough:.82}});
 }
 function warmOn(R){ const q=new THREE.SkinnedMesh(warmGeo(R),R.meshes.suit.material); R.C.cast=null;   /* his shadow is that of the clothes as they are now */  q.bindMode='detached'; q.bind(R.sk,new THREE.Matrix4()); q.receiveShadow=true; q.frustumCulled=false; R.g.add(q); }
 
