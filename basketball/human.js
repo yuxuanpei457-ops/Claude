@@ -3,7 +3,7 @@
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
 const HUM={lean:{maxiao:1.4,leiming:1.4,baotie:1.2,sga:.7,curry:.75,wemby:.75,ref0:.45,ref1:.35,coach0:.3,coach1:.3},   // how clearly muscles and veins show under the skin (everybody else 1.15)
-  ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:60,build:15,loaded:0,total:31.79e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+  ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:61,build:15,loaded:0,total:31.67e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   NEW:new Set('gaoxiang maxiao songyu heqing hanxiao luyuan baotie chengfeng ouyang jiangbei leiming'.split(' ')),   // made anew for version 17, under a new file name: who has the other files does not load them again
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
@@ -192,7 +192,7 @@ const LIMB_PLACE=`
 vec4 limbPlace(vec2 u){ u.y=1.-u.y; bool H=u.y>.874, L=u.y>.5; float m=H?.5622:.3805, s=u.x>m?-1.:1.; u.x=m-abs(u.x-m); bool T=!L&&u.x>.212; vec4 b=H?vec4(.436,.876,.500,.948):L?vec4(.120,.625,.306,.875):T?vec4(.212,.040,.3805,.200):vec4(.010,.100,.212,.268); vec2 o=H?vec2(8.,448.):L?vec2(540.,0.):T?vec2(170.,448.):vec2(0.);
   vec2 e=step(b.xy,u)*step(u,b.zw); float k=T?1300.:2600.; vec2 q=o+(u-b.xy)*k; return vec4(q.x/1024.,1.-q.y/656.,s*e.x*e.y,k/2600.); }`;
 const humSkin=k=>humTex(`skin_${k}${k==='dark'?'':'_49'}.jpg`);   // the fair skins of version 49: blood in cheeks, nose and ears, clouds of pigment, pores (alive() in tools/human/skin.py). Under a new name, so that nobody is left with the old picture
-const humMask=M=>humTex(M.mask?`mask_${M.key}_61.jpg`:'masks.jpg',{linear:true});   // where the hair and the beard of this man grow. R: his beard, G: where he shaves, B: hair of the head. The values go on beyond the edge of the skin's own picture, so that they can be looked at unsharp (hairRim)
+const humMask=M=>humTex(M.mask?`mask_${['baotie','chengfeng','hanxiao','jiangbei'].includes(M.key)?'gaoxiang':M.key}_61.jpg`:'masks.jpg',{linear:true});   // where the hair and the beard of this man grow. R: his beard, G: where he shaves, B: hair of the head. The values go on beyond the edge of the skin's own picture, so that they can be looked at unsharp (hairMaterial). Five men have the same one
 // The skin as it is seen from the stands (HUM_FAR_F). vHd: more than nothing where hair, beard or lips can be; vArm: how much an arm or a neck is darkened, how much of the clouds in the skin there is
 const skinFar=()=>({bend:'.026',vars:' varying vec2 vArm;',own:' uniform float uNeck;',corner:' { float ny=abs(uv.y-.4832); vArm.y=uv.x<.64||(uv.x<.76&&1.-uv.y<.664-uv.x*.6)?1.:0.; vArm.x=max(step(.5,uv.y)*vArm.y*mix(smoothstep(.955,.87,uv.y),1.,uNeck),uNeck*(1.-vArm.y)*mix(.62,1.,max(smoothstep(.87,.93,uv.x)*smoothstep(.06,.12,ny),smoothstep(.945,.975,uv.x)))); }',low:'vec3(.56,.48,.44)*mix(1.,.62,uNeck)',edge:'vec3(.32,.46,.52)',shine:'1.3',glass:'1.',rough:.55,two:true,skin:true,
   ao:'k=pow(vec3(ao),vec3(.86,1.03,1.08)); k*=mix(vec3(1.),pow(vec3(max(ao,.02)),vec3(.09,.0,-.04)),smoothstep(.135,.085,length(vec2(uv.x-.8660,abs(uv.y-.4832)))));',
