@@ -17,8 +17,8 @@ const HD_DT={30:{t:.90,c:.92,u:.95,w:1.04,pm:.9,r:[1,.74,.74,1.05,1,.72,.72,.72]
   5:{t:.88,c:.92,u:1,w:1,pm:.9,r:[1,.72,.72]},44:{t:1.12,c:1.07,u:.86,w:.94,pm:1.3,r:[1.08]},7:{t:.96,c:.97,u:1.22,w:1.12,pm:1.1,r:[.82,.82,1.25]},23:{t:1.08,c:1.05,u:1.16,w:1.05,pm:1.2,r:[1.15,.86]},50:{t:1.14,c:1.06,u:.82,w:.92,pm:1.2,r:[1.05]},
   12:{t:.98,c:.98,u:1.02,w:1,pm:1,r:[1,1,.80]},33:{t:1.10,c:1,u:1.05,w:1.02,pm:1.25,r:[1.10,.92]},9:{t:.92,c:.94,u:1.08,w:1.06,pm:1,r:[.92,.92,.74,1.18]},42:{t:1.12,c:1.02,u:.95,w:.98,pm:1.3,r:[1.12,.86,1.02]}};
 // Behind the back the hand really takes the ball there: it sweeps round the hip, the palm outside of the ball, and slings it across low behind him; it comes up beside his other hip, where the other hand waits for it.
-// eu, ew: where the ball leaves (to the side and in front of the middle of his hips), bu, bw: where it hits the floor, mu, mw: where the other hand meets it; T: how long the sweep takes (all body heights and seconds)
-const HD_BK={eu:.170,ew:[-.140,-.100,-.055,0],bu:.075,bw:-.155,mu:.245,mw:-.005,T:[.12,.19],n:.62}, _hb={x:0,z:0,sx:1,sz:0};
+// eu, ew: where the ball leaves (to the side and in front of the middle of his hips), bu, bw: where it hits the floor, mu, mw: where the other hand meets it; T: how long the sweep takes (all body heights and seconds); silk: how hard that arm may be pulled round, or it flies up to his shoulder on the way
+const HD_BK={eu:.170,ew:[-.140,-.100,-.055,0],bu:.075,bw:-.155,mu:.245,mw:-.005,T:[.12,.19],n:.62,silk:2}, _hb={x:0,z:0,sx:1,sz:0};
 HD_DM.btb={hold:.24,min:.12,lo:.21,hi:.27,c:.330,up:.075,dn:.080,top:.95};
 function hdHips(pos){ const a=pos[14], b=pos[18], x=a.x-b.x, z=a.z-b.z, l=Math.hypot(x,z)||1; _hb.x=(a.x+b.x)*.5; _hb.z=(a.z+b.z)*.5; _hb.sx=x/l; _hb.sz=z/l; return _hb; }   // the line through his hips; in front of him is (-sz,sx)
 function hdBy(pos,u,w,v){ const o=hdHips(pos); v.x=o.x+o.sx*u-o.sz*w; v.z=o.z+o.sz*u+o.sx*w; return v; }   // the place u to his left and w in front of the middle of his hips
@@ -385,9 +385,9 @@ function hdAiFake(p){   // a computer player with a hand in his face: now and th
 // The ball and the dribbling hand go past his own legs and the legs of the men beside him, not through them. The legs are taken as they are about to be drawn: hip, knee, ankle, toes.
 const _lgS=()=>[0,1].map(()=>[0,1,2,3].map(()=>new THREE.Vector3())), _lg=_lgS(), _lgN=_lgS(),   // where they are now, and where they will be in LG_T seconds
   LG_T=.06, _lgO={x:0,z:0}, _lgQ=new THREE.Vector3(), LG_R=[[.0505,.0375],[.029,.0205],[.024,.021]];   // how thick, in body heights: thigh with the shorts over it, shin, foot
-function lgLegs(m,pos,Q,off,par,B,h,dt){   // before the arms are drawn: where the knees will be
+function lgLegs(m,pos,Q,off,par,B,h,dt){   // before the arms are drawn: where hips, knees and feet will be
   for(let i=0;i<2;i++){ const th=i?18:14, L=_f[i], P=_lg[i]; P[0].copy(off[th]).multiplyScalar(h).applyQuaternion(Q[par[th]]).add(pos[par[th]]); const k=ik(P[0],L.an,B.len[th+1]*h,B.len[th+2]*h,L.pole); P[1].set(k.B.x,k.B.y,k.B.z); P[2].set(k.C.x,k.C.y,k.C.z); P[3].copy(off[th+3]).multiplyScalar(h).applyQuaternion(L.q).add(P[2]);
-    const W=(m.lgp||(m.lgp=_lgS()))[i], N=_lgN[i]; for(let k=0;k<4;k++){ N[k].subVectors(P[k],W[k]); const l=N[k].length(), v=dt>0?l/dt:99; N[k].multiplyScalar(v>14?0:LG_T/dt).add(P[k]); W[k].copy(P[k]); } }
+    const W=(m.lgp||(m.lgp=_lgS()))[i], N=_lgN[i]; for(let k=0;k<4;k++){ N[k].subVectors(P[k],W[k]); const l=N[k].length(), v=dt>0?l/dt:99; N[k].multiplyScalar(v>14?0:LG_T/dt).add(P[k]); W[k].copy(P[k]); pos[th+k].copy(P[k]); } }   // pos is the same for everybody: until the legs are placed it still has the hips and feet of the man who was drawn before him
 }
 function lgSeg(q,ax,ay,az,bx,by,bz,ra,rb,bias,bz0){   // moves q sideways out of one piece of a leg; bias, bz0: which way he would rather have it (to his left, to the front) when it is in the middle of the leg
   const ux=bx-ax, uy=by-ay, uz=bz-az, t=clamp(((q.x-ax)*ux+(q.y-ay)*uy+(q.z-az)*uz)/(ux*ux+uy*uy+uz*uz||1e-9),0,1), dx=q.x-ax-ux*t, dy=q.y-ay-uy*t, dz=q.z-az-uz*t, r=ra+(rb-ra)*t, d2=dx*dx+dy*dy+dz*dz; if(d2>=r*r) return;
