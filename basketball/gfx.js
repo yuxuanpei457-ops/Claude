@@ -92,15 +92,15 @@ const SOFT_LIMBS=(()=>{ const l=[[1,5,.155,.17],[9,-1,.105,.105]]; for(const b o
 function softInit(){
   const g=new THREE.InstancedBufferGeometry(), q=[], ix=[]; for(let k=0;k<4;k++){ for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]) q.push(x,y,k); ix.push(k*4,k*4+1,k*4+2,k*4,k*4+2,k*4+3); }
   g.setAttribute('position',new THREE.Float32BufferAttribute(q,3)); g.setIndex(ix); SOFT.a=new Float32Array(SOFT.N*8); const b=SOFT.buf=new THREE.InstancedInterleavedBuffer(SOFT.a,8,1); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('a',new THREE.InterleavedBufferAttribute(b,4,0)); g.setAttribute('b',new THREE.InterleavedBufferAttribute(b,4,4));
-  const m=new THREE.ShaderMaterial({uniforms:{uDir:{value:SOFT.dir},uBox:{value:SOFT.box}},depthTest:false,depthWrite:false,transparent:true,toneMapped:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendEquation:THREE.MaxEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendEquationAlpha:THREE.AddEquation,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneFactor,
+  const m=new THREE.ShaderMaterial({uniforms:{uDir:{value:SOFT.dir},uBox:{value:SOFT.box}},depthTest:false,depthWrite:false,transparent:true,toneMapped:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendEquation:THREE.MaxEquation,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendEquationAlpha:THREE.AddEquation,blendSrcAlpha:THREE.OneMinusDstAlphaFactor,blendDstAlpha:THREE.OneFactor,
     vertexShader:`attribute vec4 a,b; uniform vec2 uDir[3]; uniform vec4 uBox; varying vec3 vA,vB,vK; varying vec2 vR,vS,vQ;
     void main(){ int k=int(position.z+.5); vec3 A=a.xyz,B=b.xyz; float m; vK=vec3(k==0?1.:0.,k==1?1.:0.,k==2?1.:0.); vR=vec2(a.w,b.w); vS=vec2(.014)+vec2(A.y,B.y)*.085;
-      if(k<3){ vec2 d=uDir[k]; A.xz+=d*A.y; B.xz+=d*B.y; A.y=B.y=0.; m=max(a.w+1.5*vS.x,b.w+1.5*vS.y); } else m=.10+min(.95,1.9*max(A.y,B.y));
+      if(k<3){ vec2 d=uDir[k]; A.xz+=d*A.y; B.xz+=d*B.y; A.y=B.y=0.; m=max(a.w+1.5*vS.x,b.w+1.5*vS.y); } else m=.10+min(.75,1.9*max(A.y,B.y));
       vec2 u=B.xz-A.xz; float l=length(u); u=l>1e-4?u/l:vec2(1.,0.); vQ=mix(A.xz-u*m,B.xz+u*m,position.x*.5+.5)+vec2(-u.y,u.x)*position.y*m; vA=A; vB=B; vec2 n=(vQ-uBox.xy)*uBox.zw*2.-1.; gl_Position=vec4(n,0.,1.); }`,
     fragmentShader:`varying vec3 vA,vB,vK; varying vec2 vR,vS,vQ;
     void main(){ vec3 F=vec3(vQ.x,0.,vQ.y),u=vB-vA; float t=clamp(dot(F-vA,u)/max(dot(u,u),1e-6),0.,1.); vec3 P=mix(vA,vB,t); float d=length(F.xz-P.xz),r=mix(vR.x,vR.y,t);
       if(vK.x+vK.y+vK.z>.5){ float s=mix(vS.x,vS.y,t)*1.5, i=smoothstep(-s,s,r+d)+smoothstep(-s,s,r-d)-1.; gl_FragColor=vec4(vK*max(i,0.),0.); }
-      else { float y=max(P.y,.034),m=.10+min(.95,1.9*max(vA.y,vB.y)); gl_FragColor=vec4(0.,0.,0.,min(1.,.86*r*y/(d*d+y*y))*smoothstep(m,m*.45,d)); } }`});
+      else { float y=max(P.y,.034),m=.10+min(.75,1.9*max(vA.y,vB.y)); gl_FragColor=vec4(0.,0.,0.,.86*r*y/(d*d+y*y)*smoothstep(m,m*.45,d)*clamp(2.19-4.76*P.y,.62,2.)); } }`});
   const o=new THREE.Mesh(g,m); o.frustumCulled=false; SOFT.scene=new THREE.Scene(); SOFT.scene.add(o); SOFT.cam=new THREE.Camera(); SOFT.geo=g; SOFT.rt=new THREE.WebGLRenderTarget(640,1152,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,depthBuffer:false,stencilBuffer:false}); SOFT.rt.texture.generateMipmaps=false;
 }
 function softRender(rn,ball){

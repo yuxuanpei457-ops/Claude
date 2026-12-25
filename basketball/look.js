@@ -5,12 +5,14 @@
 const LOOK={ready:false,rt:null,key:'',post:null,N:0,col:null,led:[],on:true,fade:1};   // fade: 0 = the whole picture is dark (the menu, while the men come on)
 
 // ---------- colours of a body, limb by limb (order of SOFT_LIMBS) ----------
-function lookPaint(p){
-  const c=h=>new THREE.Color(h).convertSRGBToLinear(), T=TEAMS[p.team]||{}, K=T.cloth||T, skin=c(p.skin||'#8d5a3c').multiplyScalar(.85), shoe=c(p.ref?'#101014':'#d8d8dc');
-  const top=p.ref?c('#77797f'):c(K.color||'#888888'), leg=p.ref?c('#14151a'):top, low=p.ref?leg:skin, L=[top,skin]; for(let i=0;i<2;i++) L.push(skin,skin,skin); for(let i=0;i<2;i++) L.push(leg,low,shoe); return L;
+function lookPaint(R){   // what he wears there: the shoes in their own colours (upper, its edges, the side of the sole, the rubber), socks, a sleeve on an arm or a leg
+  const p=R.who||{}, c=h=>new THREE.Color(h).convertSRGBToLinear(), T=TEAMS[p.team]||{}, K=T.cloth||T, C=R.C||{}, M=C.M||{}, S=!p.ref&&M.shoe, G=C.geo&&C.geo.gear&&C.geo.gear.attributes, skin=c(p.skin||'#8d5a3c').multiplyScalar(.85);
+  const shoe=p.coach?c('#1c1512'):p.ref?c('#101014'):S?[[1,.45],[2,.15],[4,.30],[5,.10]].reduce((a,[i,w])=>a.add(c(S[i]).multiplyScalar(w)),new THREE.Color(0)):c('#d8d8dc'), suit=p.coach?c(p.team?'#232c4a':'#202126'):p.ref?c('#14151a'):null, top=p.ref&&!p.coach?c('#77797f'):suit||c(K.color||'#888888'), on=[0,0,0,0], sock=new THREE.Color(0); let n=0;
+  if(G&&G.aCol&&S){ const a=G.aCol.array, y=G.position.array; for(let i=0;i<a.length;i+=4) if(a[i+3]===250) on[(a[i+1]>127?2:0)+(a[i+2]>127?1:0)]=1; else if(a[i+3]>250&&y[i/4*3+1]<.15){ sock.r+=a[i]; sock.g+=a[i+1]; sock.b+=a[i+2]; n++; } }   // as slvGeo in human.js left it: 250 is a sleeve
+  if(n) sock.multiplyScalar(1/255/n).convertSRGBToLinear(); const [arm,leg]=M.slv?slvInk(M):[skin,skin], low=n?skin.clone().lerp(sock,.3):skin, L=[top,skin]; for(const s of [1,0]) L.push(...on[s]?[skin.clone().lerp(arm,.55),arm]:[skin,skin],skin); for(const s of [3,2]) L.push(suit||top,suit||(on[s]?leg:low),shoe); return L;
 }
 function lookTag(n,R,l){   // called for every stroke of the soft shadows: the same strokes are used for the mirror
-  const C=LOOK.col||(LOOK.col=new Float32Array(SOFT.N*3)), c=R?(R.paint||(R.paint=lookPaint(R.who||{})))[l]:LOOK.ballC||(LOOK.ballC=new THREE.Color('#c4632a').convertSRGBToLinear()); C[n*3]=c.r; C[n*3+1]=c.g; C[n*3+2]=c.b;
+  const C=LOOK.col||(LOOK.col=new Float32Array(SOFT.N*3)), c=R?(R.paint||(R.paint=lookPaint(R)))[l]:LOOK.ballC||(LOOK.ballC=new THREE.Color('#c4632a').convertSRGBToLinear()); C[n*3]=c.r; C[n*3+1]=c.g; C[n*3+2]=c.b;
 }
 
 // ---------- the mirror ----------
