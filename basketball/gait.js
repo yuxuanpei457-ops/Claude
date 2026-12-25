@@ -53,6 +53,7 @@ const PSH={on:true,grip:90,stop:140,soft:.25,see:.45,wait:[.0,.10],from:[.5,.7],
 // m: walking he may reach as far ahead as his speed asks for: from which share of the time on the floor on, over how much more, and how much further than that; q: from which speed on (m/s), and over how much more, the foot goes its captured way: slower than that it is lifted, goes over, and is set down
 const WLK={cl:[.35,.35,.55,.25],go:.035,gf:[0,.03],tip:[.55,.05,.050],up:.020,m:[.46,.06,.06],q:[.9,.8]};
 const gaitBob=(c,v)=>PSH.on&&c.r===undefined&&v!==undefined?lerp(PSH.bob[0],PSH.bob[1],smooth((v-2.1)/1.1)):.66;
+const gaitSide=v=>v===undefined?1:lerp(.85,.40,smooth((v-1)/1.4));   // in the captured strides the hips swing from side to side more than twice as far as those of men who run down the floor (14 cm instead of 6 above 4 m/s): he looked as if he was swaying. Walking slowly it is right
 const gaitHy=(c,u)=>{ const x=((u%1)+1)%1*GAIT.K, k=Math.min(GAIT.K-1,Math.floor(x)); return c.h[k*3+1]+(c.h[k*3+4]-c.h[k*3+1])*(x-k); };   // how high the captured hips are at that moment of the stride
 const gaitBack=(m,i,h)=>{ const J=m.hj; if(!J||!(J.L>0)) return .27*h; const H=J.y[i]-.112*h; return Math.sqrt(Math.max(.01,J.L*J.L-H*H)); };   // how far behind the hips the ball of a foot can be on the floor, the heel up
 const gaitFast=m=>smooth((m.ga.v-3.8)/2);   // 0..1: he sprints
@@ -63,7 +64,7 @@ function gaitTake(c,u,q,h,w,T,v,uy,lg){   // adds a stride to q and h with weigh
   for(let j=h?14:0,n=h?22:14;j<n;j++){ if(lg&&(j===14||j===18)){ const y=((lg[j===14?0:1]%1)+1)%1*K, i=Math.min(K-1,Math.floor(y)); a=i*88; e1=y-i; } const o=a+j*4, p=o+88, X=Q[o]+(Q[p]-Q[o])*e1, Y=Q[o+1]+(Q[p+1]-Q[o+1])*e1, Z=Q[o+2]+(Q[p+2]-Q[o+2])*e1, W=Q[o+3]+(Q[p+3]-Q[o+3])*e1, r=q[j]; if(w>=1) r.set(X,Y,Z,W).normalize(); else { const s=(r.x*X+r.y*Y+r.z*Z+r.w*W<0?-1:1)*w, i=1-w; r.set(r.x*i+X*s,r.y*i+Y*s,r.z*i+Z*s,r.w*i+W*s).normalize(); } }
   if(!h) return;
   // Within each stride the captured man surges ahead with his push and slows down over the next foot. Half as fast, or with quicker steps, the same surge would throw the hips about harder than any leg can push
-  const e=T?Math.min(1,v/c.v):1, f=T?Math.min(1,T*T/(c.T*c.T)):1, H=c.h, g=i=>H[k*3+i]+(H[k*3+3+i]-H[k*3+i])*t, y=c.y+((uy===undefined?g(1):gaitHy(c,uy))-c.y)*gaitBob(c,v)-gaitDeep(c,v), x1=(c.x+(g(0)-c.x)*f)*e, z1=c.z+(g(2)-c.z)*f*e; if(w>=1) h.set(x1,y,z1); else { h.x+=(x1-h.x)*w; h.y+=(y-h.y)*w; h.z+=(z1-h.z)*w; }
+  const e=T?Math.min(1,v/c.v):1, f=T?Math.min(1,T*T/(c.T*c.T)):1, H=c.h, g=i=>H[k*3+i]+(H[k*3+3+i]-H[k*3+i])*t, y=c.y+((uy===undefined?g(1):gaitHy(c,uy))-c.y)*gaitBob(c,v)-gaitDeep(c,v), x1=(c.x+(g(0)-c.x)*f*gaitSide(v))*e, z1=c.z+(g(2)-c.z)*f*e; if(w>=1) h.set(x1,y,z1); else { h.x+=(x1-h.x)*w; h.y+=(y-h.y)*w; h.z+=(z1-h.z)*w; }
 }
 // Sliding sideways the foot in front brakes him and the one behind pushes him: his weight goes ahead of the even way and falls back once in every stride, by two or three centimetres. (The capture threw the hips a hand's breadth to and fro: no feet could have carried that.)
 function gaitSway(s,u,v,T,D){ const f=u-(s>0?0:.5)-(D-.5)/2, x=f-Math.floor(f); return s*Math.min(4,11.1*v*T*T*T)*x*(1-x)*(1-2*x)/12*SWAY; }   // s: 1 to his left
