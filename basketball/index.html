@@ -2143,7 +2143,7 @@ function defenseAI(p,dt){
   const beaten=onMan&&distHoop(man)<distHoop(p)-0.25&&md<3;
   if(!(dfLobRun(p)||dfLaneRun(p)||dfOut(p)||(onMan?dfGuard(p,man,sch):holder&&b.state==='held'&&(dfHelp(p,holder)||dfTrap(p,holder))))){   // the man with the ball: step by step in front of him (defense.js)
   setDesire(p,p.tx,p.tz,Math.hypot(p.tx-p.x,p.tz-p.z)>1.4||beaten||(p.closeT>0&&md>(brain?1.9:2.7)));
-  if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); } }
+  if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); } dfHurry(p,holder); }
   roundScreen(p);
   let shooter=null;
   for(const o of opponents(p)) if((o.state==='shoot'||o.state==='layup'||o.state==='dunk')&&Math.hypot(o.x-p.x,o.z-p.z)<2.4) shooter=o;
@@ -2323,9 +2323,9 @@ function hoopCollide(p){
   }
 }
 function moveAcc(p,dx,dz){   // how hard he can push off: most from a stand, less the faster he already runs; braking and cutting take a little more
-  const v=Math.hypot(p.vx,p.vz), l=Math.hypot(dx,dz)||1, k=v>0.3?(dx*p.vx+dz*p.vz)/(l*v):1, us=isUser(p), df=dfHot(p), on=df||!us&&p.team!==game.off&&manOf(p)===game.user&&game.ball.holder===game.user;
+  const v=Math.hypot(p.vx,p.vz), l=Math.hypot(dx,dz)||1, k=v>0.3?(dx*p.vx+dz*p.vz)/(l*v):1, us=isUser(p), df=dfHot(p), hu=dfHur(p), on=df||!us&&p.team!==game.off&&manOf(p)===game.user&&game.ball.holder===game.user;
   if(game.ball.state==='dead'&&!(us&&input.mag>.12)) return !CLM.on||p.desire.sprint?k>0?3.6:5.5:k>0?2.2:3;   // nothing is at stake: he sets off and pulls up easily
-  const hot=p.desire.sprint||game.ball.holder===p||p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.state!=='held', A1=(us?Math.max(df?DF.push[1]:0,(MOVE.user+MOVE.start*Math.max(0,1-v/3))*lerp(MOVE.easy,1,smooth((l-1.2)/3))):p.ref?6:laneLate(p)?MOVE.onb:p.team!==game.off?(df?DF.push[dfLv(p)]:on?MOVE.onb:hot?MOVE.near:MOVE.far):hot?MOVE.off:MOVE.idle)+(p.a?p.a.speed*0.012:0), A=calmPush(p,A1);   // a defender is on his toes; the one you control obeys the thumb
+  const hot=p.desire.sprint||game.ball.holder===p||p.team!==game.off&&manOf(p)===game.ball.holder||game.ball.state!=='held', A1=(us?Math.max(df?DF.push[1]:0,(MOVE.user+MOVE.start*Math.max(0,1-v/3))*lerp(MOVE.easy,1,smooth((l-1.2)/3))):p.ref?6:laneLate(p)?MOVE.onb:p.team!==game.off?(df?DF.push[dfLv(p)]:hu?k>0?dfHurA(p,dx,dz):HUR.push[dfLv(p)]:on?MOVE.onb:hot?MOVE.near:MOVE.far):hot?MOVE.off:MOVE.idle)+(p.a?p.a.speed*0.012:0), A=hu?A1:calmPush(p,A1);   // a defender is on his toes; the one you control obeys the thumb
   return k>0?A*(1-0.5*k*Math.min(1,v/7.5)):A*(1-(us?0.12:on?0.3:0.18)*k);
 }
 // A move with the ball, a jump, a reach for it, the last steps of a lay-up push him harder than running does. Still it is one man on a wooden floor: no shoe holds much more than one and a half times his weight, the push
