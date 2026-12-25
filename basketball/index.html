@@ -2014,7 +2014,7 @@ function handlerAI(p,dt){
       let best=null,bev=ep+0.16;
       for(const t of teammates(p)){
         const LB=DF.on&&LN.on?dfLaneBest(p,t):null, lr=LB?LB.r:0, lc=LB?dfLaneOpen(p,t,LB):laneClear(p,t); if(!lc&&(LB||Math.hypot(t.x-p.x,t.z-p.z)<7.5||tmFaced(p,t))) continue;   // blocked short lane: no pass; blocked long lane: a lob may work
-        let e=tmEP(t,Math.hypot(t.x-p.x,t.z-p.z)/17+0.55)+(distHoop(t)<3?0.12:0)-(lc?0:0.15)-lr*1.5+(oopOK(p,t)&&t.a.dunk>=70&&dfLobRisk(p,t)<LOB.ok?0.3:0);
+        let e=tmEP(t,(LB?dfLaneT(p,t,LB.how):Math.hypot(t.x-p.x,t.z-p.z)/17)+0.55)+(distHoop(t)<3?0.12:0)-(lc?0:0.15)-lr*1.5+(oopOK(p,t)&&t.a.dunk>=70&&dfLobRisk(p,t)<LOB.ok?0.3:0);
         if(pl&&pl.stage==='roll'&&t===pl.screener) e+=0.35;
         if(pl&&pl.type==='offscreen'&&pl.stage==='cut'&&t===pl.shooter) e+=0.3;
         if(e>bev){bev=e;best=t;}
