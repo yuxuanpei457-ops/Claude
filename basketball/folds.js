@@ -32,6 +32,16 @@ function foldGeo(g){
   const old=p.slice(); for(let i=0;i<n;i++){ if(!low(i)||!end.has(first[i])||old[i*3+1]>top+.004) continue; const c=first[i]; let b=-1, m=1e9; for(const j of band){ const d=(old[j*3]-old[c*3])**2+(old[j*3+2]-old[c*3+2])**2; if(d<m){ m=d; b=j; } } if(b<0) continue;
     p[i*3]=old[b*3]-nor.getX(b)/127*.010; p[i*3+1]=top-.012; p[i*3+2]=old[b*3+2]-nor.getZ(b)/127*.010; for(let q=0;q<4;q++){ si[i*4+q]=si[b*4+q]; sw[i*4+q]=sw[b*4+q]; } }
 }
+// Which way is out. In a pleat the corners of the cloth look to all sides, and whatever moved them outwards (the swing of the shorts, the folds) drove them through one another: splinters along the pleats, thorns on
+// the hem. So every corner also knows the direction away from the limb it hangs round: what the cloth within a hand's breadth looks to on the whole. It hardly differs from one corner to the next, and the cloth moves as one piece
+function loftGeo(g){
+  const P=g.attributes.position.array, N=g.attributes.normal, n=P.length/3, ix=g.index.array, m=ix.length, at=new Map(), one=new Int32Array(n), T=new Int32Array(m), k=new Float32Array(n), I=v=>Math.round(v*3e4)+33000; let a=new Float32Array(n*3), b=new Float32Array(n*3);
+  for(let i=0;i<n;i++){ const q=(I(P[i*3])*66001+I(P[i*3+1]))*66001+I(P[i*3+2]), o=at.get(q); if(o===undefined) at.set(q,one[i]=i); else one[i]=o; } for(let t=0;t<m;t++){ const v=one[ix[t]]; T[t]=v*3; k[v]+=3; }   // along the seams every place is stored twice
+  for(let i=0;i<n;i++){ a[i*3]=N.getX(i); a[i*3+1]=N.getY(i); a[i*3+2]=N.getZ(i); }
+  for(let r=0;r<20;r++){ b.fill(0); for(let t=0;t<m;t+=3){ const u=T[t], v=T[t+1], w=T[t+2], x=a[u]+a[v]+a[w], y=a[u+1]+a[v+1]+a[w+1], z=a[u+2]+a[v+2]+a[w+2]; b[u]+=x; b[u+1]+=y; b[u+2]+=z; b[v]+=x; b[v+1]+=y; b[v+2]+=z; b[w]+=x; b[w+1]+=y; b[w+2]+=z; }
+    for(let i=0;i<n;i++) if(k[i]){ const q=1/k[i]; b[i*3]*=q; b[i*3+1]*=q; b[i*3+2]*=q; } const q=a; a=b; b=q; }
+  const o=new Int8Array(n*4); for(let i=0;i<n;i++){ const j=one[i]*3, l=127/(Math.hypot(a[j],a[j+1],a[j+2])||1); o[i*4]=Math.round(a[j]*l); o[i*4+1]=Math.round(a[j+1]*l); o[i*4+2]=Math.round(a[j+2]*l); } g.setAttribute('aLoft',new THREE.BufferAttribute(o,4,true));
+}
 // The arm hole of a jersey. When the cloth was left to settle it stood off at the side like a wing, a hand's breadth out where the arm hole is lowest. A real one is bound with a ribbed edge that lies
 // against the ribs, and from there the cloth hangs straight down. So the edge is laid a finger's breadth from the skin, and what is below it goes in a straight line from there to where the cloth lies well.
 function armGeo(g,body){
