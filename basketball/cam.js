@@ -23,7 +23,7 @@ function camSpring2(k,to,w,dt){   // twice only: the camera behind the attack is
 }
 
 // A: what camFrame wants. k: the edges (left, right, bottom, top) round those without whom there is no picture, the ball, the man who has it, yours, the basket; zk: the lens they need. e, z: the same with everybody else who fits.
-// X: play is stopped, he goes for one man
+// X: play is stopped, he goes for one man; or somebody goes up to dunk (camSlam)
 function camAim(A,C,aspect,dt,snap,fx,X){
   const O=OPR, D=C.dist, T=Math.tan(C.hfov*Math.PI/360), Tv=T/aspect, S=camS, lens=z=>clamp(z*O.wide,C.zoom,C.zmaxout||1.22), must=X?A.z:lens(A.zk), need=X?A.z:Math.max(must,lens(A.z)), go=X?0:S.go||0, h=game.ball.holder, st=S.st=snap||S.st===undefined?0:lerp(S.st,h&&Math.hypot(h.vx,h.vz)<.8?1:0,1-Math.exp(-dt*3)), play=lerp(...O.play,st), slack=lerp(...O.slack,st);
   if(snap||X||S.zw===undefined){ S.zw=need; S.zt=0; S.zc=false; }
@@ -31,9 +31,19 @@ function camAim(A,C,aspect,dt,snap,fx,X){
   else if(need>S.zw){ S.zw=Math.min(need,S.zw*(1+O.more*dt)); S.zt=0; S.zc=false; }
   else { S.zt+=dt; const k=smooth(go*1.4); if(need<S.zw*(1-slack*(1-k))) S.zc=true; else if(need>=S.zw*.999) S.zc=false; if(S.zc&&S.zt>O.wait*(1-k)) S.zw=Math.max(need,S.zw*(1-lerp(O.rate,O.go,k)*dt)); }   // close late and slowly; but on the way to the basket he goes in with the man
   const own=X?0:smooth((must/S.zw-1)/.3), aim=(i,l,r,t,p)=>{ const a=A.e[i], b=A.e[i+1], c=(a+b)/2+(l-r)/2*t, free=Math.max(0,(l+r)*t-(b-a))/2*play; let x=Math.sign(c)*Math.max(0,Math.abs(c)-free); if(p!==undefined&&Math.abs(p)<9) x=clamp(x,p-O.zone[1]*t,p+O.zone[0]*t); const lo=A.k[i+1]-r*t, hi=A.k[i]+l*t; if(lo<hi) return clamp(x,lo,hi); const p0=A.f[i+1]-r*t, p1=A.f[i]+l*t, m=(lo+hi)/2; return lerp(m,p0<p1?clamp(m,p0,p1):(p0+p1)/2,own); };   // not enough room yet: the ball and its man come first (A.f), and the basket comes back in while the lens opens (own: as long as it does)
-  const x=X?A.x:aim(0,CAMFIT.l,CAMFIT.r,T*S.zw,A.at), y=X?A.y:aim(2,CAMFIT.b,CAMFIT.t,Tv*S.zw);
-  const q=snap?1:S.hurry=lerp(S.hurry||1,1+2.2*clamp((A.out||0)*5,0,1),1-Math.exp(-dt*6)), w=(X?2.7:O.pan[game.full?0:1])*q;
-  camSpring('fz',clamp(S.fz-x*D,1.5,26.5),w,dt); camSpring('fx',clamp(fx*.22,-1.6,1.6),w,dt); camSpring('ty',clamp(S.ty+y*D,-2.4,3.4),w,dt); camSpring('zm',S.zw,S.zw>S.zm?O.open*q:X?3:O.close,dt);
+  const x=X?A.x:aim(0,CAMFIT.l,CAMFIT.r,T*S.zw,A.at), y=X?A.y:aim(2,CAMFIT.b,CAMFIT.t,Tv*S.zw), K=X&&A.K;
+  const q=snap?1:S.hurry=lerp(S.hurry||1,1+(game.time-S.slip<.9?.4:2.2)*clamp((A.out||0)*5,0,1),1-Math.exp(-dt*6)), w=K?K.w:(X?2.7:O.pan[game.full?0:1])*q;
+  camSpring('fz',clamp(S.fz-x*D,1.5,26.5),w,dt); camSpring('fx',clamp(fx*.22,-1.6,1.6),w,dt); camSpring('ty',clamp(S.ty+y*D,-2.4,3.4),w,dt); camSpring('zm',S.zw,K?K.w:S.zw>S.zm?O.open*q:X?3:O.close,dt);
+}
+
+// ---------- a dunk ----------
+// He sees it coming when the man gathers. So he pans and closes in with him, and he is there when the ball goes through: the ring a third of the way in from the middle, everything from the floor to the top of the board, and the man as large as that allows. Then he keeps still until the man is down again: what moves now is the ring and the stand under the blow.
+const SLM={ring:.30,near:.74,t:.92,b:.88,on:3.1,w:[2.7,4.6],stay:.2};   // ring: how far from the middle it stands (half the picture is 1); near: how much closer he comes at most; t, b: how much of the upper and of the lower half he fills; on, w: how fast he goes: so that he is there in time; stay: s after the landing. After a miss (slip) he goes back to the others without a rush
+function camSlam(){   // the dunk that is on, or null
+  const b=game.ball, h=b.holder, r=b.state==='pass'&&b.passType==='oop'?b.passTo:null, p=h&&h.state==='dunk'&&!h.released?h:r&&r.oop&&r.oop.dk?r:null, K=camS.slam;
+  if(p){ if(!K||K.p!==p){ const left=r?r.oop.t0+r.oop.T+OOP.ts-game.time:p.dkT+p.dkF-p.t; camS.slam={p,zm:camS.zm,w:clamp(SLM.on/Math.max(.3,left),...SLM.w),t:0}; } }
+  else if(K){ const q=K.p; if(q.released&&(b.scored||game.time-b.releaseT<.08)&&(q.state==='dunk'||q.y>.02)) K.t=game.time; else if(!b.scored||!(game.time-K.t<SLM.stay)){ camS.slam=null; if(!b.scored) camS.slip=game.time; } }   // it did not go in: he has to go with the ball
+  return camS.slam||null;
 }
 
 // ---------- blows ----------
@@ -59,8 +69,8 @@ function camLean(z){ const b=game.ball; if(OPR.calm||!b||game.mode!=='game'&&gam
 // A man running at the basket: the camera comes a little nearer and lower (go: 0 to 1). The slam itself comes from flowHit; the landing after it, a blocked shot and a man on his back are noticed here.
 const CAMDUNK=1.75;   // a man who goes up to dunk is worth more than a lay-up: closer still, and from lower down
 function camDrive(dt){
-  const B=BUMP, b=game.ball, h=b.holder, up=p=>p.state==='dunk'||p.state==='layup', run=game.mode==='game'&&b.state!=='dead'&&!INTRO.run?h?h.state==='dunk'?CAMDUNK:up(h)?1:(game.full?1:.7)*smooth((-h.vz-2.4)/2.2):b.state==='pass'&&b.passType==='oop'?CAMDUNK*smooth((game.time-b.passT)/.4):0:0;
-  if(camS.go===undefined||dt>=.5){ camS.go=0; camSpring('go',0,1,9); B.dunk=null; B.at=game.time; B.down.clear(); B.arm=false; B.fs=0; B.fsP=null; bumpClear(); return; }
+  const B=BUMP, b=game.ball, h=b.holder, up=p=>p.state==='dunk'||p.state==='layup', run=camS.slam?CAMDUNK:game.mode==='game'&&b.state!=='dead'&&!INTRO.run?h?h.state==='dunk'?CAMDUNK:up(h)?1:(game.full?1:.7)*smooth((-h.vz-2.4)/2.2):b.state==='pass'&&b.passType==='oop'?CAMDUNK*smooth((game.time-b.passT)/.4):0:0;
+  if(camS.go===undefined||dt>=.5){ camS.go=0; camS.slam=null; camS.slip=-9; camSpring('go',0,1,9); B.dunk=null; B.at=game.time; B.down.clear(); B.arm=false; B.fs=0; B.fsP=null; bumpClear(); return; }
   camSpring('go',run,run>camS.go?3.4:1.5,dt); if(game.paused) return; bumpStep(dt/Math.max(.1,HIT.s));   // the stand swings on in real time while the blow holds up the game
   if(B.dunk&&B.dunk.landT>.2){ camBump(.36); B.dunk=null; }   // and down he comes
   { const F=h&&h.state==='idle'&&h.firstStep>0?h.firstStep:0; if(F>(B.fs||0)+.1||F>0&&h!==B.fsP) B.arm=true; else if(!F) B.arm=false; B.fs=F; B.fsP=h; if(B.arm&&Math.hypot(h.vx,h.vz)>3.4){ B.arm=false; camLean(.02); } }   // the first step out of a move, once he really goes

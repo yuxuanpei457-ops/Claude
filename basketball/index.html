@@ -4092,7 +4092,11 @@ function camFrame(C,aspect){   // how far the picture has to move (side, up; in 
   const lead=game.full?.42:.25, man=(o,p)=>{ const m=.45*(game.flip?-1:1), x=p.x+p.vx*lead*.6, z=p.z+p.vz*lead; see(o,x,-.05,z-m); see(o,x,p.h+(p.y||0)+.42,z+m); }, wide=o=>Math.max((o[1]-o[0])/(T*(CAMFIT.l+CAMFIT.r)),(o[3]-o[2])/(Tv*(CAMFIT.t+CAMFIT.b)));
   const zm=camS.zm, aside=(o,p)=>{ const q=[1e9,-1e9,1e9,-1e9], room=C.aside*T*(CAMFIT.l+CAMFIT.r); see(q,p.x+p.vx*lead*.6,.05,p.z+p.vz*lead); const K=camS.ak||(camS.ak=new Map()), k1=smooth((.14-q[2]/(Tv*zm))/.26), k0=K.get(p)??k1, k=k0+(k1-k0)*.045; K.set(p,k); if(!(k>.004)) return;   // slowly, so that the picture does not follow every step
     o[0]=Math.min(o[0],Math.max(q[0]-k*(CAMFIT.l-1+2*CAMFIT.thumb)*T*zm,o[1]-room)); o[1]=Math.max(o[1],Math.min(q[1]+k*(CAMFIT.r+1-2*CAMFIT.btn)*T*zm,o[0]+room)); };
-  const X=rxFocus(); if(X){   // play has stopped: closer to the man it is about, and to those around him as long as they fit
+  const K=camS.slam, X=K?null:rxFocus(); if(K){   // somebody goes up to dunk (cam.js): the ring stands where it belongs, he and the floor below him are in the picture
+    const s=game.flip?-1:1, p=K.p, u1=game.user, r=[1e9,-1e9,1e9,-1e9], L=SLM, far=o=>Math.max(s*(r[0]-(s>0?o[0]:o[1]))/(T*(.84+L.ring)),(o[3]-o[2])/(Tv*(L.t+L.b))), body=(o,q)=>{ see(o,q.x-.4,-.05,q.z+.5); see(o,q.x+.4,-.05,q.z+.5); see(o,q.x,(q.y||0)+q.h+.1,q.z+.5); }; see(r,RIM.x,RIM.y,RIM.z); for(const x of [-.92,.92]) see(e,x,3.97,RIM.z-.38); body(e,p); if(b.state==='pass'){ const t=Math.max(0,b.vy/9.81); see(e,b.x,b.y+.3,b.z); see(e,b.x+b.vx*t,b.y+b.vy*t/2+.3,b.z+b.vz*t); }   // a lob for him: with the top of its flight
+    if(u1&&u1!==p&&!game.auto){ const o=[...e]; body(o,u1); if(far(o)<.90) for(let i=0;i<4;i++) e[i]=o[i]; }
+    const z=clamp(Math.max(far(e),K.zm*L.near),C.zoom,C.zmaxout||1.22); return {x:r[0]-s*L.ring*T*z,y:(e[2]+e[3])/2+(L.b-L.t)/2*Tv*z,z,K}; }
+  if(X){   // play has stopped: closer to the man it is about, and to those around him as long as they fit
     const near=X.near, who=(o,p,k=.62)=>{ const y=p.ry??p.y??0, x=p.x+(p.vx||0)*k, z=p.z+(p.vz||0)*k; see(o,x-.62,y-.08,z); see(o,x+.62,y+p.h+.34,z); see(o,x,y+.5,z-.62); see(o,x,y+.5,z+.62); }, m0=[1e9,-1e9,1e9,-1e9]; who(m0,X.cam[0],0); who(e,X.cam[0]); for(const p of X.cam.slice(1)){ const o=[...e]; who(o,p); if(wide(o)<=near*1.45) for(let i=0;i<4;i++) e[i]=o[i]; }   // he is on the move: the picture goes where he will be
     const now=Math.max(-m0[0]/(T*CAMFIT.l),m0[1]/(T*CAMFIT.r),-m0[2]/(Tv*CAMFIT.b),m0[3]/(Tv*CAMFIT.t)), z=clamp(Math.max(wide(e),now),near,1.05); return {x:(e[0]+e[1])/2,y:(e[2]+e[3])/2,z}; }   // and it closes in only as far as he is in it already
   // A ball in the air stays below the score. The operator knows where a shot will be at its highest, and he starts to tilt when the shooter goes up.
@@ -4116,18 +4120,18 @@ function camFrame(C,aspect){   // how far the picture has to move (side, up; in 
 function updateCamera(dt){
   if(!camera3||!game.ball) return; GFX.near=.1; GFX.clear=null;
   if(window.__camOverride){ const o=window.__camOverride; camera3.position.set(o.p[0],o.p[1],o.p[2]); camera3.lookAt(o.t[0],o.t[1],o.t[2]); camera3.fov=o.fov||30; camera3.aspect=W/H; camera3.updateProjectionMatrix(); return; }
-  const b=game.ball, X0=rxFocus(), f0=X0?X0.cam[0]:b.holder||b;
+  const b=game.ball, K0=camSlam(), X0=K0?null:rxFocus(), f0=K0?K0.p:X0?X0.cam[0]:b.holder||b;
   const k=1-Math.exp(-dt*2.6), aspect=W/H; camDrive(dt);
   const flp=game.flip, f={x:flp?-f0.x:f0.x,z:flp?28-f0.z:f0.z}, hz=flp?28-RIM.z:RIM.z;
   if(game.camMode==='broadcast'||game.camMode==='close'){
     const C=game.camMode==='close'?CAMCFG.close:CAMCFG.broadcast, snap=dt>=.5; if(camS.ty===undefined||camS.zm===undefined){ camS.ty=1.45; camS.zm=1; }
     const place=()=>{ camera3.position.set(camS.fx+C.dist*(1-.07*camS.go),C.h*(1-.15*camS.go),camS.fz+C.zoff); camera3.lookAt(camS.fx-0.5,camS.ty,camS.fz); camera3.updateMatrixWorld(); };
     if(snap){ camS.fz=clamp(f.z*C.w+hz*(1-C.w),3,25); camS.fx=0; camS.ty=1.45; camS.ak=camS.inn=null; }
-    const X=!!rxFocus(); for(let i=snap?6:1;i>0;i--){ place(); camAim(camFrame(C,aspect),C,aspect,dt,snap,f.x,X); }   // one step per picture; after a cut straight to the right place
+    const X=!!(camS.slam||rxFocus()); for(let i=snap?6:1;i>0;i--){ place(); camAim(camFrame(C,aspect),C,aspect,dt,snap,f.x,X); }   // one step per picture; after a cut straight to the right place
     place(); camera3.fov=2*Math.atan(Math.tan(C.hfov*Math.PI/360)*camS.zm*(1-.05*camS.go)/aspect)*180/Math.PI;
   } else {
     // Behind the attack and a little above it, always looking at the basket: the man with the ball stands large in the lower part of the picture, the ring below the score.
-    const C=CAMCFG.behind, turn=dt<.5&&camS.pt!==undefined&&game._bf!==undefined&&game._bf!==flp, snap=dt>=.5||camS.pt===undefined||turn, h=b.holder, u=game.user, sh=b.state==='shot'&&b.shooter&&!b.touched?b.shooter:null, m=X0?X0.cam[0]:sh||h||(b.state==='pass'&&b.passTo)||b, wx=flp?-m.x:m.x, wz=flp?28-m.z:m.z; game._bf=flp;
+    const C=CAMCFG.behind, turn=dt<.5&&camS.pt!==undefined&&game._bf!==undefined&&game._bf!==flp, snap=dt>=.5||camS.pt===undefined||turn, h=b.holder, u=game.user, sh=b.state==='shot'&&b.shooter&&!b.touched?b.shooter:null, m=K0?K0.p:X0?X0.cam[0]:sh||h||(b.state==='pass'&&b.passTo)||b, wx=flp?-m.x:m.x, wz=flp?28-m.z:m.z; game._bf=flp;
     if(turn){ const p=camera3.position, d=camera3.getWorldDirection(_v); camS.sw={t:0,x:p.x-wx,y:p.y,z:p.z-wz,yaw:Math.atan2(d.x,d.z),tan:d.y/Math.max(.1,Math.hypot(d.x,d.z)),fov:camera3.fov}; if(input.mag>0) camS.hold={F:camS.F,R:camS.R,a:Math.atan2(input.jz,input.jx)}; } else if(snap) camS.sw=null;
     const side=!X0&&u&&!game.auto&&u!==m&&Math.abs(u.x-m.x)<9?.30:0, fx=clamp(lerp(m.x,u?u.x:0,side)+(m.vx||0)*.25,-7,7), fz=clamp(m.z+clamp((m.vz||0)*.32,-1.7,1.7),C.zmin,game.full?25.5:C.zmax), q=snap?1:1+clamp((Math.abs(fz-camS.fz)-1.6)*.5,0,1.2), D=snap?10:dt;
     camSpring2('fx',fx*.60,2.6*q,D); camSpring2('fz',fz,2.9*q,D);
