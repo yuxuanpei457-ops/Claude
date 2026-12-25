@@ -2510,6 +2510,7 @@ function ballBodies(b){
 function updateBall(dt){
   const b=game.ball;
   if(b.holder){ if(b.holder.passW) dfLaneWind(b); placeHeldBall(b.holder,dt); blkTrack(b,dt); return; }
+  if(b.pin&&blkPinned(b,dt)) return;   // a hand holds it against the glass (block.js)
   if(b.state==='jb'){ if(game.jb&&game.jb.tossed){ const ev={}; let t=dt; while(t>1e-7){ const h=Math.min(PHYS_DT,t); ballStep(b,h,ev); t-=h; } } return; }
   const ev={};
   if(b.state==='pass') passGuide(b,dt);
