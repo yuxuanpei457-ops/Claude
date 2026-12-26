@@ -296,6 +296,23 @@ function boardArt(){   // 14.4 m of the boards round the court: two pictures of 
     for(const x of [620,1024,1580,2048]) edge(x); g.restore(); };
   all(0); all(-W); g.fillStyle='rgba(0,0,0,.16)'; for(let y=0;y<H;y+=4) g.fillRect(0,y,W,1); return c;
 }
+// The boards along the ends do not stop at the steps: in every corner a dark lacquered wall leads round to the seats at the side, with a line of light above and below and the name of the house in letters that are lit from behind.
+// It is what stands behind the dancers and the mascot when a picture is about them. r: how far round the corner of the stands, w: how much of it the picture is wide (m), side: how far it goes on along the sides (far, near)
+const CORNER={x:9,z:16,r:.90,h:.90,w:1.9,side:[.55,3.05]};
+function cornerArt(){
+  const W=1024, H=456, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), q=g.createLinearGradient(0,0,0,H); q.addColorStop(0,'#2c2d37'); q.addColorStop(.45,'#191a21'); q.addColorStop(1,'#0d0e13'); g.fillStyle=q; g.fillRect(0,0,W,H);
+  for(let x=0;x<W;x+=16){ g.fillStyle='rgba(255,255,255,.035)'; g.fillRect(x+2,0,5,H); g.fillStyle='rgba(0,0,0,.20)'; g.fillRect(x+11,0,5,H); }   // narrow ribs
+  const back=(x,y,r,k,a,col='255,160,70')=>{ g.save(); g.translate(x,y); g.scale(1,k); const s=g.createRadialGradient(0,0,0,0,0,r); s.addColorStop(0,`rgba(${col},${a})`); s.addColorStop(.5,`rgba(${col},${a*.38})`); s.addColorStop(1,`rgba(${col},0)`); g.fillStyle=s; g.fillRect(-r,-r,2*r,2*r); g.restore(); };
+  for(const y of [16,H-22]){ const s=g.createLinearGradient(0,y-26,0,y+32); s.addColorStop(0,'rgba(255,170,80,0)'); s.addColorStop(.5,'rgba(255,170,80,.42)'); s.addColorStop(1,'rgba(255,170,80,0)'); g.fillStyle=s; g.fillRect(0,y-26,W,58); g.fillStyle='#ffdca4'; g.fillRect(0,y,W,6); }
+  back(246,190,250,.55,.50); back(778,190,250,.55,.50); back(512,190,190,1,.55,'255,120,50'); fitText(g,'BLAZE',96,132,300,118,{wide:1.5,col:'#fff4de'}); fitText(g,'ARENA',628,132,300,118,{wide:1.5,col:'#fff4de'}); flameSign(g,512,186,220);
+  back(512,358,250,.26,.40); fitText(g,'赤焰球馆',392,330,240,56,{han:1,wide:1.5,col:'#ffd98a'}); g.fillStyle='#d9a441'; for(const x of [196,652]) g.fillRect(x,356,176,4); return c;
+}
+function cornerWall(sx,sz,len){   // sx, sz: which corner. Two shapes: what shines, and the rail and the foot
+  const C=CORNER, P=[], a0=.26, arc=C.r*Math.PI/2, put=(a,b,x,z,s)=>P.push([sx*(C.x+a),14+sz*(C.z+b),sx*x,sz*z,s]); put(-a0,C.r,0,-1,0); for(let i=0;i<=10;i++){ const w=i/10*Math.PI/2; put(C.r*Math.sin(w),C.r*Math.cos(w),-Math.sin(w),-Math.cos(w),a0+arc*i/10); } put(C.r,.1-len,-1,0,a0+arc+len-.1); for(let i=1;i<=4;i++){ const w=i/4*Math.PI/2; put(C.r+.1-.1*Math.cos(w),.1-len-.1*Math.sin(w),-Math.cos(w),-Math.sin(w),a0+arc+len-.1+.157*i/4); } put(C.r+.45,-len,0,-1,a0+arc+len+.41);   // from behind the board round the corner, along the side, and round its own end back to the steps
+  const turn=sx*sz>0, mid=a0+arc/2, sweep=(L,uv)=>{ const p=[], n=[], u=[], I=[]; for(let j=1;j<L.length;j++){ const [d0,y0]=L[j-1], [d1,y1]=L[j], l=Math.hypot(d1-d0,y1-y0), nd=(y1-y0)/l, ny=(d0-d1)/l; P.forEach(([x,z,nx,nz,s],i)=>{ for(const [d,y,v] of [[d0,y0,0],[d1,y1,1]]){ p.push(x+nx*d,y,z+nz*d); n.push(nx*nd,ny,nz*nd); u.push(uv?.5+(turn?-1:1)*(s-mid)/C.w:0,uv?v:0); } if(i){ const o=p.length/3-4; I.push(...(turn?[o,o+1,o+2,o+1,o+3,o+2]:[o,o+2,o+1,o+1,o+2,o+3])); } }); }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2)); g.setIndex(I); return g; };
+  return [sweep([[0,.05],[0,C.h-.005]],true),[[sweep([[.018,0],[.018,.05],[0,.05]]),'#23252d',.45,.6],[sweep([[0,C.h-.012],[.034,C.h-.012],[.034,C.h+.028],[.022,C.h+.045],[-.13,C.h+.045]]),'#0d0e13',.45,.1]]];
+}
 function tableArt(){   // the whole front of the scorer's table: guests, league, home side, each next to their own bench
   const W=2048, H=180, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'), k=30, part=(x,X,a,b)=>{ const q=g.createLinearGradient(x,0,X,0); q.addColorStop(0,a); q.addColorStop(1,b); g.fillStyle=q; g.beginPath(); g.moveTo(x+k,0); g.lineTo(X+k,0); g.lineTo(X-k,H); g.lineTo(x-k,H); g.fill(); }, A=690, B=1358;
   part(-60,A,'#1c55b8','#081c46'); part(A,B,'#0b0c11','#191b24'); part(B,W+60,'#4e0a14','#a81a2b'); for(let i=0;i<22;i++){ const x=i*100-40, r=x<A?'120,180,255':x<B?'255,255,255':'255,90,60'; g.fillStyle=`rgba(${r},${x<A||x>=B?.13:.03})`; g.beginPath(); g.moveTo(x+k,0); g.lineTo(x+k+34,0); g.lineTo(x-k+34,H); g.lineTo(x-k,H); g.fill(); }
@@ -441,13 +458,14 @@ function arenaBuild(scene){
   for(const s of [-1,1]) for(let j=0;j<9;j++){ lamp(.55,1.1,s*17.5,12.6,j*4.6-4.4); lamp(.4,.8,s*20.4,14.4,j*4.6-2.1); }
   for(const z of [-10.6,38.6]) for(let i=-3;i<=3;i++) lamp(1.1,.55,i*4.4,12.6,z);
   { const o=new THREE.Mesh(hoopMerge(L),lm); o.geometry.computeBoundingBox(); standsPart(o,o.geometry.boundingBox.clone()); scene.add(o); }
-  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), t3=movingTex(tableArt), m1=showMat({map:t1},1.2,2), body=solidMat(), dark=l=>solidGeo(l.map(g=>[g,'#0d0e13',.62,.1])), F=[], S=[];
+  const t1=movingTex(boardArt), t2=movingTex(ribbonArt), t3=movingTex(tableArt), m1=showMat({map:t1},1.2,2), body=solidMat(), dark=l=>solidGeo(l.map(g=>g.length?g:[g,'#0d0e13',.62,.1])), F=[], S=[];
   // a display w long and h high on a dark case, face towards ry; which part of the picture it shows
   const board=(w,h,x,y,z,ry,at,len=(w-.1)/14.4*(.77/(h-.13)))=>{ const p=new THREE.PlaneGeometry(w-.10,h-.13), u=p.attributes.uv; for(let i=0;i<u.count;i++) u.setX(i,at+u.getX(i)*len); p.translate(0,y+.01,.095); const c=hoopBox(w,h,.15,0,y,0), r=hoopPad(w+.02,.07,.19,.03,0,y+h/2,0,.022,1,2); const J=[]; for(let q=-Math.floor(w/2/1.6);q<=w/2/1.6;q++){ const X=q*1.6; if(Math.abs(X)>w/2-.12) continue; J.push([hoopPad(.05,.082,.202,.012,X,y+h/2,0,.008,1,2),F],[hoopBox(.012,.06,.012,X,y-h/2+.032,.077),F]); }   // clips over the rail, one for each cabinet of the display
     for(const [g,l] of [[p,S],[c,F],[r,F],...J]){ g.rotateY(ry); g.translate(x,0,z); l.push(g); } };
   for(const [z,ry] of [[-2.75,0],[30.75,Math.PI]]) for(const x of [-4.92,4.92]) board(8.15,.9,x,.45,z,ry,((x<0)===(z<14)?0:.5)+.0115,.477);   // left and right of the stand: one of the two pictures of boardArt
   const s0=S.length, f0=F.length; board(26,.9,9.6,.45,14,-Math.PI/2,0); const nearS=S.splice(s0), nearF=F.splice(f0);   // in front of the near seats: left out when the camera looks over it from behind, or its back would cover the feet at the near line (gfxRender)
-  const add=(g,m)=>{ const o=new THREE.Mesh(g,m); o.name='boards'; scene.add(o); GFX.mid.push(o); return o; }; add(hoopMerge(S),m1); add(dark(F),body); GFX.nearBoard=[add(hoopMerge(nearS),m1),add(dark(nearF),body)];
+  const add=(g,m)=>{ const o=new THREE.Mesh(g,m); o.name='boards'; scene.add(o); GFX.mid.push(o); return o; }, tc=canvasTex(cornerArt()), m2=glowMat({map:tc},1.05), far=[], near=[]; WORDS.push(()=>{ tc.image=cornerArt(); tc.needsUpdate=true; }); GFX.leds.push(focMat(m2)); for(const sx of [-1,1]) for(const sz of [-1,1]){ const [g,l]=cornerWall(sx,sz,CORNER.side[sx>0?1:0]); (sx>0?near:far).push(g); (sx>0?nearF:F).push(...l); }
+  add(hoopMerge(S),m1); add(dark(F),body); for(const g of far) add(g,m2); GFX.nearBoard=[add(hoopMerge(nearS),m1),add(dark(nearF),body),...near.map(g=>add(g,m2))];
   vipBuild(CROWD.root,showMat({map:t2,fog:false},1.40));   // armchairs, the wall behind them and its band of light (courtside.js)
   stageBuild(scene); hallBuild(CROWD.root,glow,t2); const tb=new THREE.Mesh(solidGeo([[hoopBox(.6,.68,6.9,-8.98,.36,14),'#0b0c10',.9]]),body); tb.castShadow=true; scene.add(tb); courtBuild(showMat({map:t3},1.1,1)); SHOW_AT.tex=[t1,t3];   // scorer's table and benches (crowd.js)
   renderer.domElement.addEventListener('webglcontextrestored',()=>setTimeout(fanAgain,50));
