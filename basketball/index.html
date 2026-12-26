@@ -1258,7 +1258,7 @@ function fireMove(p){
       else { const v=DF.on&&BITE.on&&(isUser(p)||d===game.user&&!game.auto)?BITE.slide:2.8; bx=-m.lx*v; bz=-m.lz*v; }
       d.biteT=DF.on?(DF.bite[0]+pr*DF.bite[1])*(BITE.on&&m.type==='stepback'?BITE.t:1):0.45+pr*0.45; d.biteV={x:bx,z:bz}; d.contestT=-1;
       const ankle=pr+(DF.on&&d.wsm?d.wsm.d:0)>0.5&&(p.a.handle-d.a.def)>-6&&Math.random()<(DF.on?0.10:0.12)+Math.min(3,p.combo-1)*(DF.on?0.07:0.09);
-      if(ankle){ d.fall=2.1; d.biteT=0; d.vx=bx*0.5; d.vz=bz*0.5; floatText('晃倒!!',d.x,2.5,d.z,'#ffd34d',24); game.cheer=Math.max(game.cheer,2.4); game.cheerT=p.team; sCrowd(0.5,1.8); banner(p.name+' 晃倒了 '+d.name,1.5); rpNote('ankle',p,3.3,{with:d}); }
+      if(ankle){ d.fall=2.1; d.biteT=0; d.vx=bx*0.5; d.vz=bz*0.5; floatText('晃倒!!',d.x,2.5,d.z,'#ffd34d',24); game.cheer=Math.max(game.cheer,2.4); game.cheerT=p.team; sCrowd(0.5,1.8); banner(p.name+' 晃倒了 '+d.name,1.5); rpNote('ankle',p,3.3,{with:d}); camTrip(p,d); }
       else floatText(p.combo>1?'连招晃开':'晃开',d.x,2.3,d.z,'#7dffb0',16);
     } else if(dist<0.95&&M.steal>0&&Math.random()<M.steal*(DF.on?.55:1)*(1+(d.a.def-p.a.handle)*0.03)){ pokeSteal(d,p); return; }   // (guards are near far more often now)
   }
@@ -4178,7 +4178,7 @@ function updateCamera(dt){
   }
   GFX.near=game.camMode==='broadcast'?14.5:game.camMode==='close'?5:Math.max(.1,Math.abs(camera3.position.z-14)-14); tipCam(camera3,dt); introCam(camera3,dt); camera3.aspect=aspect; camera3.updateProjectionMatrix();
   camera3.getWorldDirection(_v); const fl=Math.hypot(_v.x,_v.z)||1;
-  camS.F={x:_v.x/fl,z:_v.z/fl}; camS.R={x:-camS.F.z,z:camS.F.x}; camShake(); ftCam(camera3,dt); lastCam(camera3,dt); cutCam(camera3,dt);
+  camS.F={x:_v.x/fl,z:_v.z/fl}; camS.R={x:-camS.F.z,z:camS.F.x}; camShake(); ftCam(camera3,dt); lastCam(camera3,dt); tripCam(camera3,dt); cutCam(camera3,dt);
 }
 function snapCamera(){ updateCamera(10); updateCamera(10); }
 const headY=p=>(p.ry??p.y)+(p.hy??p.h);   // the top of his head as drawn: lower in a crouch

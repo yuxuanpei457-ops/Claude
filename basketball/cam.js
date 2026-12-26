@@ -110,15 +110,30 @@ function lastSlow(dt){   // dt: seconds on your watch since the last picture. Gi
   const L=LAST, b=game.ball, h=b&&b.holder; L.dt=dt; let to=1; if(!L.use||OPR.calm||game.mode!=='game'){ if(L.ph) lastOff(); return L.s=1; }
   if(!L.ph&&lastOne()){ L.ph=1; L.t=0; } if(L.ph){ L.t+=dt; if(L.ph===1){ const up=b.y>2.45&&Math.hypot(b.x-RIM.x,b.z-RIM.z)<.95; if(!lastOne()||b.touched&&!up||L.t>L.max){ L.ph=2; L.t=b.scored?0:L.hold-.15; } else if(b.vy<0||b.touched) to=L.slow; } }
   else if(h&&h.state==='dunk'&&!h.released&&h.jumped&&h.dkT+h.dkF-h.t<L.from&&lastWins(h,2)) to=L.dunk;
-  if(to===1&&L.s>.999) return L.s=1; return L.s+=(to-L.s)*(1-Math.exp(-dt/(to<L.s?.09:.14)));
+  const trip=tripSlow(dt); if(trip<to) to=trip; if(to===1&&L.s>.999) return L.s=1; return L.s+=(to-L.s)*(1-Math.exp(-dt/(to<L.s?trip<1?.05:.09:.14)));
 }
-function lastOff(){ const L=LAST; if(L.soft!==null){ GFX.soft=L.soft; L.soft=null; } L.ph=0; L.k=L.v=L.to=0; }   // whoever takes the picture over finds it as it was
+function lastOff(){ const L=LAST; tripOff(); if(L.soft!==null){ GFX.soft=L.soft; L.soft=null; } L.ph=0; L.k=L.v=L.to=0; }   // whoever takes the picture over finds it as it was
 function lastCam(cam,dt){   // from where he stands, with a longer lens
   const L=LAST; if(!L.ph) return; if(dt>=.5||game.mode!=='game'||CUT.on){ lastOff(); return; } const to=L.ph===1||L.t<L.hold?1:0, w=to?6.6:5; L.to+=(to-L.to)*(1-Math.exp(-L.dt*9)); const q=L.k-L.to, j=(L.v+w*q)*L.dt, e=Math.exp(-w*L.dt); L.v=(L.v-w*j)*e; L.k=L.to+(q+j)*e; if(!to&&L.k<.002){ lastOff(); return; }
   const b=game.ball, f=game.flip, A=W/H, R=_lsR.set(f?-RIM.x:RIM.x,RIM.y,f?28-RIM.z:RIM.z), bx=b.rx??b.x, bz=b.rz??b.z, B=_lsB.set(f?-bx:bx,b.ry??b.y,f?28-bz:bz).sub(R), D=_lsD.copy(R).sub(cam.position), d=D.length(); D.divideScalar(d);
   const l=Math.hypot(D.x,D.z)||1, rx=-D.z/l, rz=D.x/l, g=L.ball=L.ph===1?1:L.ball*Math.exp(-L.dt/.22), u=g*(B.x*rx+B.z*rz), v=g*(B.y>0?B.y:.5*(Math.exp(B.y/.5)-1)), six=(a,c,o)=>Math.pow(a**6+c**6+o**6,1/6), h=six(L.half,Math.abs(v)/2+L.pad,(Math.abs(u)/2+L.pad+.2)/A);   // the ball seen from the ring, to the right and up in his picture; one smooth size out of three
   { const t=L.soft===null?10:L.dt, w=L.ph===1?12:7; camSpring2('lu',u/2,w,t); camSpring2('lv',v/2+L.up*h,w,t); camSpring2('lh',h,w*.75,t); } R.x+=rx*camS.lu; R.z+=rz*camS.lu; R.y+=camS.lv; cam.getWorldDirection(D).lerp(R.sub(cam.position).normalize(),L.k); const T=Math.tan(cam.fov*Math.PI/360); cam.fov=2*Math.atan(T*Math.pow(camS.lh/d/T,L.k))*180/Math.PI;
   R.copy(cam.position).add(D); cam.up.set(0,1,0); cam.lookAt(R); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); if(L.soft===null) L.soft=GFX.soft; GFX.soft=lerp(L.soft,L.blur,L.k);
+}
+
+// ---------- a man dribbled off his feet ----------
+// It happens once or twice in a game, and it is over in a third of a second. So the game slows down while he goes to the floor, the operator jumps in on the two of them and the stands behind them melt away; with the thud everything goes on as before.
+// t: s on your watch since then, p, d: who has the ball, who falls; k: how far he has closed in (0 to 1), v: how fast; slow: how fast the game still goes, from, hold: from when until when (s; at first he only sways), after: how long the operator stays when the game runs on; half: half the height of the picture where they are (m), blur: how soft the stands get, dark: how much the corners darken
+const TRIP={p:null,d:null,t:0,k:0,v:0,soft:null,slow:.30,from:.10,hold:.80,after:.16,half:1.72,blur:4.2,dark:.34};
+function camTrip(p,d){   // told by the move that has done it (fireMove, index.html)
+  const C=TRIP; if(OPR.calm||game.mode!=='game'||INTRO.t<INTRO.T||LAST.ph||C.p&&C.t<C.hold) return; C.p=p; C.d=d; C.t=0; tone('sine',88,34,.6,.26,0,null,.15,.01); noise('bandpass',620,.6,.5,.09,.22,0,null,.3); if(isUser(p)||isUser(d)) claBuzz(45);
+}
+function tripOff(){ const C=TRIP; C.p=C.d=null; C.k=C.v=0; if(C.soft!==null){ GFX.soft=C.soft; C.soft=null; } }
+function tripSlow(dt){ const C=TRIP, u=game.auto?null:game.user; if(!C.p) return 1; C.t+=dt; if(C.t<C.hold&&(LAST.ph||u&&(u.state==='shoot'||u.state==='layup')&&!u.released)) C.t=C.hold; return C.t>C.from&&C.t<C.hold?C.slow:1; }   // while you time a shot of your own the clock is not touched
+function tripCam(cam,dt){   // from where he stands, with a longer lens
+  const C=TRIP, p=C.p, d=C.d; if(!p) return; if(dt>=.5||game.mode!=='game'||CUT.on||RP.on>1||LAST.ph){ tripOff(); return; } const s=game.paused?0:LAST.dt, to=C.t<C.hold+C.after?1:0, w=to?15:6.5, q=C.k-to, j=(C.v+w*q)*s, e=Math.exp(-w*s); C.v=(C.v-w*j)*e; C.k=to+(q+j)*e; if(!to&&C.k<.003){ tripOff(); return; }
+  const f=game.flip, x=((p.rx??p.x)+(d.rx??d.x))/2, z=((p.rz??p.z)+(d.rz??d.z))/2, R=_lsR.set(f?-x:x,1.08,f?28-z:z).sub(cam.position), l=R.length(), D=cam.getWorldDirection(_lsD), T=Math.tan(cam.fov*Math.PI/360), h=Math.max(C.half,(Math.hypot(p.x-d.x,p.z-d.z)/2+1)*H/W);
+  D.lerp(R.divideScalar(l),C.k); cam.fov=2*Math.atan(T*Math.pow(Math.min(1,h/l/T),C.k))*180/Math.PI; R.copy(cam.position).add(D); cam.up.set(0,1,0); cam.lookAt(R); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); if(C.soft===null) C.soft=GFX.soft; GFX.soft=lerp(C.soft,Math.max(C.soft,C.blur),C.k);
 }
 
 // ---------- free throws ----------

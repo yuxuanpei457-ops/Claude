@@ -80,7 +80,7 @@ function lookFinish(rn){
   const P=LOOK.post; P.main.depthBuffer=false;   // from now on only the colours are brought from the four samples to one
   const B=P.blur.uniforms, go=(src,m,to,x,y)=>{ m.uniforms.t.value=src.texture; m.uniforms.d.value.set(x/src.width,y/src.height); lookPass(rn,m,to); };
   if(GFX.T.post){ go(P.main,P.pick,P.a,1,1); go(P.a,P.blur,P.a2,1,0); go(P.a2,P.blur,P.a,0,1); go(P.a,P.blur,P.b,1.5,1.5); go(P.b,P.blur,P.b2,1.2,0); go(P.b2,P.blur,P.b,0,1.2); const M=P.mix.uniforms; M.t.value=P.a.texture; M.b1.value=P.b.texture; M.d.value.set(.50*.55,.45*.55); lookPass(rn,P.mix,P.a2); }
-  const F=P.fin.uniforms; F.uFade.value=LOOK.fade; F.uGate.value=INTRO.fly<0&&INTRO.t>=0?Math.min(1,INTRO.t/.45):1; F.uVig.value=.17+LAST.dark*LAST.k+(SHOWN.rp?RPL.vig:0); F.uBloom.value=GFX.T.post?.55:0; F.uSharp.value=.55+1.4*(1-GFX.scale); F.t.value=P.main.texture; F.b0.value=P.a2.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
+  const F=P.fin.uniforms; F.uFade.value=LOOK.fade; F.uGate.value=INTRO.fly<0&&INTRO.t>=0?Math.min(1,INTRO.t/.45):1; F.uVig.value=.17+LAST.dark*LAST.k+TRIP.dark*TRIP.k+(SHOWN.rp?RPL.vig:0); F.uBloom.value=GFX.T.post?.55:0; F.uSharp.value=.55+1.4*(1-GFX.scale); F.t.value=P.main.texture; F.b0.value=P.a2.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
 }
 
 // ---------- what the lens has in focus ----------
