@@ -63,12 +63,12 @@ function lookPost(rn){
       pick:m(`varying vec2 vU; uniform sampler2D t; uniform vec2 d,k; vec3 s(vec2 o){ vec3 c=texture2D(t,min(vU*k+o*d,k-.5*d)).rgb; c*=c; float l=mix(max(c.r,max(c.g,c.b)),min(c.r,min(c.g,c.b)),.35); return c*smoothstep(.62,.95,l); } void main(){ gl_FragColor=vec4((s(vec2(-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.)))*.25,1.); }`,{t:t(),d:d(),k:K}),
       blur:m('varying vec2 vU; uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=texture2D(t,vU).rgb*.227; c+=(texture2D(t,vU+d*1.385).rgb+texture2D(t,vU-d*1.385).rgb)*.316; c+=(texture2D(t,vU+d*3.23).rgb+texture2D(t,vU-d*3.23).rgb)*.0703; gl_FragColor=vec4(c,1.); }',{t:t(),d:d()}),
       mix:m('varying vec2 vU; uniform sampler2D t,b1; uniform vec2 d; void main(){ gl_FragColor=vec4(sqrt(texture2D(t,vU).rgb*d.x+texture2D(b1,vU).rgb*d.y),1.); }',{t:t(),b1:t(),d:d()}),
-      fin:m(`varying vec2 vU,vC; varying float vG,vD; uniform sampler2D t,b0; uniform vec2 d,k; uniform float uBloom,uSharp;
+      fin:m(`varying vec2 vU,vC; varying float vG,vD,vW; uniform sampler2D t,b0; uniform vec2 d,k; uniform float uBloom,uSharp;
         void main(){ vec2 e=k-.5*d,a=min(vC,e),b=min(vC+d,e),l=vC-d; vec3 c=texture2D(t,a).rgb,n=texture2D(t,vec2(b.x,a.y)).rgb+texture2D(t,vec2(l.x,a.y)).rgb+texture2D(t,vec2(a.x,b.y)).rgb+texture2D(t,vec2(a.x,l.y)).rgb; c=clamp(c+clamp(c-n*.25,-.06,.06)*uSharp,0.,1.);
           if(uBloom>0.){ vec3 g=texture2D(b0,vU).rgb; g*=g; c=sqrt(c*c*(1.-.6*g)+g); }
-          gl_FragColor=vec4(c*vG+(fract(52.98292*fract(vD))*.00392157-.00196078),1.); }`,{t:t(),b0:t(),d:d(),s:{value:v},uBloom:{value:.55},uVig:{value:.17},uFade:{value:1},uSharp:{value:.55},k:K})};
-    // the shade towards the corners changes so slowly that the corners of a coarse net know enough of it: every point of the screen saves the trouble. The same for the first half of the little noise that hides the steps between two shades (vD; s: the size of the screen), and for the whole picture going dark and coming back (uFade, LOOK.fade)
-    P.fin.vertexShader='uniform vec2 k,s; uniform float uVig,uFade; varying vec2 vU,vC; varying float vG,vD; void main(){ vU=position.xy*.5+.5; vC=vU*k; vD=dot(vU*s,vec2(.06711056,.00583715)); vG=uFade*sqrt(1.-uVig*smoothstep(.30,.78,length((vU-vec2(.5,.47))*vec2(1.,.92)))); gl_Position=vec4(position.xy,0.,1.); }'; P.net=new THREE.PlaneGeometry(2,2,40,20); P.one=g; P.k=K.value; P.mesh.frustumCulled=false; P.scene.add(P.mesh); }
+          gl_FragColor=vec4(c*vG+vec3(.90,.95,1.)*vW+(fract(52.98292*fract(vD))*.00392157-.00196078),1.); }`,{t:t(),b0:t(),d:d(),s:{value:v},uBloom:{value:.55},uVig:{value:.17},uFade:{value:1},uGate:{value:1},uSharp:{value:.55},k:K})};
+    // the shade towards the corners changes so slowly that the corners of a coarse net know enough of it: every point of the screen saves the trouble. The same for the first half of the little noise that hides the steps between two shades (vD; s: the size of the screen), for the whole picture going dark and coming back (uFade, LOOK.fade), and for the light of the opening in the roof, whose edge runs outwards past the lens (uGate, 0 to 1)
+    P.fin.vertexShader='uniform vec2 k,s; uniform float uVig,uFade,uGate; varying vec2 vU,vC; varying float vG,vD,vW; void main(){ vU=position.xy*.5+.5; vC=vU*k; vD=dot(vU*s,vec2(.06711056,.00583715)); vW=uGate<1.?smoothstep(2.*uGate-.7,2.*uGate,length(vU-.5)*1.4142)*(1.-uGate*uGate):0.; vG=(1.-vW)*uFade*sqrt(1.-uVig*smoothstep(.30,.78,length((vU-vec2(.5,.47))*vec2(1.,.92)))); gl_Position=vec4(position.xy,0.,1.); }'; P.net=new THREE.PlaneGeometry(2,2,40,20); P.one=g; P.k=K.value; P.mesh.frustumCulled=false; P.scene.add(P.mesh); }
   if(P.key!==key){ P.key=key; for(const k of ['main','a','a2','b','b2']) if(P[k]) P[k].dispose(); const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,stencilBuffer:false}, small=k=>{ const r=new THREE.WebGLRenderTarget(Math.max(4,mw>>k),Math.max(4,mh>>k),Object.assign({depthBuffer:false},o)); r.texture.generateMipmaps=false; return r; };
     P.main=new THREE.WebGLMultisampleRenderTarget(mw,mh,o); P.main.samples=4; P.main.texture.generateMipmaps=false; P.main.texture.encoding=THREE.sRGBEncoding; gfxDepth(rn,P.main); P.a=small(2); P.a2=small(2); P.b=small(4); P.b2=small(4); }
   { const s=GFX.scale, w=Math.round(mw*s), h=Math.round(mh*s); P.main.viewport.set(0,0,w,h); P.k.set(w/mw,h/mh); }   // a chip that is short of time draws a little coarser (gfxTimed): only into a corner of the same picture, so that nothing has to be made anew
@@ -80,7 +80,7 @@ function lookFinish(rn){
   const P=LOOK.post; P.main.depthBuffer=false;   // from now on only the colours are brought from the four samples to one
   const B=P.blur.uniforms, go=(src,m,to,x,y)=>{ m.uniforms.t.value=src.texture; m.uniforms.d.value.set(x/src.width,y/src.height); lookPass(rn,m,to); };
   if(GFX.T.post){ go(P.main,P.pick,P.a,1,1); go(P.a,P.blur,P.a2,1,0); go(P.a2,P.blur,P.a,0,1); go(P.a,P.blur,P.b,1.5,1.5); go(P.b,P.blur,P.b2,1.2,0); go(P.b2,P.blur,P.b,0,1.2); const M=P.mix.uniforms; M.t.value=P.a.texture; M.b1.value=P.b.texture; M.d.value.set(.50*.55,.45*.55); lookPass(rn,P.mix,P.a2); }
-  const F=P.fin.uniforms; F.uFade.value=LOOK.fade; F.uVig.value=.17+LAST.dark*LAST.k+(SHOWN.rp?RPL.vig:0); F.uBloom.value=GFX.T.post?.55:0; F.uSharp.value=.55+1.4*(1-GFX.scale); F.t.value=P.main.texture; F.b0.value=P.a2.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
+  const F=P.fin.uniforms; F.uFade.value=LOOK.fade; F.uGate.value=INTRO.fly<0&&INTRO.t>=0?Math.min(1,INTRO.t/.45):1; F.uVig.value=.17+LAST.dark*LAST.k+(SHOWN.rp?RPL.vig:0); F.uBloom.value=GFX.T.post?.55:0; F.uSharp.value=.55+1.4*(1-GFX.scale); F.t.value=P.main.texture; F.b0.value=P.a2.texture; F.d.value.set(1/P.main.width,1/P.main.height); lookPass(rn,P.fin,null);
 }
 
 // ---------- what the lens has in focus ----------
@@ -156,8 +156,8 @@ function lookBeams(){
 // ---------- the opening ----------
 // Lights out, as before a big game: beams of light sweep the hall while the emblems turn on the floor, each side's half glows in its colour and the beams come to rest on its players,
 // then the house lights come back row by row while the camera rises to the place it has during the game. The game waits until it is there; a touch cuts it short.
-const INTRO={t:9,T:6.6,run:false,mid:2.25,rows:4.45,step:.21};   // mid: down among the players; rows: the first row of lamps, step: from one row to the next
-function introStart(){ cutOff(); lastOff(); introEnd(); if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=0; INTRO.men=null; INTRO.run=false; INTRO.from=BREAK.on?BREAK.dark:SHOWN.on?COVER.was||COVER.house:1; INTRO.soft=GFX.soft; const z=game.players.filter(p=>p.onCourt!==false).map(p=>p.z); INTRO.cz=game.full?14:z.reduce((a,v)=>a+v,0)/Math.max(1,z.length); INTRO.duo=introDuo(); }
+const INTRO={t:9,T:6.6,run:false,mid:2.25,rows:4.45,step:.21,fly:0};   // mid: down among the players; rows: the first row of lamps, step: from one row to the next; fly: the second at which it begins, below zero if the camera comes from outside (city.js)
+function introStart(){ cutOff(); lastOff(); introEnd(); if(game.mode!=='game'||game.auto&&!INTRO.test) return; INTRO.t=INTRO.fly=cityGo()?-CITY.T:0; INTRO.men=null; INTRO.run=false; INTRO.from=INTRO.fly<0?1:BREAK.on?BREAK.dark:SHOWN.on?COVER.was||COVER.house:1; INTRO.soft=GFX.soft; const z=game.players.filter(p=>p.onCourt!==false).map(p=>p.z); INTRO.cz=game.full?14:z.reduce((a,v)=>a+v,0)/Math.max(1,z.length); INTRO.duo=introDuo(); }
 // On half a court there is no toss: a game begins with two men face to face, one with the ball and one who guards him. The camera goes round them close by, from over the shoulder of the one with the ball to over that of the other, while the light comes on over the one and then the other.
 // R: how far away it is (m), eye, look: how high it stands and looks, from, turn: where on the circle it is as it comes down (degrees, 0: both seen from the side) and how quickly it goes round (a second); key, rim: less light from the front and more from behind than in the other opening shot
 const DUO={R:4.4,fov:30,eye:1.40,look:1.16,from:-20,turn:24,soft:4.6,key:.6,rim:1.8,haze:1.1,pale:.6};
@@ -166,19 +166,19 @@ function introDuo(){   // the middle between the two and the way from the one wi
 }
 function introMen(L){ const M=[], P=[...L].sort((a,b)=>a.z-b.z), o=P.length<3?2:0; for(let k=0;k<P.length;k+=2){ const q=P.slice(k,k+2).sort((a,b)=>b.x-a.x); q.forEach((p,i)=>{ M[o+k+i]=p; }); } return M; }   // whose lamp is which: the pairs along the court to the men along the court, each side to its side
 function introHold(){ return INTRO.run&&INTRO.t<INTRO.T-.25; }   // only once pictures are being made (a camera cut, dt 10, does not count): a game run without drawing is never held
-function introEnd(){ if(INTRO.t<INTRO.T){ INTRO.t=INTRO.T; if(INTRO.soft!==undefined) GFX.soft=INTRO.soft; } }
+function introEnd(){ if(INTRO.t<INTRO.T){ if(INTRO.t<0) citySkip(); INTRO.t=INTRO.T; if(INTRO.soft!==undefined) GFX.soft=INTRO.soft; } }
 function introCam(cam,dt){   // called after the game camera has found its place: bends the way towards it
   if(INTRO.t>=INTRO.T) return; if(dt>0&&dt<.5){ INTRO.run=true; INTRO.t+=dt; } if(INTRO.t>=INTRO.T){ GFX.soft=INTRO.soft; return; }
   const V=INTRO.V||(INTRO.V=[0,1,2,3,4].map(()=>new THREE.Vector3())), u=Math.max(0,INTRO.t), ease=x=>{ x=clamp(x,0,1); return x*x*x*(x*(x*6-15)+10); }, [a,b,c,d,e]=V, fov=cam.fov, s=cam.position.x<0?-1:1, cz=INTRO.cz;
   cam.getWorldDirection(c); b.copy(cam.position).addScaledVector(c,18);   // what the game camera looks at
   const k=ease((u-INTRO.mid+.75)/1.5), q=ease((u-INTRO.rows+.1)/(INTRO.T-INTRO.rows)), r=u-INTRO.mid;
-  a.set(-7+u*1.6,17-u*.5,41-u*.9); c.set(0,11.6-u*.7,13);                       // under the roof
+  { const z=INTRO.fly<0?Math.exp(-u*6.5):0; a.set(-7+u*1.6,17-u*.5+9*z,41-u*.9-6*z); c.set(0,11.6-u*.7-13*z,13); }   // under the roof; from outside it comes down steeply and levels out
   d.set(s*(8.9-r*.25),1.75+r*.10,cz+1.1-r*.75); e.set(0,1.45,cz+.35-r*.25);     // beside the court, at the height of the players' eyes
   const D=INTRO.duo; if(D){ const f=(DUO.from+DUO.turn*(r<2.1?r:2.1+.8*(1-Math.exp((2.1-r)/.8))))*Math.PI/180, m=D.nz*s>0?-1:1, p=Math.cos(f)*DUO.R*m, n=Math.sin(f)*DUO.R; d.set(D.x-D.nz*p+D.nx*n,DUO.eye,D.z+D.nx*p+D.nz*n); e.set(D.x,DUO.look,D.z); }
   a.lerp(d,k); a.x+=s*Math.sin(k*Math.PI)*5; c.lerp(e,k); a.lerp(cam.position,q); c.lerp(b,q); cam.position.copy(a); cam.lookAt(c); cam.fov=lerp(lerp(60,D?DUO.fov:46,k),fov,q);
   GFX.soft=lerp(lerp(.3,D?DUO.soft:3.4,k),INTRO.soft,q); GFX.near=lerp(.1,GFX.near,smooth(clamp((q-.7)/.25,0,1)));
 }
-addEventListener('pointerdown',()=>{ if(INTRO.t>.5) introEnd(); },true);
+addEventListener('pointerdown',()=>{ if(INTRO.t>INTRO.fly+.5) introEnd(); },true);
 
 // Lights are only turned up and down, never added or taken away: that would have every surface compiled anew in the middle of the shot.
 const SHOWN={on:false,rp:false,base:null,own:new Map(),beam:null};   // rp: turned down for a replay
