@@ -718,7 +718,7 @@ function frontStep(pl,e,k,dt){   // from crowdUpdate, after the people at the co
 // ---------- the stands as the picture itself ----------
 // During the game the stands are a soft background, drawn small and in a pass of their own. When the director shows the people in them (cutCrowd in cut.js, MOOD.close) everything that belongs to the stands goes over into the
 // main picture, as fine as the men on the court, and one lamp over the court throws the shadows of the people on each other: a map of depths of their own, taken from the lamp once a picture while this lasts.
-const HOUSE={on:false,list:[],see:[],N:1024,rt:null,cam:null,scene:null,mat:null,sets:new Map(),geo:{},to:new THREE.Vector3(.60,.74,.30).normalize(),half:[10,7],U:{uHouse:{value:new THREE.Vector4()},tCast:{value:null},uCast:{value:new THREE.Matrix4()}}};   // to: towards the lamp; half: half the width and the height of what the map covers (m)
+const HOUSE={on:false,hid:false,list:[],see:[],N:1024,rt:null,cam:null,scene:null,mat:null,sets:new Map(),geo:{},to:new THREE.Vector3(.60,.74,.30).normalize(),half:[10,7],U:{uHouse:{value:new THREE.Vector4()},tCast:{value:null},uCast:{value:new THREE.Matrix4()}}};   // to: towards the lamp; half: half the width and the height of what the map covers (m)
 function houseMap(rn){   // from crowdInit: the programs of the stands want a map from their first picture on, even if nobody looks at it yet
   const H=HOUSE; if(!GFX.hard) return; H.rt=gfxShadowMap(rn,H.N); H.U.tCast.value=H.rt.texture; if(!H.ear){ H.ear=true; rn.domElement.addEventListener('webglcontextrestored',()=>houseMap(rn)); }
 }
@@ -738,7 +738,7 @@ const _houseB=new THREE.Box3();
 function houseStep(cam){   // from crowdUpdate, when everybody has his place in this picture
   const H=HOUSE, on=MOOD.close>0; if(on!==H.on){ H.on=on; if(on){ H.list=[]; H.see=[]; scene.traverse(o=>{ const far=o.layers.mask===1<<L_STANDS; if(far) H.list.push(o); if(o.isMesh&&(far||o.layers.mask===1<<L_MAIN)&&!o.frustumCulled&&!o.isSkinnedMesh&&!o.geometry.isInstancedBufferGeometry&&!['fans','staff','sitters'].includes(o.name)) H.see.push([o,o.layers.mask]); }); } for(const o of H.list) o.layers.set(on?L_MAIN:L_STANDS); if(!on) for(const [o,m] of H.see) o.layers.mask=m; }
   if(on) for(const [o] of H.see) o.layers.mask=_crowdF.f.intersectsBox(houseBox(o))?1<<L_MAIN:0;   // the benches and the armchairs of the other side are drawn as a whole, seen or not: with everybody in the stands there is no room for that
-  for(const p of CROWD.all){ const m=p.man, G=m&&!m.onCourt&&m.rig; if(!G||!G.p66||!(on||m.hid)) continue; const see=!on||_crowdF.f.intersectsSphere(_ck.s.set(_fr.a.copy(G.p66[9]).applyAxisAngle(_fr.y,G.g.rotation.y).add(G.g.position),.32)); if(G.g.visible||m.hid) G.g.visible=see; m.hid=!see; }   // the players on the bench sit below this picture: whoever does not reach into it with his head is left out
+  if(on||H.hid) for(const p of CROWD.all){ const m=p.man, G=m&&!m.onCourt&&m.rig; if(!G||!G.p66||!(on||m.hid)) continue; const see=!on||_crowdF.f.intersectsSphere(_ck.s.set(_fr.a.copy(G.p66[9]).applyAxisAngle(_fr.y,G.g.rotation.y).add(G.g.position),.32)); if(G.g.visible||m.hid) G.g.visible=see; m.hid=!see; } H.hid=on;   // the players on the bench sit below this picture: whoever does not reach into it with his head is left out
   if(!on){ H.U.uHouse.value.w=0; return; } const cast=GFX.hard&&GFX.T.folds; H.U.uHouse.value.set(H.to.x,H.to.y,H.to.z,cast?1:.5); if(cast) houseCast(renderer,cam);
 }
 function houseCast(rn,cam){

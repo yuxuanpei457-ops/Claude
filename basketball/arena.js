@@ -85,7 +85,7 @@ function fanKeys(all){   // for every picture: where the neck ends and how the h
   const t=new THREE.DataTexture(K,W,2,THREE.RGBAFormat,THREE.FloatType); t.needsUpdate=true; return t;
 }
 // Things they hold up when they jump to their feet: towels (white, red, blue for the guests), a foam finger, boards with a word on them. Painted, not photographed
-const HELD={towel:[64,60],finger:[48,92],sign:[128,76],n:14}, SIGNS=[['加油','#f6f2ea','#b3152a'],['必胜','#a81729','#fff6ea','#ffc04a'],['MVP','#f6f2ea','#17181c','#b3152a'],['赤焰','#1b1c22','#ffb13b','#e0402c'],['防守!','#f3efe4','#1c2a44','#b3152a'],['GO BLAZE','#a81729','#fff6ea','#ffc04a'],['扣一个','#f3c64c','#17181c','#b3152a'],['嘘!','#e9e6dc','#17181c'],['冠军','#a81729','#ffcf4a'],['LOUD','#f3c64c','#a81729','#17181c']];
+const HELD={towel:[64,60],finger:[48,92],sign:[128,76],n:14}, SIGNS=[['加油','#f6f2ea','#b3152a'],['必胜','#a81729','#fff6ea','#ffc04a'],['MVP','#f6f2ea','#17181c','#b3152a'],['赤焰','#1b1c22','#ffb13b','#e0402c'],['防守!','#f3efe4','#1c2a44','#b3152a'],['GO BLAZE','#a81729','#fff6ea','#ffc04a'],['扣一个','#f3c64c','#17181c','#b3152a'],['好球!','#e9e6dc','#17181c'],['冠军','#a81729','#ffcf4a'],['LOUD','#f3c64c','#a81729','#17181c']];
 function heldRect(k){ return k<4?[(k-1)*64,0,...HELD.towel]:k===4?[192,0,...HELD.finger]:[240+(k-5)*128,0,...HELD.sign]; }   // 1 to 3 towels, 4 the finger, 5 and up the boards: where they are in the strip
 function heldArt(){
   const c=document.createElement('canvas'); c.width=FANS.size; c.height=FANS.held.h; const g=c.getContext('2d');
