@@ -1,7 +1,7 @@
 // The show in the hall: fire at the end lines, smoke, paper from the roof, and what the big screen and the bands of light say about the game.
 // Nothing here changes the game. stageUpdate looks at the score, the clock and the possession once a picture and works out what has happened.
 'use strict';
-const STAGE={at:0,score:null,ev:null,card:null,cardN:0,word:-1,low:-99,won:false,intro:9,fallT:-99,clock:0,mesh:null,U:null};
+const STAGE={at:0,score:null,ev:null,card:null,cardN:0,word:-1,low:-99,won:false,intro:9,fallT:-99,clock:0,mesh:null,U:null,seen:new WeakMap()};
 const STAGE_JETS=[-8.3,-2.75,2.75], FIRE_N=44, SMOKE_N=10, PAPER_N=1500;   // where along an end line the fire comes from (none at the near corner: it would hide the court)
 
 // ---------- fire, smoke and paper: one mesh, one draw call, and only while there is something to see ----------
@@ -33,15 +33,21 @@ function stageBuild(scene){
 }
 function stageFire(end,D=.8,H=3.0){ const F=STAGE.U&&STAGE.U.uFire.value; if(!F) return; if(end!==1) F.x=0; if(end!==0) F.y=0; if(end===2) STAGE.U.uMid.value=0; F.z=D; F.w=H; }
 
-// ---------- what the bands of light say: ten lines of words in one picture ----------
-const WORD_ROWS=['DE-FENSE','SLAM DUNK','三分命中','LET\'S GO BLAZE','LAST MINUTE','TIMEOUT','FREE THROW','BLAZE WIN','END OF QUARTER','HALFTIME'], WORD_HAN=['防守','暴扣','THREE','加油 赤焰','最后一分钟','暂停','罚球','赤焰 获胜','本节结束','中场休息'];
-const WORD_U={uWord:{value:new THREE.Vector3(0,0,1)},tWord:{value:null}};
-function wordArt(){
-  const W=1024, H=640, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d'); g.fillStyle='#000'; g.fillRect(0,0,W,H);
-  for(let i=0;i<10;i++){ const y=i*64, han=/[^\x00-\x7f]/; flameSign(g,38,y+32,46,'#fff','#999','#222'); fitText(g,WORD_ROWS[i],88,y+13,500,38,{han:han.test(WORD_ROWS[i]),slant:.16,wide:1.5}); g.fillStyle='#fff'; for(let j=0;j<3;j++){ g.beginPath(); g.moveTo(622+j*22,y+12); g.lineTo(632+j*22,y+12); g.lineTo(648+j*22,y+32); g.lineTo(632+j*22,y+52); g.lineTo(622+j*22,y+52); g.lineTo(638+j*22,y+32); g.fill(); } fitText(g,WORD_HAN[i],716,y+13,280,38,{han:han.test(WORD_HAN[i]),wide:1.4}); }
-  return c;
+// ---------- what the bands of light say: thirteen lines of words in one picture ----------
+const WORD_ROWS=['DE-FENSE','SLAM DUNK','三分命中','LET\'S GO BLAZE','LAST MINUTE','TIMEOUT','FREE THROW','BLAZE WIN','END OF QUARTER','HALFTIME','MAKE NOISE','BLOCKED','STEAL'], WORD_HAN=['防守','暴扣','THREE','加油 赤焰','最后一分钟','暂停','罚球','赤焰 获胜','本节结束','中场休息','全场呐喊','大帽','抢断'];
+const WORD_U={uWord:{value:new THREE.Vector3(0,0,1)},tWord:{value:null}}, WORD_BY={now:[],c:null,t:null};
+function wordRow(g,i,y,p){   // red: the flame and the letters; blue: the arrows between them; green: a soft cloud round the letters, where the boards keep their moving lights down. p: a man who is named in the second half
+  const han=t=>/[^\x00-\x7f]/.test(t), H=t=>({han:han(t),wide:1.4,col:'#f00'}), A=WORD_ROWS[i], B=p?p.name:WORD_HAN[i], k=han(B)?[10,44]:[13,38]; g.globalCompositeOperation='source-over'; g.fillStyle='#000'; g.fillRect(0,y,1024,64);
+  const a=fitText(g,A,88,y+13,500,38,{han:han(A),slant:.16,wide:1.5,col:'#f00'}), n=p?fitText(g,String(p.num),726,y+12,72,40,{wide:1.25,left:1,col:'#f00'})+12:0, h=n+fitText(g,B,(p?726:712)+n,y+k[0],(p?270:284)-n,k[1],{...H(B),left:p?1:0}), x0=p?726:854-h/2; flameSign(g,38,y+32,46,'#f00','#900','#200');
+  g.fillStyle='#00f'; for(let j=0;j<3;j++){ g.beginPath(); g.moveTo(622+j*22,y+12); g.lineTo(632+j*22,y+12); g.lineTo(648+j*22,y+32); g.lineTo(632+j*22,y+52); g.lineTo(622+j*22,y+52); g.lineTo(638+j*22,y+32); g.fill(); }
+  g.globalCompositeOperation='lighter'; for(const [x,w] of [[16,44],[338-a/2,a],[620,74],[x0,h]]){ const e=30, l=w+2*e, r=g.createLinearGradient(x-e,0,x+w+e,0); r.addColorStop(0,'rgba(0,255,0,0)'); r.addColorStop(e/l,'rgba(0,255,0,.9)'); r.addColorStop(1-e/l,'rgba(0,255,0,.9)'); r.addColorStop(1,'rgba(0,255,0,0)'); g.fillStyle=r; g.save(); g.transform(1,0,-.6,1,.6*(y+32),0); g.fillRect(x-e,y,l,64); g.restore(); } g.globalCompositeOperation='source-over';
 }
+const wordCanvas=n=>{ const c=document.createElement('canvas'); c.width=1024; c.height=64*n; return [c,c.getContext('2d')]; };
+function wordArt(){ const [c,g]=wordCanvas(WORD_ROWS.length); WORD_ROWS.forEach((t,i)=>wordRow(g,i,i*64)); WORD_BY.now.length=0; return c; }
 function wordTex(){ if(!WORD_U.tWord.value){ const t=WORD_U.tWord.value=new THREE.CanvasTexture(wordArt()); t.wrapS=THREE.RepeatWrapping; t.anisotropy=8; WORDS.push(()=>{ t.image=wordArt(); t.needsUpdate=true; }); } return WORD_U.tWord; }
+function wordName(i,p){   // the boards name the man: his number and his name take the second half of a line. Only this one line goes to the graphics chip
+  const X=WORD_BY, T=WORD_U.tWord.value, key=p.num+p.name; if(!T||X.now[i]===key||T.version!==renderer.properties.get(T).__version) return; X.now[i]=key; if(!X.c){ X.c=wordCanvas(1); X.t=new THREE.CanvasTexture(X.c[0]); } wordRow(X.c[1],i,0,p); renderer.copyTextureToTexture(new THREE.Vector2(0,64*(WORD_ROWS.length-1-i)),X.t,T);
+}
 
 // ---------- what has happened ----------
 function stageUpdate(){
@@ -53,17 +59,19 @@ function stageUpdate(){
   const s=game.score, was=S.score; if(!was||s[0]<was[0]||s[1]<was[1]){ S.score=[...s]; clipDrop(); S.ev=null; S.card=null; S.won=false; if(S.U){ S.U.uPaper.value=99; S.U.uFire.value.x=S.U.uFire.value.y=S.U.uMid.value=99; } return; }
   for(const p of game.teams[1]) if(p.fall>0) S.fallT=game.time;   // somebody of the other side has just been sent to the floor
   for(const T of [0,1]) if(s[T]>was[T]){ const n=s[T]-was[T], p=game.ball.shooter; was[T]=s[T]; if(!p||p.team!==T) continue; const slam=n>1&&(p.state==='dunk'||p.hang>0), three=n===3||n>1&&game.ball.three, end=game.flip?1:0;
-    S.card={p,n,slam,three,T,at:S.clock,pts:p.stats.pts}; S.cardN++; if(T===0&&n>1){ S.ev={row:slam?1:three?2:3,at:S.clock}; if(slam||game.time-S.fallT<4) stageFire(end,.75,slam?3.2:2.6); } }
+    S.card={p,n,slam,three,T,at:S.clock,pts:p.stats.pts}; S.cardN++; if(T===0&&n>1){ S.ev={row:slam?1:three?2:3,at:S.clock}; if(slam||three) wordName(S.ev.row,p); if(slam||game.time-S.fallT<4) stageFire(end,.75,slam?3.2:2.6); } }
   if(S.card&&S.clock-S.card.at>4.5){ S.card=null; S.cardN++; } if(S.ev&&S.clock-S.ev.at>2.6) S.ev=null;
+  for(const p of game.teams[0]){ const q=p.stats, w=S.seen.get(p); if(!w){ S.seen.set(p,[q.blk,q.stl]); continue; } const row=q.blk>w[0]?11:q.stl>w[1]?12:0; w[0]=q.blk; w[1]=q.stl; if(row&&(!S.ev||S.clock-S.ev.at>1)){ S.ev={row,at:S.clock-(row===12?.8:.3)}; wordName(row,p); } }   // a block or a steal of the home side
+  if(game.ft&&game.ft.o.team===0) wordName(6,game.ft.o);
   if(game.over&&!S.won&&s[0]>s[1]){ S.won=true; stageFire(2,1.6,3.8); if(S.U) S.U.uPaper.value=0; }
   const b=game.ball, live=!(game.dead>0)&&!game.ft&&!game.jb&&!game.inb, last=game.full&&game.quarter>=4&&game.gameClock<=60&&game.gameClock>0;
-  S.word=S.won?7:INTRO.run&&INTRO.t<INTRO.mid-.2?3:S.ev?S.ev.row:game.qBreak?(game.quarter===3?9:8):SHOW_AT.to>0?5:game.ft?6:game.chant&&game.chant.kind==='defense'||live&&game.off===1&&!game.needClear&&game.shotClock<=11&&b.holder?0:game.chant&&game.chant.kind==='letsgo'?3:last?4:-1;
+  S.word=S.won?7:INTRO.run&&INTRO.t<INTRO.mid-.2?3:S.ev?S.ev.row:game.qBreak?(game.quarter===3?9:8):SHOW_AT.to>0?5:game.ft?(game.ft.o.team===1?10:6):game.chant&&game.chant.kind==='defense'||live&&game.off===1&&!game.needClear&&game.shotClock<=11&&b.holder?0:game.chant&&game.chant.kind==='letsgo'?3:last?4:-1;
 }
 
 // ---------- the replay on the big screen ----------
 // While a replay runs, nine small pictures a second are put aside on the graphics chip, never read back. Afterwards the big screen shows them again: for a few seconds, and through every break.
 const CLIP={N:40,cols:4,w:256,h:128,fps:9,n:0,at:-1,takes:null,rt:null,left:0,t:0,on:false,who:null,U:{tClip:{value:null},uClip:{value:new THREE.Vector4(0,0,0,1)}}};   // uClip: column, row, how much of the screen is covered, how much of the height is used
-function clipDrop(){ const C=CLIP; C.n=0; C.left=0; C.on=false; C.who=null; C.U.uClip.value.z=0; }
+function clipDrop(){ const C=CLIP; WORD_BY.now.length=0; C.n=0; C.left=0; C.on=false; C.who=null; C.U.uClip.value.z=0; }
 function clipInit(){
   const P=GFX.post; if(!P||P.clip) return; const fin=P.finish; P.clip=true; P.finish=rn=>{ fin(rn); if(RP.on===2) clipGrab(rn); }; renderer.domElement.addEventListener('webglcontextrestored',clipDrop);
 }
@@ -162,12 +170,12 @@ function farTake(rn){
 function farHang(c){   // both pictures into the mirror, to be seen from the court only
   const F=FARSIDE, [a,b]=F.z, v=new THREE.Vector3(), quad=(P,T,u,order,fs)=>{ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(T,2)); g.setIndex([0,1,2,0,2,3]);
     const m=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,transparent:true,toneMapped:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,vertexShader:'varying vec2 vU; varying float vY; void main(){ vU=uv; vY=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(position.x,-position.y,position.z,1.); }',
-      fragmentShader:'varying vec2 vU; varying float vY; uniform sampler2D t; uniform float uK,uSoft; uniform vec4 uShow; uniform vec2 uR; float fade(float u){ return exp(-vY*.52)*smoothstep(0.,.04,u)*smoothstep(1.,.96,u); }'+
+      fragmentShader:'varying vec2 vU; varying float vY; uniform sampler2D t; uniform float uK,uSoft; uniform vec4 uMean; uniform vec2 uR; float fade(float u){ return exp(-vY*.52)*smoothstep(0.,.04,u)*smoothstep(1.,.96,u); }'+
       'vec4 cub(float l){ vec2 n=vec2(textureSize(t,int(l))), p=vU*n-.5, f=fract(p), e=1.-f, b=(4.-6.*f*f+3.*f*f*f)/6., d=f*f*f/6., g=e*e*e/6.+b, h=1.-g, q=p-f; vec4 u=vec4(q-.5+b/g,q+1.5+d/h)/n.xyxy; return (texture2DLodEXT(t,u.xy,l)*g.x+texture2DLodEXT(t,u.zy,l)*h.x)*g.y+(texture2DLodEXT(t,u.xw,l)*g.x+texture2DLodEXT(t,u.zw,l)*h.x)*h.y; } void main(){ '+fs+' }'})); m.frustumCulled=false; m.renderOrder=order; LOOK.scene.add(m); return m; };   // cub: smooth between the points of the little picture, so that no staircase shows when the camera sits by the bench
   const P=[[0,a],[0,b],[F.top,b],[F.top,a]].flatMap(([y,z])=>[F.x,y,z]), T=[]; for(let i=0;i<12;i+=3){ v.set(P[i],P[i+1],P[i+2]).project(c); T.push(v.x*.5+.5,v.y*.5+.5); }
   F.mesh=quad(P,T,F.U,.5,`vec2 z=vec2(textureSize(t,0)), dx=dFdx(vU)*z, dy=dFdy(vU)*z; float l=clamp(max(.5*log2(max(dot(dx,dx),dot(dy,dy))),0.)+(.6+vY*1.2)*uSoft,0.,5.), k=floor(l); vec4 c=mix(cub(k),cub(k+1.),l-k); float a=fade(vU.x)*smoothstep(${F.top.toFixed(2)},${(F.top*.72).toFixed(2)},vY); gl_FragColor=vec4(c.rgb*uK,c.a)*a;`);
   // the two screens, each in its own place: the band of light, and the front of the scorer's table
-  const screen=(x,z0,z1,y0,y1,k,map,order)=>quad([x,y0,z0,x,y0,z1,x,y1,z1,x,y1,z0],[k,0,0,0,0,1,k,1],{t:{value:map},uShow:SHOW.uShow,uR:{value:map.offset},uSoft:F.U.uSoft},order,`vec3 c=min(texture2D(t,vU+uR,2.2*uSoft).rgb*1.2,1.); c=mix(c,sqrt(uShow.rgb)*(.55+.45*c.g),uShow.a*.9); float a=fade(vU.x*${(1/k).toFixed(5)}); gl_FragColor=vec4(c*a,a);`), l=BOWL.Z-BOWL.R;
+  const screen=(x,z0,z1,y0,y1,k,map,order)=>quad([x,y0,z0,x,y0,z1,x,y1,z1,x,y1,z0],[k,0,0,0,0,1,k,1],{t:{value:map},uMean:SHOW.uMean,uR:{value:map.offset},uSoft:F.U.uSoft},order,`vec3 c=min(texture2D(t,vU+uR,2.2*uSoft).rgb*1.2,1.); c=mix(c,uMean.rgb,uMean.a); float a=fade(vU.x*${(1/k).toFixed(5)}); gl_FragColor=vec4(c*a,a);`), l=BOWL.Z-BOWL.R;
   F.band=screen(-BOWL.X-1.198,BOWL.cz-l,BOWL.cz+l,...VIP.led,2*l/19.2,VIP.band.material.map,.4); F.table=screen(-8.56,10.5,17.5,.09,.71,1,BENCH.show.material.map,.6);
 }
 function farStep(d){   // from showUpdate, once a picture

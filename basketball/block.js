@@ -55,8 +55,12 @@ function blkMan(p,r=p.bkD?4:2.4){   // whom he goes up at: the man who is just g
 }
 const blkVy=p=>p.bkD?p.bkD.vy:(2.72+p.a.block*.0092+(p.bkL||0))*(1-.12*tiredK(p,.55)), blkLeap=(p,s,q)=>s.state==='dunk'?.58:clamp(Math.sqrt(Math.max(0,19.62*(q.y-blkUpY(p.h,0)-Math.sqrt(Math.max(.05,blkArm(p,.88)**2-.20)))))-2.66-p.a.block*.0092,0,.38);   // how fast he leaves the floor: half a metre high, a born shot blocker two thirds; and what he adds when the ball is let go higher than that: he jumps with all he has
 // The jump itself. A computer player waits until he can be high when the ball leaves the hands (the better he is at it, the better he times it), and flies to where that will be. The man you control goes up when you say so; he only leans over to the ball a little. true: not yet
+const BLT={w:.045,v:[3.6,.006]};   // w: the shortest push from the floor (s), v: how fast he can leave it at most (m/s), and how much of that comes from his gift for it
+function blkHurry(p,q,rise){   // the thumb has seen the shot begin a quarter of a second ago, and that much later comes the jump. Who guards a man stands low already: he pushes off at once, without sinking first, and as hard as he can, so that his hand is up there when the ball leaves the other man's. Who was in time jumps as always
+  const e=rise-Math.max(q.t,.16); if(!(e>.01)) return; const w=p.bkJ=clamp(.12-e,BLT.w,.12), u=Math.max(.1,q.t-w), k=1-.12*tiredK(p,.55), y=q.y-blkUpY(p.h,0)-Math.sqrt(Math.max(.05,blkArm(p,.88)**2-.20)), v=Math.min(y/u+4.905*u,(BLT.v[0]+BLT.v[1]*p.a.block)*k); p.bkL=Math.max(p.bkL,v/k-2.72-p.a.block*.0092);
+}
 function blkJump(p,j){
-  p.bkD=null; p.bkL=0; const me=blkMe(p); let s=blkMan(p), q=s&&blkSpot(s); p.bk=p.bkp=p.bsw=null; p.bkS=0; if(!q){ s=blkMan(p,4); q=s&&blkSpot(s); if(!q||!blkDive(p,s,q,j)){ const b=game.ball; p.bkS=(b.x-p.x)*Math.cos(p.yaw)-(b.z-p.z)*Math.sin(p.yaw)>=0?1:-1; return false; } } p.bkL=blkLeap(p,s,q); const rise=.12+blkVy(p)/9.81;   // nobody goes up with the ball yet: the hand on the side of the ball is the one that is drawn (motion.js), and the one that hits a shot that comes while he is in the air
+  p.bkD=null; p.bkL=0; p.bkJ=.12; const me=blkMe(p); let s=blkMan(p), q=s&&blkSpot(s); if(me){ p.bkA=game.time; blkGone(p); } p.bk=p.bkp=p.bsw=null; p.bkS=0; if(!q){ s=blkMan(p,4); q=s&&blkSpot(s); if(!q||!blkDive(p,s,q,j)){ const b=game.ball; p.bkS=(b.x-p.x)*Math.cos(p.yaw)-(b.z-p.z)*Math.sin(p.yaw)>=0?1:-1; return false; } } p.bkL=blkLeap(p,s,q); const rise=.12+blkVy(p)/9.81; if(me) blkHurry(p,q,rise);   // nobody goes up with the ball yet: the hand on the side of the ball is the one that is drawn (motion.js), and the one that hits a shot that comes while he is in the air
   if(!me&&p.contestOn===s&&!(p.bkW>game.time-.6&&p.bkW<game.time+.6)){ const w=q.t-rise*.93+gauss()*clamp(.115-p.a.block*.0008,.03,.09); if(w>.04){ p.contestT=w; p.bkW=game.time+w; return true; } } p.bkW=0;
   const O=blkTo(p,s,q), dx=p.x-q.x, dz=p.z-q.z, l=Math.hypot(dx,dz)||1, T=clamp(q.t,.24,.7), side=()=>{ const c=Math.cos(p.yaw), n=Math.sin(p.yaw), sx=-dx*c+dz*n, up=p.mo&&p.mo.ct&&p.mo.ct.s||0; p.bkS=up&&up*sx>-.18?up:Math.abs(sx)<.07?-1:sx>0?1:-1; };
   { const D=blkDive(p,s,q,j); if(D){ p.bkD=D; j.x=D.x-p.vx*.6; j.z=D.z-p.vz*.6; side(); if(D.s) p.bkS=D.s; return false; } } let vx=(O.x-p.x)/T, vz=(O.z-p.z)/T; const v=Math.hypot(vx,vz), mx=Math.max(me?2:2.5,(p.vx*vx+p.vz*vz)/(v||1)+.8); if(v>mx){ vx*=mx/v; vz*=mx/v; }   // who comes running flies on
@@ -78,6 +82,14 @@ function blkDive(p,s,q,j){   // too far away for a jump straight up. Can he thro
   const O=blkPast(p,s,q,fw+clamp(l-3.3*t-fw,.24,Math.max(.24,Math.sqrt(Math.max(0,R*R-dy*dy-.17))))), sd=O.s, x=(O.x-p.x)/t, z=(O.z-p.z)/t, v=Math.hypot(x,z)||1, cap=Math.min(BLK.dive,Math.max(3.1,Math.max(0,along)+2.4)*(1-.15*tiredK(p,.5))); if(v>cap*1.08||v<2.2) return null;
   if(blkMe(p)&&!(along>1||j&&-(j.x*dx+j.z*dz)>.25*l)) return null;   // the man you control does it when he is on his way there, or when you push him there
   const k=Math.min(1,cap/v); return {phi,x:x*k,z:z*k,v:v*k,vy,t0:game.time,s:sd};
+}
+// What the one who plays hears when his man went up and somebody shot over him all the same: the same words as for his own shots. off: how much too early or too late he was at the most for "a little" (s)
+const BLW={off:.07, y:.04}, blkSay=(d,t,k)=>{ d.bkA=-9; floatText(t,d.x,d.y+d.h+.70,d.z,k?'#ffd34d':'#ff5a5a',16); };
+function blkGone(d){ const b=game.ball, s=b.shooter; if(b.state==='shot'&&!b.ftShot&&!b.touched&&s&&s.team!==d.team&&game.time-b.releaseT<.45&&Math.hypot(s.x-d.x,s.z-d.z)<2) blkSay(d,'盖晚了'); }   // the ball has gone already
+function blkTell(b,s){   // the ball leaves the other man's hands now: how high would his own man have to be to get it, and when was he, or would he be, as high as that?
+  const d=game.user; if(!d||d.team===s.team||!blkMe(d)||!(game.time-(d.bkA??-9)<1.2)||game.shotFoul||d.fall>0||d.down>0||d.jumpKind!=='block'||claTossed(d)||Math.hypot(d.x-s.x,d.z-s.z)>2.4) return; const C=game.lastContest; if(s.state==='shoot'&&C&&C.p===s&&game.time-C.t<.05&&C.level>=2) return;   // he was in his face: he hears that already
+  const F=blkFit(d,b.x,b.y,b.z,0,d.y), R=blkArm(d,.88), far=Math.sqrt(Math.max(0,F.r*F.r-F.dy*F.dy)); if(far>R*.95) return blkSay(d,'够不着'); const Y=d.y+Math.max(0,F.dy-Math.sqrt(R*R-far*far)); if(Y<d.y+.02&&d.state==='jump') return blkSay(d,'差一点!',1);
+  const v=d.jvy||0, up=d.state==='jump'&&(d.jw>0||d.vy>0), w=d.jw>0?d.jw:0, e=v*v-19.62*(Y-BLW.y); if(e<0) return blkSay(d,'够不着'); const r=Math.sqrt(e), T=up?w+((w>0?v:d.vy)-r)/9.81:d.state==='jump'?-(d.vy+r)/9.81:9; blkSay(d,(up?'盖晚了':'盖早了')+(T<BLW.off?'一点':''),T<BLW.off);
 }
 const _bkt={x:0,z:0,s:0}, blkPair=(a,c)=>a.team!==c.team&&(a.state==='jump'&&a.jumpKind==='block'&&blkBusy(c)||c.state==='jump'&&c.jumpKind==='block'&&blkBusy(a));   // a man who goes up at a shot goes up close to him
 function blkWatch(p){   // a computer player near a man who drives to the ring: he goes to where the ball will come and goes up with him
@@ -116,7 +128,7 @@ function blkPre(s){   // a fifth of a second before the ball leaves the hands it
   for(const d of opponents(s)){ const o=d.bkp, W=d.bsw; if(o&&o.s===s&&Math.abs(o.k-k)<.05){ if(W&&W.s===s&&W.stf){ const P=dunk?q:blkStfSpot(s,q,_sfP), e=.30, T=game.time+q.t-(dunk?0:STF.T0); W.x+=(P.x-W.x)*e; W.y+=(P.y-W.y)*e; W.z+=(P.z-W.z)*e; if(Math.abs(T-W.at)<.10) o.at=W.at+=(T-W.at)*e; blkDrift(d,W); } else if(W&&W.s===s&&game.time<W.at+.02){ const e=.22, on=W.hit||W.foul; W.x+=(q.x-W.x)*e; W.y+=(q.y-(on?0:.16)-W.y)*e; W.z+=(q.z-W.z)*e; const T=game.time+t+(dunk?0:.008); if(Math.abs(T-W.at)<.10) o.at=W.at+=(T-W.at)*e; if(on) blkDrift(d,W); } continue; }   // while he strikes he keeps his eye on the ball
     if(!blkSees(d,s)) continue; const y=blkHigh(d,t); if(y<.10) continue; blkSwap(d,q,t);
     const F=blkFit(d,q.x,q.y,q.z,t,y), R=blkArm(d,.88), can=F.ok&&F.r<R; if(!can&&t>.07) continue; const mg=(R-F.r)/(.10*d.h), foul=can&&!dunk&&blkFoul(d,s), had=opponents(s).some(e=>e!==d&&e.bkp&&e.bkp.s===s&&e.bkp.hit&&Math.abs(e.bkp.k-k)<.05), o1=can?dunk?blkOddsD(d,s,mg):blkOdds(d,s,mg):0, hit=can&&!foul&&!had&&!game.shotFoul&&Math.random()<o1; if(can&&s.state==='layup'&&!blkMe(d)) blkNear(s,k,o1);
-    d.bkp={s,k,at:game.time+t+(dunk?0:.008),foul,hit,o:o1}; if(hit||foul||F.ok&&F.r<R*1.08&&Math.random()<SWT.miss) blkPlan(d,s,q,F,mg,d.bkp.at,hit,foul); }
+    d.bkp={s,k,at:game.time+t+(dunk?0:.008),foul,hit,o:o1}; if(hit||foul||F.ok&&F.r<R*1.08&&Math.random()<SWT.miss*(blkMe(d)?2.5:1)) blkPlan(d,s,q,F,mg,d.bkp.at,hit,foul); }
 }
 const blkEarly=d=>!d.bkD&&!!d.bkS&&d.state==='jump'&&d.jumpKind==='block'&&(d.jw>0?0:motAir(d)[0])<=SWT.swap;   // his hands are still on their way up: he can take the other arm
 function blkLeft(d,q,t){ const V=(d.jw>0||d.jvT>0)&&d.jv?d.jv:{x:d.vx,z:d.vz}; return (q.x-d.x-V.x*t)*Math.cos(d.yaw)-(q.z-d.z-V.z*t)*Math.sin(d.yaw); }   // how far to his left the ball q will be in t seconds
@@ -124,7 +136,7 @@ function blkSwap(d,q,t){   // which arm: that was settled when he pushed off, bu
   if(blkEarly(d)&&blkLeft(d,q,t)*d.bkS<-SWT.wrong){ d.bkS=-d.bkS; if(d.mo&&d.mo.upS) d.mo.upS=d.bkS; }
 }
 function blkGo(b){   // the ball has just left the hands: who gets to it, where and when
-  const s=b.shooter; b.blk=null; for(const d of game.players) d.bk=null; if(!s||b.ftShot||b.slam||b.heave||b.state!=='shot') return;
+  const s=b.shooter; b.blk=null; for(const d of game.players) d.bk=null; if(s&&b.slam&&!b.ftShot) blkTell(b,s); if(!s||b.ftShot||b.slam||b.heave||b.state!=='shot') return;
   const P=_bkP, q=Object.assign(_bke,{x:b.x,y:b.y,z:b.z,vx:b.vx,vy:b.vy,vz:b.vz,wx:b.wx,wy:b.wy,wz:b.wz}), ev={}; let n=0; for(;n<42;n++){ const o=P[n]||(P[n]={x:0,y:0,z:0}); o.x=q.x; o.y=q.y; o.z=q.z; ballStep(q,1/120,ev); if(q.vy<-.25||ev.rim||ev.board||q.y>RIM.y-.12&&Math.hypot(q.x-RIM.x,q.z-RIM.z)<RIM.r+BALL_R*.6) break; }   // on its way down, on the glass or over the ring nobody may touch it any more
   let best=null;
   for(const d of opponents(s)){ if(!blkSees(d,s)) continue; const old=d.bkp&&d.bkp.s===s?d.bkp:null, pre=old&&Math.abs(old.at-game.time)<.13?old:null, late=old&&d.bsw&&old.at<game.time-.03, i0=pre&&pre.hit?clamp(Math.round((pre.at-game.time)*120),0,9):0;   // late: his arm has gone through already, the ball comes after it
@@ -135,7 +147,7 @@ function blkGo(b){   // the ball has just left the hands: who gets to it, where 
     if(!game.shotFoul&&(pre?pre.foul:blkFoul(d,s))){ registerFoul(d,'shoot'); if(typeof claFouled==='function') claFouled(s,d); game.shotFoul={d,o:s,pts:b.pts}; for(const o of opponents(s)) if(o.bk) o.bk.hit=false; if(!b.green&&Math.random()<.6){ const a=Math.random()*6.283; b.vx+=Math.cos(a)*.45; b.vz+=Math.sin(a)*.45; } best=null; break; }
     if(b.green||game.shotFoul) continue;
     if((pre?pre.hit:Math.random()<blkOdds(d,s,mg))&&(!best||d.bk.T<best.bk.T)){ if(best) best.bk.hit=false; best=d; d.bk.hit=true; } }
-  for(const d of opponents(s)) if(d!==best&&d.bsw&&d.bsw.s===s) d.bsw.hit=false;
+  for(const d of opponents(s)) if(d!==best&&d.bsw&&d.bsw.s===s) d.bsw.hit=false; if(!best) blkTell(b,s);
   if(best){ const d=best, B=d.bk, W=d.bsw; b.blk={d,T:B.T}; if(W&&W.s===s&&W.hit&&!W.stf){ W.at=game.time+B.T; W.x=B.x; W.y=B.y; W.z=B.z; if(B.mg<-.05) W.eff='tip'; } else blkPlan(d,s,B,blkFit(d,B.x,B.y,B.z,B.T,blkHigh(d,B.T)),B.mg,game.time+B.T,true,false); }
 }
 function blkTick(b){   // called while a shot is in the air
