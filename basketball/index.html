@@ -1064,7 +1064,7 @@ function startLayup(p,side,kind){
   const plan=jt=>{ let v=(dh-end)/(jt+L.rel); if(side) v=Math.min(clamp(sp,1.5,3.8),clamp(v,-0.5,3.8));
     else { for(let i=0;i<4;i++){ const k=Math.min(0.7,1.8/(Math.abs(v)||1)); v=(dh-L.d)/(jt*(1-0.105*(1-k))+L.rel*k); } v=clamp(v,-0.9,4.6); }   // the last step brakes and in the air he glides (see updatePlayer): with that counted in he gets as close as he should
     p.lvF={x:ux*v,z:uz*v}; p.lv={x:p.lvF.x,z:p.lvF.z}; if(eu) p.euro.a=EURO.a+jt-EURO.T; };
-  let jt=jt0; if(window.gaitCost&&!(side&&!eu)){ let c=1e12; for(const d of LAY_T){ plan(jt0+d); layupInit(p,jt0+d,b0); if(hand) p.lay.hand=hand; const q=gaitCost(p,jt0+d,d); if(q<c){ c=q; jt=jt0+d; } } }   // his feet are where his run has them: they get a moment more if that saves them from being flung about
+  let jt=jt0; if(window.gaitCost&&!(side&&!eu)){ let c=1e12; for(const d of LAY_T){ plan(jt0+d); layupInit(p,jt0+d,b0); if(hand) p.lay.hand=hand; const q=gaitCost(p,jt0+d,d,c); if(q<c){ c=q; jt=jt0+d; } } }   // his feet are where his run has them: they get a moment more if that saves them from being flung about
   plan(jt); layupInit(p,jt,b0); if(hand){ p.lay.hand=hand; p.lay.turn=turn; }
   if(side){
     if(eu&&isUser(p)) floatText('欧洲步',p.x,p.h+0.6,p.z,'#ffffff',15);
@@ -1142,7 +1142,7 @@ function startDunk(p,kind){
   const D=DUNKS[p.dk=DUNKS[kind]?kind:pickDunk(p,v)]; p.dkF=clamp(.95*Math.sqrt(2*DUNK.up(p)/G),D.tf,.52); p.dkTwo=!!D.two; p.dkHand=D.two||!(rx>.3&&p.x<RIM.x-.9)?1:0; p.dkTurn=D.turn?(p.x>RIM.x?1:-1)*D.turn:0;
   // he gathers and takes one or two steps to the take-off spot: the longer the flight, the further out it is. Up off one foot out of a run the other leg needs time to come through (low)
   const d0=clamp(0.5+v*0.7*p.dkF,1.35,2.2), low=D.two||v<3?.1:.29, top=.58, T0=clamp(Math.max((dh-d0)/v,window.motBallLeft?motBallLeft(p)+0.1:0),low,top), go=T=>{ p.dkT=T; const v1=clamp((dh-clamp(dh-v*T,1.35,d0)+0.1)/T,0.8,5.6); p.lv={x:ux*v1,z:uz*v1}; };   // the ball or his feet need a moment longer: he runs on and jumps a little closer to the ring
-  let T1=T0; if(window.gaitCost&&p.mo&&MOT.ready){ let c=1e12; for(const d of DUNK.T){ const T=Math.min(top,Math.max(T0,.14)+d); go(T); const q=gaitCost(p,T,d); if(q<c){ c=q; T1=T; } } } go(T1);
+  let T1=T0; if(window.gaitCost&&p.mo&&MOT.ready){ let c=1e12; for(const d of DUNK.T){ const T=Math.min(top,Math.max(T0,.14)+d); go(T); const q=gaitCost(p,T,d,c); if(q<c){ c=q; T1=T; } } } go(T1);
 }
 function slam(p){
   const b=game.ball; p.released=true; p.relAtT=p.t; if(b.holder!==p) return; if(b.state==='dead'){ deadThrow(p); return; }
