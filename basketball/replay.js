@@ -197,7 +197,8 @@ function rpTick(dt){   // called for every picture while a replay runs; true = i
   if(RP.on===1){ if(RP.clock<RP_WIPE) return false; if(RP.E.lay) rpLay(); RP.takes=rpPlan(RP.E); { const B=TOP.E; if(B&&B.t===RP.E.t&&B.who===RP.E.who) B.seen=(B.seen||[]).concat(RP.takes.map(t=>t.dir)); } if(!RP.takes.length){ rpLeave(); return false; }
     RP.on=2; RP.clock=0; RP.k=0; RP.u=0; cutOff(); lastOff(); RP.soft=GFX.soft; RP.pt=0; bumpClear(); document.body.classList.add('replay'); simRoot.rotation.y=0; simRoot.position.z=0; if(RP.takes.length) RP.dir=RP.takes[0].dir; }
   if(RP.on===3&&RP.clock>=RP_WIPE){ rpLeave(); return false; }
-  let K=RP.takes[RP.k]; RP.u+=dt*60; if(RP.u>=K.T.length-1){ if(RP.k<RP.takes.length-1){ K=RP.takes[++RP.k]; RP.u=0; RP.pt=0; bumpClear(); } else { RP.u=K.T.length-1.001; if(RP.on===2) rpOut(); } }
+  let K=RP.takes[RP.k]; const more=RP.k<RP.takes.length-1; RP.u+=dt*60; if(!more&&RP.u>=K.T.length-1-RP_WIPE*60) rpOut();   // the wipe closes over a picture that still moves
+  if(RP.u>=K.T.length-1){ if(more&&RP.on===2){ K=RP.takes[++RP.k]; RP.u=0; RP.pt=0; bumpClear(); } else RP.u=K.T.length-1.001; }
   const i=Math.floor(RP.u), t=lerp(K.T[i],K.T[Math.min(K.T.length-1,i+1)],RP.u-i), adv=RP.pt?clamp(t-RP.pt,0,.05):0; RP.pt=t;
   if(!K.sound&&t>=K.key){ K.sound=true; const q=ballMesh.position; if(K.kind==='dunk'){ sSlam(q); rpKick(.9,0); } else if(K.kind==='block'){ sBlock(q); const A=rpBall(K.key+.05,_rpv), x=A.x, z=A.z; rpBall(K.key,_rpv); rpKick(.8,(x-_rpv.x)*Math.cos(K.w)-(z-_rpv.z)*Math.sin(K.w)); } else if(K.kind==='hit'){ rpAt(RP.who.indexOf(RP.E.who),3,K.key,_rpv); sBump(1,_rpv); const x=_rpv.x, z=_rpv.z; rpAt(RP.who.indexOf(RP.E.with),3,K.key,_rpv); rpKick(.8,(_rpv.x-x)*Math.cos(K.w)-(_rpv.z-z)*Math.sin(K.w)); } else if(K.kind==='rim') sSwish(q); }
   // the camera moves on its rail, breathes a little, and feels the blow
