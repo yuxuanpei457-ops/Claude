@@ -2333,10 +2333,10 @@ function updateYaw(p,dt){
     t=Math.atan2(tgt.x-p.x,tgt.z-p.z); p.runD=sp>(p.runD?3.7:4.4); if(p.runD) t=Math.atan2(p.vx,p.vz);
   } else { t=Math.atan2(b.x-p.x,b.z-p.z); if(sp>.8){ const mv=Math.atan2(p.vx,p.vz); const a=angDiff(t,mv), back=smooth((Math.abs(a)-2)/.5)*(1-smooth((sp-1.6)/1)); t+=a*smooth((sp-.8)/.9)*(1-back); } }
   { const f=blkFace(p,sp); t=f!==null?f:calmYaw(p,t,sp,dt); }
-  const gone=claTossed(p), air=p.y>.02&&(p.state==='jump'||p.state==='idle'||gone); if(air){ if(p.jy===undefined) p.jy=p.yaw; t=p.jy+(gone&&claAway(p)||clamp(angDiff(p.jy,t),-.5,.5)); } else p.jy=undefined;   // nobody can start to turn in the air: he comes down facing much the same way as he went up
+  const gone=claTossed(p), air=p.y>.02&&(p.state==='jump'||p.state==='idle'||gone); if(air){ if(p.jy===undefined) p.jy=p.yaw; t=p.jy+(gone&&claAway(p)||clamp(angDiff(p.jy,t),-FLT.jump[2],FLT.jump[2])); } else p.jy=undefined;   // nobody can start to turn in the air: he comes down facing much the same way as he went up
   // spring-driven turning (smooth start and stop, no snapping)
   p.yawT=t;
-  const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=air?9:p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=air?4:p.state==='steal'?9:p.state==='shoot'?FLT.shot[0]:p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):isUser(p)?sp<1.5?9:11:8;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
+  const d=angDiff(p.yaw,t), calm=!p.passW&&p.state==='idle'&&(p.team===game.off||b.state==='dead'||game.mode==='practice')&&sp<2.2&&p.desire.mag<.15, w=air?9:p.state==='jump'?FLT.jump[1]:p.state!=='idle'?15:calm?7.5:isUser(p)?12.5:sp>1?11:9.5, V=air?FLT.jump[3]:p.state==='jump'?FLT.jump[0]:p.state==='steal'?9:p.state==='shoot'?FLT.shot[0]:p.state!=='idle'?13:p.passW?5.5:calm?lerp(4.2,1.0,smooth((sp-.5)/1.5)):isUser(p)?sp<1.5?9:11:8;   // a body turns, it does not spin on the spot: he comes to rest first and then steps round
   const v0=p.yawV||0, E=p.state==='idle'&&!p.passW&&!air?calmTurn(p):null, A=E?E[0]:FLT.on?p.state==='shoot'?FLT.shot[1]:p.state!=='idle'||p.passW?FLT.yaw[2]:isUser(p)?FLT.yaw[0]:FLT.yaw[1]:1e4, vd=Math.sign(d)*Math.min(w*.5*Math.abs(d),Math.sqrt(1.5*A*Math.abs(d)),E?Math.min(V,E[1]):V); p.yawV=v0+clamp((vd-v0)*Math.min(2*w,1/dt),-A,A)*dt;   // and nobody is flung round from one moment to the next: he winds up and slows down again
   p.yaw+=p.yawV*dt;
 }
