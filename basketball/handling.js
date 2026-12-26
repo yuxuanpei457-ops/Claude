@@ -49,6 +49,10 @@ function hdJab(p,o,i,P,V,pos,h,dt){   // P: the palm with the ball, V: its speed
 }
 const hdKeyed=(K,x)=>{ let i=0; while(i<K.length-2&&x>K[i+1][0]) i++; const a=K[Math.max(0,i-1)], b=K[i], c=K[i+1], d=K[Math.min(K.length-1,i+2)], T=c[0]-b[0], u=clamp((x-b[0])/T,0,1), q=u*u, k=q*u, m0=i?(c[1]-a[1])/(c[0]-a[0])*T:(c[1]-b[1])*.6, m1=i<K.length-2?(d[1]-b[1])/(d[0]-b[0])*T:c[1]-b[1]; return b[1]*(2*k-3*q+1)+m0*(k-2*q+u)+c[1]*(3*q-2*k)+m1*(k-q); };   // a smooth line through some points
 const hdAt=(g,u)=>{ const x=clamp(u,0,1)*(g.length-1), i=Math.min(g.length-2,Math.floor(x)); return lerp(g[i],g[i+1],x-i); }, hdSpun=(mv,t)=>mv.A*hdAt(mv.cap.g,t/mv.dur);   // how far round he is t seconds into a spin
+// Whoever changes hands stays down in it: the hips of the captured men go along level from the first step to the last, as low as they get; in a spin they sit down on the foot they turn on and come up out of it as they go round.
+// The stride under him is that of a man who runs, and bobs like one: in the middle of the move, where he ought to be lowest, he popped up. in, out: how long it takes him to get down there, and up again after it (s); the captured men spun at their ease and stood up in it: above at (hip heights) only so much of it is left
+const HD_DK={cross:1,btl:1,btb:1,inout:1,spin:.5,at:.80,in:.20,out:.30};
+function hdDuck(p,m,HL,air,dt,hip){ const D=m.dck||(m.dck={w:0,v:0,T:0,t:1,D:0,y:0}), k=!air&&!(p.fall>0)&&p.state==='move'&&p.mv&&p.mv.cap?HD_DK[p.mv.type]||0:0, on=k>0?1:0; if(on) D.y=Math.min(m.hcy,HD_DK.at+(m.hcy-HD_DK.at)*k); const w=motRamp(D,on,HD_DK.in,HD_DK.out,dt); if(w>.001) hip.y+=(D.y*HL-hip.y)*w; }
 let _hdSG=null;
 function hdSpinClock(C,g){   // g: how the captured man turns. C.g: how he turns here; C.w: at which moment of the captured piece he is as far round, so that body and legs go with the turn
   if(!_hdSG){ _hdSG=[0]; for(let i=0,a=0;i<40;i++){ a+=Math.max(.02,hdKeyed(HD_SN.v,(i+.5)/40)); _hdSG.push(a); } const e=_hdSG[40]; for(let i=0;i<41;i++) _hdSG[i]/=e; }
@@ -320,7 +324,7 @@ function hdInWall(p,m,dt){
 // A move is sold with the shoulders and the head before the ball goes: he drops the shoulder and looks the way he is not going, then the other shoulder comes through low.
 // ln: chest down, r: lean to his left (+), tw: shoulders turned to his left (+), hd: the head on top of that. [while he fakes, when he goes]
 const HD_SELL={cross:{ln:[.15,.24],r:[-.22,.19],tw:[-.22,.27],hd:[-.38,.14]},btb:{ln:[.12,.20],r:[-.18,.17],tw:[-.16,.30],hd:[-.34,.12]},btl:{ln:[.16,.20],r:[-.16,.14],tw:[-.18,.22],hd:[-.32,.10]},inout:{ln:[.13,.24],r:[-.26,.20],tw:[-.26,.22],hd:[-.42,.12]},
-  hesi:{ln:[-.05,.27],r:[0,0],tw:[0,0],hd:[0,0]},spin:{ln:[.17,.13],r:[0,0],tw:[.24,.10],hd:[.55,.20]},stepback:{ln:[.22,-.07],r:[0,0],tw:[0,0],hd:[0,0]},jab:{ln:[.19,.02],r:[-.05,0],tw:[-.22,0],hd:[.14,0]}}, _hse={ln:0,r:0,tw:0,hd:0,on:false};
+  hesi:{ln:[-.05,.27],r:[0,0],tw:[0,0],hd:[0,0]},spin:{ln:[.17,.24],r:[0,0],tw:[.24,.10],hd:[.55,.20]},stepback:{ln:[.22,-.07],r:[0,0],tw:[0,0],hd:[0,0]},jab:{ln:[.19,.02],r:[-.05,0],tw:[-.22,0],hd:[.14,0]}}, _hse={ln:0,r:0,tw:0,hd:0,on:false};
 const HD_SHD=.55;
 function hdSell(p,m,dt){
   const e=_hse; e.ln=e.r=e.tw=e.hd=0; e.on=false; if(p.ref||p.fall>0||p.stumbleT>0||game.ball.holder!==p) return e; const V=p.state==='move'?p.mv:null;

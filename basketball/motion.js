@@ -93,7 +93,7 @@ function motKeep(m,i,A,Q,cl,dt){   // how the arm was drawn in the last two pict
   if(!(o.w>0)){ K.n=0; return; } if(!(dt>0)) return; const t=K.a; K.a=K.b; K.b=t; _qa1.copy(Q[3]).invert(); for(let j=0;j<4;j++) K.a[j].copy(_qa1).multiply(Q[cl+j]); K.n++;
 }
 function motPose(m,dt){   // the pose at the present frame with the fading rest of the last one
-  motSample(m.T,m.f,m.mir,_mq,_mh); gaitPose(m,_mq,_mh,0); const y=2*.6931/m.hl, e=Math.exp(-y*dt), ya=2*.6931/(m.ha||m.hl), ea=Math.exp(-ya*dt), o=m.off, v=m.ov;
+  motSample(m.T,m.f,m.mir,_mq,_mh); m.hcy=_mh.y; gaitPose(m,_mq,_mh,0); const y=2*.6931/m.hl, e=Math.exp(-y*dt), ya=2*.6931/(m.ha||m.hl), ea=Math.exp(-ya*dt), o=m.off, v=m.ov;
   for(let i=0;i<66;i++){ const A=i>17&&i<42, Y=A?ya:y, E=A?ea:e, j1=v[i]+o[i]*Y; o[i]=E*(o[i]+j1*dt); v[i]=E*(v[i]-j1*Y*dt); } for(let i=0;i<3;i++){ const j1=m.hv[i]+m.ho[i]*y; m.ho[i]=e*(m.ho[i]+j1*dt); m.hv[i]=e*(m.hv[i]-j1*y*dt); }
   for(let i=0;i<22;i++){ m.qp[i].copy(m.q[i]); m.q[i].copy(rotExp(o[i*3],o[i*3+1],o[i*3+2],_r1)).multiply(_mq[i]); } m.hipp.copy(m.hip); m.hip.set(_mh.x+m.ho[0],_mh.y+m.ho[1],_mh.z+m.ho[2]); m.dtp=dt;
 }
@@ -454,7 +454,7 @@ function poseHuman(p,dt,tp,P){
   // ---- standing around in a live game he is ready to go: knees bent, feet apart, chest over the toes (the lower, the more he has to do with the ball)
   { const es=EASE.on&&m.g==='N'&&!p.ref&&motLive()&&!p.box&&!p.pb&&!p.screenSet, G=es?motEasy(p,m,kd):hdIn(p,m,kd)||hdInWall(p,m,kd)||STANCE[p.ref||!motLive()?'I':p.box||p.pb?'B':p.screenSet?'S':m.g==='G'?'G':m.g==='D'?'D':'N'], on=mm&&!air&&st==='idle'&&!(p.fall>0); { const V_=m.fv||(m.fv={}); m.st=tcFol(m.st,V_.st||0,on?p.pb?1:1-smooth((v-.5)/1.9):0,on?8:13,kd); V_.st=_tcFv; } { const S=m.sG, V_=S.fv||(S.fv={}); S.y=tcFol(S.y,V_.y||0,G.y,7,kd); V_.y=_tcFv; S.a=tcFol(S.a,V_.a||0,G.a,7,kd); V_.a=_tcFv; S.w=tcFol(S.w,V_.w||0,G.w,7,kd); V_.w=_tcFv; } if(m.nt===undefined) m.nt=0; { const V_=m.fv||(m.fv={}); m.nt=tcFol(m.nt,V_.nt||0,es||m.ib||m.iw?1:0,7,kd); V_.nt=_tcFv; } const w=m.st, G2=m.sG;
     if(w>.004){ const u=_c1.set(0,1,0).applyQuaternion(Q[3]), n=clamp(m.nt,0,1), b=G2.a-Math.atan2(u.z,u.y), u2=n>.002?_c2.set(0,1,0).applyQuaternion(m.q[3]):u, b2=G2.a-Math.atan2(u2.z,u2.y), a=lerp(clamp(b,0,G2.a),clamp(b2*EASE.k,-.55,G2.a),n)*w, d=G2.y*HL-hip.y, y=lerp(Math.min(0,d),(G2.y-m.hip.y)*HL*EASE.k,n)*w; hip.y+=y; hip.z+=y*.42-Math.min(0,a)*EASE.fw*h*n; if(Math.abs(a)>.002) for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(S.X,a*f)); } else m.st=Math.max(0,w); }
-  gaitSeat(p,m,h,HL,air,kd,Q,hip); gaitPike(p,m,h,air,kd,Q,hip); gaitTall(p,m,h,HL,air,kd,Q,hip); blkLegs(p,m,h,air,kd,Q,hip);
+  gaitSeat(p,m,h,HL,air,kd,Q,hip); gaitPike(p,m,h,air,kd,Q,hip); gaitTall(p,m,h,HL,air,kd,Q,hip); hdDuck(p,m,HL,air,kd,hip); blkLegs(p,m,h,air,kd,Q,hip);
   motLane(p,m,h,c,s); { const to=motSoon(p,m,h); { const V_=m.fv||(m.fv={}); m.low=tcFol(m.low,V_.low||0,to,to>m.low?15:9,kd); V_.low=_tcFv; } const w=m.low; if(w>.004){ const u=_c1.set(0,1,0).applyQuaternion(Q[3]), a=clamp(1.12-Math.atan2(u.z,u.y),0,1.12)*w; hip.y+=Math.min(0,.62*HL-hip.y)*w; hip.z-=.07*h*w; for(const [f,l] of _lean) for(const i of l) Q[i].premultiply(_qa1.setFromAxisAngle(S.X,a*(i===0?.55:f))); } else m.low=Math.max(0,w); }   // down to a ball on the floor
   // ---- hanging from the rim is drawn by the game itself
   const wp=motRamp(m.wp,p.hang>0?1:0,.16,.24,kd), wl=motRamp(m.wl||(m.wl={w:0,v:0,T:0,t:1,D:0}),p.hang>0?1:0,.34,.30,kd), wu=motRamp(m.wu,st==='steal'?.75:0,.15,.28,kd);
