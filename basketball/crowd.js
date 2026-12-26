@@ -57,7 +57,7 @@ function bowlBuild(root){
 
 // ---------- the look ----------
 // Hair takes the colour of the person as well, and the darker it gets the browner it is: with grey and fair hair on the pictures there is everything down to nearly black
-const CROWD_HAIR='vec3 hair(float h){ return h*mix(mix(vec3(1.,.66,.48),mix(vec3(1.,.50,.28),vec3(1.,.66,.33),smoothstep(.15,.42,h)),smoothstep(.04,.10,h)),vec3(1.,.96,.90),smoothstep(.50,.72,h)); }';
+const CROWD_HAIR='vec3 hair(float h){ return h*mix(mix(vec3(1.,.66,.48),mix(vec3(1.,.50,.28),vec3(1.,.66,.33),smoothstep(.15,.42,h)),smoothstep(.04,.10,h)),vec3(1.,.96,.90),smoothstep(.50,.72,h)); } vec3 under(float k){ return k<.5?vec3(1.):k<1.5?vec3(.46,.022,.040):k<2.5?vec3(.060,.064,.078):vec3(.30,.31,.34); }';   // under: the shirt below a jersey is white in the pictures; as it is, red, black, grey
 const CROWD_NEAR='uniform float uRich; float crowdNear(){ return (uShade-.72)*3.5714; } float crowdDeep(){ return mix(.4*uRich,1.,crowdNear()); }';   // Near: 1 while the stands are the picture, otherwise 0. Deep: how dark it gets between the people, further down
 const CROWD_VERT=`
 #include <common>
@@ -136,7 +136,13 @@ void main(){
 #ifdef CREW
   vFlag=0.; vTint=vec3(1.);
 #else
-  vTint=aW.w<.5?vec3(1.):aW.w<1.5?iTint.rgb:aW.w<2.5?iLow.rgb:aW.w<3.5?hair(iTint.a):aW.w<4.5?vec3(iMisc.x):vec3(.15,.40,.40);
+  vTint=aW.w<.5?
+#if defined(MIEN)&&!defined(BAKE)
+    under(iLow.w)
+#else
+    vec3(1.)
+#endif
+    :aW.w<1.5?iTint.rgb:aW.w<2.5?iLow.rgb:aW.w<3.5?hair(iTint.a):aW.w<4.5?vec3(iMisc.x):vec3(.15,.40,.40);
 #endif
 #ifdef CREW
   vAo=iMisc.z*aN.w;
@@ -239,7 +245,11 @@ void main(){
 #elif defined(CUT)
   if(t.a<.25) discard; if(!gl_FrontFacing&&vFlag<.5) a*=.72;
 #endif
-  a=a*(a*(a*.305306011+.682171111)+.012522878); float w=clamp(2.-t.a*2.,0.,1.); a*=mix(vec3(1.),vTint*crowdFold(a.g),w);   // the soft shadows are in the picture, only the turn of the body towards the lamps is left to do
+  a=a*(a*(a*.305306011+.682171111)+.012522878); float w=clamp(2.-t.a*2.,0.,1.); 
+#if defined(MIEN)&&!defined(BAKE)
+  if(vFlag<.5) a*=mix(vec3(1.),vTint,smoothstep(.10,.30,min(a.r,min(a.g,a.b)))); else
+#endif
+  a*=mix(vec3(1.),vTint*crowdFold(a.g),w);   // the soft shadows are in the picture, only the turn of the body towards the lamps is left to do
 #endif
   if(vFlag>2.5) a=a*vec3(1.20,1.02,.90)+step(vFlag,3.5)*vec3(.016,.012,.010);   // the lamps are warm on a face, and black hair still shows its shape
   float far=distance(cameraPosition,vP);
@@ -436,6 +446,7 @@ const RED=['#a3182a','#b01e30','#8c1424','#a3182a'], TEAM=[...RED,...RED,'#17181
 const FOLK_SUIT=['#23262e','#2b3346','#3a3d44','#1f2a40','#4a4640'], FOLK_HOME=[...RED,...RED,'#17181c'];
 // 8 a man in a jersey and a cap, 9 a sweatshirt, 10 a T-shirt, 11 a striped shirt, 12 a jacket, 13 a suit, 14 a woman in a T-shirt, 15 a sweatshirt, 16 a jersey, 17 a blouse, 18 a boy in a jersey, 19 a girl in a sweatshirt
 const FOLK={8:[FOLK_HOME,DENIM,1.2],9:[[...DARK,...RED,'#5b5f68'],DENIM,1.1],10:[[...FOLK_HOME,'#5b5f68'],DENIM,1.3],11:[[...DARK,'#6b1a26','#35506e','#5d6b5a'],CHINO,1],12:[['#3c4452','#2b2e36','#5a4632','#3f4a3c','#6b1a26','#1f2a40'],DENIM,1.1],13:[FOLK_SUIT,FOLK_SUIT,.35],14:[FOLK_HOME,DENIM,1.3],15:[['#a3182a','#e9e6e0','#2b2e36','#7c3a52','#2f6b66','#17181c'],['#17181c','#23262e','#2b3140'],1],16:[FOLK_HOME,DENIM,1.1],17:[['#7e3440','#35506e','#5f7a5a','#4b4f57','#8a5a3a'],DENIM,.8],18:[RED,DENIM,.45],19:[[...RED,'#7a86a8','#c98a9a','#2b2e36'],DENIM,.5]};
+const VEST={8:1,16:1,18:1};   // a jersey over a shirt
 const PRINT={0:1,1:1,2:1,3:1,8:1,9:1,10:1,14:1,16:1,18:1,19:1};   // words on the chest: never seen in a mirror
 const FOLK_HAIR={10:[.05,.10],11:[.10,.70],12:[.05,.14],13:[.07,.55],14:[.07,.36],15:[.04,.08],16:[.05,.09],17:[.09,.85],18:[.07,.30],19:[.05,.14]}, hairOf=who=>{ const h=FOLK_HAIR[who]; return h?h[0]*Math.pow(h[1]/h[0],Math.pow(Math.random(),who===17||who===13?1.7:1.1)):.1; };   // how light their hair is, from ... to (8 and 9 have it in their picture)
 const LADY={14:1,15:1,16:1,17:1,19:1}, CALM_SIT=['sit0','sit5','sit8','sit9'];
