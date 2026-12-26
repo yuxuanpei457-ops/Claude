@@ -864,7 +864,7 @@ function contestInfo(p,x,z){
   let best=0,sum=0,who=[]; const under=DF.on?1-smooth((hl-0.5)/1.0):0;
   for(const d of game.players){
     if(d.team===p.team||d.fall>0) continue;
-    const dx=d.x-x,dz=d.z-z,dr=Math.hypot(dx,dz), dd=Math.max(0,dr-(dr>0.01&&p.state!=='layup'&&p.state!=='dunk'?0.11*smooth((-(Math.sin(d.yaw)*dx+Math.cos(d.yaw)*dz)/dr-0.45)/0.4)*(1-smooth((dr-0.95)/0.45)):0)); if(dr>ZONE_R) continue;   // a man who looks the shooter in the face stands a head further off (faceRoom), his hand is just as near
+    const dx=d.x-x,dz=d.z-z,dr=Math.hypot(dx,dz), dd=Math.max(0,dr-(dr>0.01&&p.state!=='layup'&&p.state!=='dunk'?0.11*smooth((-(Math.sin(d.yaw)*dx+Math.cos(d.yaw)*dz)/dr-0.45)/0.4)*(1-smooth((dr-0.95)/0.45)):0)-dfArm(d,p)); if(dr>ZONE_R) continue;   // a man who looks the shooter in the face stands a head further off (faceRoom), his hand is just as near
     const ang=dr>0.01?Math.acos(clamp((dx*ux+dz*uz)/dr,-1,1)):0;
     let k;
     if(DF.on&&HSIDE.on&&p.state!=='layup'&&p.state!=='dunk'){ k=Math.max(dfSide(ang)*(1-dd/ZONE_R*0.78),dd<ZONE_BACK?(1-dd/ZONE_BACK)*0.62:0); if(!(k>0)) continue; }   // a hand from the side is still a hand (defense.js)
@@ -1061,7 +1061,7 @@ function startLayup(p,side,kind){
     p.euro={x:lx*s,z:lz*s};
     if(isUser(p)) floatText('欧洲步',p.x,p.h+0.6,p.z,'#ffffff',15);
     for(const d of opponents(p)){
-      const dd=Math.hypot(d.x-p.x,d.z-p.z); if(dd>2.2) continue;
+      const dd=Math.hypot(d.x-p.x,d.z-p.z); if(dd>2.2) continue; if(DF.on&&EUR.on){ dfEuro(p,d); continue; }
       let pr=0.45+(p.a.handle-d.a.def)*0.012+(d.team===1?DIFF[game.diff].bite:0); if(d===game.user&&!game.auto) pr*=0.6;
       if(Math.random()<pr){ d.biteT=0.6; d.biteV={x:-p.euro.x*2.4,z:-p.euro.z*2.4}; d.contestT=-1; }
     }
@@ -1166,7 +1166,7 @@ const ringDrop=z=>Math.sin(game.ring.a)*(z-BOARD.z);   // how far the ring has c
 function doJump(p,kind,lx=0,lz=0){
   if(p.state!=='idle'||p.y>0||p.stumbleT>0||p.fall>0) return; if(kind==='block'){ const j={x:lx,z:lz}; if(blkJump(p,j)) return; lx=j.x; lz=j.z; }   // to the ball, and not before he can get there (block.js)
   p.state='jump'; p.t=0; p.jumpKind=kind; const tip=game.jb&&!game.jb.tipped; p.vy=kind==='block'?blkVy(p):tip?(2.4+p.a.reb*0.005)*(1-0.12*tiredK(p,0.55)):hbVy(p); drain(p,4.5);
-  p.jv={x:p.vx*0.6+lx,z:p.vz*0.6+lz}; p.jvT=0.14; p.jvy=p.vy; p.vy=0; p.jw=p.jw0=kind==='block'||tip?0.12:HD_RB.wind; if(kind==='reb') p.hb={t0:game.time,at:0,got:0};   // first his knees bend and push: everybody needs that moment, the ones the computer plays too
+  p.jv={x:p.vx*0.6+lx,z:p.vz*0.6+lz}; p.jvT=0.14; p.jvy=p.vy; p.vy=0; p.jw=p.jw0=kind==='block'||tip?0.12:HD_RB.wind; if(kind==='reb') p.hb={t0:game.time,at:0,got:0}; if(kind==='block') dfClear(p);   // first his knees bend and push: everybody needs that moment, the ones the computer plays too
 }
 
 // ----- dribble moves -----
@@ -1232,16 +1232,16 @@ function fireMove(p){
     if(d.team===1) pr+=DIFF[game.diff].bite;
     if(brTeam(d.team)) pr-=brRead(p,m.type);
     const sch=game.defScheme[d.team]; if(sch==='press')pr+=0.08; if(sch==='drop')pr-=0.08;
-    if(d===game.user&&!game.auto) pr*=0.55;
+    if(d===game.user&&!game.auto) pr*=0.55*dfPoise(d,p,m);
     pr-=0.18*tiredK(p,0.55); pr+=0.12*tiredK(d,0.55);                 // a tired handler sells moves worse, a tired defender bites more
     pr=clamp(pr,0.04,0.92);
     if(Math.random()<pr){
       any=true;
       let bx,bz;
       if(m.type==='hesi'||m.type==='stepback'||m.type==='jab'){ const hx=RIM.x-d.x,hz=RIM.z-d.z,hl=Math.hypot(hx,hz)||1; const sp=DF.on&&BITE.on?dfBack(d,m,hx/hl,hz/hl):m.type==='hesi'?0.6:m.type==='jab'?1.7:2.2; bx=hx/hl*sp; bz=hz/hl*sp; }
-      else { bx=-m.lx*2.8; bz=-m.lz*2.8; }
+      else { const v=DF.on&&BITE.on&&(isUser(p)||d===game.user&&!game.auto)?BITE.slide:2.8; bx=-m.lx*v; bz=-m.lz*v; }
       d.biteT=DF.on?(DF.bite[0]+pr*DF.bite[1])*(BITE.on&&m.type==='stepback'?BITE.t:1):0.45+pr*0.45; d.biteV={x:bx,z:bz}; d.contestT=-1;
-      const ankle=pr>0.5&&(p.a.handle-d.a.def)>-6&&Math.random()<(DF.on?0.10:0.12)+Math.min(3,p.combo-1)*(DF.on?0.07:0.09);
+      const ankle=pr+(DF.on&&d.wsm?d.wsm.d:0)>0.5&&(p.a.handle-d.a.def)>-6&&Math.random()<(DF.on?0.10:0.12)+Math.min(3,p.combo-1)*(DF.on?0.07:0.09);
       if(ankle){ d.fall=2.1; d.biteT=0; d.vx=bx*0.5; d.vz=bz*0.5; floatText('晃倒!!',d.x,2.5,d.z,'#ffd34d',24); game.cheer=Math.max(game.cheer,2.4); game.cheerT=p.team; sCrowd(0.5,1.8); banner(p.name+' 晃倒了 '+d.name,1.5); rpNote('ankle',p,3.3,{with:d}); }
       else floatText(p.combo>1?'连招晃开':'晃开',d.x,2.3,d.z,'#7dffb0',16);
     } else if(dist<0.95&&M.steal>0&&Math.random()<M.steal*(DF.on?.55:1)*(1+(d.a.def-p.a.handle)*0.03)){ pokeSteal(d,p); return; }   // (guards are near far more often now)
