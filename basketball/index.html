@@ -4361,7 +4361,7 @@ function start(mode){
   if(!peopleReady()||!RH.done&&RH.live){ startWant=mode; show('loading',true); return; }
   startWant=null; show('loading',false); MENU.on=false; coverOff(); ballMesh.visible=true;
   game.lastMode=mode; newGame(mode);
-  document.body.classList.add('playing'); ['menu','endMenu','pauseMenu','tacMenu'].forEach(id=>show(id,false));
+  document.body.classList.toggle('intro',INTRO.t<INTRO.T&&game.mode==='game'); document.body.classList.add('playing'); ['menu','endMenu','pauseMenu','tacMenu'].forEach(id=>show(id,false));   // in the opening shot the buttons are never seen, not even in its first picture
   lastLabelsKey=''; last=performance.now(); acc=0; flowNew();
 }
 for(const [b,sh] of [['openSet','setSheet'],['openHelp','helpSheet'],['openNews','newsSheet']]) $(b).onclick=()=>{ const on=!$(sh).classList.contains('show'); for(const [x,y] of [['openSet','setSheet'],['openHelp','helpSheet'],['openNews','newsSheet']]){ const v=on&&y===sh; show(y,v); $(x).classList.toggle('sel',v); $(x).setAttribute('aria-expanded',v); } };
