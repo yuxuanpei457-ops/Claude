@@ -4110,7 +4110,7 @@ function poseRig(p,dt){
   }
 }
 
-const CAMCFG={broadcast:{dist:20,h:7.8,hfov:42,zoom:.56,all:.66,mate:.70,to:.72,aside:.84,w:0.55,zmin:3.0,zmax:9.2,zoff:0.3},close:{dist:13,h:4.3,hfov:40,zoom:.95,zmaxout:1.42,all:.80,mate:.88,to:1,aside:1.36,w:0.6,zmin:3.0,zmax:10,zoff:0.3},behind:{h:4.4,back:11.2,zmin:3.4,zmax:12.5,vmin:.40,vmax:.66,foot:.085}};
+const CAMCFG={broadcast:{dist:20,h:7.8,hfov:42,zoom:.56,all:.66,mate:.70,to:.72,aside:.84,w:0.55,zmin:3.0,zmax:9.2,zoff:0.3},close:{dist:13,h:4.3,hfov:40,zoom:.95,zmaxout:1.42,all:.80,mate:.88,to:1,aside:1.36,w:0.6,zmin:3.0,zmax:10,zoff:0.3},behind:{h:4.6,back:8.0,zmin:5.0,zmax:13.4,vmin:.58,vmax:.74,foot:.07,top:3.55,x:.75,turn:.5,slam:[1.9,.45]}};
 // The side cameras work like the operator of a television camera: they pan, tilt and zoom so that everybody who matters fills the picture. That is the ball (with the top of its
 // flight), the player you control and the basket under attack; then the others, nearest to the ball first, as long as they fit.
 const CAMFIT={l:.90,r:.86,t:.84,b:.80,fly:1.04,under:4.8,reb:1.02,veil:.3,see:.55,run:.07,recv:.1,thumb:.25,btn:.79};   // CAMCFG all: how wide the lens gets for the men who are not in the play (the closer, the better one sees how everybody moves); mate: for those you could pass to; to: for the one who would get the pass (all wider on the way up the floor; who is outside has a plate at the edge of the picture); fly: for the top of a shot; see: from which part of the wind-up on he knows that it comes; run: how much faster he is then; recv: how much of that for the man a pass goes to, while he is still outside; thumb, btn: a man you look at should not stand under your thumbs, that is left of the one and right of the other part of the screen, if he is in its lower half (aside: how wide the lens gets for that)
@@ -4161,19 +4161,19 @@ function updateCamera(dt){
     // Behind the attack and a little above it, always looking at the basket: the man with the ball stands large in the lower part of the picture, the ring below the score.
     const C=CAMCFG.behind, turn=dt<.5&&camS.pt!==undefined&&game._bf!==undefined&&game._bf!==flp, snap=dt>=.5||camS.pt===undefined||turn, h=b.holder, u=game.user, sh=b.state==='shot'&&b.shooter&&!b.touched?b.shooter:null, m=K0?K0.p:X0?X0.cam[0]:sh||h||(b.state==='pass'&&b.passTo)||b, wx=flp?-m.x:m.x, wz=flp?28-m.z:m.z; game._bf=flp;
     if(turn){ const p=camera3.position, d=camera3.getWorldDirection(_v); camS.sw={t:0,x:p.x-wx,y:p.y,z:p.z-wz,yaw:Math.atan2(d.x,d.z),tan:d.y/Math.max(.1,Math.hypot(d.x,d.z)),fov:camera3.fov}; if(input.mag>0) camS.hold={F:camS.F,R:camS.R,a:Math.atan2(input.jz,input.jx)}; } else if(snap) camS.sw=null;
-    const side=!X0&&u&&!game.auto&&u!==m&&Math.abs(u.x-m.x)<9?.30:0, fx=clamp(lerp(m.x,u?u.x:0,side)+(m.vx||0)*.25,-7,7), fz=clamp(m.z+clamp((m.vz||0)*.32,-1.7,1.7),C.zmin,game.full?25.5:C.zmax), q=snap?1:1+clamp((Math.abs(fz-camS.fz)-1.6)*.5,0,1.2), D=snap?10:dt;
-    camSpring2('fx',fx*.60,2.6*q,D); camSpring2('fz',fz,2.9*q,D);
-    const cz=camS.fz+C.back, H0=C.h*(1-.10*camS.go), dn=(y,z)=>Math.atan2(H0-y,Math.max(1.5,cz-z)), low=Math.max(dn(0,m.z+.35),u&&!game.auto&&u.z<m.z+1.6?dn(0,u.z+.35):0);   // angles below the horizon
-    let top=Math.min(dn(3.98,RIM.z-1.2),dn(b.y+.35,b.z)); if(b.state==='shot'&&b.vy>0) top=Math.min(top,dn(b.y+b.vy*b.vy/19.62+.35,b.z+b.vz*b.vy/9.81)); if(X0) top=dn(m.h*1.25,m.z);
-    const mt=(SAFE.t+HUD_H+HUD_TAB+5)/H, vv=clamp((low-top)/(1-mt-C.foot),C.vmin,C.vmax), pt=low-vv*(.5-C.foot);
-    camSpring2('vf',vv,vv>camS.vf?3.4:1.7,D); camSpring2('pt',pt,3.0,D);
-    let cx=flp?-camS.fx:camS.fx, cy=H0, zz=flp?28-cz:cz, yaw=flp?0:Math.PI, tn=-Math.tan(camS.pt), fov=camS.vf*180/Math.PI*(1-.04*camS.go);
+    const side=!X0&&u&&!game.auto&&u!==m&&Math.abs(u.x-m.x)<9?.30:0, fx=clamp(lerp(m.x,u?u.x:0,side)+(m.vx||0)*.25,-7,7), fz=clamp(m.z+clamp((m.vz||0)*.32,-1.7,1.7),K0?C.slam[0]:C.zmin,game.full?25.5:C.zmax), q=snap?1:1+clamp((Math.abs(fz-camS.fz)-1.6)*.5,0,1.2), D=snap?10:dt;
+    camSpring2('fx',fx*C.x,2.6*q,D); camSpring2('fz',fz,(K0?K0.w:2.9)*q,D);
+    const cz=camS.fz+C.back, H0=C.h*(1-.10*camS.go), dn=(y,z)=>Math.atan2(H0-y,Math.max(1.5,cz-z)), low=Math.max(dn(K0?Math.max(0,m.y||0)*.7:0,m.z+.35),u&&!game.auto&&u.z<m.z+1.6?dn(0,u.z+.35):0);   // angles below the horizon
+    let top=Math.min(dn(C.top,RIM.z-.4),dn(b.y+.35,b.z)); if(b.state==='shot'&&b.vy>0) top=Math.min(top,dn(b.y+b.vy*b.vy/19.62+.35,b.z+b.vz*b.vy/9.81)); if(X0) top=dn(m.h*1.25,m.z);
+    const mt=(SAFE.t+HUD_H+HUD_TAB+5)/H, need=(low-top)/(1-mt-C.foot), vv=clamp(need,K0?C.slam[1]:C.vmin,C.vmax), pt=need<vv?top+vv*(.5-mt):low-vv*(.5-C.foot);
+    camSpring2('vf',vv,vv>camS.vf?3.4:K0?K0.w:1.7,D); camSpring2('pt',pt,3.0,D);
+    let cx=flp?-camS.fx:camS.fx, cy=H0, zz=flp?28-cz:cz, yaw=(flp?0:Math.PI)+C.turn*Math.atan2(camS.fx,cz-RIM.z), tn=-Math.tan(camS.pt), fov=camS.vf*180/Math.PI*(1-.04*camS.go);
     if(camS.sw){   // the ball has changed hands: once round the man who has it now, along the side of the broadcast camera
       const S=camS.sw, t=S.t=Math.min(1,S.t+dt/.75), e=t*t*t*(t*(6*t-15)+10), up=Math.sin(Math.PI*e), a0=Math.atan2(S.x,S.z), r0=Math.hypot(S.x,S.z), a1=Math.atan2(cx-wx,zz-wz), r1=Math.hypot(cx-wx,zz-wz); let da=angDiff(a0,a1), dy=angDiff(S.yaw,yaw);
       if(Math.abs(da)>1.6&&Math.sin(a0+da/2)<0) da-=Math.sign(da)*2*Math.PI; if(Math.abs(dy)>1.6&&dy*da<0) dy-=Math.sign(dy)*2*Math.PI;
       const a=a0+da*e, r=lerp(r0,r1,e)*(1-.22*up); cx=wx+Math.sin(a)*r; zz=wz+Math.cos(a)*r; cy=lerp(S.y,H0,e)+.5*up; yaw=S.yaw+dy*e; tn=lerp(S.tan,tn,e); fov=lerp(S.fov,fov,e); if(t>=1) camS.sw=null;
     }
-    camera3.position.set(cx,cy,zz); camera3.lookAt(cx+Math.sin(yaw)*10,cy+10*tn,zz+Math.cos(yaw)*10); if(zz<1.5||zz>26.5) GFX.clear=HOOPM[zz>14?1:0].root;   // from behind a basket: its stand would be right in front of the play
+    camera3.position.set(cx,cy,zz); camera3.lookAt(cx+Math.sin(yaw)*10,cy+10*tn,zz+Math.cos(yaw)*10); if(zz<1.5||zz>26.5||camS.sw&&Math.hypot(cx,zz-(zz>14?26.8:1.2))<3.4) GFX.clear=HOOPM[zz>14?1:0].root;   // from behind a basket: its stand would be right in front of the play. Nor is it drawn while the camera swings close past it
     camera3.fov=fov;
   }
   GFX.near=game.camMode==='broadcast'?14.5:game.camMode==='close'?5:Math.max(.1,Math.abs(camera3.position.z-14)-14); tipCam(camera3,dt); introCam(camera3,dt); camera3.aspect=aspect; camera3.updateProjectionMatrix();

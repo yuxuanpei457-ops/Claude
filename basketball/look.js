@@ -169,13 +169,13 @@ function introHold(){ return INTRO.run&&INTRO.t<INTRO.T-.25; }   // only once pi
 function introEnd(){ if(INTRO.t<INTRO.T){ if(INTRO.t<0) citySkip(); INTRO.t=INTRO.T; if(INTRO.soft!==undefined) GFX.soft=INTRO.soft; } }
 function introCam(cam,dt){   // called after the game camera has found its place: bends the way towards it
   if(INTRO.t>=INTRO.T) return; if(dt>0&&dt<.5){ INTRO.run=true; INTRO.t+=dt; } if(INTRO.t>=INTRO.T){ GFX.soft=INTRO.soft; return; }
-  const V=INTRO.V||(INTRO.V=[0,1,2,3,4].map(()=>new THREE.Vector3())), u=Math.max(0,INTRO.t), ease=x=>{ x=clamp(x,0,1); return x*x*x*(x*(x*6-15)+10); }, [a,b,c,d,e]=V, fov=cam.fov, s=cam.position.x<0?-1:1, cz=INTRO.cz;
-  cam.getWorldDirection(c); b.copy(cam.position).addScaledVector(c,18);   // what the game camera looks at
+  const V=INTRO.V||(INTRO.V=[0,1,2,3,4].map(()=>new THREE.Vector3())), u=Math.max(0,INTRO.t), ease=x=>{ x=clamp(x,0,1); return x*x*x*(x*(x*6-15)+10); }, [a,b,c,d,e]=V, fov=cam.fov, cz=INTRO.cz;
+  cam.getWorldDirection(c); b.copy(cam.position).addScaledVector(c,game.camMode==='behind'?9:18);   // what the game camera looks at: a place on the floor near the men, or the way there would lead past them
   const k=ease((u-INTRO.mid+.75)/1.5), q=ease((u-INTRO.rows+.1)/(INTRO.T-INTRO.rows)), r=u-INTRO.mid;
   { const z=INTRO.fly<0?Math.exp(-u*6.5):0; a.set(-7+u*1.6,17-u*.5+9*z,41-u*.9-6*z); c.set(0,11.6-u*.7-13*z,13); }   // under the roof; from outside it comes down steeply and levels out
-  d.set(s*(8.9-r*.25),1.75+r*.10,cz+1.1-r*.75); e.set(0,1.45,cz+.35-r*.25);     // beside the court, at the height of the players' eyes
-  const D=INTRO.duo; if(D){ const f=(DUO.from+DUO.turn*(r<2.1?r:2.1+.8*(1-Math.exp((2.1-r)/.8))))*Math.PI/180, m=D.nz*s>0?-1:1, p=Math.cos(f)*DUO.R*m, n=Math.sin(f)*DUO.R; d.set(D.x-D.nz*p+D.nx*n,DUO.eye,D.z+D.nx*p+D.nz*n); e.set(D.x,DUO.look,D.z); }
-  a.lerp(d,k); a.x+=s*Math.sin(k*Math.PI)*5; c.lerp(e,k); a.lerp(cam.position,q); c.lerp(b,q); cam.position.copy(a); cam.lookAt(c); cam.fov=lerp(lerp(60,D?DUO.fov:46,k),fov,q);
+  d.set(8.9-r*.25,1.75+r*.10,cz+1.1-r*.75); e.set(0,1.45,cz+.35-r*.25);     // beside the court, at the height of the players' eyes, on the side of the cameras: on the other one the benches are in the way
+  const D=INTRO.duo; if(D){ const f=(DUO.from+DUO.turn*(r<2.1?r:2.1+.8*(1-Math.exp((2.1-r)/.8))))*Math.PI/180, m=D.nz>0?-1:1, p=Math.cos(f)*DUO.R*m, n=Math.sin(f)*DUO.R; d.set(D.x-D.nz*p+D.nx*n,DUO.eye,D.z+D.nx*p+D.nz*n); e.set(D.x,DUO.look,D.z); }
+  a.lerp(d,k); a.x+=Math.sin(k*Math.PI)*5; c.lerp(e,k); a.lerp(cam.position,q); c.lerp(b,q); cam.position.copy(a); cam.lookAt(c); cam.fov=lerp(lerp(60,D?DUO.fov:46,k),fov,q);
   GFX.soft=lerp(lerp(.3,D?DUO.soft:3.4,k),INTRO.soft,q); GFX.near=lerp(.1,GFX.near,smooth(clamp((q-.7)/.25,0,1)));
 }
 addEventListener('pointerdown',()=>{ if(INTRO.t>INTRO.fly+.5) introEnd(); },true);
