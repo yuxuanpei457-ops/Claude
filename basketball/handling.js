@@ -51,8 +51,11 @@ const hdKeyed=(K,x)=>{ let i=0; while(i<K.length-2&&x>K[i+1][0]) i++; const a=K[
 const hdAt=(g,u)=>{ const x=clamp(u,0,1)*(g.length-1), i=Math.min(g.length-2,Math.floor(x)); return lerp(g[i],g[i+1],x-i); }, hdSpun=(mv,t)=>mv.A*hdAt(mv.cap.g,t/mv.dur);   // how far round he is t seconds into a spin
 // Whoever changes hands stays down in it: the hips of the captured men go along level from the first step to the last, as low as they get; in a spin they sit down on the foot they turn on and come up out of it as they go round.
 // The stride under him is that of a man who runs, and bobs like one: in the middle of the move, where he ought to be lowest, he popped up. in, out: how long it takes him to get down there, and up again after it (s); the captured men spun at their ease and stood up in it: above at (hip heights) only so much of it is left
-const HD_DK={cross:1,btl:1,btb:1,inout:1,spin:.5,at:.80,in:.20,out:.30};
+const HD_DK={cross:.25,btl:.25,btb:.25,inout:.25,spin:.5,at:.81,in:.20,out:.30};
 function hdDuck(p,m,HL,air,dt,hip){ const D=m.dck||(m.dck={w:0,v:0,T:0,t:1,D:0,y:0}), k=!air&&!(p.fall>0)&&p.state==='move'&&p.mv&&p.mv.cap?HD_DK[p.mv.type]||0:0, on=k>0?1:0; if(on) D.y=Math.min(m.hcy,HD_DK.at+(m.hcy-HD_DK.at)*k); const w=motRamp(D,on,HD_DK.in,HD_DK.out,dt); if(w>.001) hip.y+=(D.y*HL-hip.y)*w; }
+// He gets down with his knees, not with his back. The man who showed two of these moves looked at the ball and bent over it until his back was level; the push of the legs and the feint came on top. From a on (rad) the back gets stiffer, b more is the end of it. Others stood up straight behind the ball: changing hands he is at least lo forward (s: how softly that begins)
+const HD_BA={a:.62,b:.24,lo:.46,s:.06};
+function hdBack(p,m,Q,hip,h){ const w=m.bw||0; if(w<.004) return; const u=_hs3.set(0,1,0).applyQuaternion(Q[3]), a=Math.atan2(u.z,u.y), x=a-HD_BA.a, y=(HD_BA.lo-a)/HD_BA.s, d=x>0?(x-HD_BA.b*(1-Math.exp(-x/HD_BA.b)))*w:y>-4?-Math.log(1+Math.exp(Math.min(y,20)))*HD_BA.s*(m.dck?m.dck.w:0):0; if(Math.abs(d)<.002) return; for(const [f,L] of _ovr) for(const i of L) Q[i].premultiply(_qa1.setFromAxisAngle(S_X,-d*f)); }
 let _hdSG=null;
 function hdSpinClock(C,g){   // g: how the captured man turns. C.g: how he turns here; C.w: at which moment of the captured piece he is as far round, so that body and legs go with the turn
   if(!_hdSG){ _hdSG=[0]; for(let i=0,a=0;i<40;i++){ a+=Math.max(.02,hdKeyed(HD_SN.v,(i+.5)/40)); _hdSG.push(a); } const e=_hdSG[40]; for(let i=0;i<41;i++) _hdSG[i]/=e; }

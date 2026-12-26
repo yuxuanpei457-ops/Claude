@@ -432,7 +432,8 @@ function motUpright(p,m,B,h,Q,dt){
 }
 // Where his face points. The captured men looked at a hoop of their own, so in a shot or a lay-up only the ring of the game counts. A head goes there as fast as a neck
 // turns it (yaw), and no faster than top (rad/s); while the body turns underneath it stays where it was looking; and it stays over the same shoulder until the way over the other one is clearly shorter.
-const GAZE={yaw:13,top:6.2,pit:9,w:12,max:1.1,over:2.5,act:{shoot:1,layup:.9,dunk:.9,load:1,jump:1}};
+// neck: how far up the neck has already come from the way the chest looks to the way the head does (in every captured picture two thirds). own: who has the ball looks where he wants to go, and at most so much (rad) past it: some of the captured men looked at the ball all the time
+const GAZE={yaw:13,top:6.2,pit:9,w:12,max:1.1,over:2.5,neck:.66,own:.17,act:{shoot:1,layup:.9,dunk:.9,load:1,jump:1}};
 function motGaze(p,m,tp,yaw,dt){
   const w=p.fall>0?.15:m.act?p.gs&&p.gs.k===m.act?p.gs.look??.35:GAZE.act[m.act]??.45:p.state==='steal'?.8:.62;
   let r=tp.gaze===null||tp.gaze===undefined?0:angDiff(yaw,tp.gaze), G=m.gz; if(G&&Math.abs(r)>GAZE.over&&r*G.y<0) r=-r; const tn=m.ht?m.ht.b:0, lo=Math.min(tn,0)-GAZE.max, hi=Math.max(tn,0)+GAZE.max; r=clamp(r,lo,hi);   // as far as the neck goes from where the shoulders are
@@ -505,9 +506,9 @@ function poseHuman(p,dt,tp,P){
   // ---- a pass: arms and chest from the captured pass over whatever the legs are doing
   { const o=m.pass||(m.pass={w:0,v:0,T:0,t:1,D:0}); let w=0; if(p.passW){ o.low=p.passW.low&&!p.passW.ov&&(p.passW.type==='lob'||p.passW.type==='oop'); o.one=p.passW.one??-1; o.k=MOT.byTag[p.passW.ov?'over':o.low||o.one>=0?'chest':PASS_TAKE[p.passW.type]||'chest'][0]; o.f=o.k.o.rel-5*clamp(p.passW.T/p.passW.D,0,1); w=m.ball.ph===2?0:1; } else if(p.passAnim>0&&p.passDir&&!has){ if(!o.k) o.k=MOT.byTag.chest[0]; o.f=o.k.o.rel+(.34-p.passAnim)*30*1.05; w=p.passAnim>.17?1:0; } else if(o.k) o.f=Math.min(o.k.n-2,o.f+kd*24); motRamp(o,w,p.passW?Math.max(.05,Math.min(p.passW.D,p.passW.T)):PASS_WIND,.3,kd); if(o.wt===undefined) o.wt=0; { const V_=o.fv||(o.fv={}); o.wt=tcFol(o.wt,V_.wt||0,o.w,15,kd); V_.wt=_tcFv; }   // the arms are quick, the chest is heavier
     if((o.w>.002||o.wt>.004)&&o.k){ motSample(o.k,o.f,false,_ov,_ovh); const d=p.passDir||{x:0,z:1,y:0}, az=clamp(Math.atan2(d.x,Math.max(d.z,-.35)),-1.25,1.25), t=(f,l,k)=>{ _qa1.setFromAxisAngle(_up,az*f); if(k&&(d.y<0||o.low)) _qa1.multiply(_qa2.setFromAxisAngle(S.X,o.low?-.34:.38)); for(const i of l) Q[i].slerp(_qa2.copy(k&&o.one>=0?_qa3.setFromAxisAngle(_up,(o.one?-1:1)*Math.max((o.one?-1:1)*az,-.25)*f).multiply(_qa4.setFromAxisAngle(S.X,d.y<0||o.low?(o.low?-.34:.38):0)):_qa1).multiply(_ov[i]),i<4?o.wt*.75:o.w*(o.one>=0&&(i<10?0:1)!==o.one?.3:1)); }; t(.25,[1]); t(.45,[2]); t(.6,[3,6,10]); t(1,[7,8,9,11,12,13],true); } }
-  motGesture(p,m,Q,kd); motAirBend(p,m,Q,kd); hdTrunk(p,m,Q,kd); blkTrunk(p,m,Q,kd);
+  motGesture(p,m,Q,kd); motAirBend(p,m,Q,kd); hdTrunk(p,m,Q,kd); hdBack(p,m,Q,hip,h); blkTrunk(p,m,Q,kd);
   // ---- other people are solid: he leans on them, gives way, never goes through them
-  const look=()=>{ Q[5].slerp(qH,Math.max(G.w,wp)); const a=Q[3].angleTo(Q[5]); if(a>NECK_MAX) Q[5].copy(_qa1.copy(Q[3]).slerp(Q[5],NECK_MAX/a)); Q[4].copy(Q[3]).slerp(Q[5],.5); };
+  const own=has&&mm&&!p.passW&&(st==='idle'||st==='move'), look=()=>{ { const a=own?Q[5].angleTo(qH):0; Q[5].slerp(qH,Math.max(G.w,wp,a>GAZE.own?1-GAZE.own/a:0)); } const a=Q[3].angleTo(Q[5]); if(a>NECK_MAX) Q[5].copy(_qa1.copy(Q[3]).slerp(Q[5],NECK_MAX/a)); Q[4].copy(Q[3]).slerp(Q[5],GAZE.neck); };
   _qh5.copy(Q[3]).invert().multiply(Q[5]); look(); tcAround(p,c,s,px,py,pz); claLean(p,m,Q,h,kd,hip); headWay(p,m,Q,hip,h,kd,put); touchUp(p,m,Q,kd,hip,off,h); touchTrunk(p,m,Q,hip,B,h,kd); claTakeUp(p,m,yaw,kd); hip.y-=m.cl.d; flowTrunk(p,m,Q,hip,px,pz,yaw,kd,put); bnTwist(p,m,Q,kd,put); claBend(p,m,Q,hip,h,kd); claRoll(p,m,Q,hip,h,air,kd);
   // ---- hips low enough for both feet to reach the floor
   pos[0].copy(_c3.addVectors(off[14],off[18]).multiplyScalar(-.5*h).applyQuaternion(Q[0])).add(hip);
