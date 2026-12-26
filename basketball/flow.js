@@ -65,8 +65,10 @@ function* rhWork(){
   { const L=rhShown(scene), n=Math.ceil(L.length/14); for(let i=0;i<n;i++){ rhPicture(L.slice(i*14,i*14+14),false); shown(.48,.59,i,n); yield; } rhPicture(L.slice(0,14),true); yield;
     const F=L.filter(o=>o.material.userData&&o.material.userData.far); for(let i=0;i<F.length;i+=7){ HUM.far=2; try{ rhPicture(F.slice(i,i+7),false); }finally{ HUM.far=true; } shown(.59,.62,i,F.length); yield; } }   // people once more, as the camera of the game sees them (humSet): they have programs of their own for that
   for(const [mode,ff,n,a,b] of [['full',9,90,.62,.80],['game3',1,110,.80,.94]]){ rhIn(); newGame(mode); game.auto=true; for(let i=0;i<ff*2;i++){ for(let k=0;k<60;k++){ snapPrev(); update(1/120); } yield; }   // straight to where something happens
-    for(let i=0;i<n;i++){ rhPlay(4); if(i%7===0) drawHUD(); if(i%18===3) rhDraw(); shown(a,b,i,n); yield; } }
+    for(let i=0;i<n;i++){ rhPlay(4); if(i%7===0) drawHUD(); if(i%18===3) rhDraw(); shown(a,b,i,n); yield; }
+    for(let i=0;i<18;i++){ const P=game.players.filter(p=>p.mo&&p.rig&&!(p.y>.02)&&!(p.fall>0)), p=P[i%P.length]; if(p) (i%3===2?startDunk:startLayup)(p); if(i%2) yield; } }   // and up to the ring from wherever they are: the way he looks for his last steps (gaitLast) has been gone often enough by the time the first one goes up in a game
   rhIn(); newGame('full'); game.auto=true; for(let i=0;i<12;i++) rhPlay(2); yield;
+  yield* cityWarm();   // the town outside (city.js)
   const G=[], s=GFX.scale; for(let i=0;i<7;i++){ RH.k=.94+i*.01; GFX.scale=1; rhPlay(2); gfxWait(renderer); rhDraw(); const b=performance.now(); gfxWait(renderer); if(i>1) G.push(performance.now()-b); GFX.scale=s; yield; }   // the chip is timed here and not in the first attack
   G.sort((a,b)=>a-b); paceBegin(renderer,G[1]/GFX_TIERS[GFX.tier].cost);
 }

@@ -167,7 +167,7 @@ function audioTick(){   // once a picture
   if(on&&!still&&g.ball) sndWatch(); if((on||pit)&&!still&&g.ball&&!(RP.on>=1)) sndFeet(); SND.hot=Math.max(0,SND.hot-dt*(SND.hot>.6?.10:.17)); SND.clap=Math.max(0,(SND.clap||0)-dt);
   // the opening goes with the light show, second by second, and rings out over the tip-off; a tap that ends the show ends the music too
   let C=SND.cue; if(C&&t>C.end) C=SND.cue=null; if(C&&(C.k==='open'?!on||!show&&t<C.end-2.5:!on&&!end)){ sndCueEnd(.5); C=null; }
-  if(show&&!C&&SND.tune&&INTRO.t<5.6&&(C=SND.cue=sndPlay('opening',.54,{bus:'music',off:Math.max(0,INTRO.t),fade:.02}))){ C.k='open'; C.end=t+8.6-INTRO.t; }
+  if(show&&!C&&SND.tune&&INTRO.t>=0&&INTRO.t<5.6&&(C=SND.cue=sndPlay('opening',.54,{bus:'music',off:Math.max(0,INTRO.t),fade:.02}))){ C.k='open'; C.end=t+8.6-INTRO.t; }
   if(SND.won&&(on||end)){ SND.won=false; if(SND.tune){ sndCueEnd(.1); C=SND.cue=sndPlay('fanfare',.60,{bus:'music',at:t+.9}); if(C){ C.k='win'; C.end=t+11.3; } } }
   const b=g.ball, live=on&&b&&!(g.dead>0)&&!g.ft&&!g.jb&&!g.inb&&!g.over&&!g.qBreak&&!show&&RP.on<1, late=on&&!show&&sndLate(), set=live&&!g.needClear&&(b.state==='held'||b.state==='pass')&&(!g.full||g.crossed!==false), pause=on&&(g.qBreak||SHOW_AT.to>0||g.over);
   // who shouts, and what: decided once for each time a side has the ball
