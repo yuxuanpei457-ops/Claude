@@ -200,6 +200,13 @@ varying vec3 vR; varying vec4 vD; uniform highp sampler3D tPile;
 #ifdef SPOT
 varying vec3 vSpot; uniform float uStage;
 #endif
+#ifdef LIT
+vec3 starFolk(){ vec3 k=uFolk/vec3(1.30,1.22,1.12);
+#ifdef SPOT
+  k=mix(k,vec3(.96,.94,.92),.90*uStage);   // in the dark hall somebody up there keeps a lamp on them
+#endif
+  return k; }
+#endif
 void main(){
 #ifdef PLUSH
   // Plush (the mascot, courtside.js). Every point has two colours and knows how far it is from the line between them (vD.a, metres): a marking in the fur, frayed by the pile, or where cloth ends (vFlag), with a trim along the edge.
@@ -215,9 +222,9 @@ void main(){
   L+=vSpot*.45+vec3(.42,.55,.85)*(uStage*1.1*edge*edge);
 #endif
 #ifdef LIT
-  if(uHouse.w>2.){ vec3 m=nv<0.?-n:n; a=houseLight(a*(1.+.10*soft),normalize(m+uHouse.xyz*(.38*soft)),v,vP,0.,1.,vec3(1.))*(uFolk/vec3(1.30,1.22,1.12))+a*(vec3(.52,.47,.42)*(soft*edge*edge)
+  if(uHouse.w>2.){ vec3 m=nv<0.?-n:n; a=houseLight(a*(1.+.10*soft),normalize(m+uHouse.xyz*(.38*soft)),v,vP,0.,1.,vec3(1.))*starFolk()+a*(vec3(.52,.47,.42)*(soft*edge*edge)
 #ifdef SPOT
-    +vSpot*.45
+    +vSpot*.45+vec3(.42,.55,.85)*(uStage*1.1*edge*edge)
 #endif
     ); l=uHouse.xyz; } else
 #endif
@@ -248,7 +255,7 @@ void main(){
 #else
     vFlag>3.5&&vFlag<4.5?1.:vFlag>2.5&&vFlag<3.5?2.:0.
 #endif
-    ,min(1.,vAo*.72),vec3(1.))*(uFolk/vec3(1.30,1.22,1.12));
+    ,min(1.,vAo*.72),vec3(1.))*starFolk();
 #ifdef SPOT
     a+=b*vSpot;
 #endif
