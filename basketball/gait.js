@@ -585,17 +585,21 @@ function gaitWay(S,s,i,r,q,C,Z,h){   // where foot i comes down after the step s
   const ex=X-q[0], ez=Y-q[1], l=Math.hypot(ex,ez), M=(E?EUS.M:LST.M)*h, k=l>M?M/l:1; _gw[0]=q[0]+ex*k; _gw[1]=q[1]+ez*k; _gw[2]=l>M?l-M:0; return _gw;
 }
 const _gw=[0,0,0];
-function gaitLast(p,m,S,J,C,Z,up,ask){   // his last steps, from the way his feet are now: the foot that is about to come down comes down first. Of all the ways there are he takes the one in which no leg has to be flung about, he is not long without a foot on the floor and has time to push
+const _ltT=[new Float64Array(8),new Float64Array(8)], _ltn=[0,0], _ltL=new Float64Array(16), _ltr=[0,0], _ltq=[0,0];
+function gaitLast(p,m,S,J,C,Z,up,ask,top){   // his last steps, from the way his feet are now: the foot that is about to come down comes down first. Of all the ways there are he takes the one in which no leg has to be flung about, he is not long without a foot on the floor and has time to push. top: only a way that costs less than this counts
   const h=p.h, P=S.P, N=1-P, two=S.two, rt=p.rig.B.rest[17].y*h, r=clamp(16/(30*J),1,1.5), way=[]; for(let t=0;t<J+.04;t+=.04) way.push(gaitPath(p,J,Math.min(t,J+.04)));
-  const W=t=>{ const x=clamp(t/.04,0,way.length-1.001), i=Math.floor(x), k=x-i, a=way[i], b=way[i+1]; return [a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]; }, e1=W(J), e0=W(J-.04), hx=(e1[0]-e0[0])/.04, hz=(e1[1]-e0[1])/.04, on=S.O[N], ex=e1[0]+on.x*C+on.z*Z, ez=e1[1]-on.x*Z+on.z*C, eu=hx+S.V[0]*C+S.V[1]*Z, ew=hz-S.V[0]*Z+S.V[1]*C;
+  const W=(t,o)=>{ const x=clamp(t/.04,0,way.length-1.001), i=Math.floor(x), k=x-i, a=way[i], b=way[i+1]; o[0]=a[0]+(b[0]-a[0])*k; o[1]=a[1]+(b[1]-a[1])*k; return o; }, e1=W(J,[0,0]), e0=W(J-.04,[0,0]), hx=(e1[0]-e0[0])/.04, hz=(e1[1]-e0[1])/.04, on=S.O[N], ex=e1[0]+on.x*C+on.z*Z, ez=e1[1]-on.x*Z+on.z*C, eu=hx+S.V[0]*C+S.V[1]*Z, ew=hz-S.V[0]*Z+S.V[1]*C;
   const at=[0,1].map(i=>{ const F=m.feet[i]; return {x:F.ox,z:F.oz,y:Math.max(0,(F.oy||0)-rt),u:up[i]?F.vx||0:0,w:up[i]?F.vz||0:0,v:up[i]?F.wy||0:0,up:up[i]}; });
-  const cost=Q=>{ const now=[at[0],at[1]]; let c=0; const T=[[],[]]; for(const i of [0,1]) if(!up[i]) T[i].push([0,J]);   // T: when each foot is on the floor
-    for(const s of Q){ const i=s[0], a=now[i], D=s[2]-s[1]; if(T[i].length) T[i][T[i].length-1][1]=s[1]; if(D<.05) return 1e9; if(s[4]){ c+=gaitSwingE(ex-a.x,a.u,eu,D)+gaitSwingE(ez-a.z,a.w,ew,D); continue; }
-      const q=gaitWay(S,s,i,W(s[3]>=S.J?S.J:s[2]+(s[3]-s[2])*.5),W(s[2]),C,Z,h); if(S.eu&&i===N) c+=EUS.kb*Math.max(0,s[2]-S.eu.a-EUS.late)**2; c+=gaitSwingE(q[0]-a.x,a.u,0,D)+gaitSwingE(q[1]-a.z,a.w,0,D)+(a.up?gaitSwingE(-a.y,a.v,-.4,D):LST.up/(D*D*D))+LST.kp*q[2]*q[2]; now[i]={x:q[0],z:q[1],y:0,u:0,w:0,v:0,up:false}; T[i].push([s[2],s[3]]); }
-    { const o=S.O[P], a=now[P], ox=two?(P?-1:1)*Math.max((P?-1:1)*o.x,.06*h):o.x, dx=e1[0]+ox*C+o.z*Z-a.x, dz=e1[1]-ox*Z+o.z*C-a.z; if(!Q.some(s=>s[0]===P&&!s[4])) c+=LST.kp*(dx*dx+dz*dz); }   // the foot that stays where it is
-    const A=T[P].concat(T[N]).filter(x=>x[1]>x[0]).sort((a,b)=>a[0]-b[0]); let t=0; for(const x of A){ if(x[0]-t>LST.fly) c+=LST.kf*(x[0]-t-LST.fly)**2; t=Math.max(t,x[1]); }
-    const last=T[P][T[P].length-1], st=last?last[1]-last[0]:0, w0=.217/r; if(st<w0) c+=LST.ks*(w0-st)**2; const sN=S.eu?EUS.st:LST.sN; if(!two) for(const x of T[N]) if(x[0]>0&&x[1]-x[0]<sN) c+=LST.kn*(sN-x[1]+x[0])**2; if(T[P].length>1) for(const x of T[P].slice(0,-1)) if(x[0]>0&&x[1]-x[0]<LST.sN) c+=LST.kn*(LST.sN-x[1]+x[0])**2; return c; };
-  let best=1e12, B=null; const tryQ=Q=>{ const c=cost(Q); if(c<best){ best=c; B=Q; } }, a0=i=>up[i]?0:.02;
+  const cost=(Q,lim)=>{ const T=_ltT, n=_ltn, L=_ltL; let c=0, k=0; for(let i=0;i<2;i++){ n[i]=0; if(!up[i]){ T[i][0]=0; T[i][1]=J; n[i]=1; } }   // T: when each foot is on the floor, n: how often. lim: a way that costs so much already is looked at no further
+    for(const s of Q){ const i=s[0], q=n[i]*2; if(q) T[i][q-1]=s[1]; if(s[2]-s[1]<.05) return 1e9; if(s[4]) continue; if(S.eu&&i===N) c+=EUS.kb*Math.max(0,s[2]-S.eu.a-EUS.late)**2; T[i][q]=s[2]; T[i][q+1]=s[3]; n[i]++; }
+    for(let i=0;i<2;i++) for(let j=0;j<n[i];j++){ const x=T[i][j*2], y=T[i][j*2+1]; if(!(y>x)) continue; let q=k++; for(;q>0&&L[q*2-2]>x;q--){ L[q*2]=L[q*2-2]; L[q*2+1]=L[q*2-1]; } L[q*2]=x; L[q*2+1]=y; }   // L: all of them, one after the other
+    for(let j=0,t=0;j<k;j++){ const g=L[j*2]-t-LST.fly; if(g>0) c+=LST.kf*g*g; t=Math.max(t,L[j*2+1]); }
+    { const A=T[P], l=n[P]*2, st=l?A[l-1]-A[l-2]:0, w0=.217/r, sN=S.eu?EUS.st:LST.sN; if(st<w0) c+=LST.ks*(w0-st)**2; if(!two) for(let j=0;j<n[N]*2;j+=2){ const g=sN-T[N][j+1]+T[N][j]; if(T[N][j]>0&&g>0) c+=LST.kn*g*g; } for(let j=0;j<l-2;j+=2){ const g=LST.sN-A[j+1]+A[j]; if(A[j]>0&&g>0) c+=LST.kn*g*g; } }
+    if(c>=lim) return c; let a0=at[0], a1=at[1], on=false;   // what the times alone cost comes first, it rules out most of the ways; only then how far the feet have to go. a0, a1: where they are and how fast
+    for(const s of Q){ const i=s[0], a=i?a1:a0, D=s[2]-s[1]; if(s[4]){ c+=gaitSwingE(ex-a.x,a.u,eu,D)+gaitSwingE(ez-a.z,a.w,ew,D); continue; }
+      const q=gaitWay(S,s,i,W(s[3]>=S.J?S.J:s[2]+(s[3]-s[2])*.5,_ltr),W(s[2],_ltq),C,Z,h); c+=gaitSwingE(q[0]-a.x,a.u,0,D)+gaitSwingE(q[1]-a.z,a.w,0,D)+(a.up?gaitSwingE(-a.y,a.v,-.4,D):LST.up/(D*D*D))+LST.kp*q[2]*q[2]; if(c>=lim) return c; const o={x:q[0],z:q[1],y:0,u:0,w:0,v:0,up:false}; if(i) a1=o; else a0=o; if(i===P) on=true; }
+    if(!on){ const o=S.O[P], a=P?a1:a0, ox=two?(P?-1:1)*Math.max((P?-1:1)*o.x,.06*h):o.x, dx=e1[0]+ox*C+o.z*Z-a.x, dz=e1[1]-ox*Z+o.z*C-a.z; c+=LST.kp*(dx*dx+dz*dz); } return c; };   // the foot that stays where it is
+  let best=top??1e12, B=null; const tryQ=Q=>{ const c=cost(Q,best); if(c<best){ best=c; B=Q; } }, a0=i=>up[i]?0:.02;
   if(two){ for(const c of LST.c) for(const g of [.06,.10,.14]){ const e=J-c, b=e-g; if(b<.05) continue; for(const l of up[P]?[0]:[0,.05,.10]) tryQ([[N,a0(N),b,J],[P,l,e,J]]); } }
   else { const free=(e,t0)=>LST.g.map(g=>Math.max(t0,e-g)); if(!up[P]&&!S.eu) for(const t of up[N]?[0]:[0,.05,.10,.15,.2]) tryQ([[N,t,J,J,true]]);
     for(const c of LST.c){ const e=J-c; if(e<.05) continue;
@@ -619,8 +623,8 @@ function gaitUpon(p,m,A,S,J){   // what he wants to do with his last steps in th
   S.J=J; S.A=A; S.fr=null; S.eu=p.state==='layup'&&p.euro&&p.euro.a>0?p.euro:null; S.V=[(O[1-P].x-v1.x)*r,(O[1-P].z-v1.z)*r]; return up;
 }
 const _gS={}, GCO={t:9e3};   // t: what a second costs that he takes longer
-function gaitCost(p,J,d){   // asked before he goes up to the ring: how hard it is for his legs, from the way his feet are now, to be ready to jump in J seconds. d: how much more than the least that is
-  const m=p.mo; if(!LST.on||!m||!MOT.ready||!p.rig||m.feet[0].ox===undefined||p.y>.02||J<.12) return d; const A=motAction(p,m); if(!A||A.T.o.take===undefined) return d; const S=_gS, up=gaitUpon(p,m,A,S,J); S.cost=1e9; gaitLast(p,m,S,J,Math.cos(p.yaw),Math.sin(p.yaw),up,true); return S.cost+GCO.t*d;
+function gaitCost(p,J,d,c){   // asked before he goes up to the ring: how hard it is for his legs, from the way his feet are now, to be ready to jump in J seconds. d: how much more than the least that is; c: what the best answer so far was, no need to look for a worse one
+  const m=p.mo; if(!LST.on||!m||!MOT.ready||!p.rig||m.feet[0].ox===undefined||p.y>.02||J<.12) return d; const A=motAction(p,m); if(!A||A.T.o.take===undefined) return d; const S=_gS, up=gaitUpon(p,m,A,S,J); S.cost=1e9; gaitLast(p,m,S,J,Math.cos(p.yaw),Math.sin(p.yaw),up,true,(c??1e12)-GCO.t*d); return S.cost+GCO.t*d;
 }
 function gaitRise(p,m,A,dt,S){
   const lay=p.state==='layup', J=(lay?p.lay?p.lay.jt:.1:p.dkT||.08)-p.t, h=p.h, yw=p.yaw, C=Math.cos(yw), Z=Math.sin(yw);

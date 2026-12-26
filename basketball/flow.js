@@ -28,6 +28,7 @@ function flowHit(k,x,z,dx,dz){
   k=clamp(k||0,0,1); if(!HIT.on||k<.08||game.mode!=='game'&&game.mode!=='practice') return; camBump(k*HIT.cam,x,z,dx,dz); if(HIT.t<HIT.hold+HIT.back&&k<=HIT.k||HIT.t<HIT.rest&&k<HIT.k*1.3) return;
   const u=game.auto?null:game.user; if(u&&(u.state==='shoot'||u.state==='layup')&&!u.released) return; HIT.k=k; HIT.t=0;   // while you time a shot of your own the clock is not touched
 }
+const flowRest=t=>{ if(HIT.t) return t; HIT.t=1e-6; return t*(1-HIT.k*(1-HIT.slow)); };   // t: what is left of a picture after a step of the game. When the blow has fallen in that step the rest goes slowly as well: the next thing one sees is the hand on the ball, not the ball a foot away from it
 function flowSlow(dt){ const H=HIT; if(!(H.t<H.rest+1)) return H.s=1; const u=H.t; H.t+=dt; return H.s=u<H.hold?1-H.k*(1-H.slow):u<H.hold+H.back?1-H.k*(1-H.slow)*(1-smooth((u-H.hold)/H.back)):1; }   // dt: seconds on your watch since the last picture; gives back how fast the game goes on
 
 // ---------- when nobody would notice ----------

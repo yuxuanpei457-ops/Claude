@@ -99,7 +99,7 @@ function calmTurn(p){
   const m=manOf(p); return m&&m===h||p.defRole==='ball'?go?TURN.late:TURN.guard:go?p.desire.sprint?TURN.late:TURN.guard:TURN.look;
 }
 const LOWG={own:[6.2,7.2], help:[4.2,5.2]};   // up to how far from the ball a guard gets down into his stance, and from where on he straightens up again (m): the man with the ball is his, or somebody else's
-function calmLow(p,was){ const b=game.ball, h=b.holder||b.passTo, m=manOf(p), L=h&&m===h||p.defRole==='ball'||p.closeT>0?LOWG.own:LOWG.help; return Math.hypot(b.x-p.x,b.z-p.z)<L[was?1:0]; }
+function calmLow(p,was){ if(sealedBy(p)) return true; const b=game.ball, h=b.holder||b.passTo, m=manOf(p), L=h&&m===h||p.defRole==='ball'||p.closeT>0?LOWG.own:LOWG.help; return Math.hypot(b.x-p.x,b.z-p.z)<L[was?1:0]; }
 function calmYaw(p,t,sp,dt){   // t: where he would like to look. Standing he keeps his feet and lets the head do it, until that is too far. Then he turns, but only until it is comfortable (CLM.keep of that angle is left to the neck): not everybody stands squarely to the ball all the time
   const b=game.ball, S=p.yh||(p.yh={y:null,t:0}), run=!CLM.face||isUser(p)||!p.fc||p.fc.go||p.team!==game.off&&manOf(p)===b.holder; if(!CLM.on||p.state!=='idle'||run&&(sp>.55||p.desire.mag>.2)||b.holder===p||p.passW||p.box||b.state!=='held'&&!(b.state==='pass'&&b.passTo!==p)&&!(CLM.face&&!isUser(p)&&b.state==='shot')||game.mode!=='game'||p.y>.02){ S.y=null; return t; }
   const m=p.team!==game.off?manOf(p):null, lim=p.team===game.off?CLM.yaw.attack:m&&m===b.holder?CLM.yaw.ball:CLM.yaw.help;

@@ -67,14 +67,14 @@ THREE.ShaderChunk.lights_fragment_end+=`
 // ---------- the show before the game ----------
 // What the floor and the lamps need to know of it; look.js runs it. uHouse: the level with the house lights out, and how many of the six rows of lamps are back on. They come on one after another along the hall.
 const SHOW_N=10, SHOWUP={uOn:{value:0},uHouse:{value:new THREE.Vector2(1,9)},uHalf:{value:new THREE.Vector4()},uLogo:{value:new THREE.Vector4()},tLogo:{value:null},uSpot:{value:Array.from({length:SHOW_N},()=>new THREE.Vector4())},uSpotC:{value:Array.from({length:SHOW_N},()=>new THREE.Vector3())}};
-const HOUSE_GLSL='uniform vec2 uHouse; float house(float z){ float k=5.-floor(clamp((z+11.)/8.4,0.,5.99)); return mix(uHouse.x,1.,smoothstep(k,k+.45,uHouse.y)); }';
+const HOUSE_GLSL='uniform vec2 uHouse; float house(float z){ float k=5.-floor(clamp((z+11.)/8.4,0.,5.99)); return mix(uHouse.x,1.,smoothstep(k,k+.45,uHouse.y)); } float houseF(float z){ float r=(z+11.)/8.4-.5, i=floor(r); vec2 k=5.-clamp(vec2(i,i+1.),0.,5.), o=smoothstep(k,k+.45,uHouse.yy); return mix(uHouse.x,1.,mix(o.x,o.y,smoothstep(.05,.95,r-i))); }';   // house: a lamp, houseF: the floor under it, where the light of one row fades into that of the next
 const SHOWUP_GLSL=`${HOUSE_GLSL} uniform float uOn; uniform vec4 uHalf,uLogo,uSpot[${SHOW_N}]; uniform vec3 uSpotC[${SHOW_N}]; uniform sampler2D tLogo;
       vec3 showFloor(vec3 c,vec3 al,vec3 em,vec2 p,float outer){   // uHalf: middle, strength on the red and on the blue side, time. uLogo: angle, half its size, strength, distance from the middle
         vec3 L=vec3(0.); float s=p.y-uHalf.x, side=smoothstep(-.12,.12,s), a=atan(p.x,s), ray=.62+.38*sin(a*14.+uHalf.w*1.7)*smoothstep(1.,5.,length(vec2(p.x,s)));
         L+=(vec3(1.7,.05,.07)*side*uHalf.y+vec3(.10,.62,6.4)*(1.-side)*uHalf.z)*ray*(1.-.8*outer);
         if(uLogo.z>.001){ float g=s>0.?1.:-1.; vec2 o=vec2(p.x,s-g*uLogo.w)/uLogo.y; float k=cos(uLogo.x*g), n=sin(uLogo.x*g); o=vec2(k*o.x-n*o.y,n*o.x+k*o.y); vec2 e=vec2(-o.y,-o.x)*.5+.5; if(max(abs(o.x),abs(o.y))<.98){ vec4 t=texture2D(tLogo,vec2(e.x*.5+(g>0.?0.:.5),e.y)); L+=t.rgb*t.rgb*t.a*uLogo.z*3.2; } }
         for(int i=0;i<${SHOW_N};i++){ vec4 q=uSpot[i]; float d=distance(p,q.xy)/q.z; L+=uSpotC[i]*q.w*(smoothstep(1.,.72,d)+.10*exp(-d*d*.5)); }
-        return (c-em)*house(p.y)+em*1.5+al*L; }`;
+        return (c-em)*houseF(p.y)+em*1.5+al*L; }`;
 
 // ---------- lights ----------
 function gfxLights(scene){

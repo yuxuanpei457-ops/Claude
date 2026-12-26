@@ -86,7 +86,7 @@ const floorLitFS=()=>`varying vec2 vP; varying vec3 vR,vS; uniform sampler2D tWo
     float av=1.-so.a,sh=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(.05+.95*av*av),nl=1.-sh; nl*=nl; sh+=.27*nl*nl*clamp(3.85*av-1.23,0.,1.);
     float o=sh*(.97*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl));
     #ifdef SHOW
-    V*=house(p.y);
+    V*=houseF(p.y);
     #endif
     R=R*(F*(1.+.9*a.a)*gl*uRefl); R=max(R*1.12-.12*dot(R,${FLR_LUM}),0.)+V*o; if(abs(rail)<1.2) R+=vec3(.0230,.0395,.0637)*(exp(-4.5*abs(rail))*(.7+.9*${FLR_PULSE}));   // the glow of the line of light
     gl_FragColor=vec4(sqrt(R*.25),o*mix(uShade,1.,key())*(1.-.30*outer)*(1.-.45*smoothstep(7.4,11.,max(b.x,b.y-6.6)))*(.8+.27*sm))+(fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.00392157-.00196078); }`;   // the last term: a little noise, so that slow changes show no steps
@@ -123,7 +123,7 @@ const floorFS=()=>`varying vec2 vP; uniform sampler2D tWood,tMark,tLine,tLit; un
     #ifdef SHOW
     vec3 S=texture2D(tLit2,min(gl_FragCoord.xy,uLit.zw)*uLit.xy).rgb; S*=S*8.; float zs=p.y-uHalf.x,zg=zs>0.?1.:-1.;   // the coloured halves and the wandering lamps come from the half-size picture (floorShowFS); only the emblems are too fine for it
     ${FLR_LOGO('S+=t.rgb*t.rgb*(t.a*uLogo.z*3.2);')}
-    S*=al/uSun*uFloor*(1.25*l.a); vec3 C=al*(l.a*4.*house(p.y))+l.rgb*4.+S*.75+dot(S,vec3(.075,.15,.025)); C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
+    S*=al/uSun*uFloor*(1.25*l.a); vec3 C=al*(l.a*4.*houseF(p.y))+l.rgb*4.+S*.75+dot(S,vec3(.075,.15,.025)); C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
     #else
     vec3 C=al*l.a+l.rgb; ${FLR_CURVE}
     #endif
@@ -180,7 +180,7 @@ const glassGlowFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine; uniform v
     vec2 c=clamp(h-D.yz*n,0.,1.); c*=c*(3.-2.*c); float near=D.x<.999?max(exp((.5-D.x)*7.)-.031,0.):0.,far=length(fp),t=uFloorT,qy=14.-b.y; vec2 e=b-vec2(7.5,14.); float outer=clamp(.5+max(e.x/fp.x,e.y/fp.y),0.,1.),in3=c.y*(1.-outer);
     // a net of six-sided cells, 42 cm wide. cc: the middle of the one this point lies in; cut: each is cut like a stone, lighter towards the basket, and no two are quite the same
     float net,cell,on,rn,cut; vec2 cc; { vec2 q=m*2.4; const vec2 s=vec2(1.,1.7320508); vec4 C=floor(vec4(q,q-vec2(.5,1.))/s.xyxy)+.5,u=vec4(q-C.xy*s,q-(C.zw+.5)*s); vec2 g=u.xy,id=C.xy; if(dot(u.zw,u.zw)<dot(u.xy,u.xy)){ g=u.zw; id=C.zw+.5; } cc=p-g/2.4; rn=rnd(id);
-      cut=dot(g,vec2(.35,m.y<0.?-.94:.94)); g=abs(g); float r=.5-max(dot(g,s*.5),g.x),k=far*2.4; cut=(.90+.75*cut+.20*rn)*(1.-.45*clamp((.030+k*.5-r)/k,0.,1.)*min(1.,.075/k)); on=pow(.5+.5*sin(t*(.5+rn)+rn*50.),10.); net=clamp((.016+k*.5-r)/k,0.,1.)*min(1.,.040/k); cell=smoothstep(.0,.12,r); }
+      cut=dot(g,vec2(.35,m.y<0.?-.94:.94)); g=abs(g); float d=dot(g,s*.5),r=.5-max(d,g.x),k=far*2.4; cut=(1.+(.75*cut+.20*rn-.10)*min(r/(1.8*(d>g.x?dot(fp,s*.5):fp.x)),1.))*(1.-.45*clamp((.030+k*.5-r)/k,0.,1.)*min(1.,.075/k)); on=pow(.5+.5*sin(t*(.5+rn)+rn*50.),10.); net=clamp((.016+k*.5-r)/k,0.,1.)*min(1.,.040/k); cell=smoothstep(.0,.12,r); }
     vec3 s1,s2,s3; if(uTurn.w>.5?m.y<0.:distance(cc,uTurn.xy)<uTurn.z){ s1=uTeam[0]; s2=uTeam[1]; s3=uTeam[2]; } else { s1=uTeam[3]; s2=uTeam[4]; s3=uTeam[5]; }   // on a full court by halves. On half a court the colour of the other side spreads from the ball, cell by cell
     // the ground: light that is brightest under the basket and sinks to a deep, pure tone at the three-point line; outside it a dark blue that glows once more along that line, darker still when the blue side attacks. Clouds of light drift through both. a3: how far it is to that line
     float au=.5+.25*(sin(m.x*.55+t*.35+sin(m.y*.31-t*.22)*1.7)+sin(m.y*.43-t*.28+sin(m.x*.47+t*.19)*1.9)),a3=qy<4.294?b.x-6.71:length(vec2(b.x,qy-1.575))-7.24,to=clamp(-a3*.138,0.,1.),band=pow(.5+.5*sin(m.x*.35+m.y*.62-t*.9),4.);
@@ -189,7 +189,7 @@ const glassGlowFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine; uniform v
     // rings and waves: the ring itself, and the cells it runs through. They do not fade, they go out one by one
     vec4 W=vec4(0.); for(int i=0;i<${GLASS_N};i++){ if(float(i)>=uGlow.z) break; vec4 q=uRing[i],g=uRingC[i]; float d=(distance(p,q.xy)-q.z)/q.w,o=(distance(cc,q.xy)-q.z)/(q.w+.12),a=g.a*(uFade[i]*exp(-d*d)*(.30+.9*net)+.85*cell*smoothstep(rn*.75,rn*.75+.2,uFade[i]*exp(-o*o)*1.15)); W+=vec4(g.rgb*a,a); } W.rgb/=max(W.a,.001); W.a=min(W.a,1.);
     // the lane, brighter: bands of light run through it towards the basket
-    if(D.y<.5+f){ if(b.y>4.){ float s=fract(qy*1.05+b.x*.62+t*.6),z=min((fp.y*1.05+fp.x*.62)*2.4,.5),in1=max(exp((D.y-.5)*8.)-.02,0.); s=mix(s,.5,z*z*4.)*smoothstep(0.,z,s); E=mix(E,mix(s1*1.10,s2*1.05,exp(-qy*.34))*((.58+.95*s*s*s+.9*in1)*(.45+.55*cut)),c.x*.97); }
+    if(D.y<.5+f){ if(b.y>4.){ float s=fract(qy*1.05+b.x*.62+t*.6),z=min((fp.y*1.05+fp.x*.62)*2.4,.5),in1=max(exp((D.y-.5)*8.)-.02,0.); s=mix(s,.5,z*z*4.)*(1.-smoothstep(1.-z,1.,s)); E=mix(E,mix(s1*1.10,s2*1.05,exp(-qy*.34))*((.58+.95*s*s*s+.9*in1)*(.45+.55*cut)),c.x*.97); }
       else { float r=length(m); E=mix(E,vec3(.110,.0025,.008)*(1.3-.35*r),c.x); } }
     { float a=smoothstep(.12,.36,W.a); E=mix(E*(1.+5.*W.a)+W.rgb*W.a*.22,W.rgb*cut*(.25+.75*W.a),a); W.a=a; }
     // round the court: dark glass and arrows of light that run along the lines
@@ -220,7 +220,7 @@ const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tGlow,tWo
     float dim=min(l.a*1.34,1.); vec3 al=uSun*vec3(.004,.0045,.006),I=E*(1.28*uLed)*mix(.08,1.,dim*dim),G=l.rgb*min(l.rgb*5.,1.35)*(1.-.40*min(1.,dot(E,vec3(.3,.6,.1))));   // al: how little light the pane itself throws back. What it mirrors only shows where it is bright: a grey veil over everything would turn the red to pink
     #ifdef SHOW
     vec3 S=texture2D(tLit2,min(gl_FragCoord.xy,uLit.zw)*uLit.xy).rgb; S*=S*8.;
-    float hs=house(p.y); vec3 C=al*(l.a*4.*hs)+G*4.+I*mix(2.7,4.,min(1.,hs))+S*.16;   // in the dark the diodes are turned down by a third
+    float hs=houseF(p.y); vec3 C=al*(l.a*4.*hs)+G*4.+I*mix(2.7,4.,min(1.,hs))+S*.16;   // in the dark the diodes are turned down by a third
     C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
     #else
     vec3 C=al*l.a+G+I; ${FLR_CURVE}
