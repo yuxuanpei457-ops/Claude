@@ -262,7 +262,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
       </div>
       <ul>
         <li><b>传球</b>：<b>点一下</b>=传球键周围弹出队友号码，点几号=精准传给几号（再点一下传球键=普通传球）；<b>长按</b>=号码弹出，手指不松开滑到几号再松手=传给几号；<b>快速上划</b>=高吊，队友切向篮下时自动变<b>空中接力</b>；<b>切换</b>（防守/无球时）：点一下=右上角弹出1-5号，点几号就换成控制几号；再点一次「切换」=换成离球最近的人；<b>自动防守</b>（防守时出现）：按住=电脑帮你防，松开=你自己防；<b>边线/底线发球</b>：你控制接球人，用摇杆跑位甩开防守，按「传球」（或「要球」）发球队员就把球传给你，传球路线上有人照样可能被断</li>
-        <li><b>盖帽</b>：防守时，对手刚要起跳就按「盖帽」，手会自己去够球；按早、按晚或离得太远都够不到。最好站在他和篮筐之间，从背后追很难盖到</li>
+        <li><b>盖帽</b>：防守时，看到对手收球起跳就按「盖帽」，手会自己去够球；按得稍晚，他会蹬得更快、跳得更猛去追。没盖到时会告诉你是早了、晚了还是够不着。最好站在他和篮筐之间，从背后追很难盖到</li>
         <li><b>扑球</b>：球被打掉、在地上滚的时候，「起跳」会变成「扑球」，按一下就飞身扑到地上，把球拨给队友</li>
         <li><b>精彩回放</b>：扣篮、盖帽、关键球后自动放慢镜头，点一下屏幕就跳过；在“设置”里可以关掉</li>
         <li><b>身体对抗</b>：正面撞上站稳的防守人会被顶住，要变向绕开他；个子大、内线强的人更顶得动对方。在篮下推着摇杆顶住他，你的人会转身<b>背打</b>，一下一下把他往里撞，这时按投篮就转身出手，松开摇杆就转回来；「叫掩护」后等队友站稳，贴着他的肩膀过去，防守人会被挡住；球投出去以后松开摇杆，你的人会自己转身卡位</li>
@@ -1182,7 +1182,7 @@ const ringDrop=z=>Math.sin(game.ring.a)*(z-BOARD.z);   // how far the ring has c
 function doJump(p,kind,lx=0,lz=0){
   if(p.state!=='idle'||p.y>0||p.stumbleT>0||p.fall>0) return; if(kind==='block'){ const j={x:lx,z:lz}; if(blkJump(p,j)) return; lx=j.x; lz=j.z; }   // to the ball, and not before he can get there (block.js)
   p.state='jump'; p.t=0; p.jumpKind=kind; const tip=game.jb&&!game.jb.tipped; p.vy=kind==='block'?blkVy(p):tip?(2.4+p.a.reb*0.005)*(1-0.12*tiredK(p,0.55)):hbVy(p); drain(p,4.5);
-  p.jv={x:p.vx*0.6+lx,z:p.vz*0.6+lz}; p.jvT=0.14; p.jvy=p.vy; p.vy=0; p.jw=p.jw0=kind==='block'||tip?0.12:HD_RB.wind; if(kind==='reb') p.hb={t0:game.time,at:0,got:0}; if(kind==='block') dfClear(p);   // first his knees bend and push: everybody needs that moment, the ones the computer plays too
+  p.jv={x:p.vx*0.6+lx,z:p.vz*0.6+lz}; p.jvT=0.14; p.jvy=p.vy; p.vy=0; p.jw=p.jw0=kind==='block'?p.bkD?0.12:p.bkJ:tip?0.12:HD_RB.wind; if(kind==='reb') p.hb={t0:game.time,at:0,got:0}; if(kind==='block') dfClear(p);   // first his knees bend and push: everybody needs that moment, the ones the computer plays too
 }
 
 // ----- dribble moves -----
