@@ -44,7 +44,7 @@ function rpNote(kind,who,w,o){
   RP.ev.push(E); if(RP.ev.length>8) RP.ev.shift();
 }
 function rpWatch(){   // a man sits down because another one has run into him: that is worth seeing again, the harder it was the more
-  for(const p of game.players){ const f=p.fall>0; if(f&&!p.rpF){ const o=p.clO, t=game.time-(p.clashT??-9), L=RP.ev[RP.ev.length-1]; if(L&&L.kind==='hit'&&L.who===p&&L.with===o&&t<1.2) L.text='撞倒在一起';
+  for(const p of game.players){ const f=p.fall>0&&!(p.fk&&p.fk.k==='catch'); if(f&&!p.rpF){ const o=p.clO, t=game.time-(p.clashT??-9), L=RP.ev[RP.ev.length-1]; if(L&&L.kind==='hit'&&L.who===p&&L.with===o&&t<1.2) L.text='撞倒在一起';
     else if(o&&t>=0&&t<1&&p.clV>1.5&&o.team!==p.team&&o.state!=='dunk'&&!(o.hang>0)) rpNote('hit',o,2+clamp((p.clV-2)*.4,-.2,1),{with:p,t:p.clashT+.02,rel:p.clashT+.02,text:'撞翻 '+p.name}); } p.rpF=f; }
 }
 function rpPick(){   // the best of the last seconds, if it is good enough for the time that has passed since the last replay
