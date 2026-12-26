@@ -279,7 +279,7 @@ function showLamps(){
 const BREAK={on:false,k:0,t:0,back:0,at:0,dark:.12,go:new THREE.Vector4(0,1,14,0),to:new THREE.Vector3(),ink:[[1,.17,.05],[1,.84,.60],[.10,.34,1]]};   // k: what is on (breakShow); back: how long the lights have been coming back; go: whom the lamps follow, w: how many of them have found him
 function breakShow(){   // 1: between the quarters, 2: half-time, 3: the home side has won, 0: nothing
   if(!CUT.use||CUT.skip||RP.on>0||game.auto&&!CUT.test) return 0; if(game.over) return CUT.on&&CUT.kind==='end'&&game.score[0]>game.score[1]?3:0; if(game.mode!=='game'||!game.qBreak||game.dead<1.5) return 0;
-  const s=CUT.on&&CUT.S; return !s||s.hall||s.stunt||s.dance!==undefined?game.quarter===3?2:1:0;   // the hall, the mascot, the dancers in the middle of the court; who sits on a bench is shown in full light
+  const s=CUT.on&&CUT.S; return !s||s.hall||s.town||s.stunt||s.dance!==undefined?game.quarter===3?2:1:0;   // the hall, the mascot, the dancers in the middle of the court; who sits on a bench is shown in full light
 }
 function breakOff(){ const X=STUNT.fox; BREAK.on=false; if(X&&BREAK.dim) X.v[22]=BREAK.dim; showOff(); }
 function breakLights(){   // true while it has its hands on the lamps
