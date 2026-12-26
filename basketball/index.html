@@ -275,7 +275,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
   <div class="lbox">
     <div class="result small mid">球员正在入场</div>
     <div class="lbar"><i id="loadBar"></i></div>
-    <div class="tacdesc" id="loadMsg">第一次要下载真人模型和贴图，约 35 MB，之后打开就快了</div>
+    <div class="tacdesc" id="loadMsg">第一次要下载真人模型和贴图，约 31 MB，之后打开就快了</div>
   </div>
 </div>
 
@@ -356,45 +356,45 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=72"></script>
-<script src="folds.js?v=72"></script>
-<script src="human.js?v=72"></script>
-<script src="bones.js?v=72"></script>
-<script src="face.js?v=72"></script>
-<script src="gait.js?v=72"></script>
-<script src="motion.js?v=72"></script>
-<script src="handling.js?v=72"></script>
-<script src="touch.js?v=72"></script>
-<script src="clash.js?v=72"></script>
-<script src="post.js?v=72"></script>
-<script src="rebound.js?v=72"></script>
-<script src="block.js?v=72"></script>
-<script src="dive.js?v=72"></script>
-<script src="defense.js?v=72"></script>
-<script src="calm.js?v=72"></script>
-<script src="team.js?v=72"></script>
-<script src="coach.js?v=72"></script>
-<script src="crowd.js?v=72"></script>
-<script src="gfx.js?v=72"></script>
-<script src="floor.js?v=72"></script>
-<script src="hall.js?v=72"></script>
-<script src="flow.js?v=72"></script>
-<script src="live.js?v=72"></script>
-<script src="hz.js?v=72"></script>
-<script src="look.js?v=72"></script>
-<script src="cam.js?v=72"></script>
-<script src="cut.js?v=72"></script>
-<script src="hoop.js?v=72"></script>
-<script src="courtside.js?v=72"></script>
-<script src="sitter.js?v=72"></script>
-<script src="arena.js?v=72"></script>
-<script src="stage.js?v=72"></script>
-<script src="hud.js?v=72"></script>
-<script src="replay.js?v=72"></script>
-<script src="react.js?v=72"></script>
-<script src="life.js?v=72"></script>
-<script src="sound.js?v=72"></script>
-<script src="news.js?v=72"></script>
+<script src="type.js?v=73"></script>
+<script src="folds.js?v=73"></script>
+<script src="human.js?v=73"></script>
+<script src="bones.js?v=73"></script>
+<script src="face.js?v=73"></script>
+<script src="gait.js?v=73"></script>
+<script src="motion.js?v=73"></script>
+<script src="handling.js?v=73"></script>
+<script src="touch.js?v=73"></script>
+<script src="clash.js?v=73"></script>
+<script src="post.js?v=73"></script>
+<script src="rebound.js?v=73"></script>
+<script src="block.js?v=73"></script>
+<script src="dive.js?v=73"></script>
+<script src="defense.js?v=73"></script>
+<script src="calm.js?v=73"></script>
+<script src="team.js?v=73"></script>
+<script src="coach.js?v=73"></script>
+<script src="crowd.js?v=73"></script>
+<script src="gfx.js?v=73"></script>
+<script src="floor.js?v=73"></script>
+<script src="hall.js?v=73"></script>
+<script src="flow.js?v=73"></script>
+<script src="live.js?v=73"></script>
+<script src="hz.js?v=73"></script>
+<script src="look.js?v=73"></script>
+<script src="cam.js?v=73"></script>
+<script src="cut.js?v=73"></script>
+<script src="hoop.js?v=73"></script>
+<script src="courtside.js?v=73"></script>
+<script src="sitter.js?v=73"></script>
+<script src="arena.js?v=73"></script>
+<script src="stage.js?v=73"></script>
+<script src="hud.js?v=73"></script>
+<script src="replay.js?v=73"></script>
+<script src="react.js?v=73"></script>
+<script src="life.js?v=73"></script>
+<script src="sound.js?v=73"></script>
+<script src="news.js?v=73"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -1027,7 +1027,7 @@ function releaseFloater(p){
   const bl=ballLocal(p), pos=localToWorld(p,bl.x,bl.y,bl.z);
   const D=Math.hypot(RIM.x-pos.x,RIM.z-pos.z)||1, ux=(RIM.x-pos.x)/D, uz=(RIM.z-pos.z)/D;
   const cf=dfFloat(contestAt(p,p.x,p.z),p);   // the high arc gets over big men
-  const s=(0.30-0.0024*(p.a.inside+p.a.mid)/2)*(0.9+D*0.18)*cf*(1+0.4*tiredK(p,0.55));
+  const s=(0.30-0.0024*(p.a.inside+p.a.mid)/2)*(0.9+D*0.18)*cf*(1+0.4*tiredK(p,0.55))*blkEase(p);
   const green=layGreen(p), along=0.02+(green?0:gauss()*s), lat=green?0:gauss()*s*0.55;
   launch(p,pos,solveShot(pos,{x:RIM.x+ux*along-uz*lat,y:RIM.y,z:RIM.z+uz*along+ux*lat},66,6),inPts()); b.green=green; b.how='抛投得分';
 }
@@ -1103,7 +1103,7 @@ function releaseLayup(p){
   if(uz<-0.2) uz=Math.abs(uz);
   // the ball leaves from the hand; never from right under the ring
   const bl=ballLocal(p), pos=layPos(localToWorld(p,bl.x,bl.y,bl.z));
-  const cf=contestAt(p,p.x,p.z), s=layupSigma(p,cf)*(1+0.35*tiredK(p,0.5))*(hurt(p)?2.4:claOff(p));
+  const cf=contestAt(p,p.x,p.z), s=layupSigma(p,cf)*(1+0.35*tiredK(p,0.5))*(hurt(p)?2.4:claOff(p))*blkEase(p);
   const green=layGreen(p), along=-0.02+(green?0:gauss()*s), lat=green?0:gauss()*s*0.6;
   const aim={x:RIM.x-ux*along-uz*lat,y:RIM.y,z:RIM.z-uz*along+ux*lat};
   launch(p,pos,overIron(pos,aim,62),inPts()); b.green=green; b.how=LAYUPS[p.lay?p.lay.k:'std'].n||null;
@@ -4317,7 +4317,7 @@ function frameRun(now,mid){   // mid: a picture between two calls of the browser
   if(playing) dt*=Math.min(flowSlow(dt),lastSlow(dt));   // a hard blow holds the game up for an instant, and the last shot takes its time (cam.js)
   if(playing){
     acc+=dt; const step=1/120; let n=0;
-    while(acc>=step&&n<8){ snapPrev(); update(step); acc-=step; n++; }
+    while(acc>=step&&n<8){ snapPrev(); update(step); acc=flowRest(acc-step); n++; }
     if(n>=8) acc=0;
     interp(acc/step);
   }
@@ -4361,7 +4361,7 @@ function start(mode){
   if(!peopleReady()||!RH.done&&RH.live){ startWant=mode; show('loading',true); return; }
   startWant=null; show('loading',false); MENU.on=false; coverOff(); ballMesh.visible=true;
   game.lastMode=mode; newGame(mode);
-  document.body.classList.add('playing'); ['menu','endMenu','pauseMenu','tacMenu'].forEach(id=>show(id,false));
+  document.body.classList.toggle('intro',INTRO.t<INTRO.T&&game.mode==='game'); document.body.classList.add('playing'); ['menu','endMenu','pauseMenu','tacMenu'].forEach(id=>show(id,false));   // in the opening shot the buttons are never seen, not even in its first picture
   lastLabelsKey=''; last=performance.now(); acc=0; flowNew();
 }
 for(const [b,sh] of [['openSet','setSheet'],['openHelp','helpSheet'],['openNews','newsSheet']]) $(b).onclick=()=>{ const on=!$(sh).classList.contains('show'); for(const [x,y] of [['openSet','setSheet'],['openHelp','helpSheet'],['openNews','newsSheet']]){ const v=on&&y===sh; show(y,v); $(x).classList.toggle('sel',v); $(x).setAttribute('aria-expanded',v); } };
