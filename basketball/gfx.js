@@ -243,7 +243,7 @@ function paceTurn(now,mid){   // is this call one of those we draw in? mid: not 
   const want=paceGoal(); if(want<P.screen*1.3){ P.shown=now; return true; } if(now-P.shown<want-P.screen*.5) return false; P.shown=now; return true;
 }
 function gfxWait(rn){ const gl=rn.getContext(); rn.setRenderTarget(null); gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,PACE.px||(PACE.px=new Uint8Array(4))); }
-function gfxView(){ return !game.ball||game.mode==='menu'?'menu':RP.on>=2&&RP.takes[RP.k]?'r'+RP.takes[RP.k].kind:CUT.on?CUT.S&&CUT.S.hall?'hall':CUT.S&&CUT.S.who?'man':'side':INTRO.t<INTRO.T?INTRO.t<0?'city':INTRO.t<INTRO.mid?'open1':'open2':FTC.on?'ft':''; }   // which camera: '' is the game's own
+function gfxView(){ return !game.ball||game.mode==='menu'?'menu':RP.on>=2&&RP.takes[RP.k]?'r'+RP.takes[RP.k].kind:cityOn()?'city':CUT.on?CUT.S&&CUT.S.hall?'hall':CUT.S&&CUT.S.who?'man':'side':INTRO.t<INTRO.T?INTRO.t<INTRO.mid?'open1':'open2':FTC.on?'ft':''; }   // which camera: '' is the game's own
 function gfxTimed(rn,on,draw){   // draws, and sometimes waits for the chip and takes the time
   const P=PACE, V=P.view, t=performance.now(), k=gfxView(), auto=GFX.want<0, c=GFX_TIERS[GFX.tier].cost; if(k!==V.k){ V.k=k; V.n=0; P.n=P.ms=P.js=0; P.skip=2; } V.n++;
   if(k){ const ms=V.ms[k]||P.base*1.7, goal=k==='menu'?Math.max(paceGoal(),HZ.beat):paceGoal(); GFX.scale=ms?clamp(paceScale(goal*.80-P.jsAt*.3,ms*c),auto?.6:.75,1):1;
