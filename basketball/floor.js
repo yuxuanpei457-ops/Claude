@@ -200,7 +200,7 @@ const glassGlowFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine; uniform v
     E+=near*(E*1.3+vec3(.035,.050,.085)); if(uGlow.x>0.&&D.z<.999&&D.z>0.) E+=max(${GLASS_RIM},0.)*uGlow.x*vec3(1.3,.75,.16);
     { vec2 g=abs(fract(p*vec2(1.,.5)+vec2(.5,0.))-.5)*vec2(1.,2.); g=.5*vec2(1.,2.)-g; vec2 a=clamp((.003-g)/fp+.5,0.,1.)*min(vec2(1.),.006/fp); E*=1.-.75*max(a.x,a.y); }
     gl_FragColor=vec4(sqrt(E*.5)+(fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.00392157-.00196078),1.); }`;
-const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tGlow,tWord; uniform vec3 uSun,uEye,uWord; uniform vec4 uLit,uGlow,uShow; uniform float uFloorT,uPix,uLed;
+const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tGlow,tWord; uniform vec3 uSun,uEye,uWord; uniform vec4 uLit,uGlow,uShow,uDeep,uTone; uniform float uFloorT,uPix,uLed;
   #ifdef SHOW
   uniform vec3 uFloor,uLogoR; uniform vec4 uLogo,uHalf; uniform sampler2D tLogo,tLit2;
   ${HOUSE_GLSL}
@@ -209,8 +209,8 @@ const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tGlow,tWo
     if(D.x<.999){ ${glassFoot} float w=clamp(h-D.x*n,0.,1.); w*=w*(3.-2.*w)*min(1.,.396875*n+.15); if(w>0.) E=mix(E,vec3(.94,.96,1.)+(D.z<.999&&D.z>0.?max(${GLASS_RIM},0.)*uGlow.x:0.)*vec3(.5,.1,-.5),w); }   // only within 13 cm of a white line
     if(max(b.x,b.y)<1.8&&dot(m,m)<3.24){ ${FLR_FOOT} vec4 L=vec4(0.,-.12568306,-.25136612,0.); vec2 o=vec2(.25,.5); ${FLR_MARKS} E=mix(mix(E,mix(vec3(1.,.40,.040),vec3(.66,.135,.004),clamp(.5+m.x*.33,0.,1.)),k.g),vec3(.95,.95,1.),k.r)*(1.+1.1*smoothstep(.5,0.,abs((m.x+m.y)*.707-fract(uFloorT*.12)*18.+6.))); }
     if(max(b.x-7.5,b.y-14.)>0.){ ${FLR_FOOT} vec2 e=b-vec2(7.5,14.),s=vec2(m.x<0.?-1.:1.,m.y<0.?-1.:1.),r=b-vec2(9.,16.2); float rail=max(r.x,r.y),fr=r.x>r.y?fp.x:fp.y,bar=e.x-.78;
-      if(uWord.y>.003&&rail<0.&&e.x>e.y&&abs(bar)<.60){ float y=.5-s.x*bar*.8333,q=fract(m.y*s.x*.8+abs(bar)*.8-uFloorT*.5),z=(fp.x+fp.y)*1.2; vec3 T=uShow.rgb*(.10+.55*smoothstep(0.,z,q)*smoothstep(.62+z,.62-z,q));
-        E=mix(E,mix(T,vec3(.95,.92,.86),textureGrad(tWord,vec2(-m.y*.052+uFloorT*.11,1.-(uWord.x+1.-clamp(y,.02,.98))*.1),vec2(gx.y*-.052,gx.x*-.08333),vec2(gy.y*-.052,gy.x*-.08333)).r*uWord.z),uWord.y); }   // what the boards say runs along the sides of the court as well, upright for the cameras
+      if(uWord.y>.003&&rail<0.&&e.x>e.y&&abs(bar)<.60){ float y=.5-s.x*bar*.8333,q=fract(m.y*s.x*.8+abs(bar)*.8-uFloorT*.5),z=(fp.x+fp.y)*1.2; vec3 T=uDeep.rgb*.7+uShow.rgb*(.08+.60*smoothstep(0.,z,q)*smoothstep(.62+z,.62-z,q)),
+        W=textureGrad(tWord,vec2(-m.y*.052+uFloorT*.11,1.-(uWord.x+1.-clamp(y,.02,.98))*${(1/WORD_ROWS.length).toFixed(6)}),vec2(gx.y*-.052,gx.x*${(-.8333/WORD_ROWS.length).toFixed(6)}),vec2(gy.y*-.052,gy.x*${(-.8333/WORD_ROWS.length).toFixed(6)})).rgb; E=mix(E,mix(mix(T,uTone.rgb*.9,W.b),mix(vec3(.95,.92,.86),uTone.rgb,uDeep.w*.8),W.r*uWord.z),uWord.y); }   // what the boards say runs along the sides of the court as well, upright for the cameras
       vec4 L=vec4(0.); vec2 o=vec2(0.); if(e.y>0.){ if(b.x<4.2&&abs(e.y-1.1)<1.){ L=vec4(-s.y*.05952381,0.,0.,s.y*.19); o=vec2(.75,-2.059); } } else if(b.y<2.85&&abs(b.x-8.06)<.5){ L=vec4(0.,-.08680556,-.25,0.); o=vec2(.75,s.x>0.?2.475:-1.555); }
       if(o.x>0.){ ${FLR_MARKS} if(e.y<=0.) k*=1.-uWord.y; E=mix(mix(E,vec3(1.,.50,.08),k.g),vec3(.92,.95,1.),k.r); } rail=(.035-abs(rail))/fr+.5; if(rail>0.) E+=mix(vec3(.25,.50,1.),vec3(1.6,.05,.03),uGlow.y)*(min(1.,rail)*min(1.,.07/fr+.15)*(.8+.8*${FLR_PULSE})); }
     { vec3 v=uEye-vec3(p.x,0.,p.y); float k=1.3-150.*sqrt(dot(v,v)*(1.+dot(v,v)/(v.y*v.y)))*uPix; if(k>0.){ vec2 u=fract(p*100.)-.5; E*=mix(1.,1.9*smoothstep(.46,.22,length(u)),min(k,1.)); } }   // from close by: the single diodes
@@ -242,7 +242,7 @@ function glassStep(){   // once a picture (floorGloss): what the floor has to an
   U.uGlow.value.set(G.arc*(.75+.25*Math.sin(now*18)),G.hot*(.55+.45*Math.sin(now*9)),m,0);
 }
 function floorKind(glass){
-  const G=GLASS, U=GFX.U; G.on=glass; if(glass&&!G.play){ const t=new THREE.DataTexture(new Uint8Array(4).fill(128),1,1,THREE.RGBAFormat), V=(n,C)=>({value:Array.from({length:n},()=>new C())}); t.needsUpdate=true; G.flat=t; G.wood=U.tWoodS.value; Object.assign(U,{uShow:SHOW.uShow,uWord:WORD_U.uWord,tWord:wordTex(),uTeam:V(6,THREE.Vector3),uTurn:{value:new THREE.Vector4()},uGlow:{value:new THREE.Vector4()},uRing:V(GLASS_N,THREE.Vector4),uRingC:V(GLASS_N,THREE.Vector4),uFade:{value:new Float32Array(GLASS_N)},uLed:{value:.44}});
+  const G=GLASS, U=GFX.U; G.on=glass; if(glass&&!G.play){ const t=new THREE.DataTexture(new Uint8Array(4).fill(128),1,1,THREE.RGBAFormat), V=(n,C)=>({value:Array.from({length:n},()=>new C())}); t.needsUpdate=true; G.flat=t; G.wood=U.tWoodS.value; Object.assign(U,{uShow:SHOW.uShow,uDeep:SHOW.uDeep,uTone:SHOW.uTone,uWord:WORD_U.uWord,tWord:wordTex(),uTeam:V(6,THREE.Vector3),uTurn:{value:new THREE.Vector4()},uGlow:{value:new THREE.Vector4()},uRing:V(GLASS_N,THREE.Vector4),uRingC:V(GLASS_N,THREE.Vector4),uFade:{value:new Float32Array(GLASS_N)},uLed:{value:.44}});
     const mk=show=>new THREE.ShaderMaterial({uniforms:U,vertexShader:FLR_VS,fragmentShader:glassFS(),defines:show?{SHOW:1}:{}}); G.play=mk(false); G.show=focMat(mk(true)); FLR.warm.push(G.show); }
   G.cut=true; if(G.play) U.tWoodS.value=glass?G.flat:G.wood;   // glass has no grain: what it mirrors stays sharp
 }
