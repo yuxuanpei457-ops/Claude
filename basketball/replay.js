@@ -130,6 +130,7 @@ function rpTake(E,kind,key,pace,o={}){
     if(kind==='hit') B.lerp(rpAt(s,3,t,V()),smooth((x+.55)/.40)); if(kind==='block'&&x>0) B.lerp(rpAt(s,3,t,V()),smooth((x-.05)/.40));   // and a ball that is swatted away is left to go: the two men are what counts
     if(kind!=='rim') for(const b of [58,64]){ const v=rpAt(s,b,t,V()); v.y=lerp(v.y,rpAt(s,1,t,P).y-.25,close); L.push([v,.10]); } else L.length=0;
     if(kind==='rim'?B.distanceTo(ring)<1.25&&B.y>2.35:kind!=='shot'||x<.12) L.push([B,.15]); if(o.rim&&x>-.62&&Math.hypot(ring.x-S.x,ring.z-S.z)<2.6) L.push([ring,.26*close]);
+    if(kind==='shot'&&x>-.12&&x<.85) for(const j of [9,13]) L.push([rpAt(s,HUM.S.meta.crep[j],t,V()).lerp(L[1][0],smooth((x-.55)/.30)),.11]);   // the hand that stays up after the ball has gone
     if(kind==='rim'){ L.push([ring.clone().setY(2.78),.42]); } if(q>=0&&o.both!==false){ L.push([rpAt(q,9,t,V()),.15],[rpAt(q,3,t,V()),.22]); if(kind==='ankle'||kind==='hit') L.push([rpAt(q,58,t,V()),.1]); if(kind==='hit') for(const j of [9,13]) L.push([rpAt(s,HUM.S.meta.crep[j],t,V()),.13]); }
     P.set(0,0,0); for(const [v] of L) P.add(v); P.multiplyScalar(1/L.length); let y0=0,p0=0,need=30;
     y0=Math.atan2(P.x-C.x,P.z-C.z); p0=Math.atan2(P.y-C.y,Math.hypot(P.x-C.x,P.z-C.z));

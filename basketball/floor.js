@@ -86,7 +86,7 @@ const floorLitFS=()=>`varying vec2 vP; varying vec3 vR,vS; uniform sampler2D tWo
     float av=1.-so.a,sh=(1.-.40*so.r)*(1.-.36*so.g)*(1.-.32*so.b)*(.05+.95*av*av),nl=1.-sh; nl*=nl; sh+=.27*nl*nl*clamp(3.85*av-1.23,0.,1.);
     float o=sh*(.97*pool*(1.-F*.55*uRefl*gl)*(1.-min(.55,a.a*F*1.4)*gl));
     #ifdef SHOW
-    V*=house(p.y);
+    V*=houseF(p.y);
     #endif
     R=R*(F*(1.+.9*a.a)*gl*uRefl); R=max(R*1.12-.12*dot(R,${FLR_LUM}),0.)+V*o; if(abs(rail)<1.2) R+=vec3(.0230,.0395,.0637)*(exp(-4.5*abs(rail))*(.7+.9*${FLR_PULSE}));   // the glow of the line of light
     gl_FragColor=vec4(sqrt(R*.25),o*mix(uShade,1.,key())*(1.-.30*outer)*(1.-.45*smoothstep(7.4,11.,max(b.x,b.y-6.6)))*(.8+.27*sm))+(fract(52.98292*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*.00392157-.00196078); }`;   // the last term: a little noise, so that slow changes show no steps
@@ -123,7 +123,7 @@ const floorFS=()=>`varying vec2 vP; uniform sampler2D tWood,tMark,tLine,tLit; un
     #ifdef SHOW
     vec3 S=texture2D(tLit2,min(gl_FragCoord.xy,uLit.zw)*uLit.xy).rgb; S*=S*8.; float zs=p.y-uHalf.x,zg=zs>0.?1.:-1.;   // the coloured halves and the wandering lamps come from the half-size picture (floorShowFS); only the emblems are too fine for it
     ${FLR_LOGO('S+=t.rgb*t.rgb*(t.a*uLogo.z*3.2);')}
-    S*=al/uSun*uFloor*(1.25*l.a); vec3 C=al*(l.a*4.*house(p.y))+l.rgb*4.+S*.75+dot(S,vec3(.075,.15,.025)); C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
+    S*=al/uSun*uFloor*(1.25*l.a); vec3 C=al*(l.a*4.*houseF(p.y))+l.rgb*4.+S*.75+dot(S,vec3(.075,.15,.025)); C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
     #else
     vec3 C=al*l.a+l.rgb; ${FLR_CURVE}
     #endif
@@ -220,7 +220,7 @@ const glassFS=()=>`varying vec2 vP; uniform sampler2D tMark,tLine,tLit,tGlow,tWo
     float dim=min(l.a*1.34,1.); vec3 al=uSun*vec3(.004,.0045,.006),I=E*(1.28*uLed)*mix(.08,1.,dim*dim),G=l.rgb*min(l.rgb*5.,1.35)*(1.-.40*min(1.,dot(E,vec3(.3,.6,.1))));   // al: how little light the pane itself throws back. What it mirrors only shows where it is bright: a grey veil over everything would turn the red to pink
     #ifdef SHOW
     vec3 S=texture2D(tLit2,min(gl_FragCoord.xy,uLit.zw)*uLit.xy).rgb; S*=S*8.;
-    float hs=house(p.y); vec3 C=al*(l.a*4.*hs)+G*4.+I*mix(2.7,4.,min(1.,hs))+S*.16;   // in the dark the diodes are turned down by a third
+    float hs=houseF(p.y); vec3 C=al*(l.a*4.*hs)+G*4.+I*mix(2.7,4.,min(1.,hs))+S*.16;   // in the dark the diodes are turned down by a third
     C=CustomToneMapping((C+.12*dot(C,${FLR_LUM}))/1.12); C=max(1.055*pow(C,vec3(.41666))-.055,0.);
     #else
     vec3 C=al*l.a+G+I; ${FLR_CURVE}
