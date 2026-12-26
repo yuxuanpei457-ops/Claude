@@ -1485,6 +1485,7 @@ function gain(p,how){
     p.grab={x:clamp(dx*c-dz*s,-0.6,0.6),y:clamp(b.y-p.y,0.2,1.3*p.h),z:clamp(dx*s+dz*c,-0.2,0.75),t:game.time,run:!(p.y>.03)&&p.state!=='jump'?smooth((Math.hypot(p.vx,p.vz)-1.4)/2.4):0}; p.catchT=Math.max(p.catchT||0,how==='catch'?0.34+0.26*smooth((b.y-p.y-0.85*p.h)/(0.25*p.h)):0.4); p.passAnim=0; if(how==='reb'&&b.y-p.y>.94*p.h){ p.grab.rb=1; { const x=b.vx-p.vx, z=b.vz-p.vz; p.grab.v=[x*c-z*s,b.vy-p.vy,x*s+z*c]; } p.catchT=HD_RB.hold+HD_RB.rip+HD_RB.keep; if(p.hb) p.hb.got=game.time; { const at={x:b.x,y:b.y,z:b.z}; sSlap(at); sCatch(at); } const q=nearestOpp(p), o=q&&q.p; p.grab.sd=o&&(o.x-p.x)*c-(o.z-p.z)*s>0?-1:1; } }
   b.holder=p; b.state='held'; b.passTo=null; b.lastTeam=p.team; p.holdT=0; p.decT=0.35; b.fromShot=false;
   if(window.motNear){ const n=motNear(p); if(n&&nearFree(p,n)) p.ballSide=p.ballSideCur=n; }   // he puts it on the floor with the hand one can see
+  { const g=p.grab; g.go=(g.run||0)*(1-.8*smooth((Math.hypot(g.x-(p.ballSide>0?1:-1)*.10*p.h,g.y-.5*p.h)/p.h-.26)/.22)); }   // and that takes its time when the ball came to the other shoulder: his hands and the ball have to get there
   if(game.mode==='practice') return;
   if(how==='catch'){ if(p.team===0) game.user=p; return; }
   if(game.jbLive){ game.jbLive=false; game.jb=null; game.off=1-p.team; }   // control from the opening tip
@@ -2295,7 +2296,7 @@ function updatePlayer(p,dt){
   } else if(p.state==='jump') p.t+=dt;
   else if(p.state==='steal'){ p.t+=dt; if(!p.stealDone&&p.t>=STEAL_T) resolveSteal(p);
     if(p.t>=STEAL_DUR&&p.state==='steal'){ p.state='idle'; if(p.stealRes==='miss') p.stumbleT=Math.max(p.stumbleT,dfMiss(p)); } }
-  if(p.flinchT>0) p.flinchT-=dt; if(p.catchT>0&&!(p.state==='jump'&&p.catchT<(p.grab&&p.grab.rb?HD_RB.keep:0.24))&&!(p.inbounder===true&&game.ball.holder===p)) p.catchT-=dt*(1+1.7*(p.grab&&p.grab.run||0)+(p.grab&&p.grab.rb&&p.state==='idle'&&p.desire.mag>.5?1.2:0));   // caught on the run it goes straight into the first dribble
+  if(p.flinchT>0) p.flinchT-=dt; if(p.catchT>0&&!(p.state==='jump'&&p.catchT<(p.grab&&p.grab.rb?HD_RB.keep:0.24))&&!(p.inbounder===true&&game.ball.holder===p)) p.catchT-=dt*(1+1.7*(p.grab&&(p.grab.go??p.grab.run)||0)+(p.grab&&p.grab.rb&&p.state==='idle'&&p.desire.mag>.5?1.2:0));   // caught on the run it goes straight into the first dribble
   else if(p.state==='move') updateMove(p,dt);
   else if(p.state==='oop'){ const o=p.oop; if(!o){ p.state='idle'; }
     else { const el=game.time-o.t0; if(!o.jumped&&el>=o.T-o.lead&&p.y===0){ o.jumped=true; p.vy=o.dk?oopVy(p):3.3+p.a.dunk*0.005; drain(p,5); }
