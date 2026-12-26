@@ -128,13 +128,21 @@ body:is(.replay,.cut) :is(.btn,.topbtn,.nb,.ipb){display:none!important}
 .opts .chip{padding:7px 11px}
 .gnote{font-size:12px;line-height:1.5;color:var(--muted);max-width:560px;text-align:left}
 .result.mid::after{margin:8px auto 0}
-.wrap.final{grid-template-columns:1fr;max-width:none;gap:11px;align-content:center}
+.wrap.final{grid-template-columns:1fr;max-width:none;gap:11px;align-content:center;position:relative}
+/* the result: above it the house, lit for the winner (cut.js, city.js), the numbers below */
+#endMenu{align-items:flex-end;background:none}
+#endMenu::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,8,15,0) calc(var(--t,34%) - 34px),rgba(6,8,15,.60) calc(var(--t,34%) + 52px),rgba(6,8,15,.80));animation:endIn .5s var(--d,0s) both}
+.final>*{animation:endUp .5s calc(var(--d,0s) + var(--n,0s)) cubic-bezier(.2,.75,.25,1) both}.final>:nth-child(2){--n:.07s}.final>:nth-child(3){--n:.14s}.final>:nth-child(4){--n:.21s}
+@keyframes endIn{from{opacity:0}}
+@keyframes endUp{from{opacity:0;visibility:hidden;transform:translateY(24px)}}
+@media (prefers-reduced-motion:reduce){#endMenu::before,.final>*{animation:none}}
 .fhead{display:flex;justify-content:center;align-items:stretch;height:62px}
 .fhead div{display:flex;align-items:center;gap:12px;width:min(33vw,300px);padding:0 20px 0 26px;clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%);margin-right:-13px;color:#fff}
 .fhead div:last-child{justify-content:flex-end;margin:0 0 0 -13px;padding:0 26px 0 20px}
 .fhead canvas{width:42px;height:46px;flex:none}
 .fhead b{font-size:20px;font-weight:800}.fhead i{font:700 50px/1 var(--font-num);margin:0 0 0 auto}.fhead div:last-child i{margin:0 auto 0 0}
-.fhead .lost{opacity:.62}
+.fhead .lost{filter:brightness(.62) saturate(.85)}
+.final:has(.box tbody tr:nth-child(6)){gap:7px}.final:has(.box tbody tr:nth-child(6)) .fhead{height:54px}.final tbody:has(tr:nth-child(6)) td{padding-top:1.500px;padding-bottom:1.500px}
 .fhead p{margin:0;width:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%);background:var(--gold);color:#1a1205;font-size:11px;font-weight:700;line-height:1.25}
 .fhead p strong{font-size:23px;font-weight:800;line-height:1.1}
 .fbest{display:flex;justify-content:center;align-items:baseline;gap:16px;font-size:13px;color:var(--muted)}
@@ -356,46 +364,46 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=75"></script>
-<script src="folds.js?v=75"></script>
-<script src="human.js?v=75"></script>
-<script src="bones.js?v=75"></script>
-<script src="face.js?v=75"></script>
-<script src="gait.js?v=75"></script>
-<script src="motion.js?v=75"></script>
-<script src="handling.js?v=75"></script>
-<script src="touch.js?v=75"></script>
-<script src="clash.js?v=75"></script>
-<script src="post.js?v=75"></script>
-<script src="rebound.js?v=75"></script>
-<script src="block.js?v=75"></script>
-<script src="dive.js?v=75"></script>
-<script src="defense.js?v=75"></script>
-<script src="calm.js?v=75"></script>
-<script src="team.js?v=75"></script>
-<script src="coach.js?v=75"></script>
-<script src="crowd.js?v=75"></script>
-<script src="gfx.js?v=75"></script>
-<script src="floor.js?v=75"></script>
-<script src="hall.js?v=75"></script>
-<script src="flow.js?v=75"></script>
-<script src="live.js?v=75"></script>
-<script src="hz.js?v=75"></script>
-<script src="look.js?v=75"></script>
-<script src="cam.js?v=75"></script>
-<script src="cut.js?v=75"></script>
-<script src="hoop.js?v=75"></script>
-<script src="courtside.js?v=75"></script>
-<script src="sitter.js?v=75"></script>
-<script src="arena.js?v=75"></script>
-<script src="stage.js?v=75"></script>
-<script src="city.js?v=75"></script>
-<script src="hud.js?v=75"></script>
-<script src="replay.js?v=75"></script>
-<script src="react.js?v=75"></script>
-<script src="life.js?v=75"></script>
-<script src="sound.js?v=75"></script>
-<script src="news.js?v=75"></script>
+<script src="type.js?v=76"></script>
+<script src="folds.js?v=76"></script>
+<script src="human.js?v=76"></script>
+<script src="bones.js?v=76"></script>
+<script src="face.js?v=76"></script>
+<script src="gait.js?v=76"></script>
+<script src="motion.js?v=76"></script>
+<script src="handling.js?v=76"></script>
+<script src="touch.js?v=76"></script>
+<script src="clash.js?v=76"></script>
+<script src="post.js?v=76"></script>
+<script src="rebound.js?v=76"></script>
+<script src="block.js?v=76"></script>
+<script src="dive.js?v=76"></script>
+<script src="defense.js?v=76"></script>
+<script src="calm.js?v=76"></script>
+<script src="team.js?v=76"></script>
+<script src="coach.js?v=76"></script>
+<script src="crowd.js?v=76"></script>
+<script src="gfx.js?v=76"></script>
+<script src="floor.js?v=76"></script>
+<script src="hall.js?v=76"></script>
+<script src="flow.js?v=76"></script>
+<script src="live.js?v=76"></script>
+<script src="hz.js?v=76"></script>
+<script src="look.js?v=76"></script>
+<script src="cam.js?v=76"></script>
+<script src="cut.js?v=76"></script>
+<script src="hoop.js?v=76"></script>
+<script src="courtside.js?v=76"></script>
+<script src="sitter.js?v=76"></script>
+<script src="arena.js?v=76"></script>
+<script src="stage.js?v=76"></script>
+<script src="city.js?v=76"></script>
+<script src="hud.js?v=76"></script>
+<script src="replay.js?v=76"></script>
+<script src="react.js?v=76"></script>
+<script src="life.js?v=76"></script>
+<script src="sound.js?v=76"></script>
+<script src="news.js?v=76"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -3913,7 +3921,7 @@ function targetPose(p){
   let look=b, ly=b.y; if(p.eye&&(b.state==='dead'||COVER.on)){ look=p.eye; ly=look.y; }
   else if(p.passW){ look=p.passW.t; ly=look.y+look.h*0.75; }
   else if(has&&p.grab&&p.grab.rb&&game.time-p.grab.t<HD_RB.hold+HD_RB.rip+.12){ look={x:p.x+Math.sin(p.yaw),z:p.z+Math.cos(p.yaw)}; ly=p.y+.62*h; }   // his chin goes down over the ball he has just torn down
-  else if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; const s=has&&st==='idle'?liveLook(p):null; if(s){ look=s; ly=(s.y||0)+s.h*.78; } }
+  else if(has||st==='shoot'||st==='layup'||st==='dunk'){ look=RIM; ly=RIM.y; const s=has&&st==='idle'?liveLook(p):null; if(s){ look=s; ly=s.h?(s.y||0)+s.h*.78:s.y; } }
   else if(st==='idle'&&liveLook(p)){ look=liveLook(p); ly=look.h?(look.y||0)+look.h*.78:look.y; }
   else if(b.holder&&b.holder!==p){ const H=b.holder; ly=lerp(ly,H.y+H.h*0.62,0.75*(1-smooth((b.y-H.y-0.80*H.h)/(0.22*H.h)))); }   // when it goes up everybody looks up
   if(p.fall>0) look=null;
@@ -4334,7 +4342,7 @@ function frameRun(now,mid){   // mid: a picture between two calls of the browser
   if(has3D){
     const rp=RP.on&&rpTick(live?dt:0); if(rp); else if(game.ball&&game.mode!=='menu'){ updateCamera(dt); syncScene(playing?dt:0); if(playing) rpRecord(); }
     else menuScene(dt);
-    { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f&&!MENU.on; gfxTimed(renderer,playing,()=>f&&INTRO.t<0?cityDraw(renderer):gfxRender(renderer,scene,camera3,rp?RP.foc.x:CUT.on?CUT.fx:f?f.fx*.6:0,rp?RP.foc.z:CUT.on?CUT.fz:f?f.fz:MENU.on?13.5:5)); }
+    { const f=game.ball&&game.mode!=='menu'?camS:null; GFX.flat=!f&&!MENU.on; gfxTimed(renderer,playing,()=>cityOn()?cityDraw(renderer):gfxRender(renderer,scene,camera3,rp?RP.foc.x:CUT.on?CUT.fx:f?f.fx*.6:0,rp?RP.foc.z:CUT.on?CUT.fz:f?f.fz:MENU.on?13.5:5)); }
   }
   if(!mid){ audioTick(); drawHUD(); } if(has3D){ if(playing){ const js=performance.now()-t0; gfxTick(renderer,(now-lastDraw)/1000,js); flowNote(now-lastDraw,js); } lastDraw=now; if(!mid){ loadTick(); guardOpen(playing&&!document.hidden); } }
 }
@@ -4428,7 +4436,7 @@ function toMenu(){ game.mode='menu'; MENU.on=false; game.paused=false; document.
 document.addEventListener('visibilitychange',()=>{ if(document.hidden&&(game.mode==='game'||game.mode==='practice')&&!game.paused){ game.paused=true; show('pauseMenu',true);} });
 function endGame(){
   game.mode='ended'; document.body.classList.remove('playing');
-  hudFinal(game.score[0]>game.score[1]); show('endMenu',true);
+  hudFinal(game.score[0]>game.score[1]); show('endMenu',true); $('endMenu').style.setProperty('--t',$('endMenu').firstElementChild.offsetTop+'px');
 }
 brInit();
 window.__cs={game,newGame,update,start,input,camS,CAMCFG,fireGesture,callPlay,syncScene,updateCamera,startMove,sideInbound,giveBall,startDunk};

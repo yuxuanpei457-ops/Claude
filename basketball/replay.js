@@ -75,7 +75,7 @@ function rpCall(){   // asked by the rules just before the next ball in play: tr
 function rpSkip(){ if(RP.on===2&&RP.clock>.7&&!RP.skip){ RP.skip=true; rpOut(); } }
 function rpOut(){ if(RP.on!==2) return; RP.on=3; RP.clock=0; tvWipe(); if(window.sWhoosh) sWhoosh(); }
 function rpLeave(){   // back to the game, hidden by the wipe
-  rpUnlay(); if(game.over&&CUT.shots.length) CUT.k=Math.min(CUT.k,CUT.shots.length-2);   // the hall is what stands behind the result
+  rpUnlay();
   if(RP.on>=2){ setFlip(game.flip); bumpClear(); GFX.soft=RP.soft; for(const p of RP.who) if(p.rig) p.rig.g.visible=p.onCourt!==false; } RP.on=0; RP.E=null; RP.ev.length=0; RP.last=game.time; document.body.classList.remove('replay'); if(game.dead>0) game.dead=1e-4;
 }
 
