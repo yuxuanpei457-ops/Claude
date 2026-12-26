@@ -48,7 +48,7 @@ function calmFace(p,sp,dt){
   F.a+=(q-F.a)*(1-Math.exp(-FACE.k[0]*dt)); t+=F.a;
   // the way he is going to run a moment from now, not the way he wishes to: a wish turns about with every thought. What he looks at pulls on his chest from the side, not from behind: there it would jump from one shoulder to the other
   { const e=1-Math.exp(-FACE.k[1]*dt); F.x+=(p.vx+(p.pax||0)*FACE.lead-F.x)*e; F.z+=(p.vz+(p.paz||0)*FACE.lead-F.z)*e; if(Math.hypot(F.x,F.z)>.5) F.d=Math.atan2(F.x,F.z); }
-  const hu=!off&&live&&dfHur(p)&&D>HUR.turn; if(hu){ F.d=Math.atan2(T.x-p.x,T.z-p.z); if(!F.go){ F.go=true; F.t=0; } }   // his place is far away: he turns to it at once and does not run there sideways (defense.js)
+  const hu=!off&&dfHur(p)&&D>HUR.turn; if(hu){ F.d=Math.atan2(T.x-p.x,T.z-p.z); if(!F.go){ F.go=true; F.t=0; } }   // his place is far away: he turns to it at once and does not run there sideways (defense.js)
   const dir=F.d, a=angDiff(t,dir), can=F.t>FACE.dwell[off?0:1]&&!hu; F.f=sp>FACE.v[off?0:1]?F.f+dt:0;
   if(!off&&live){ const y=dfChest(p,h,t,dir,sp); if(y!==null){ F.go=false; F.f=0; p.runD=false; return GRD.on?calmGuard(p,t,dir,sp,y,dt):y; } }   // the guard in front of the man with the ball keeps his chest to him (defense.js)
   if(F.go){ if((off?D<FACE.near+.12*sp&&sp<3.2||sp<.6&&W.mag<.2:sp<FACE.stop)&&can){ F.go=false; F.t=0; } }

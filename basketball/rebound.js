@@ -54,7 +54,7 @@ function rbSend(h){ const val=q=>distHoop(q)-(q.a.reb-60)*.05; h.rbK=game.time; 
 const rbSent=p=>{ const h=game.ball.shooter; return !!h&&!!h.rbG&&Math.abs(h.rbK-game.ball.releaseT)<.12&&h.rbG.includes(p); };   // is he one of those?
 function rbEarly(p){
   const h=game.ball.holder; if(!h||h===p||h.state!=='shoot'||h.t<.10||h.pump||game.mode!=='game'||game.ft||game.inb||p.contestT>=0&&p.contestOn||distHoop(p)>7.8||distHoop(p)<1.3) return false; if(!(game.time-h.rbK<.1)) rbSend(h); h.rbK=game.time;
-  const go=h.rbG, m=p.team===h.team?go.includes(p)&&p:go.find(q=>manOf(p)===q); if(!m||p.team!==h.team&&Math.hypot(p.x-h.x,p.z-h.z)<1.8) return false; const l=distHoop(m)||1, k=(p.team===h.team?1.5:Math.min(l-.7,Math.max(1.2,l-RBD.meet)))/l, dx=RIM.x+(m.x-RIM.x)*k-p.x, dz=RIM.z+(m.z-RIM.z)*k-p.z, d=Math.hypot(dx,dz); if(d<.3) return false;
+  const go=h.rbG, m=p.team===h.team?go.includes(p)&&p:go.find(q=>manOf(p)===q); if(!m||p.team!==h.team&&Math.hypot(p.x-h.x,p.z-h.z)<1.8) return false; if(p.team!==h.team&&dfInside(p,m)) return true; const l=distHoop(m)||1, k=(p.team===h.team?1.5:Math.min(l-.7,Math.max(1.2,l-RBD.meet)))/l, dx=RIM.x+(m.x-RIM.x)*k-p.x, dz=RIM.z+(m.z-RIM.z)*k-p.z, d=Math.hypot(dx,dz); if(d<.3) return false;
   p.rbT=game.time; return rbMove(p,dx,dz,.1);
 }
 const rbLeft=p=>{ if(!rbOn()) return tcDown(game.ball)-.42; const R=rbPlan(p); return R.ok?Math.min(R.go,R.sl)-game.time:tcDown(game.ball)-.42; };   // seconds until he has to let go of his man, run to the ball and jump

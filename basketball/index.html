@@ -908,7 +908,7 @@ function estMake(p,x,z){   // expected make chance for a typical release at this
   const d=hdReachD(p,Math.hypot(x-RIM.x,z-RIM.z)), ci=contestInfo(p,x,z);
   if(d<2.6){ const s=layupSigma(p,ci.cf)*(1+0.35*tiredK(p,0.5)); return clamp(erf(0.2/(Math.SQRT2*s))*erf(0.267/(Math.SQRT2*s)),0,0.99); }   // measured with the real ball
   const three=isThree(x,z), ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set;
-  const rating=three?p.a.three:(d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2), cf=1+(dfJump(ci.cf,p)-1)*ss.cmul, win=dfTouch(CONTEST[ci.level].win), tk=1+0.55*tiredK(p,0.6);
+  const rating=three?p.a.three:(d>3.6?p.a.mid:(p.a.mid+p.a.inside)/2), cf=1+(dfJump(ci.cf,p,ci.score)-1)*ss.cmul, win=dfTouch(CONTEST[ci.level].win), tk=1+0.55*tiredK(p,0.6);
   const s1=jumperSigma(rating,d,0,cf,win)*tk, s2=jumperSigma(rating,d,0.06,cf,win)*tk;
   return (makeP(s1,s1*0.55)+makeP(s2,s2*0.55))/2;
 }
@@ -988,7 +988,7 @@ function releaseShot(p){
   const rating=three?p.a.three:(dist>3.6?p.a.mid:(p.a.mid+p.a.inside)/2);
   const ss=SHOT_STYLES[p.shot]||SHOT_STYLES.set;
   const ci=contestInfo(p,p.x,p.z), win=dfTouch(CONTEST[ci.level].win);
-  const cf=1+(dfJump(ci.cf,p)-1)*(p.fade?0.7:ss.cmul);
+  const cf=1+(dfJump(ci.cf,p,ci.score)-1)*(p.fade?0.7:ss.cmul);
   const sig=jumperSigma(rating,hdReachD(p,dist),err,cf,win)*(p.fade?1.1:1)*(1+0.55*tiredK(p,0.6))*(hurt(p)?2.5:claOff(p));   // tired legs = short/long misses
   const green=isUser(p)&&p.userShot&&!!p.meter&&Math.abs(err)<=p.meter.win, perfect=green||!(isUser(p)&&p.userShot)&&Math.abs(err)<=win;
   game.lastContest={level:ci.level,t:game.time,p};
@@ -2159,7 +2159,7 @@ function defenseAI(p,dt,feet){   // feet: only where he goes. The hands and the 
   p.wasOn=onMan; if(p.closeT>0){ p.closeT-=dt; if(!onMan||md<1.35) p.closeT=0; }
   // beaten off the dribble: open the hips and run to recover instead of sliding
   const beaten=onMan&&distHoop(man)<distHoop(p)-0.25&&md<3;
-  if(!(dfLobRun(p)||dfLaneRun(p)||dfOut(p)||dfFly(p,holder)||(onMan?dfGuard(p,man,sch):holder&&(b.state==='held'&&(dfHelp(p,holder)||dfTrap(p,holder))||dfRunIn(p,man,holder))))){   // the man with the ball: step by step in front of him (defense.js)
+  if(!(dfLobRun(p)||dfLaneRun(p)||dfOut(p)||dfFly(p,holder)||dfShotUp(p,man,holder)||(onMan?dfGuard(p,man,sch):holder&&(b.state==='held'&&(dfHelp(p,holder)||dfTrap(p,holder))||dfRunIn(p,man,holder))))){   // the man with the ball: step by step in front of him (defense.js)
   setDesire(p,p.tx,p.tz,Math.hypot(p.tx-p.x,p.tz-p.z)>1.4||beaten||(p.closeT>0&&md>(brain?1.9:2.7)));
   if(p.closeT>0&&md<(brain?1.9:2.7)){ p.desire.sprint=false; p.desire.mag=Math.min(p.desire.mag,0.6); } dfHurry(p,holder); dfEasy(p,man,holder); }
   roundScreen(p); if(feet){ dfEase(p,holder); return; }
@@ -2186,12 +2186,13 @@ function reboundAI(p,dt){
   const bx=b.state==='shot'&&game.players.find(q=>q.box===p);   // somebody keeps him behind his back: he leans on him and tries to get round
   if(bx&&(!b.touched||rbLeft(p)>0.10)){ let ux=lx-p.x, uz=lz-p.z; const l=Math.hypot(ux,uz)||1; ux/=l; uz/=l; if(!(p.goT>game.time&&p.goT<game.time+1.2)){ const lat=(p.x-bx.x)*uz-(p.z-bx.z)*ux; p.goS=Math.abs(lat)>.08?Math.sign(lat):p.goS||1; if(Math.random()<.25) p.goS=-p.goS; p.goT=game.time+rand(.45,.95); }
     setDesire(p,bx.x+uz*p.goS*.72+ux*.25,bx.z-ux*p.goS*.72+uz*.25,l>2); return; }
-  const wait=tmBoards(p); if(!wait&&(rank<2||Math.hypot(p.x-lx,p.z-lz)<3)){
+  const wait=tmBoards(p); if(dfChase(p)); else if(!wait&&(rank<2||Math.hypot(p.x-lx,p.z-lz)<3)){
     const off=(p.team===game.off)?0.35:-0.35;
     const q=mates[0], dl=Math.hypot(p.x-lx,p.z-lz)||1, second=rank>0&&dl>Math.hypot(q.x-lx,q.z-lz)+0.15?0.85:0;   // one goes for the ball, the next one of the same team stays an arm's length beside him
     if(rising&&DF.on&&BRD.on&&p.team!==game.off&&dl>2.2) setDesire(p,lx,lz,true);   // he is far out and has nobody to hold off: he turns and runs in at once
     else if(rising) setDesire(p,(p.x+lx)/2,(p.z+lz)/2+off,false); else setDesire(p,lx+(p.x-lx)/dl*second,lz+(p.z-lz)/dl*second,true);
   } else { const q=wait||{x:clamp(p.x,-3,3),z:9}; setDesire(p,q.x,q.z,DF.on&&BRD.on&&p.team!==game.off&&Math.hypot(q.x-p.x,q.z-p.z)>1.4); }
+  if(p.goTo&&p.goTo.t===game.time&&p.desire.sprint) dfRush(p,p.goTo.x,p.goTo.z);
   const overCyl=b.state==='shot'&&!b.touched&&b.y>RIM.y&&Math.hypot(b.x-RIM.x,b.z-RIM.z)<1.3;   // never go up at a ball still headed for the rim
   const sees=!b.touched||b.tchR!==b.releaseT||lx===b.landX&&lz===b.landZ, J=p.y===0&&!overCyl&&sees&&(b.touched||b.vy<0)&&Math.hypot(b.x-p.x,b.z-p.z)<2.6?hbPlan(p):null;
   if(J&&J.wait<=0){   // everybody reacts in his own time
