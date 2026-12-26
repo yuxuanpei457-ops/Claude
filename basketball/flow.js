@@ -67,6 +67,7 @@ function* rhWork(){
   for(const [mode,ff,n,a,b] of [['full',9,90,.62,.80],['game3',1,110,.80,.94]]){ rhIn(); newGame(mode); game.auto=true; for(let i=0;i<ff*2;i++){ for(let k=0;k<60;k++){ snapPrev(); update(1/120); } yield; }   // straight to where something happens
     for(let i=0;i<n;i++){ rhPlay(4); if(i%7===0) drawHUD(); if(i%18===3) rhDraw(); shown(a,b,i,n); yield; } }
   rhIn(); newGame('full'); game.auto=true; for(let i=0;i<12;i++) rhPlay(2); yield;
+  yield* cityWarm();   // the town outside (city.js)
   const G=[], s=GFX.scale; for(let i=0;i<7;i++){ RH.k=.94+i*.01; GFX.scale=1; rhPlay(2); gfxWait(renderer); rhDraw(); const b=performance.now(); gfxWait(renderer); if(i>1) G.push(performance.now()-b); GFX.scale=s; yield; }   // the chip is timed here and not in the first attack
   G.sort((a,b)=>a-b); paceBegin(renderer,G[1]/GFX_TIERS[GFX.tier].cost);
 }
