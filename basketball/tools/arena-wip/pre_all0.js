@@ -1,0 +1,1 @@
+(() => { const a = INTRO.t; for (let i = 0; i < 90; i++) { INTRO.t = 0; SUBS.t = 0; subStep(1); } INTRO.t = a; if (typeof SIT !== 'undefined') { SIT.t = 0; sitStep(1); console.log('likenesses ' + SIT.n + ' tris ' + [...SIT.men].map(([k, b]) => k + ':' + b.i.length / 3 + '/' + b.n).join(' ') + ' sum ' + [...SIT.men.values()].reduce((a, b) => a + b.i.length / 3, 0)); } })();
