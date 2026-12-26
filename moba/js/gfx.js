@@ -1,0 +1,169 @@
+// 画面底层：环境光照、程序化贴图烘焙、材质、后期（泛光、调色、锐化）。
+(function (G) {
+  const M = (G.M = G.M || {}), T = G.THREE;
+  M.uTime = { value: 0 };
+
+  // —— 全屏三角形，烘焙和后期共用 ——
+  const tri = new T.BufferGeometry(); tri.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const fsCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), fsMesh = new T.Mesh(tri), fsScene = new T.Scene(); fsMesh.frustumCulled = false; fsScene.add(fsMesh);
+  const FSV = 'varying vec2 vU; void main(){ vU=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }';
+  const pass = (r, mat, rt) => { fsMesh.material = mat; r.setRenderTarget(rt); r.render(fsScene, fsCam); };
+  const fsMat = (frag, uniforms, defines) => new T.ShaderMaterial({ vertexShader: FSV, fragmentShader: frag, uniforms: uniforms || {}, defines: defines || {}, depthTest: false, depthWrite: false, toneMapped: false });
+
+  // —— 可无缝平铺的噪声 ——
+  const NOISE = `
+    float h1(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
+    vec2 h2(vec2 p){ return vec2(h1(p+3.7),h1(p.yx+91.3)); }
+    float vn(vec2 p,float P){ vec2 i=floor(p),f=fract(p); f=f*f*f*(f*(f*6.-15.)+10.); vec2 a=mod(i,P),b=mod(i+1.,P); return mix(mix(h1(a),h1(vec2(b.x,a.y)),f.x),mix(h1(vec2(a.x,b.y)),h1(b),f.x),f.y); }
+    float fbm(vec2 u,float P){ float s=0.,a=.5; for(int i=0;i<6;i++){ s+=a*vn(u*P+float(i)*17.,P); P*=2.; a*=.5; } return s; }
+    float vn2(vec2 p,vec2 P){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec2 a=mod(i,P),b=mod(i+1.,P); return mix(mix(h1(a),h1(vec2(b.x,a.y)),f.x),mix(h1(vec2(a.x,b.y)),h1(b),f.x),f.y); }
+    float ridge(vec2 u,float P){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*(1.-abs(vn(u*P+float(i)*9.,P)*2.-1.)); P*=2.; a*=.52; } return s; }
+    // 返回：到边缘距离、编号、到中心距离
+    vec3 cell(vec2 u,float P,float j){ vec2 p=u*P,n=floor(p),f=fract(p),mg,mr; float md=8.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y),o=.5+(h2(mod(n+g,P))-.5)*j,r=g+o-f; float d=dot(r,r); if(d<md){md=d;mr=r;mg=g;} } float e=8.; for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ vec2 g=mg+vec2(x,y),o=.5+(h2(mod(n+g,P))-.5)*j,r=g+o-f; if(dot(mr-r,mr-r)>.0001) e=min(e,dot(.5*(mr+r),normalize(r-mr))); } return vec3(e,h1(mod(n+mg,P)+5.),sqrt(md)); }
+  `;
+  // 每种地表输出 颜色(近似 sRGB) + 高度
+  const TILE = {
+    wave: `float a=fbm(u,5.),b=fbm(u.yx+.37,9.); H=.55*a+.45*(1.-abs(b*2.-1.)); col=vec3(a,b,H);`,
+    // r 粗糙起伏 g 织纹 b 划痕 a 卷草纹
+    detail: `float n=fbm(u,8.); vec2 q=u*64.; float wv=(.5+.5*sin(q.x*6.2832))*step(.5,fract(q.y*.5+floor(q.x)*.5))+(.5+.5*sin(q.y*6.2832))*step(.5,fract(q.x*.5+floor(q.y)*.5+.5)); float sc=0.; for(int i=0;i<4;i++){ float P=20.+float(i)*12.; float a=vn(vec2(u.x*3.+u.y*P,float(i)),P); sc=max(sc,smoothstep(.93,1.,vn(vec2(u.y*P*2.+u.x*4.,u.x*3.+float(i)*7.),P*2.))); }
+      vec2 c=fract(u*4.)-.5; float a=atan(c.y,c.x),r=length(c); float sw=abs(sin(a*2.+r*17.)); float orn=smoothstep(.22,.1,sw)*smoothstep(.5,.44,r)*smoothstep(.05,.09,r); orn=max(orn,smoothstep(.03,.012,abs(r-.46))); orn=max(orn,smoothstep(.07,.05,r)); col=vec3(n,wv*.5,sc); H=orn;`,
+  };
+  M.TEX = {};
+  M.bakeTextures = function (r, q) {
+    const size = q > 1 ? 1024 : q > 0 ? 1024 : 512; const an = Math.min(q > 0 ? 8 : 2, r.capabilities.getMaxAnisotropy());
+    const mk = (n) => { const t = new T.WebGLRenderTarget(n, n, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, depthBuffer: false, anisotropy: an }); return t; };
+    for (const k in TILE) {
+      const n = k === 'detail' || k === 'wave' ? 512 : size, A = mk(n), m = fsMat(`precision highp float; varying vec2 vU; ${NOISE} void main(){ vec2 u=vU; vec3 col=vec3(.5); float H=0.; { ${TILE[k].replace(/^vec3 col=vec3\(0\.\); float H=0\.;/, '')} } gl_FragColor=vec4(clamp(col,0.,1.),clamp(H,0.,1.)); }`); pass(r, m, A); m.dispose(); M.TEX[k] = A.texture;
+      if (k !== 'detail') { const N = mk(n), s = 5, ro = 'h'; const mn = fsMat(`precision highp float; varying vec2 vU; uniform sampler2D t; uniform float px; void main(){ float h=texture2D(t,vU).a; vec2 d=vec2(texture2D(t,vU-vec2(px,0.)).a-texture2D(t,vU+vec2(px,0.)).a, texture2D(t,vU-vec2(0.,px)).a-texture2D(t,vU+vec2(0.,px)).a)*${s.toFixed(1)}*${(n / 1024).toFixed(2)}; float ao=0.; for(int i=0;i<8;i++){ float a=float(i)*.785; ao+=max(0.,texture2D(t,vU+vec2(cos(a),sin(a))*px*9.).a-h); } vec3 nn=normalize(vec3(d,1.)); gl_FragColor=vec4(nn.xy*.5+.5, ${ro}, clamp(1.-ao*.42,0.,1.)); }`, { t: { value: A.texture }, px: { value: 1 / n } }); pass(r, mn, N); mn.dispose(); M.TEX[k + 'N'] = N.texture; }
+    }
+    r.setRenderTarget(null);
+  };
+  // 草、泥、河滩、石地、石板路：离线画好的图（tools/atelier/land），在显卡上拼成 颜色+高度、法线+粗糙+遮蔽。
+  // 手机上一个着色器最多用 16 张贴图。地面要混五种地表，各带颜色和法线，一张张放会超，整块地就画不出来，所以叠成两张多层贴图；
+  // 万一多层贴图不能用（M.flat），退回到每种地表只用一张颜色图，地面总能看见
+  const SOIL = (M.SOIL = ['grass', 'stone', 'dirt', 'pebble', 'rock']);
+  const stack = (r, n, k, an) => {
+    const gl = r.getContext(), A = gl.TEXTURE_2D_ARRAY, h = gl.createTexture(), t = new T.DataArrayTexture(null, n, n, k), bind = () => r.state.bindTexture(A, h), set = (a, b) => gl.texParameteri(A, a, b), e = r.extensions.get('EXT_texture_filter_anisotropic');
+    bind(); gl.texStorage3D(A, Math.round(Math.log2(n)) + 1, gl.RGBA8, n, n, k); set(gl.TEXTURE_WRAP_S, gl.REPEAT); set(gl.TEXTURE_WRAP_T, gl.REPEAT); set(gl.TEXTURE_MAG_FILTER, gl.LINEAR); set(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (e && an > 1) gl.texParameterf(A, e.TEXTURE_MAX_ANISOTROPY_EXT, an);
+    Object.assign(r.properties.get(t), { __webglInit: true, __webglTexture: h }); return { t, put: (i) => { bind(); gl.copyTexSubImage3D(A, 0, 0, 0, i, 0, 0, n, n); }, done: () => { bind(); gl.generateMipmap(A); } };
+  };
+  // 读最小的那一级，每一层都该有内容
+  const filled = (r, C, D, k) => {
+    const rt = new T.WebGLRenderTarget(k, 2, { depthBuffer: false }), b = new Uint8Array(k * 8), m = fsMat(`precision highp float; precision highp sampler2DArray; varying vec2 vU; uniform sampler2DArray c,d; void main(){ vec3 p=vec3(.5,.5,floor(vU.x*${k}.)); gl_FragColor=vU.y<.5?textureLod(c,p,14.):textureLod(d,p,14.); }`, { c: { value: C }, d: { value: D } });
+    pass(r, m, rt); r.readRenderTargetPixels(rt, 0, 0, k, 2, b); r.setRenderTarget(null); m.dispose(); rt.dispose(); for (let i = 0; i < k * 2; i++) if (b[i * 4] + b[i * 4 + 1] + b[i * 4 + 2] < 24) return false; return true;
+  };
+  M.bakeLand = function (r, q, L) {
+    const an = Math.min(q > 0 ? 8 : 2, r.capabilities.getMaxAnisotropy()), U = { c: { value: null }, s: { value: null }, S: { value: new T.Vector2() } }, HD = 'precision highp float; varying vec2 vU; uniform sampler2D c,s; uniform vec2 S; float at(vec2 o,vec2 k){ vec2 h=.5/S; return texture2D(s,clamp(o+vU*k,o+h,o+k-h)).r; } const float A=1./3.,B=1./6.;';
+    const mA = fsMat(`${HD} void main(){ gl_FragColor=vec4(texture2D(c,vU).rgb,at(vec2(A*2.,0.),vec2(B,.5))); }`, U), mL = fsMat(`${HD} void main(){ gl_FragColor=vec4(texture2D(c,vU).rgb,texture2D(s,vU).r); }`, U), mB = fsMat(`${HD} void main(){ gl_FragColor=vec4(at(vec2(0.),vec2(A,1.)),at(vec2(A,0.),vec2(A,1.)),at(vec2(A*2.+B,0.),vec2(B,.5)),at(vec2(A*2.,.5),vec2(B,.5))); }`, U);
+    const open = (k, f) => { const [c, n] = L[k].map(M.io.tex); U.c.value = c; U.s.value = n; U.S.value.set(n.image.width, n.image.height); f(c.image.width, c.image.height); c.dispose(); n.dispose(); };
+    const mk = (w, h, ws, wt) => new T.WebGLRenderTarget(w, h, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: ws, wrapT: wt, depthBuffer: false, anisotropy: an }), RP = T.RepeatWrapping, CL = T.ClampToEdgeWrapping, X = M.TEX, e = q > 0 ? 1 : 0.5;
+    if (!X.leaf || X.owner !== r) {
+      open('leaf', (w, h) => { const A = mk(w, h, CL, CL); pass(r, mL, A); X.leaf = A.texture; });
+      open('road', (w, h) => { const A = mk(w * e, h * e, CL, RP), N = mk(w * e, h * e, CL, RP); pass(r, mA, A); pass(r, mB, N); X.road = A.texture; X.roadN = N.texture; }); X.owner = r;
+    }
+    const n = 1024 * e, k = SOIL.length, one = () => { X.soil = SOIL.map((id) => { let A; open(id, () => { A = mk(n, n, RP, RP); pass(r, mA, A); }); return A.texture; }); X.soilN = null; };
+    if (!M.flat) {
+      const C = stack(r, n, k, an), D = stack(r, n, k, an), t = new T.WebGLRenderTarget(n, n, { depthBuffer: false }); SOIL.forEach((id, i) => open(id, () => { pass(r, mA, t); C.put(i); pass(r, mB, t); D.put(i); })); C.done(); D.done(); t.dispose(); X.soil = C.t; X.soilN = D.t; if (!filled(r, C.t, D.t, k)) M.flat = 1;
+    }
+    if (M.flat) one(); U.c.value = U.s.value = null; mA.dispose(); mB.dispose(); mL.dispose(); r.setRenderTarget(null);
+  };
+
+  // —— 环境反射：晴空、暖阳、云带、地面反光 ——
+  M.makeEnv = function (r, mode) {
+    const s = new T.Scene(), sky = new T.Mesh(new T.SphereGeometry(50, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, vertexShader: 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: mode === 'hall' ? `varying vec3 d; void main(){ vec3 n=normalize(d); vec3 c=mix(vec3(.05,.045,.07),vec3(.16,.2,.34),smoothstep(-.3,.9,n.y)); c+=vec3(5.5,3.9,2.3)*smoothstep(.86,.97,dot(n,normalize(vec3(.65,.55,.6)))); c+=vec3(1.0,2.0,4.2)*smoothstep(.84,.98,dot(n,normalize(vec3(-.8,.35,-.4)))); c+=vec3(1.5,1.2,.9)*smoothstep(.93,.99,dot(n,normalize(vec3(-.5,.75,.6)))); gl_FragColor=vec4(c,1.); }` : `varying vec3 d; void main(){ vec3 n=normalize(d); vec3 c=mix(vec3(1.05,1.0,.92),vec3(.30,.50,.92),pow(max(n.y,0.),.55)); c=mix(vec3(.20,.21,.15),c,smoothstep(-.12,.06,n.y)); float cl=sin(n.x*7.+n.y*9.)*sin(n.z*6.-n.y*5.); c+=vec3(.35)*smoothstep(.2,.8,cl)*smoothstep(.05,.4,n.y); c+=vec3(9.,7.2,4.6)*smoothstep(.965,.992,dot(n,normalize(vec3(-.48,.78,.40)))); gl_FragColor=vec4(c,1.); }` })); s.add(sky);
+    const p = new T.PMREMGenerator(r), t = p.fromScene(s, 0.02, 0.1, 100).texture; p.dispose(); sky.geometry.dispose(); sky.material.dispose(); return t;
+  };
+
+  // —— 特效模型和展台的材质：一个着色器覆盖布、金属、木、釉、石、丝 ——
+  // 种类编号写在顶点属性 aMat 里
+  M.MK = { cloth: 0, gold: 2, steel: 3, wood: 6, glaze: 7, stone: 8, silk: 9, ornate: 10 };
+  const MATV = `attribute vec4 aGM; varying float vGlow; varying float vMat; varying vec3 vOP; varying vec3 vON;\n`;
+  const MATF = `varying float vGlow; varying float vMat; varying vec3 vOP; varying vec3 vON; uniform float uFlash; uniform vec3 uRim; uniform vec3 uTint; uniform float uFade; uniform float uTime; uniform sampler2D uDet;
+    float gM; float gR; vec2 gH; float isK(float k){ return step(abs(vMat-k),.5); }\n`;
+  function unitMat(o = {}) {
+    const m = new T.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, side: o.side === undefined ? T.DoubleSide : o.side, transparent: !!o.transparent });
+    const U = (m.userData.U = { uFlash: { value: 0 }, uRim: { value: new T.Color(o.rim || '#bfe0ff') }, uTint: { value: new T.Color('#ffffff') }, uFade: { value: 1 }, uTime: M.uTime, uDet: { value: M.TEX.detail || null } });
+    const war = o.war && M.WARF, soft = (m.userData.soft = !!(war && M.msaa)); // 有多重采样时用覆盖率做半透明，没有噪点
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, U, war ? M.WU : null);
+      s.vertexShader = MATV + (war ? 'varying vec3 vWP;\n' : '') + s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n vGlow=aGM.y/255.; vMat=aGM.x; vOP=position; vON=normal;' + (war ? '\n vec4 wp4=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wp4=instanceMatrix*wp4;\n#endif\n vWP=(modelMatrix*wp4).xyz;' : ''));
+      let f = MATF + (war ? M.WARF : '') + s.fragmentShader;
+      f = f.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        ${soft ? '' : 'if(uFade<.995){ vec2 q=floor(mod(gl_FragCoord.xy,4.)); float b=mod(q.x*2.+q.y*3.+mod(q.x*q.y,2.)*5.,8.)/8.; if(b>=uFade) discard; }'}
+        { vec3 an=abs(vON); vec2 du=an.x>.65?vOP.zy:an.y>.75?vOP.xz:vOP.xy; vec4 A=texture2D(uDet,du*1.6), B=texture2D(uDet,du*4.7+.3);
+          float k=vMat; vec3 vc=vColor.rgb*vColor.rgb; vec3 c=diffuse*vc; float n=A.r,n2=B.r; vec2 bu=du*1.6; vec4 bm=vec4(0.);
+          if(k<.5){ gM=0.; gR=.86; bm=vec4(.55,.10,0.,0.); c*=.74+.34*n+.20*B.g; }
+          else if(k<2.5){ gM=1.; gR=.24+.2*n2; bm=vec4(.12,0.,0.,.32); c=mix(c,vec3(1.,.70,.28),.45)*(.94-.22*A.a+.12*n); }
+          else if(k<3.5){ gM=.96; gR=.27+.25*n2+.1*A.b; bm=vec4(.16,0.,-.10,0.); c=c*(.70+.35*n)*.95; }
+          else if(k<6.5){ bu=vec2(du.x*7.,du.y*.6); vec4 S=texture2D(uDet,bu); gM=0.; gR=.62; bm=vec4(.45,0.,0.,0.); c*=.6+.75*S.r; }
+          else if(k<7.5){ gM=.0; gR=.10+.10*n; bm=vec4(.05,0.,0.,.06); c*=.84+.28*n; }
+          else if(k<8.5){ gM=0.; gR=.82+.14*n2; bm=vec4(1.25,0.,0.,0.); c*=.54+.56*n+.32*n2; }
+          else if(k<9.5){ vec4 S=texture2D(uDet,du*3.1+.17); gM=.08; gR=.44-.12*S.a; bu=du*3.1+.17; bm=vec4(.10,0.,0.,.035); c*=.86+.18*n; c=mix(c,min(c*1.28+.015,vec3(1.)),S.a*.42); }
+          else { gM=.97; gR=mix(.34+.2*n2,.20,A.a); bm=vec4(.10,0.,0.,.50); c=mix(c*(.70+.35*n),vec3(1.,.70,.30),A.a*.85); }
+          vec2 bx=dFdx(bu), by=dFdy(bu); float h0=dot(texture2D(uDet,bu),bm); gH=vec2(dot(texture2D(uDet,bu+bx),bm)-h0,dot(texture2D(uDet,bu+by),bm)-h0)*step(dot(bx,bx)+dot(by,by),.03);
+          diffuseColor.rgb=c; }`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;')
+        .replace('#include <normal_fragment_maps>', `{ vec3 vp=-vViewPosition; vec3 sx=dFdx(vp), sy=dFdy(vp); vec3 R1=cross(sy,normal), R2=cross(normal,sx); float dt=dot(sx,R1)*faceDirection; vec2 dh=gH*.0125; vec3 gr=sign(dt)*(dh.x*R1+dh.y*R2); normal=normalize(abs(dt)*normal-gr); }`)
+        .replace('#include <opaque_fragment>', `
+        { vec3 vCl=vColor.rgb*vColor.rgb; vec3 vd=normalize(vViewPosition); float nv=saturate(dot(normal,vd)); float rim=pow(1.-nv,3.2); vec3 base=diffuseColor.rgb;
+          outgoingLight+=base*isK(9.)*pow(1.-nv,1.6)*.55;
+          outgoingLight+=uRim*rim*${o.rimK === undefined ? '.55' : o.rimK.toFixed(2)}*(.35+.65*saturate(normal.y*.6+.5));
+          outgoingLight=mix(outgoingLight, vCl*vCl*.9+vCl*(1.25+.25*sin(uTime*2.3+vOP.y*3.))+pow(1.-nv,2.)*vCl*1.3, vGlow);
+          outgoingLight*=uTint; outgoingLight=mix(outgoingLight, vec3(1.9,1.65,1.35), uFlash*.55); ${war ? 'outgoingLight=warMix(outgoingLight);' : ''} }
+        ${soft ? 'gl_FragColor=vec4(outgoingLight,uFade);' : '#include <opaque_fragment>'}`);
+      s.fragmentShader = f;
+    };
+    m.customProgramCacheKey = () => ['u', war ? 'w' : '', soft ? 'm' : '', o.rimK].join('|'); return m;
+  }
+  // 半透明只在需要时打开，平时按不透明画，手机显卡最省力
+  M.setFade = (mat, f) => { const v = f > 0.98 ? 1 : f; mat.userData.U.uFade.value = v; if (mat.userData.soft) mat.alphaToCoverage = v < 1; };
+  // 投影用的材质按 实例、骨骼、普通 三类分开，避免同一帧里反复检查着色器
+  const DM = {}; M.depthMat = (k) => DM[k] || (DM[k] = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }));
+  M.unitMat = unitMat; { const d = new Uint8Array([255, 255, 255, 0]); M.white = new T.DataTexture(d, 1, 1); M.white.needsUpdate = true; }
+
+  // —— 后期 ——
+  // 主画面渲染到一张固定大小的 HDR 贴图；降分辨率时只缩小绘制区域（scale），不重新分配显存，所以不会卡
+  class Post {
+    constructor(r, q) {
+      this.r = r; this.q = q; this.scale = 1; this.bloomOn = q > 0; const lin = { minFilter: T.LinearFilter, magFilter: T.LinearFilter }; const [type, samples] = Post.pick(r, q > 0 ? 4 : 0), o = { type, depthBuffer: false, ...lin }; this.hdr = type === T.HalfFloatType;
+      this.main = new T.WebGLRenderTarget(4, 4, { type, samples, ...lin }); this.main.scissorTest = true; this.b = [0, 1, 2].map(() => [new T.WebGLRenderTarget(4, 4, o), new T.WebGLRenderTarget(4, 4, o)]);
+      this.mB = fsMat(`varying vec2 vU; uniform sampler2D t; uniform vec2 px,uS; vec3 s(vec2 o){ vec3 c=min(texture2D(t,min(vU*uS+o*px,uS-px)).rgb,vec3(14.)); float l=max(c.r,max(c.g,c.b)); return c*smoothstep(${this.hdr ? '1.0,2.1' : '.86,1.'},l)/(1.+l*.10); } void main(){ gl_FragColor=vec4((s(vec2(-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.)))*.25,1.); }`, { t: { value: null }, px: { value: new T.Vector2() }, uS: { value: new T.Vector2(1, 1) } });
+      this.mD = fsMat('varying vec2 vU; uniform sampler2D t; uniform vec2 px; void main(){ gl_FragColor=(texture2D(t,vU+px*vec2(-1.))+texture2D(t,vU+px*vec2(1.,-1.))+texture2D(t,vU+px*vec2(-1.,1.))+texture2D(t,vU+px))*.25; }', { t: { value: null }, px: { value: new T.Vector2() } });
+      this.mG = fsMat('varying vec2 vU; uniform sampler2D t; uniform vec2 d; void main(){ vec3 c=texture2D(t,vU).rgb*.227; c+=(texture2D(t,vU+d*1.385).rgb+texture2D(t,vU-d*1.385).rgb)*.316; c+=(texture2D(t,vU+d*3.23).rgb+texture2D(t,vU-d*3.23).rgb)*.0703; gl_FragColor=vec4(c,1.); }', { t: { value: null }, d: { value: new T.Vector2() } });
+      this.U = { t: { value: null }, b0: { value: null }, b1: { value: null }, b2: { value: null }, px: { value: new T.Vector2() }, uS: { value: new T.Vector2(1, 1) }, uGray: { value: 0 }, uHurt: { value: 0 }, uVig: { value: 0.3 }, uExp: { value: 1 }, uAsp: { value: 2 }, uShock: { value: [new T.Vector4(), new T.Vector4()] }, uTime: M.uTime };
+      this.mC = fsMat(`varying vec2 vU; uniform sampler2D t,b0,b1,b2; uniform vec2 px,uS; uniform float uGray,uHurt,uVig,uExp,uTime,uAsp; uniform vec4 uShock[2];
+        vec3 aces(vec3 v){ v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v; vec3 a=v*(v+.0245786)-.000090537,b=v*(.983729*v+.4329510)+.238081; v=a/b; return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.); }
+        vec3 S(vec2 u){ return texture2D(t,clamp(u*uS,px*.5,uS-px)).rgb; }
+        void main(){ vec2 u=vU;
+          #ifdef SHOCK
+          for(int i=0;i<2;i++){ vec4 k=uShock[i]; if(k.w>.0005){ vec2 d=vU-k.xy; d.x*=uAsp; float l=length(d),w=smoothstep(.055,.0,abs(l-k.z)); vec2 o=d/max(l,.001)*w*k.w; o.x/=uAsp; u-=o; } }
+          #endif
+          vec3 c=S(u); vec2 e=px/uS;
+          #ifdef SHARP
+          vec3 n=S(u+vec2(e.x,0.))+S(u-vec2(e.x,0.))+S(u+vec2(0.,e.y))+S(u-vec2(0.,e.y)); vec3 s=c-n*.25; c=max(vec3(0.),c+clamp(s,-.12,.12)*.55);
+          #endif
+          #ifdef BLOOM
+          c+=texture2D(b0,vU).rgb*.20+texture2D(b1,vU).rgb*.22+texture2D(b2,vU).rgb*.26;
+          #endif
+          c*=uExp*1.16; { float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)); vec3 a=aces(c); c=mix(a,c/max(mx,1e-4)*(mx*(2.2*mx+.09)/(mx*(2.1*mx+.62)+.12)),smoothstep(.70,2.4,mx)*(mx-mn)/max(mx,1e-4)*.46); c=clamp(c,0.,1.); } float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.14); c=mix(c,c*vec3(.93,1.0,1.10),(1.-smoothstep(0.,.42,l))*.55); c=mix(c,c*vec3(1.05,1.01,.94),smoothstep(.45,1.,l)*.7);
+          vec2 q=vU-.5; float v=smoothstep(.32,.86,length(q*vec2(1.05,1.0))); c*=1.-v*uVig; c=mix(c,vec3(l)*vec3(.72,.80,.95)*.8,uGray); c=mix(c,vec3(.55,.02,.02),uHurt*smoothstep(.36,.75,length(q))*.75);
+          c=pow(max(c,0.),vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/255.; gl_FragColor=vec4(c,1.); }`, this.U, Object.assign({}, this.bloomOn ? { BLOOM: 1 } : {}, q > 0 ? { SHARP: 1, SHOCK: 1 } : {}));
+    }
+    // 实测这台设备能不能画 HDR 贴图；不能就退回普通贴图
+    static pick(r, want) {
+      if (Post.best && Post.want === want) return Post.best; const px = new Uint8Array(4), out = new T.WebGLRenderTarget(2, 2, { depthBuffer: false }), src = fsMat('varying vec2 vU; void main(){ gl_FragColor=vec4(.5,2.,.25,1.); }'), cp = fsMat('varying vec2 vU; uniform sampler2D t; void main(){ gl_FragColor=vec4(texture2D(t,vU).rgb*.5,1.); }', { t: { value: null } }); let best = [T.UnsignedByteType, 0];
+      for (const c of [[T.HalfFloatType, want], [T.HalfFloatType, 0]]) { const a = new T.WebGLRenderTarget(8, 8, { type: c[0], samples: c[1] }); let ok = false; try { pass(r, src, a); cp.uniforms.t.value = a.texture; pass(r, cp, out); r.readRenderTargetPixels(out, 0, 0, 1, 1, px); ok = Math.abs(px[0] - 64) < 4 && px[1] > 250 && Math.abs(px[2] - 32) < 4; } catch (e) { ok = false; } a.dispose(); if (ok) { best = c; break; } }
+      r.setRenderTarget(null); out.dispose(); src.dispose(); cp.dispose(); Post.want = want; return (Post.best = best);
+    }
+    size(w, h) { w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h)); if (w === this.w && h === this.h) return; this.w = w; this.h = h; this.main.setSize(w, h); this.b.forEach((p, i) => p.forEach((t) => t.setSize(Math.max(2, w >> (2 + i)), Math.max(2, h >> (2 + i))))); this.U.px.value.set(1 / w, 1 / h); this.U.uAsp.value = w / h; this.setScale(this.scale); }
+    setScale(s) { this.scale = s; const w = Math.max(4, Math.round(this.w * s)), h = Math.max(4, Math.round(this.h * s)); this.main.viewport.set(0, 0, w, h); this.main.scissor.set(0, 0, w, h); this.U.uS.value.set(w / this.w, h / this.h); this.mB.uniforms.uS.value.copy(this.U.uS.value); }
+    render(scene, cam, out = null) {
+      const r = this.r; r.setRenderTarget(this.main); r.clear(); r.render(scene, cam);
+      if (this.bloomOn) { let src = this.main; for (let i = 0; i < 3; i++) { const [a, b] = this.b[i], m = i ? this.mD : this.mB; m.uniforms.t.value = src.texture; m.uniforms.px.value.set(0.5 / src.width * (i ? 1 : 2), 0.5 / src.height * (i ? 1 : 2)); pass(r, m, a); this.mG.uniforms.t.value = a.texture; this.mG.uniforms.d.value.set(1 / a.width, 0); pass(r, this.mG, b); this.mG.uniforms.t.value = b.texture; this.mG.uniforms.d.value.set(0, 1 / a.height); pass(r, this.mG, a); src = a; } this.U.b0.value = this.b[0][0].texture; this.U.b1.value = this.b[1][0].texture; this.U.b2.value = this.b[2][0].texture; }
+      this.U.t.value = this.main.texture; pass(r, this.mC, out);
+    }
+    dispose() { this.main.dispose(); this.b.forEach((p) => p.forEach((t) => t.dispose())); for (const m of [this.mB, this.mD, this.mG, this.mC]) m.dispose(); }
+  }
+  M.Post = Post; M.fsMat = fsMat; M.fsPass = pass; M.NOISE = NOISE;
+})(typeof window !== 'undefined' ? window : globalThis);
