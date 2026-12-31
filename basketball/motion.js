@@ -124,7 +124,15 @@ function motPushOff(T,a,b,u,v){   // the frame of a jump in which the hips are w
 function motSink(p,m,T){   // the moment of a take in which the captured man is as low as he is now, and how far his hips have to come up from there
   const t=T.o.take; let bd=9, k=t-5; for(let i=t-9;i<=t-3;i++){ const d=Math.abs(motHipAt(T,i)-m.hip.y-(m.lu||0))+.012*(i-t+9); if(d<bd){ bd=d; k=i; } } return [k,Math.max(.04,(motHipAt(T,t)-motHipAt(T,k))*p.rig.B.rest[14].y*p.h)];
 }
-function motAction(p,m){
+// Releasing early or late must not rewind the take to its recorded release.
+// Cover the remaining frames from the pose actually shown, up to ground contact.
+function motFinishAir(p,m,T,dt){
+  const o=T.o, f=m.T===T?m.f:o.rel;
+  if(!(dt>0)) return f;
+  const left=motAir(p)[1]+(1-(game.fa??1))/120;
+  return f+Math.min(30*1.8*dt,Math.max(0,o.land-f)*dt/(left+dt));
+}
+function motAction(p,m,dt=0){
   const st=p.state, B=MOT.byTag, F=30;
   if(p.fall>0){ if(!(m.fallD>=p.fall)){ m.fallD=p.fall; m.fallT=0; } const t=m.fallD-p.fall, f=claFallAt(p,m,t), a=m.fallT+.05, u=(t-a)/Math.max(.3,m.fallD-a); return f>=0?{T:B.fall[0],f,mir:p.idx&1,k:'fall'}:{T:B.rise[0],f:12+92*Math.pow(u,1.25),mir:p.idx&1,k:'rise'}; } m.fallD=0;   // his feet go from under him; he sits up and gets back into his stance
   if(st==='shoot'&&p.pump&&p.shotTake){ const o=p.shotTake.o; return {T:p.shotTake,f:lerp(o.start+3,o.take-4,hdFakeUp(p.pump.t)),mir:hdLeft(p)?1:0,k:'shoot'}; }   // only a fake: up on straight legs, and down again
@@ -133,10 +141,12 @@ function motAction(p,m){
     if(!p.jumped){ const S=m.sho||(m.sho={f0:0,g:0,t:9}), left=g-p.t;   // he goes straight from as low as he is into the push: down no further than he has to and never up first. The push itself is as quick as the captured one
       if(o.low!==undefined&&!p.ftShot){ const P=(take-o.low)/F/SHP.push; if(m.act!=='shoot'||p.t<S.t){ S.g=Math.max(left,P+.02); let i=Math.floor(o.low); const y=m.hip.y+(m.lu||0)-((m.ld||0)+(m.lnd&&m.lnd.on&&m.lnd.t>0&&m.ms?Math.max(0,m.ms.y-m.lnd.y):0))/(p.rig.B.rest[14].y*p.h); while(i>(o.start||0)&&motHipAt(T,i)<y) i--; S.f0=Math.max(i,o.low-(S.g-P)*F*SHP.load,o.start||0); } S.t=p.t; f=left<P?take-(take-o.low)*clamp(left/P,0,1):o.low-(o.low-S.f0)*clamp((left-P)/(S.g-P),0,1); }
       else { const r=clamp((take-o.start)/(g*F),1,1.5); f=take-(g-p.t)*F*r; } }
-    else if(!p.released) f=take+clamp((p.t-g)/Math.max(.05,lead),0,1.25)*(o.rel-take); else { f=o.rel+(p.t-rel)*F; if(o.land&&p.y>0){ const tl=(p.vy+Math.sqrt(p.vy*p.vy+19.62*p.y))/9.81; f=o.land-tl*F*Math.min(1.35,(o.land-o.rel)/Math.max(.1,(tl+p.t-rel)*F)); f=Math.max(o.rel,f); } }
+    else if(!p.released) f=take+clamp((p.t-g)/Math.max(.05,lead),0,1.25)*(o.rel-take);
+    else f=o.land&&p.y>0?motFinishAir(p,m,T,dt):o.rel+(p.t-rel)*F;
     return {T,f:Math.max(0,f),mir,k:'shoot'}; }
   if(st==='layup'){ const T=p.lay&&p.lay.k==='power'?B.power[0]:B.layup[0], o=T.o, jt=p.lay?p.lay.jt:.1, rl=p.lay?p.lay.rel:.26, mir=p.lay&&p.lay.hand>0?1:0; let f;
-    if(!p.jumped){ const r=clamp((o.take-o.start)/(jt*F),1,1.5); f=o.take-(jt-p.t)*F*r; } else if(!p.released) f=o.take+clamp((p.t-jt)/rl,0,1.3)*(o.rel-o.take); else { const tl=p.y>0?(p.vy+Math.sqrt(p.vy*p.vy+19.62*p.y))/9.81:0; f=Math.max(o.rel+(p.t-p.relAtT)*F*.6,o.land-tl*F); }
+    if(!p.jumped){ const r=clamp((o.take-o.start)/(jt*F),1,1.5); f=o.take-(jt-p.t)*F*r; } else if(!p.released) f=o.take+clamp((p.t-jt)/rl,0,1.3)*(o.rel-o.take);
+    else f=motFinishAir(p,m,T,dt);
     return {T,f:Math.max(0,f),mir,k:'layup'}; }
   if(st==='dunk'||p.hang>0){ const T=p.dk==='pump'||p.dk==='rev'||p.dk==='two'&&(p.num||0)%2?B.power[0]:B.layup[0], o=T.o, jt=p.dkT||.08; let f; const dn=p.jumped&&p.released&&!(p.hang>0); if(!dn){ f=!p.jumped?o.take-(jt-p.t)*F*clamp((o.take-o.start)/(jt*F),1,1.5):p.hang>0?o.take+7+4*smooth((p.t-(p.relAtT||p.t))/.3):o.take+(p.t-jt)/(p.dkF||.3)*7; m.dkA=f; m.dkB=p.t; } else { const x=o.land-Math.max(p.y>0?(p.vy+Math.sqrt(p.vy*p.vy+19.62*p.y))/9.81:0,m.fl?m.fl.T-m.fl.t:0)*F-o.take-11; f=o.take+11+(x>3?x:x<-3?0:(x+3)*(x+3)/12); if(m.dkA!==undefined&&p.t>=m.dkB) f=lerp(Math.min(m.dkA,f),f,smooth((p.t-m.dkB)/.24)); } return {T,f,mir:!p.dkTwo&&p.dkHand===0?1:0,k:'dunk'}; }
   if(st==='oop'&&p.oop){ const T=B.leap[0], o=T.o, tt=p.oop.t0+p.oop.T-(p.oop.lead||.36)-game.time;   // an alley-oop: he sees the ball coming, his legs have pushed when it is time to leave the floor
@@ -194,7 +204,7 @@ function motMove(p){   // the captured piece for the move that starts now, mirro
   return C;
 }
 function motUpdate(p,m,dt){
-  const h=p.h, B=p.rig.B, HLm=B.rest[14].y*h, F=30, A=motAction(p,m);
+  const h=p.h, B=p.rig.B, HLm=B.rest[14].y*h, F=30, A=motAction(p,m,dt);
   if(A&&A.k==='load') m.lu=(m.lu||0)+(.15-(m.lu||0))*(1-Math.exp(-7*dt)); else if(m.lu>0){ m.hip.y+=m.lu; m.hipp.y+=m.lu; m.ho[1]+=m.lu; m.lu=0; }   // waiting for the ball at the tip he is not as deep as the captured man, who jumps from there at once: nobody comes up from that far down in the moment he has
   m.next-=dt; m.fr=(m.fr||0)+1; if(p.put&&!(p.fall>0)&&(m.act==='fall'||m.act==='rise')){ m.T=null; m.act=null; }   // play goes on somewhere else while he is still down: there he stands, he does not come up through the floor
   const mvc=p.state==='move'&&p.mv&&p.mv.cap; if(A||p.fall>0) gaitOff(m); else if(mvc){ gaitStep(p,m,dt,'D'); flowStride(m.ga,dt,p.put); } gaitShot(p,m,A,dt);

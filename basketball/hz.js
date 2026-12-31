@@ -49,6 +49,12 @@ const HALF={on:true,ball:3,man:.9,rim:5.5,cam:6.5,wait:.25,T:.16,far:.7,turn:.9}
 function halfOut(p){   // true: this player has nothing to do with the play just now
   const b=game.ball, m=p.mo; if(!m||m.act||isUser(p)||b.holder===p||p.state!=='idle'||p.fall>0||p.hang>0||p.y>.01||p.landT>0||p.box||p.pb||p.screenSet||p.catchT>0||p.passW||p.passAnim>0||p.biteT>0||p.gs||b.state==='jb'||b.state==='pass'&&b.passTo===p||motComing(p)) return false;
   let x=p.x-b.x, z=p.z-b.z; if(x*x+z*z<HALF.ball*HALF.ball) return false; if(!b.holder&&b.state!=='pass'&&b.state!=='dead'){ x=p.x-RIM.x; z=p.z-RIM.z; if(x*x+z*z<HALF.rim*HALF.rim) return false; }
+  // Restore every pose before a fast cut or a steal reaches the ball.
+  // The interpolation delay then fades while the player is still off the ball.
+  if(b.state!=='dead'){
+    const dx=x+(p.vx-b.vx)*HALF.T, dz=z+(p.vz-b.vz)*HALF.T;
+    if(dx*dx+dz*dz<HALF.ball*HALF.ball) return false;
+  }
   for(const o of game.players) if(o!==p){ x=o.x-p.x; z=o.z-p.z; if(x*x+z*z<HALF.man*HALF.man) return false; }
   const e=camera3.matrixWorld.elements, g=p.rig.g.matrixWorld.elements, y=g[13]+1-e[13]; x=g[12]-e[12]; z=g[14]-e[14]; return x*x+y*y+z*z>HALF.cam*HALF.cam;
 }
@@ -61,7 +67,7 @@ function halfShow(R,b,a,u){   // what is drawn of him: the pose b, or so far (u)
 function halfPose(o,dt,i,out){   // out: he has nothing to do with the play just now
   const R=o.rig, M=R&&R.sk&&R.sk.boneMatrices; if(!M||!R.p66){ poseRig(o,dt); return; } const g=R.g, S=R.hf||(R.hf={k:i&1,t:0,ok:false,mix:false,late:0,out:0,a:new Float32Array(M.length),b:new Float32Array(M.length),pa:new Float32Array(462),pb:new Float32Array(462),x:0,y:0,z:0,w:0});
   if(S.mix){ halfShow(R,S.pb,null,0); S.mix=false; }   // what was drawn half-way goes back to the pose itself
-  if(!HALF.on||!(dt>0)||dt>.1||game.mode!=='game'||CUT.on||!g.visible){ poseRig(o,dt+S.t); S.t=0; S.ok=false; S.late=S.out=0; return; }   // also when the camera stands in front of him
+  if(o.put||!HALF.on||!(dt>0)||dt>.1||game.mode!=='game'||CUT.on||!g.visible){ poseRig(o,dt+S.t); S.t=0; S.ok=false; S.late=S.out=0; return; }   // also when the camera stands in front of him
   S.out=out?S.out+dt:0; S.late=S.out>=HALF.wait?Math.min(1,S.late+dt/HALF.T):Math.max(0,S.late-dt/HALF.T); S.t+=dt;
   if(S.late>=1&&S.ok&&++S.k&1){ M.set(S.b); g.position.set(S.x,S.y,S.z); g.rotation.y=S.w; R.sk.dirty=true; return; }   // not his picture: the last pose as it is, that is one picture late
   const T=S.t; poseRig(o,T); S.t=0; let t=S.a; S.a=S.b; S.b=t; t.set(M); t=S.pa; S.pa=S.pb; S.pb=t; halfKeep(R,t);

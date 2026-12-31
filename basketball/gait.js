@@ -490,8 +490,16 @@ function gaitMass(p,m,py,hip,dt){
 const DRP={on:true,g:[8,4.6],reb:.74,sit:{reb:.80,shoot:.34,jump:.34,layup:.10,dunk:.12,else:.12},deep:[.60,.71],up:[.78,1.0],k:7.5,w:14,till:[.30,.35],q:[7,22,32,70],lean:.60};
 function gaitDrop(p,D,S,Y,dt){
   const V=clamp((Y-S.y)/dt,-7,5), sp=Math.hypot(p.vx,p.vz), HL=p.rig.B.rest[14].y*p.h; if(!D.t){ D.y=S.y+S.E; D.v=clamp(S.V+S.r,-D.fall-.8,-.4); D.g=Math.max((DRP.g[0]+DRP.g[1]*-D.v)*(D.reb?DRP.reb:1),(D.v*D.v-1)/(2*Math.max(.05,D.y-D.deep*HL)))*(1+.35*smooth((sp-2.5)/2)); D.f=Y; if(D.fv) D.fv.f=0; }
-  D.t+=dt; const quick=p.state!=='idle'&&p.state!=='steal', q=DRP.q, z=quick?1:smooth((D.t-DRP.till[0])/DRP.till[1]), up=lerp(lerp(DRP.up[0],DRP.up[1],smooth((sp-1)/2)),q[0],z*z), k=lerp(DRP.k,q[1],z), w=lerp(DRP.w,q[2],z), g=lerp(D.g,q[3],z); S.y=Y; S.V=V; let n=dt>.01?2:1; const h=dt/n;
-  for(;n>0;n--){ const vs=clamp((Y-D.y)*k,-2,up); D.v+=clamp((vs-D.v)*w,-9.81,g)*h; D.y+=D.v*h; }
+  // Follow the changing hip target in steps of at most one physics tick, also on a long frame.
+  const quick=p.state!=='idle'&&p.state!=='steal', q=DRP.q, rise=lerp(DRP.up[0],DRP.up[1],smooth((sp-1)/2));
+  const n=Math.max(1,Math.ceil(dt*120-1e-6)), h=dt/n;
+  let z;
+  for(let i=1;i<=n;i++){
+    D.t+=h; z=quick?1:smooth((D.t-DRP.till[0])/DRP.till[1]);
+    const up=lerp(rise,q[0],z*z), k=lerp(DRP.k,q[1],z), w=lerp(DRP.w,q[2],z), g=lerp(D.g,q[3],z);
+    const vs=clamp((lerp(S.y,Y,i/n)-D.y)*k,-2,up); D.v+=clamp((vs-D.v)*w,-9.81,g)*h; D.y+=D.v*h;
+  }
+  S.y=Y; S.V=V;
   D.y=Math.max(D.y,Y-.36*p.h);
   if(D.t>.18&&Math.abs(Y-D.y)<(z>.8?.04:.015)&&(z>.8||Math.abs(D.v-V)<.35)){ D.on=false; S.E=D.y-Y; S.r=D.v-V; }
 }
@@ -647,12 +655,45 @@ function gaitRise(p,m,A,dt,S){
 }
 function gaitShot(p,m,A,dt){
   const S=m.sf||(m.sf={on:false,f:[0,1].map(()=>({st:true,x:0,z:0,yaw:0,lx:0,lz:0,lyaw:0,tx:0,tz:0,w:0,fl:1,a:0,b:0,go:false}))}); if(A&&(p.state==='layup'||p.state==='dunk')){ if(S.k!==p.state) S.on=false; gaitRise(p,m,A,dt,S); return; } if(S.k&&S.on) S.on=false; S.k=null; if(!A||p.state!=='shoot'||p.jumped||(p.y||0)>.02||p.ftShot||A.T.o.take===undefined){ S.on=false; return; }
-  const g=p.gather||.35, left=Math.max(0,g-p.t), R=p.gr, h=p.h, B=p.rig.B, HL=B.rest[14].y*h, px=p.rx??p.x, pz=p.rz??p.z, vx=R?R.vx:p.vx, vz=R?R.vz:p.vz, sv=p.sv||{x:0,z:0};
-  if(!S.on){ if(p.t>.06||m.feet[0].ox===undefined||left<.12) return; S.on=true; S.g=left; S.t=0; gaitFrom(m,0); gaitFrom(m,1); }
-  const yw=p.yawT??p.yaw, c=Math.cos(yw), s=Math.sin(yw), X=px+(vx+sv.x)*.5*left, Z=pz+(vz+sv.z)*.5*left; motSample(A.T,A.T.o.take,A.mir,_gA,_gh); const O=[0,1].map(i=>{ const t=i?18:14, a=new THREE.Vector3().subVectors(B.off[t],B.off[i?14:18]).multiplyScalar(.5*h).applyQuaternion(_gA[0]).addScaledVector(_gh,HL); for(let k=1;k<4;k++) a.add(_gv.copy(B.off[t+k]).multiplyScalar(h).applyQuaternion(_gA[t+k-1])); const f=_gv.set(0,0,1).applyQuaternion(_gA[t+2]), sd=i?-1:1; a.x=sd*Math.max(sd*a.x,.055*h); return [X+a.x*c+a.z*s,Z-a.x*s+a.z*c,yw+clamp(Math.atan2(f.x,f.z),-.6,.6)]; });
-  if(!(S.t>0)){ const d=[0,1].map(i=>Math.hypot(m.feet[i].ox-O[i][0],m.feet[i].oz-O[i][1])), fly=[0,1].map(i=>!m.feet[i].lock&&(m.feet[i].oy||0)-B.rest[17].y*h>.02*h), first=fly[0]!==fly[1]?(fly[0]?0:1):fly[0]?(d[0]<d[1]?0:1):d[0]>d[1]?0:1;   // a foot that is in the air already goes on to its place, then the other one
-    const o=1-first, wd=smooth((Math.hypot(m.feet[o].ox-O[first][0],m.feet[o].oz-O[first][1])-.50*h)/(.30*h));   // out of a run it is a long way to that place: the other foot comes along at once, a low hop into both feet. Waiting for its turn it was left so far behind that he did the splits
-    for(let i=0;i<2;i++){ const f=S.f[i], F=m.feet[i], up=fly[i]; f.x=f.lx=F.ox; f.z=f.lz=F.oz; f.yaw=f.lyaw=F.fy??yw; f.w=0; f.st=true; f.up=false; f.hi=0; f.h0=up?Math.max(0,(F.oy||0)-B.rest[17].y*h):0; f.vx=up?F.vx||0:0; f.vz=up?F.vz||0:0; f.go=up||d[i]>.06*h||Math.abs(angDiff(f.yaw,O[i][2]))>.6; f.a=i===first||up?0:lerp(.42,.12,wd); f.b=i===first?lerp(.56,.64,wd):lerp(.96,.92,wd); if(!S.f[1-i].go&&!up) { f.a=.08; f.b=.80; } } }
+  const left=Math.max(0,(p.gather||.35)-p.t), R=p.gr, h=p.h, B=p.rig.B, px=p.rx??p.x, pz=p.rz??p.z, vx=R?R.vx:p.vx, vz=R?R.vz:p.vz;
+  const start=!S.on;
+  if(start){
+    if(p.t>.06||m.feet[0].ox===undefined||left<.12) return;
+    S.on=true; S.g=left; S.t=0; S.fr=S.eu=null;   // no leg clips or lean from a previous lay-up
+    gaitFrom(m,0); gaitFrom(m,1);
+  }
+  // The take-off stance is local to the body. Only its place on the floor changes as he brakes.
+  if(start||S.T!==A.T||S.lm!==A.mir){
+    S.T=A.T; S.lm=A.mir; S.O=gaitPlace(p,A.T,A.T.o.take,A.mir);
+    S.O[0].x=Math.max(S.O[0].x,.055*h); S.O[1].x=Math.min(S.O[1].x,-.055*h);
+  }
+  const yw=p.yawT??p.yaw, c=Math.cos(yw), s=Math.sin(yw), X=px+(vx+(p.sv?.x??0))*.5*left, Z=pz+(vz+(p.sv?.z??0))*.5*left;
+  for(let i=0;i<2;i++){
+    const f=S.f[i], a=S.O[i]; if(!start&&(!f.go||f.done)) continue;
+    f.tx=X+a.x*c+a.z*s; f.tz=Z-a.x*s+a.z*c; f.tyaw=yw+a.yaw;   // gaitFoot also uses the step length for clearance
+    if(!start) continue;
+    const F=m.feet[i], dy=(F.oy||0)-B.rest[17].y*h, up=!F.lock&&dy>.02*h;
+    f.x=f.lx=F.ox; f.z=f.lz=F.oz; f.yaw=f.lyaw=F.fy??yw; f.w=0; f.st=true; f.done=false;
+    f.up=false; f.hi=0; f.h0=up?dy:0; f.vx=up?F.vx||0:0; f.vz=up?F.vz||0:0;
+    f.dist=Math.hypot(f.lx-f.tx,f.lz-f.tz);
+    f.go=up||f.dist>.06*h||Math.abs(angDiff(f.yaw,f.tyaw))>.6;
+  }
+  if(start){
+    // Plan both feet together. An airborne foot goes first; a long stride needs an overlapping hop.
+    const a=S.f[0], b=S.f[1], first=(a.h0>0)!==(b.h0>0)?(a.h0>0?0:1):a.h0>0?(a.dist<b.dist?0:1):a.dist>b.dist?0:1;
+    const lead=S.f[first], other=S.f[1-first], wd=smooth((Math.hypot(other.lx-lead.tx,other.lz-lead.tz)-.50*h)/(.30*h));
+    for(let i=0;i<2;i++){
+      const f=S.f[i];
+      if(!S.f[1-i].go&&!f.h0){ f.a=.08; f.b=.80; }
+      else { f.a=i===first||f.h0?0:lerp(.42,.12,wd); f.b=i===first?lerp(.56,.64,wd):lerp(.96,.92,wd); }
+    }
+  }
   S.t+=dt; const u=clamp(S.t/S.g,0,1);
-  for(let i=0;i<2;i++){ const f=S.f[i]; if(!f.go) continue; if(S.t<=dt+1e-6) f.done=false; const w=clamp((u-f.a)/(f.b-f.a),0,1); f.w=w; f.st=w<=0||w>=1; if(w<=0) continue; if(w<1||!f.done){ const q=smooth(w), n=(f.b-f.a)*S.g*w*(1-w)*(1-w); f.x=f.lx+(O[i][0]-f.lx)*q+f.vx*n; f.z=f.lz+(O[i][1]-f.lz)*q+f.vz*n; f.yaw=f.lyaw+angDiff(f.lyaw,O[i][2])*q; } f.done=w>=1; }
+  for(let i=0;i<2;i++){
+    const f=S.f[i]; if(!f.go||f.done) continue;
+    const w=f.w=clamp((u-f.a)/(f.b-f.a),0,1); f.st=w<=0||w>=1; if(w<=0) continue;
+    const q=smooth(w), n=(f.b-f.a)*S.g*w*(1-w)*(1-w);
+    f.x=f.lx+(f.tx-f.lx)*q+f.vx*n; f.z=f.lz+(f.tz-f.lz)*q+f.vz*n;
+    f.yaw=f.lyaw+angDiff(f.lyaw,f.tyaw)*q; f.done=w>=1;
+  }
 }

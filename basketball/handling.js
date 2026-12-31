@@ -83,9 +83,26 @@ function hdSpin(mv,o,i,P,V,pos,h,dt,yw){   // P: the palm with the ball, V: its 
   hdBy(pos,(q[0]+s[0])*sd,q[1]+s[1],P); W.k=smooth(W.t/.10); W.a=Math.atan2(q[0],q[1]); W.T=W.t+Math.max(0,HD_SN.rel*mv.dur-mv.t); return W.T-W.t;
 }
 const _hbK=['hold','min','lo','hi','c','up','dn','top'], hdMix=(B,M,w)=>{ if(w>.001) for(const x of _hbK) B[x]=lerp(B[x],M[x],w); };
+// A hesitation can run straight into a low crossover. Keep the new beat from the first
+// instant, but let the palm travel from the previous stroke height over 100 ms.
+const HD_STROKE=['c','up','dn','top'];
+function hdMoveBeat(B,M,dt){
+  if(!M){ B.goal=null; return; }
+  if(B.goal!==M){
+    const blend=B.md&&B.mv>.01;
+    if(blend){ const from=B.from||(B.from={}); for(const key of HD_STROKE) from[key]=B.md[key]; }
+    B.goal=M; B.shift=blend?0:.10;
+    Object.assign(B.md||(B.md={}),M);
+  }
+  if(B.shift<.10){
+    B.shift=Math.min(.10,B.shift+dt);
+    const w=smooth(B.shift/.10);
+    for(const key of HD_STROKE) B.md[key]=lerp(B.from[key],M[key],w);
+  }
+}
 function hdBeat(p,m,sp,dt,sy){   // which of them he is now, one passing into the other. sy: how high his shoulders are (body heights): who is down low has the ball low as well
   const B=m.beat||(m.beat={pr:0,sp:0,mv:0,go:0,sy:.636,n:0,...HD_DR.walk}), n=p.ref?null:nearestOpp(p), pr=n&&n.p&&!(n.p.fall>0)?smooth((2.3-n.d)/1.0):0; { const V_=B.fv||(B.fv={}); B.pr=tcFol(B.pr,V_.pr||0,pr,7,dt); V_.pr=_tcFv; B.sp=tcFol(B.sp,V_.sp||0,sp,9,dt); V_.sp=_tcFv; } if(sy) { const V_=B.fv||(B.fv={}); B.sy=tcFol(B.sy,V_.sy||0,clamp(sy,.45,.70),9,dt); V_.sy=_tcFv; }
-  const a=HD_DR.stand, b=HD_DR.walk, c=HD_DR.run, s=B.sp, u=clamp(s/1.6,0,1), v=clamp((s-1.6)/2.6,0,1), q=clamp(B.pr,0,1)*(1-.45*v), M=p.state==='move'&&p.mv?HD_DM[p.mv.type]:null, G=HD_DT[p.num]||HD_DT[8], l=B.sy/.636; if(M) B.md=M;
+  const a=HD_DR.stand, b=HD_DR.walk, c=HD_DR.run, s=B.sp, u=clamp(s/1.6,0,1), v=clamp((s-1.6)/2.6,0,1), q=clamp(B.pr,0,1)*(1-.45*v), M=p.state==='move'&&p.mv?HD_DM[p.mv.type]:null, G=HD_DT[p.num]||HD_DT[8], l=B.sy/.636; hdMoveBeat(B,M,dt);
   { const V_=B.fv||(B.fv={}); B.mv=tcFol(B.mv,V_.mv||0,M?1:0,M?p.mv.type==='jab'?60:26:9,dt); V_.mv=_tcFv; B.go=tcFol(B.go,V_.go||0,!M&&p.state==='idle'?Math.max(smooth((sp-s-.35)/.6),p.firstStep>.15&&sp>1.8?.8:0):0,14,dt); V_.go=_tcFv; }
   for(const x of _hbK) B[x]=lerp(s<1.6?lerp(a[x],b[x],u):lerp(b[x],c[x],v),lerp(HD_DR.face[x],HD_DR.press[x],u),q); hdMix(B,HD_DM.go,clamp(B.go,0,1)); if(B.md) hdMix(B,B.md,clamp(B.mv,0,1));
   const f=(1-v)*(1-(.10+.45*u)*q)*(1-clamp(B.mv,0,1))*(1-clamp(B.go,0,1)), g=G.r[B.n%G.r.length], r=1+(lerp(g,G.r.length>2?g:HD_FR[B.n%4],q*(1-u))-1)*f, t=(1+(G.t-1)*(1-.5*q))*r, k=G.c*l*(1+(r-1)*.45); B.hold*=t; B.min*=Math.min(1.2,t); B.lo*=t; B.hi*=t; B.c*=k; B.up*=l*G.u*(1+(r-1)*.6); B.dn*=l*G.u; B.w=G.w; B.pm=G.pm; return B;
@@ -203,14 +220,29 @@ function hdGather(p,m,h,B,Q,pos,has,dt){
   if(live&&(H.on||jt-p.t>(lay?.07:.13))){
     const s=lay?(p.lay&&p.lay.hand>0?1:-1):p.dkHand===0?1:-1;
     if(!H.on||p.t<H.t){ const q=m.ball; H.on=true; H.nb=true; H.t0=p.t-(dt>0?dt:0); H.s=s; H.sw=lerp(.45,1.35,hdRnd(p,1)); H.up=hdRnd(p,2)>.70?.17:.05*hdRnd(p,3); H.b0[0]=clamp((q.x-C.x)*s/h,-.40,.40); H.b0[1]=clamp((q.y-C.y)/h,-.55,.20); H.b0[2]=clamp((q.z-C.z)/h,.02,.42); if(!H.tv) H.tv=new THREE.Vector3(); H.tv.set(q.vx||0,q.vy||0,q.vz||0); { const l=H.tv.length(); const mx=clamp(.75/Math.max(.08,jt-p.t),3.5,6.5); if(l>mx) H.tv.multiplyScalar(mx/l); }   // the ball goes on from where it is and as fast as it moves, also when he dribbles it far out beside him
-      H.g0=[0,1].map(i=>{ const P=m.rc&&m.rc[i].ha; if(!P) return null; const x=q.x-P.x, y=q.y-P.y, z=q.z-P.z, l=Math.hypot(x,y,z); return l>.02&&l<BALL_R*1.5?[x/l,y/l,z/l]:null; }); H.jn=[0,1].map(i=>{ const P=m.rc&&m.rc[i].ha; return H.g0[i]||!P?.10:clamp((Math.hypot(q.x-P.x,q.y-P.y,q.z-P.z)-BALL_R)/HD_GR,.10,.26); }); if(!H.q) H.q=[H.w,H.w]; } H.t=p.t;   // g0: where a hand that has the ball is on it now; jn: how long the other one needs to come to it, q: how far each of them is
-    const T=Math.max(.08,jt-H.t0), k=clamp((p.t-H.t0)/T,0,1), E=lay?HD_GL:HD_GA, own=lay?hdOwn(p):HD_OWN0, up=Math.min(.17,H.up+own.y), G=smooth(lay?(T-.24)/.20:(T-.16)/.18), mid=lay?lerp((H.b0[0]+E[1][0])/2,clamp(E[0][0]*H.sw*own.w,-.17,0),G):lerp(E[1][0],E[0][0]*H.sw,G), k3=lay?[E[2][0],Math.min(E[2][1],H.b0[1]+5*T/h),E[2][2]]:E[2], eu=lay&&p.euro&&p.euro.a>0?p.euro:null, X=HD_EU, u1=eu?clamp((eu.a+X.t[0]-H.t0)/T,.22,.62):.36, u2=eu?clamp(1-X.t[1]/T,u1+.2,.9):lay?.68:.70, v0=[H.tv.x*H.s*T/h,H.tv.y*T/h,H.tv.z*T/h], vy=lay?HD_GO*T/h:0, k1=eu?hdNear(_hgK[0],X.out[0],X.out[1]+up,X.out[2]+up*.15,H.b0,X.v*u1*T/h):hdNear(_hgK[0],mid,E[0][1]+up,E[0][2]+up*.15,H.b0,HD_GV*.36*T/h), k2=eu?hdNear(_hgK[1],X.over[0],X.over[1]+up*.9,X.over[2],k1,X.v*(u2-u1)*T/h):hdNear(_hgK[1],E[1][0]*lerp(1,own.w,.5),E[1][1]+up*.9,E[1][2],k1,HD_GV*(lay?.32:.34)*T/h); if(lay&&G<1){ hdStraight(k1,.36,H.b0,v0,k3,vy,G); hdStraight(k2,.68,H.b0,v0,k3,vy,G); } const K=[hdKey(0,0,H.b0,0,0,0,.60,-.45,-.50),hdKey(1,u1,k1,0,0,0,.65,-.40,-.50),hdKey(2,u2,k2,0,0,0,.65,-.40,-.50),hdKey(3,1,k3,0,0,0,.60,-.55,-.10)];   // with no time for it the ball goes up the short way
+      // Keep the dribbling hand on the ball as its palm rolls to the side. Only the
+      // free hand has to reach for it. Fade contact near the edge of the grip.
+      if(!H.g0){ H.g0=[null,null]; H.jn=[0,0]; H.q=[0,0]; }
+      for(let i=0;i<2;i++){
+        const P=m.rc&&m.rc[i].ha;
+        H.g0[i]=null; H.jn[i]=.10; H.q[i]=H.w;
+        if(!P) continue;
+        const x=q.x-P.x, y=q.y-P.y, z=q.z-P.z, l=Math.hypot(x,y,z);
+        if(l>.02&&l<BALL_R*1.5){
+          H.g0[i]=[x/l,y/l,z/l];
+          H.q[i]=Math.max(H.w,1-smooth((l/BALL_R-1.05)/.45));
+        } else H.jn[i]=clamp((l-BALL_R)/HD_GR,.10,.26);
+      }
+    } H.t=p.t;
+    const T=Math.max(.08,jt-H.t0), k=clamp((p.t-H.t0)/T,0,1), E=lay?HD_GL:HD_GA, own=lay?hdOwn(p):HD_OWN0, up=Math.min(.17,H.up+own.y), G=smooth(lay?(T-.24)/.20:(T-.16)/.18), mid=lay?lerp((H.b0[0]+E[1][0])/2,clamp(E[0][0]*H.sw*own.w,-.17,0),G):lerp(E[1][0],E[0][0]*H.sw,G), k3=lay?[E[2][0],Math.min(E[2][1],H.b0[1]+5*T/h),E[2][2]]:E[2], eu=lay&&p.euro&&p.euro.a>0?p.euro:null, X=HD_EU, u1=eu?clamp((eu.a+X.t[0]-H.t0)/T,.22,.62):.36, u2=eu?clamp(1-X.t[1]/T,u1+.2,.9):lay?.68:.70, v0=[H.tv.x*H.s*T/h,H.tv.y*T/h,H.tv.z*T/h], vy=lay?HD_GO*T/h:0, k1=eu?hdNear(_hgK[0],X.out[0],X.out[1]+up,X.out[2]+up*.15,H.b0,X.v*u1*T/h):hdNear(_hgK[0],mid,E[0][1]+up,E[0][2]+up*.15,H.b0,HD_GV*.36*T/h), k2=eu?hdNear(_hgK[1],X.over[0],X.over[1]+up*.9,X.over[2],k1,X.v*(u2-u1)*T/h):hdNear(_hgK[1],E[1][0]*lerp(1,own.w,.5),E[1][1]+up*.9,E[1][2],k1,HD_GV*(lay?.32:.34)*T/h); if(lay&&G<1){ hdStraight(k1,u1,H.b0,v0,k3,vy,G); hdStraight(k2,u2,H.b0,v0,k3,vy,G); } const K=[hdKey(0,0,H.b0,0,0,0,.60,-.45,-.50),hdKey(1,u1,k1,0,0,0,.65,-.40,-.50),hdKey(2,u2,k2,0,0,0,.65,-.40,-.50),hdKey(3,1,k3,0,0,0,.60,-.55,-.10)];   // with no time for it the ball goes up the short way
     K.v0=v0; if(lay){ K.t=1; K.v1=[0,vy,0]; } motPath(K,null,k,o); { const u=(p.t-H.t0)/Math.min(HD_GB,T*.3); if(u<1){ const w=u*u*u*(10-15*u+6*u*u); for(let c=0;c<3;c++) o[c]=lerp(H.b0[c]+K.v0[c]*k,o[c],w); } }   // his hands take it along bit by bit: at first it still goes as it went
     H.b1.copy(H.b); H.b.set(C.x+H.s*o[0]*h,C.y+o[1]*h,C.z+o[2]*h); const tl=clamp(o[0]*3,-.4,.4)*H.s; H.w=dt>0?Math.min(1,H.w+dt/.10):1;
     for(let i=0;i<2;i++){ const sd=i?-1:1, n=H.n[i].set(-sd*.92,.30-sd*tl*.6,.26).normalize(), g=H.g0&&H.g0[i]; if(g) motArc(_hsJ2.set(g[0],g[1],g[2]),_hs2.copy(n),smooth((p.t-H.t0)/Math.min(HD_GS,T*.5)),_hsV.set(-sd*.86,-.5,.1),n); H.q[i]=dt>0?Math.min(1,H.q[i]+dt/Math.max(.10,Math.min(H.jn[i],T*.6))):1; D.w[i]=smooth(H.q[i]); }
     for(let i=0;i<2;i++){ const cl=i?10:6, S=_hdSh[i], n=H.n[i], L=(B.len[cl+2]+B.len[cl+3]+B.hand*.46)*h*HD_GF, x=H.b.x-n.x*BALL_R*.985-S.x, y=H.b.y-n.y*BALL_R*.985-S.y, z=H.b.z-n.z*BALL_R*.985-S.z, l=Math.hypot(x,y,z); if(l>L){ const f=(l-L)/l*D.w[i]; H.b.x-=x*f; H.b.y-=y*f; H.b.z-=z*f; } }   // never further away than both his arms reach: a hand that is on the ball stays on it
     for(let i=0;i<2;i++){ const d=D[i], sd=i?-1:1, n=H.n[i]; d.n.x=n.x; d.n.y=n.y; d.n.z=n.z; d.palm.x=H.b.x-n.x*BALL_R*.985; d.palm.y=H.b.y-n.y*BALL_R*.985; d.palm.z=H.b.z-n.z*BALL_R*.985; d.pole.x=sd*o[6]; d.pole.y=o[7]; d.pole.z=o[8]; }
-    H.e=[0,1].map(i=>[D[i].palm.x-C.x,D[i].palm.y-C.y,D[i].palm.z-C.z]); return D; }
+    if(!H.e) H.e=[[0,0,0],[0,0,0]];
+    for(let i=0;i<2;i++){ const e=H.e[i], palm=D[i].palm; e[0]=palm.x-C.x; e[1]=palm.y-C.y; e[2]=palm.z-C.z; }
+    return D; }
   H.on=false; if(!H.e||!(H.w>0)){ H.w=0; return null; } H.w=Math.max(0,H.w-dt/.14); for(let i=0;i<2;i++){ const d=D[i], e=H.e[i]; e[1]+=dt*1.6*h/2; d.palm.x=C.x+e[0]; d.palm.y=C.y+e[1]; d.palm.z=C.z+e[2]; if(H.q) H.q[i]=Math.min(H.q[i],H.w); D.w[i]=smooth(H.q?H.q[i]:H.w); } return D;   // the captured arms, or the ones of the finish, take over on the way up
 }
 // The finish. From the moment he leaves the floor the ball goes one way up, as in a jump shot: on from where it is and as fast as it moves, never standing still, and it leaves while the hand is still sending it. The hands go with the ball. Both are on it until LYP[k].two; then the one that finishes slides from beside it to under it and the other one comes away.

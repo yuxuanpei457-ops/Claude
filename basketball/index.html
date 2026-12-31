@@ -372,12 +372,12 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 <script src="lib/three.min.js"></script>
 <script src="type.js?v=81"></script>
 <script src="folds.js?v=81"></script>
-<script src="human.js?v=81"></script>
+<script src="human.js?v=83"></script>
 <script src="bones.js?v=81"></script>
 <script src="face.js?v=81"></script>
-<script src="gait.js?v=81"></script>
-<script src="motion.js?v=81"></script>
-<script src="handling.js?v=81"></script>
+<script src="gait.js?v=83"></script>
+<script src="motion.js?v=83"></script>
+<script src="handling.js?v=83"></script>
 <script src="touch.js?v=81"></script>
 <script src="clash.js?v=81"></script>
 <script src="post.js?v=81"></script>
@@ -395,7 +395,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 <script src="hall.js?v=81"></script>
 <script src="flow.js?v=81"></script>
 <script src="live.js?v=81"></script>
-<script src="hz.js?v=82"></script>
+<script src="hz.js?v=83"></script>
 <script src="look.js?v=81"></script>
 <script src="shutter.js?v=81"></script>
 <script src="cam.js?v=81"></script>
@@ -411,7 +411,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 <script src="react.js?v=81"></script>
 <script src="life.js?v=81"></script>
 <script src="sound.js?v=81"></script>
-<script src="news.js?v=81"></script>
+<script src="news.js?v=83"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -4125,11 +4125,13 @@ const CAMCFG={broadcast:{dist:20,h:7.8,hfov:42,zoom:.56,all:.66,mate:.70,to:.72,
 // The side cameras work like the operator of a television camera: they pan, tilt and zoom so that everybody who matters fills the picture. That is the ball (with the top of its
 // flight), the player you control and the basket under attack; then the others, nearest to the ball first, as long as they fit.
 const CAMFIT={l:.90,r:.86,t:.84,b:.80,fly:1.04,under:4.8,reb:1.02,veil:.3,see:.55,run:.07,recv:.1,thumb:.25,btn:.79};   // CAMCFG all: how wide the lens gets for the men who are not in the play (the closer, the better one sees how everybody moves); mate: for those you could pass to; to: for the one who would get the pass (all wider on the way up the floor; who is outside has a plate at the edge of the picture); fly: for the top of a shot; see: from which part of the wind-up on he knows that it comes; run: how much faster he is then; recv: how much of that for the man a pass goes to, while he is still outside; thumb, btn: a man you look at should not stand under your thumbs, that is left of the one and right of the other part of the screen, if he is in its lower half (aside: how wide the lens gets for that)
-function camFrame(C,aspect){   // how far the picture has to move (side, up; in tangents of the lens) and the zoom that is needed
+function camFrame(C,aspect,dt){   // how far the picture has to move (side, up; in tangents of the lens) and the zoom that is needed
   const b=game.ball, u=game.user, T=Math.tan(C.hfov*Math.PI/360), Tv=T/aspect, cam=camera3.position, F=camera3.getWorldDirection(_v), rl=Math.hypot(F.x,F.z), rx=-F.z/rl, rz=F.x/rl, ux=-rz*F.y, uy=rz*F.x-rx*F.z, uz=rx*F.y, e=[1e9,-1e9,1e9,-1e9];
   const see=(o,x,y,z)=>{ if(game.flip){ x=-x; z=28-z; } const dx=x-cam.x, dy=y-cam.y, dz=z-cam.z, d=dx*F.x+dy*F.y+dz*F.z; if(d<1.5) return; const a=(dx*rx+dz*rz)/d, c=(dx*ux+dy*uy+dz*uz)/d; o[0]=Math.min(o[0],a); o[1]=Math.max(o[1],a); o[2]=Math.min(o[2],c); o[3]=Math.max(o[3],c); };
   const lead=game.full?.42:.25, man=(o,p)=>{ const m=.45*(game.flip?-1:1), x=p.x+p.vx*lead*.6, z=p.z+p.vz*lead; see(o,x,-.05,z-m); see(o,x,p.h+(p.y||0)+.42,z+m); }, wide=o=>Math.max((o[1]-o[0])/(T*(CAMFIT.l+CAMFIT.r)),(o[3]-o[2])/(Tv*(CAMFIT.t+CAMFIT.b)));
-  const zm=camS.zm, aside=(o,p)=>{ const q=[1e9,-1e9,1e9,-1e9], room=C.aside*T*(CAMFIT.l+CAMFIT.r); see(q,p.x+p.vx*lead*.6,.05,p.z+p.vz*lead); const K=camS.ak||(camS.ak=new Map()), k1=smooth((.14-q[2]/(Tv*zm))/.26), k0=K.get(p)??k1, k=k0+(k1-k0)*.045; K.set(p,k); if(!(k>.004)) return;   // slowly, so that the picture does not follow every step
+  // Keep the original 60 Hz response when making room for the player's thumbs.
+  const ease=dt>=.5?1:1-Math.pow(1-.045,60*dt);
+  const zm=camS.zm, aside=(o,p)=>{ const q=[1e9,-1e9,1e9,-1e9], room=C.aside*T*(CAMFIT.l+CAMFIT.r); see(q,p.x+p.vx*lead*.6,.05,p.z+p.vz*lead); const K=camS.ak||(camS.ak=new Map()), k1=smooth((.14-q[2]/(Tv*zm))/.26), k0=K.get(p)??k1, k=k0+(k1-k0)*ease; K.set(p,k); if(!(k>.004)) return;   // slowly, so that the picture does not follow every step
     o[0]=Math.min(o[0],Math.max(q[0]-k*(CAMFIT.l-1+2*CAMFIT.thumb)*T*zm,o[1]-room)); o[1]=Math.max(o[1],Math.min(q[1]+k*(CAMFIT.r+1-2*CAMFIT.btn)*T*zm,o[0]+room)); };
   const K=camS.slam, X=K?null:rxFocus(); if(K){   // somebody goes up to dunk (cam.js): the ring stands where it belongs, he and the floor below him are in the picture
     const s=game.flip?-1:1, p=K.p, u1=game.user, r=[1e9,-1e9,1e9,-1e9], L=SLM, far=o=>Math.max(s*(r[0]-(s>0?o[0]:o[1]))/(T*(.84+L.ring)),(o[3]-o[2])/(Tv*(L.t+L.b))), body=(o,q)=>{ see(o,q.x-.4,-.05,q.z+.5); see(o,q.x+.4,-.05,q.z+.5); see(o,q.x,(q.y||0)+q.h+.1,q.z+.5); }; see(r,RIM.x,RIM.y,RIM.z); for(const x of [-.92,.92]) see(e,x,3.97,RIM.z-.38); body(e,p); if(b.state==='pass'){ const t=Math.max(0,b.vy/9.81); see(e,b.x,b.y+.3,b.z); see(e,b.x+b.vx*t,b.y+b.vy*t/2+.3,b.z+b.vz*t); }   // a lob for him: with the top of its flight
@@ -4166,7 +4168,7 @@ function updateCamera(dt){
     const C=game.camMode==='close'?CAMCFG.close:CAMCFG.broadcast, snap=dt>=.5; if(camS.ty===undefined||camS.zm===undefined){ camS.ty=1.45; camS.zm=1; }
     const place=()=>{ camera3.position.set(camS.fx+C.dist*(1-.07*camS.go),C.h*(1-.15*camS.go),camS.fz+C.zoff); camera3.lookAt(camS.fx-0.5,camS.ty,camS.fz); camera3.updateMatrixWorld(); };
     if(snap){ camS.fz=clamp(f.z*C.w+hz*(1-C.w),3,25); camS.fx=0; camS.ty=1.45; camS.ak=camS.inn=null; }
-    const X=!!(camS.slam||rxFocus()); for(let i=snap?6:1;i>0;i--){ place(); camAim(camFrame(C,aspect),C,aspect,dt,snap,f.x,X); }   // one step per picture; after a cut straight to the right place
+    const X=!!(camS.slam||rxFocus()); for(let i=snap?6:1;i>0;i--){ place(); camAim(camFrame(C,aspect,dt),C,aspect,dt,snap,f.x,X); }   // one step per picture; after a cut straight to the right place
     place(); camera3.fov=2*Math.atan(Math.tan(C.hfov*Math.PI/360)*camS.zm*(1-.05*camS.go)/aspect)*180/Math.PI;
   } else {
     // Behind the attack and a little above it, always looking at the basket: the man with the ball stands large in the lower part of the picture, the ring below the score.
@@ -4213,6 +4215,33 @@ function placeBall(dt){   // held: exactly in the drawn hand; let go: it carries
     const e=Math.exp(-Math.max(0,dt)*14); bo.x*=e; bo.y*=e; bo.z*=e; pm.x+=bo.x; pm.y+=bo.y; pm.z+=bo.z; }
   bo.h=b.holder; const w=MOT.bw||(MOT.bw={x:0,y:0,z:0}); w.x=pm.x; w.y=pm.y; w.z=pm.z;
 }
+// Visual rotation only. A bounce rolls along the stroke, a gather arrests
+// that spin, and the shot itself keeps the angular velocity from physics.
+function spinBall(b,dt){
+  if(!(dt>0)) return;
+  const h=b.holder, S=MOT.spin||(MOT.spin={h:null,x:0,z:0,yaw:0});
+  let wx=b.wx,wy=b.wy,wz=b.wz;
+  if(h){
+    const o=h.mo&&h.mo.ball, yaw=h.ryaw??h.yaw;
+    if(S.h!==h){ S.x=S.z=0; S.yaw=yaw; }
+    const dribble=o?o.ph>0:!h.ref&&(h.state==='idle'||h.state==='move')&&!h.passW&&!(h.catchT>0);
+    let x=0,z=0;
+    if(dribble){
+      const c=Math.cos(yaw), s=Math.sin(yaw), vx=o?o.vx||0:0, vz=o?o.vz||0:0;
+      const dx=h.vx+c*vx+s*vz, dz=h.vz+c*vz-s*vx;
+      const roll=Math.min(.30/BALL_R,14/Math.max(.01,Math.hypot(dx,dz)));
+      x=dz*roll; z=-dx*roll;
+    }
+    // Integrate the decaying spin over the frame, including during slow motion.
+    const rate=dribble?18:48, a=1-Math.exp(-rate*dt), avg=a/(rate*dt);
+    wx=x+(S.x-x)*avg; wz=z+(S.z-z)*avg;
+    S.x+=(x-S.x)*a; S.z+=(z-S.z)*a;
+    wy=dribble?0:clamp(angDiff(S.yaw,yaw)/dt,-12,12); S.yaw=yaw;
+  } else if(b.y<=BALL_R+.01){ wx=b.vz/BALL_R; wz=-b.vx/BALL_R; }
+  S.h=h;
+  const wl=Math.hypot(wx,wy,wz);
+  if(wl>.01){ _ax.set(wx/wl,wy/wl,wz/wl); _bq.setFromAxisAngle(_ax,wl*dt); ballMesh.quaternion.premultiply(_bq); }
+}
 function syncScene(dt){
   touchStep(dt);
   const own=game.ball.holder, first=own&&own.stf&&!own.ref?own:null; if(first) poseRig(first,dt);   // a hand holds his ball down in his own hands: it has to know where that is (block.js)
@@ -4220,11 +4249,7 @@ function syncScene(dt){
   (game.refs||[]).forEach((r,i)=>refPose(r,dt,i));
   const b=game.ball;
   placeBall(dt); blkStreak(dt);
-  let wx=b.wx,wy=b.wy,wz=b.wz;
-  if(b.holder){ const h=b.holder; wx=Math.cos(h.yaw)*10; wz=-Math.sin(h.yaw)*10; wy=0; }
-  else if(b.y<=BALL_R+0.01){ wx=b.vz/BALL_R; wz=-b.vx/BALL_R; }
-  const wl=Math.hypot(wx,wy,wz);
-  if(wl>0.01&&dt>0){ _ax.set(wx/wl,wy/wl,wz/wl); _bq.setFromAxisAngle(_ax,wl*dt); ballMesh.quaternion.premultiply(_bq); }
+  spinBall(b,dt);
   updateNet(dt);
   if(game.mode==='game'){ const v=(!game.full||game.gameClock>game.shotClock)?Math.ceil(game.shotClock):0, t=game.full||game.gameClock>0?fmtClock(game.gameClock):game.score.join(' : '), key=v+'|'+t; if(key!==lastClockVal){ lastClockVal=key; hoopClock(v,t); } }
   for(const t of ledTex) t.offset.x=(t.offset.x+dt*0.03)%1;
