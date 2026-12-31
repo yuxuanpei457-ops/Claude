@@ -483,10 +483,12 @@ function subWho(p){   // who belongs on this chair: [key, his entry in the roste
   const t=p.team, i=p.chair, T=TEAMS[t]; if(i>19) return ['2|'+i,null]; const L=game.full&&p.seat>=0&&game.bench&&game.bench[t]; if(L&&L[p.seat]) return L[p.seat]; const d=game.full?null:{4:T.three[5],8:T.three[6],5:T.three[3],7:T.three[4]}[i]; return d||SUB_MEN[t][i]?[t+'|'+i+(d?'r':''),d]:null;   // three against three: the rest of the team sits here
 }
 function subMake(p,d){
-  const t=Math.max(0,p.team), o=d||SUB_MEN[p.chair>19?2:t][p.chair], m={team:t,num:o.num||'',name:o.name||'',h:o.h,idx:3+p.chair,x:p.x,y:0,z:p.z,vx:0,vz:0,yaw:p.v[3],state:'idle',sta:84,sub:true,dt:(p.chair&1)*.017}; let R;
+  const t=Math.max(0,p.team), o=d||SUB_MEN[p.chair>19?2:t][p.chair], m={team:t,num:o.num||'',name:o.name||'',h:o.h,idx:3+p.chair,x:p.x,y:0,z:p.z,vx:0,vz:0,yaw:p.v[3],state:'idle',sta:84,sub:true,see:{o:CROWD.U.uBall.value,t1:Infinity},dt:(p.chair&1)*.017}; let R;
   if(d) R=makeHumanRig(m); else {
     const k=o.as, C=HUM.ch[k], N=o.tone?HUM.ch[o.tone].M:C.M, M=Object.assign({},C.M,{haircol:o.hair||C.M.haircol,skin:N.skin,tint:N.tint,shoe:HUM.ch[o.shoe||k].M.shoe}), u=C.fx.u, D=o.on&&HUM.ch[o.on], V=Object.assign({},C,{M,geo:Object.assign({},C.geo),mat:{},fine:null}); for(const a of ['sweat','pull','wide']) delete M[a]; if(D){ delete V.geo.kit; Object.assign(V.geo,dressedAs(C,D)); if(o.warm) V.geo.gear=C.geo.gear; else M.shoe=D.M.shoe; V.cast=null; } else { castGeo(C,1); castGeo(C,2); V.cast=C.cast; }
-    V.fx=Object.assign({},C.fx,{u:Object.assign({},u,{uFx:{value:u.uFx.value.map(()=>new THREE.Vector2())},uGaze:{value:new THREE.Vector2()},uOpen:{value:0}})});   // his face moves by itself
+    // Share the shape tables, but none of the values written by faceShow, including the eyelids and tooth offsets.
+    V.fx=Object.assign({},C.fx,{u:Object.assign({},u,{uFx:{value:u.uFx.value.map(()=>new THREE.Vector2())},uGaze:{value:new THREE.Vector2()},uOpen:{value:0},uLid:{value:0}})});
+    if(u.uJaw) V.fx.u.uJaw={value:u.uJaw.value.map(()=>new THREE.Matrix4().multiplyScalar(0))};
     if(V.geo.kit){ const T=TEAMS[t], q=kitNumbers(m,T), c=document.createElement('canvas'); c.width=512; c.height=256; c.getContext('2d').drawImage(q.image,0,0,512,256); q.image=c; V.geo.cloth=V.geo.kit; delete V.geo.kit; V.mat.cloth=kitMaterial(m,T); }   // called cloth, not kit: he has no folds of his own (folds.js) but shows those of a man who sits beside him
     const w=o.on||k; if(w.startsWith('coach')) V.mat.suit=suitMaterial(HUM.ch[o.on||'coach'+t].M); if(o.warm) V.mat.suit=warmMaterial(p.chair>19?0:t,o.warm);
     const id=k.startsWith('coach')?{coach:true,team:+k[5]}:k.startsWith('ref')?{ref:true,idx:+k[3]}:{name:Object.keys(HUM.KEY).find(n=>HUM.KEY[n]===k)}; HUM.ch[k]=V; try{ R=makeHumanRig(Object.assign({},m,id)); }finally{ HUM.ch[k]=C; }
@@ -526,7 +528,7 @@ function benchStep(p,dt,ball,cam){   // true: he is drawn as a full person
 }
 function coachStep(p,dt,ball){   // true: he is drawn as a full person
   const key='coach'+p.team, C=typeof HUM==='undefined'?null:HUM.ch[key]; if(!HUM.ready||!C||!C.ready||typeof scene==='undefined') return false;
-  let w=p.man; if(!w){ w=p.man={coach:true,ref:true,team:p.team,h:C.M.h,x:p.x,y:0,z:p.z,vx:0,vz:0,state:'idle',idx:7+p.team,glad:0}; w.rig=makeHumanRig(w); if(!w.rig){ p.man=null; return false; } scene.add(w.rig.g); w.rig.g.position.set(p.x,0,p.z); }
+  let w=p.man; if(!w){ w=p.man={coach:true,ref:true,team:p.team,h:C.M.h,x:p.x,y:0,z:p.z,vx:0,vz:0,state:'idle',idx:7+p.team,glad:0,see:{o:CROWD.U.uBall.value,t1:Infinity}}; w.rig=makeHumanRig(w); if(!w.rig){ p.man=null; return false; } scene.add(w.rig.g); w.rig.g.position.set(p.x,0,p.z); }
   const R=w.rig, g=R.g, B=R.B, h=w.h, v=p.v; let seen=true; for(let i=0;i<6;i++){ const f=_crowdF.f.planes[i]; if(f.normal.x*p.x+f.normal.y+f.normal.z*p.z+f.constant<-1.6){ seen=false; break; } }
   w.dt=(w.dt||0)+dt; g.visible=seen; if(!seen){ w.dt=Math.min(w.dt,.2); return true; } if((R.px||999)<260&&w.dt<.030&&w.drawn) return true; dt=w.dt; w.dt=0; w.drawn=true;   // from the stands thirty steps a second are enough
   const {Q,P,q,r}=_ck, HL=B.rest[14].y*h, hip=_ck.h; w.ryaw=w.yaw=v[3]; R.g.rotation.y=v[3];
@@ -619,7 +621,10 @@ const _crowdF={m:null,f:null};
 function crowdUpdate(dt,cam,ball,cheer){
   if(!CROWD.ready) return;
   if(!_crowdF.m){ _crowdF.m=new THREE.Matrix4(); _crowdF.f=new THREE.Frustum(); } cam.updateMatrixWorld(); _crowdF.m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse); _crowdF.f.setFromProjectionMatrix(_crowdF.m); standsSee(_crowdF.f,cam); if(!CROWD.on) return;   // without spectators the hall is still there
-  ball=stuntStep(dt)||ball; danceStep(dt); const U=CROWD.U; CROWD.t+=dt; CROWD.cheer+=clamp(cheer-CROWD.cheer,-dt*.9,dt*2.4); U.uTime.value=CROWD.t; U.uBall.value.copy(ball); fanMood(dt,ball); stairStep(dt); subStep(dt); sitStep(dt);
+  // Coaches and extras stand in the scene. The ball is local to simRoot, which also resets during replays. The stunt target is already in the scene.
+  const show=stuntStep(dt), U=CROWD.U; ball=U.uBall.value.copy(show||ball);
+  if(!show&&typeof simRoot!=='undefined'&&simRoot) ball.applyQuaternion(simRoot.quaternion).add(simRoot.position);
+  danceStep(dt); CROWD.t+=dt; CROWD.cheer+=clamp(cheer-CROWD.cheer,-dt*.9,dt*2.4); U.uTime.value=CROWD.t; fanMood(dt,ball); stairStep(dt); subStep(dt); sitStep(dt);
   const pl=_crowdF.f.planes, e=cam.position, k=1.3/(2*Math.tan(cam.fov*Math.PI/360))*(.5+.5*CROWD.bias), S=CROWD.sets; for(const s of S) s.n=0; const side=typeof game==='undefined'?0:game.cheerT||0;
   for(const p of CROWD.all){
     if(p.tc<9){ const h=p.team<0?CROWD.cheer:p.team===side?CROWD.cheer*1.25:0; p.c=clamp(p.c+(h>p.tc?dt*3.4:-dt*1.7),0,1); p.u=clamp(p.u+(h>p.tu?dt*p.ru:-dt*p.ru*.55),0,1); const u=p.u*p.u*(3-2*p.u); p.v[10]=p.c*(1-u); p.v[11]=u; if(p.team>=0){ p.v[0]=p.x+Math.sin(p.v[3])*.26*u; p.v[2]=p.z+Math.cos(p.v[3])*.26*u; } }   // a bench only gets up for its own team, and steps forward

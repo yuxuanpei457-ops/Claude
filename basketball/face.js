@@ -19,11 +19,26 @@ void fxSum(){ fxP=fxN=vec3(0.); if(aFx<.5||uFxC.x<.5) return; int i=int(aFx+.5)-
   for(int k=0;k<9;k++){ if(uFx[k].x==0.) continue; fxP+=(texelFetch(tFx,ivec2(x+k*2,y),0).xyz*255.-128.)*uFx[k].x; fxN+=(texelFetch(tFx,ivec2(x+k*2+1,y),0).xyz*255.-128.)*uFx[k].y; } }`;
 const FACE_NONE={tFx:{value:null},uFx:{value:Array.from({length:9},()=>new THREE.Vector2())},uFxC:{value:new THREE.Vector2()},uGaze:{value:new THREE.Vector2()},uOpen:{value:1},uEye:{value:new THREE.Vector3(.0168,.939,.07)},uLid:{value:0},uRest:{value:new THREE.Vector2()}};
 const faceUni=M=>{ const C=M&&HUM.ch[M.key]; return C&&C.fx?C.fx.u:FACE_NONE; };
-const STAR_FX=[1,.35,.12,.5,.15,.2,.3];   // a photo head stays the face in the photo: he blinks, breathes and looks about, and hardly pulls a face
-function faceShow(R){   // the numbers of this face go to the shader
-  const F=R.face, X=R.C.fx; if(!F||!X) return; const S=R.C.M.star?STAR_FX:null; for(let k=0;k<7;k++){ const w=F.w[k]*(S?S[k]:1); X.u.uFx.value[k].set(Math.abs(w)<.004?0:w*X.far[k],w*FX_N); } X.u.uGaze.value.set(F.w[7],F.w[8]); X.u.uLid.value=F.w[0]; X.u.uOpen.value=S?clamp(F.w[3]*S[3]*4+F.w[1]*S[1]*2.4-.12,0,1):clamp(F.w[3]*4+F.w[1]*2.4+F.w[2]*1.8-.12,0,1);
+// Scanned faces have painted irises and lips. Keep expressions subtle and
+// use the same weights for the mouth surface and the light on the teeth.
+const STAR_FX=[.76,.22,.10,.31,.15,.16,.19];
+const STAR_SMILE=[.76,.05,.06,.06,.15,.08,.10]; // smile and teeth already in the texture
+const STAR_LIDS=[.54,...STAR_FX.slice(1)]; // shorter lid travel on this mesh
+function faceShow(R){
+  const F=R.face, X=R.C.fx; if(!F||!X) return;
+  const star=R.C.M.star, S=!star?null:star==='lebron'?STAR_SMILE:star==='sga'?STAR_LIDS:STAR_FX;
+  for(let k=0;k<7;k++){
+    const w=F.w[k]*(S?S[k]:1);
+    X.u.uFx.value[k].set(Math.abs(w)<.004?0:w*X.far[k],w*FX_N);
+  }
+  X.u.uGaze.value.set(F.w[7],F.w[8]); X.u.uLid.value=F.w[0];
+  X.u.uOpen.value=S?(S===STAR_SMILE?0:clamp(F.w[3]*S[3]*2+F.w[1]*S[1]*1.2-.08,0,.62)):clamp(F.w[3]*4+F.w[1]*2.4+F.w[2]*1.8-.12,0,1);
   if(X.jaw) for(let g=0;g<2;g++){ const e=X.u.uJaw.value[g].elements.fill(0); for(let k=0;k<7;k++){ const w=F.w[k], M=X.jaw[g][k]; if(Math.abs(w)>=.004) for(let i=0;i<12;i++) e[i+(i/3|0)]+=w*M[i]; } }   // the teeth go with the jaws
-  if(X.names.length>7) for(let k=7;k<9;k++) X.u.uFx.value[k].set(clamp(F.w[k]*.7,-.24,.24)*X.far[k],0);   // photo heads: the painted iris slides between the lids
+  if(X.names.length>7){
+    // Sliding the iris over a closing eyelid folds the skin back on itself.
+    const travel=(1-clamp(F.w[0],0,1))**2;
+    for(let k=7;k<9;k++) X.u.uFx.value[k].set(clamp(F.w[k]*.34,-.11,.11)*travel*X.far[k],0);
+  }
 }
 
 // ---------- teeth ----------

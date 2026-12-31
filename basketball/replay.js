@@ -2,7 +2,7 @@
 // After a dunk, a block or a big shot the game stands still for a moment and those seconds come back slower, seen from cameras down on the floor.
 'use strict';
 const RP={on:0,use:true,N:720,n:0,i:-1,S:0,who:[],t:null,root:null,bone:null,ball:null,rim:null,bend:null,ev:[],E:null,takes:[],k:0,u:0,clock:0,last:-60,foc:{x:0,z:8},cap:0};
-const RP_B=66*7+15+9, RP_P=8192, RP_Q=32767;   // numbers per person and picture: 66 places, 66 turns, five weights of the cloth, nine of the face
+const RP_FACE=66*7+15, RP_B=RP_FACE+9, RP_P=8192, RP_Q=32767;   // numbers per person and picture: 66 places, 66 turns, five weights of the cloth, nine of the face
 const RP_WIPE=.36;                          // s until the television wipe hides the picture
 
 // ---------- keeping the last seconds ----------
@@ -143,7 +143,7 @@ function rpTake(E,kind,key,pace,o={}){
 }
 function rpFace(E){   // and then the man himself: how he takes it, close by and slow, with a camera that walks along with him and a little way round him
   const s=RP.who.indexOf(E.who), p=E.who, f=E.flip, cap=RP.t[RP.i]-.05, from=Math.max(E.t,E.rel)+.25, room=cap-from, V=()=>new THREE.Vector3(); if(s<0||room<.95) return null;
-  const photo=!!(p.rig.C.M.star), X=V(), H=V(), C=V(), way=[], N=Math.ceil(room/.05)+1, yaw=t=>{ const F=rpFind(t), a=(F.a*RP.S+s)*RP_B+198+9*4, D=RP.bone; _rpv.set(0,0,1).applyQuaternion(_rpr.set(D[a]/RP_Q,D[a+1]/RP_Q,D[a+2]/RP_Q,D[a+3]/RP_Q).normalize()); return Math.atan2(_rpv.x,_rpv.z)+RP.root[(F.a*RP.S+s)*4+3]; }, face=t=>(rpFind(t).a*RP.S+s)*RP_B+198+264+9, mood=t=>{ const a=face(t), D=RP.bone; return (D[a+1]+D[a+2]+.6*D[a+3])/RP_P; }, lids=t=>RP.bone[face(t)]/RP_P;
+  const photo=!!(p.rig.C.M.star), X=V(), H=V(), C=V(), way=[], N=Math.ceil(room/.05)+1, yaw=t=>{ const F=rpFind(t), a=(F.a*RP.S+s)*RP_B+198+9*4, D=RP.bone; _rpv.set(0,0,1).applyQuaternion(_rpr.set(D[a]/RP_Q,D[a+1]/RP_Q,D[a+2]/RP_Q,D[a+3]/RP_Q).normalize()); return Math.atan2(_rpv.x,_rpv.z)+RP.root[(F.a*RP.S+s)*4+3]; }, face=t=>(rpFind(t).a*RP.S+s)*RP_B+RP_FACE, mood=t=>{ const a=face(t), D=RP.bone; return (D[a+1]+D[a+2]+.6*D[a+3])/RP_P; }, lids=t=>RP.bone[face(t)]/RP_P;
   { const q=[]; for(let i=0;i<N;i++){ rpAt(s,9,Math.min(cap,from+i*.05),X); q.push(X.clone()); } for(let i=0;i<N;i++){ const v=V(); let w=0; for(let j=Math.max(0,i-9);j<=Math.min(N-1,i+9);j++){ const k=Math.exp(-(i-j)*(i-j)/32); v.addScaledVector(q[j],k); w+=k; } way.push(v.multiplyScalar(1/w)); } }   // where his head goes, evened out: that is the way of the camera
   const at=(t,o)=>{ const u=clamp((t-from)/.05,0,N-1), i=Math.min(N-2,Math.floor(u)); return o.lerpVectors(way[i],way[i+1],u-i); }, L=[];
   for(const len of [Math.min(E.w>=4||!/dunk|oop|layup|block|ankle/.test(E.kind)?1.35:1.75,room),1.35,1]) if(len<=room) for(let t0=from;t0+len<=cap+1e-6;t0+=.15){   // when: his face shows something, his eyes are open as the picture begins, and he does not turn faster than the camera can follow. Shorter after two other takes
