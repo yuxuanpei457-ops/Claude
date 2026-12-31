@@ -390,12 +390,12 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 <script src="team.js?v=81"></script>
 <script src="coach.js?v=81"></script>
 <script src="crowd.js?v=81"></script>
-<script src="gfx.js?v=81"></script>
+<script src="gfx.js?v=82"></script>
 <script src="floor.js?v=81"></script>
 <script src="hall.js?v=81"></script>
 <script src="flow.js?v=81"></script>
 <script src="live.js?v=81"></script>
-<script src="hz.js?v=81"></script>
+<script src="hz.js?v=82"></script>
 <script src="look.js?v=81"></script>
 <script src="shutter.js?v=81"></script>
 <script src="cam.js?v=81"></script>
@@ -4417,16 +4417,16 @@ chipGroup('.camChips .chip','c',v=>{game.camMode=v;try{localStorage.setItem('cs3
 chipGroup('.rpChips .chip','v',v=>{RP.use=v==='1';if(!RP.use)rpClear();try{localStorage.setItem('cs3_rp',v)}catch(_){}});
 // picture quality and frame rate stand in the settings and in the pause menu
 document.querySelectorAll('.gqChips').forEach(b=>{ b.innerHTML='<button class="chip" data-q="-1">自动</button>'+GFX_TIERS.map((t,i)=>`<button class="chip" data-q="${i}">${t.name}</button>`).join(''); });
-document.querySelectorAll('.gfChips').forEach(b=>{ b.innerHTML='<button class="chip" data-f="0">最高</button><button class="chip" data-f="60">60</button><button class="chip" data-f="30">30</button><button class="chip" data-s="1">比赛中显示帧率</button>'+(HZ.can?'<button class="chip" data-z="1">120 帧（试验）</button>':''); });
+document.querySelectorAll('.gfChips').forEach(b=>{ b.innerHTML='<button class="chip" data-f="120">120 帧</button><button class="chip" data-f="0">自动</button><button class="chip" data-f="60">60</button><button class="chip" data-f="30">30</button><button class="chip" data-s="1">比赛中显示帧率</button>'+(HZ.can?'<button class="chip" data-z="1">额外渲染（试验）</button>':''); });
 function gfxNote(){ const t=has3D?gfxInfo():''; document.querySelectorAll('.gfxInfo').forEach(e=>{ if(e.textContent!==t) e.textContent=t; }); }
 document.querySelectorAll('.sndChips').forEach(b=>{ b.innerHTML='<button class="chip" data-v="2">全开</button><button class="chip" data-v="1">不要音乐</button><button class="chip" data-v="0">关</button>'+(navigator.audioSession?'<button class="chip" data-l="1">手机静音时也响</button>':''); b.onclick=e=>{ const d=e.target.dataset; if(d.v) sndChoose(+d.v,SND.loud,true); else if(d.l) sndChoose(SND.on?SND.tune?2:1:2,!SND.loud,true); }; });
 function sndChoose(v,l,byHand){ sndSet(v>0,v>1,l); document.querySelectorAll('.sndChips .chip').forEach(c=>c.classList.toggle('sel',c.dataset.l?SND.loud:+c.dataset.v===v)); if(byHand) try{ localStorage.setItem('cs3_snd',JSON.stringify({v,l})); }catch(_){} }
 { let o={}; try{ o=JSON.parse(localStorage.getItem('cs3_snd')||'{}')||{}; }catch(_){} sndChoose([0,1,2].includes(o.v)?o.v:2,!!o.l,false); }
-function gfxChips(){ document.querySelectorAll('.gqChips .chip').forEach(c=>c.classList.toggle('sel',+c.dataset.q===GFX.want)); document.querySelectorAll('.gfChips .chip').forEach(c=>c.classList.toggle('sel',c.dataset.z?!!HZ.d.on:c.dataset.s?GFX.show:+c.dataset.f===GFX.fps)); $('openGfx').textContent='画质 '+(GFX.want<0?'自动':GFX_TIERS[GFX.want].name)+' · 帧率 '+(GFX.fps||'最高'); gfxNote(); }
+function gfxChips(){ document.querySelectorAll('.gqChips .chip').forEach(c=>c.classList.toggle('sel',+c.dataset.q===GFX.want)); document.querySelectorAll('.gfChips .chip').forEach(c=>c.classList.toggle('sel',c.dataset.z?!!HZ.d.on:c.dataset.s?GFX.show:+c.dataset.f===GFX.fps)); $('openGfx').textContent='画质 '+(GFX.want<0?'自动':GFX_TIERS[GFX.want].name)+' · 帧率 '+(GFX.fps||'自动'); gfxNote(); }
 function gfxSet(q,f,s,byHand){ GFX.show=s; if(has3D&&(q!==GFX.want||f!==GFX.fps||!byHand)) gfxChoose(renderer,q,f,byHand); gfxChips(); if(byHand) try{ localStorage.setItem('cs3_gfx',JSON.stringify({q,f,s})); }catch(_){} }
 document.querySelectorAll('.gqChips .chip').forEach(c=>c.onclick=()=>gfxSet(+c.dataset.q,GFX.fps,GFX.show,true));
-document.querySelectorAll('.gfChips .chip').forEach(c=>c.onclick=()=>c.dataset.z?(hzSet(!HZ.d.on),gfxSet(GFX.want,HZ.d.on?0:GFX.fps,GFX.show,true)):c.dataset.s?gfxSet(GFX.want,GFX.fps,!GFX.show,true):gfxSet(GFX.want,+c.dataset.f,GFX.show,true));
-{ let o={}; try{ o=JSON.parse(localStorage.getItem('cs3_gfx')||'{}')||{}; }catch(_){} gfxSet(GFX_TIERS[o.q]?o.q:-1,[0,30,60].includes(o.f)?o.f:0,o.s!==false,false); }
+document.querySelectorAll('.gfChips .chip').forEach(c=>c.onclick=()=>c.dataset.z?(hzSet(!HZ.d.on),gfxSet(GFX.want,HZ.d.on?120:GFX.fps,GFX.show,true)):c.dataset.s?gfxSet(GFX.want,GFX.fps,!GFX.show,true):gfxSet(GFX.want,+c.dataset.f,GFX.show,true));
+{ let o={}; try{ o=JSON.parse(localStorage.getItem('cs3_gfx')||'{}')||{}; }catch(_){} gfxSet(GFX_TIERS[o.q]?o.q:-1,[0,30,60,120].includes(o.f)?o.f:120,o.s!==false,false); }
 try{
   const d=localStorage.getItem('cs3_diff'); if(d!==null){game.diff=+d; document.querySelectorAll('#diffChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.d===d));}
   const c=localStorage.getItem('cs3_cam'); if(c){game.camMode=c; document.querySelectorAll('.camChips .chip').forEach(x=>x.classList.toggle('sel',x.dataset.c===c));}

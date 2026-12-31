@@ -21,8 +21,9 @@ function hzSize(w,h){ if(HZ.on){ HZ.cv.style.width=w+'px'; HZ.cv.style.height=h+
 function hzBeat(s){ const Z=HZ; Z.beat=s; return Z.on&&Z.n>1&&s>12?s/2:Math.min(s,16.7); }   // s: ms between two calls of the browser. Gives back how long a picture stays on the screen
 function hzLive(){ return (game.mode==='game'||game.mode==='practice')&&!game.paused&&H<=W&&!document.hidden; }
 function hzNext(now,own){   // the browser has called at `now` and that picture is done (own: ms): is there room for one more?
-  const Z=HZ, t=performance.now(); clearTimeout(Z.id); Z.id=0; if(!hzLive()||Z.beat<12) return;
+  const Z=HZ, t=performance.now(); clearTimeout(Z.id); Z.id=0; if(!hzLive()) return;
   if(!Z.ok) Z.ok=t+2e4; else if(Z.ok>0&&t>Z.ok){ Z.ok=-1; Z.d.open=0; hzSave(); }   // played for a while: the picture is there
+  if(Z.beat<12||GFX.fps===30||GFX.fps===60) return;
   if(Z.n<2){ if(t>Z.rest){ Z.n=2; Z.own=Z.k=0; PACE.screen=hzBeat(Z.beat); } return; }
   if(PACE.skip<=0){ Z.own+=(own+Z.b-Z.own)*(Z.k<20?.2:.04); Z.k++; } if(Z.k>90&&Z.own>Z.beat*.86){ Z.fell++; Z.n=1; Z.b=0; Z.rest=Z.fell>2?Infinity:t+15e3*Z.fell; PACE.screen=hzBeat(Z.beat); return; }   // sixty even pictures are better than ninety uneven ones
   if(t-Z.runAt>240){ Z.runAt=t; Z.up=!Z.up; Z.run.scrollTo({top:Z.up?6000:0,behavior:'smooth'}); }
@@ -34,9 +35,10 @@ function hzRun(){   // the screen of an iPhone goes back to 60 as soon as nothin
 }
 function hzSet(on){ HZ.d.on=on?1:0; HZ.d.open=0; HZ.d.fell=0; hzSave(); }
 function hzInfo(){   // the line below the switch
-  const Z=HZ, on=!!Z.d.on; if(!Z.can) return ''; if(Z.d.fell) return '“120 帧（试验）”连着两次刚打开就被关掉，已经自动停用，想再试可以重新点开。';
-  if(on!==Z.on) return on?'“120 帧（试验）”已记下，退出游戏再打开就生效。':'“120 帧（试验）”已关，退出游戏再打开就恢复原来的画法。';
-  return Z.on?Z.n>1?'“120 帧（试验）”开着，画面会稍微粗一点，也更耗电。屏幕有没有真的更顺，要靠你的眼睛判断；如果画面发黑或更卡，把它关掉就好。':'“120 帧（试验）”开着，但手机算不过来，这会儿先按每秒 60 帧画。':'';
+  const Z=HZ, on=!!Z.d.on; if(!Z.can) return ''; if(Z.d.fell) return '“额外渲染（试验）”连着两次刚打开就被关掉，已经自动停用，想再试可以重新点开。';
+  if(on!==Z.on) return on?'“额外渲染（试验）”已记下，退出游戏再打开就生效。':'“额外渲染（试验）”已关，退出游戏再打开就恢复原来的画法。';
+  if(Z.on&&(GFX.fps===30||GFX.fps===60)) return '当前帧率档位已暂停额外渲染。';
+  return Z.on?Z.n>1?'“额外渲染（试验）”开着，画面会稍微粗一点，也更耗电。屏幕有没有真的更顺，要靠你的眼睛判断；如果画面发黑或更卡，把它关掉就好。':'“额外渲染（试验）”开着，但手机算不过来，这会儿先按每秒 60 帧画。':'';
 }
 // Who has nothing to do with the play just then is posed for every other picture only, and so are the two referees: half of them for the even pictures, the others for the odd ones. In between stands what is half-way between the last two poses, so they move as
 // evenly as everybody else, only one picture late (S.late: by how much just now, in pictures). Whoever comes into the play is posed for every picture again and makes up that picture within HALF.T seconds, so nothing jumps. In 5 against 5 six men in ten are out of
