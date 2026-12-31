@@ -1,7 +1,7 @@
 """Puts a head model of assets/heads on the body of a player the game already has, with the game's own tools (stars.py, starface.py), but without the MakeHuman data:
 the body, its face and how that face moves are read from the player's file."""
 import sys,os,json,numpy as np
-GAME='/home/claude/yuxuanpei457-ops/claude/basketball'; sys.path[:0]=[os.path.dirname(os.path.abspath(__file__)),GAME+'/tools/human']
+GAME=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../..')); sys.path[:0]=[os.path.dirname(os.path.abspath(__file__)),GAME+'/tools/human']
 from PIL import Image
 from scipy.spatial import cKDTree
 import cloth,face,skin,stars,starface,headfill
@@ -10,7 +10,7 @@ from people import Part
 from pack import Pack,weights8
 from gd import F
 import rays; from marks import MARK
-A=GAME+'/assets/human/'; HEADS='/home/claude/heads'
+A=GAME+'/assets/human/'; HEADS=GAME+'/assets/heads'
 stars.caster=rays.Caster; starface.MARK.update(MARK)
 stars.FIT.update(jokic=dict(eye=.03,chin=-1.06,top=1.0,ze=.80,cut=(-1.26,-1.11),m=.1135),lebron=dict(eye=.015,chin=-1.07,top=1.05,ze=.78,cut=(-1.26,-1.11),m=.1130),durant=dict(eye=.02,chin=-1.08,top=1.03,ze=.77,cut=(-1.26,-1.11),m=.1115))
 WHO=dict(jokic=dict(name='约基奇',host='heqing_22',h=2.09,skin=['light1','light3',.2],hair='#5a4632'),
