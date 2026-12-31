@@ -10,7 +10,7 @@
 const BN={N:66,MAX:98,list:[],
   bulk:{bi:1.025,tri:1.035,fore:1.02,quad:1.03,ham:1.04,calf:1.055,sho:1.01},          // how much fuller than the model at rest
   swell:{bi:.12,tri:.09,fore:.055,quad:.065,ham:.065,calf:.095,sho:.035,chest:.085},              // and how much more when a muscle pulls with all it has
-  size:{maxiao:1.35,leiming:1.4,baotie:1.35,sga:.75,curry:.75,wemby:.6,ref0:.4,ref1:.4,coach0:.3,coach1:.3},   // the strong men have more of both, the officials less (everybody else 1)
+  size:{maxiao:1.35,leiming:1.4,baotie:1.35,sga:.75,curry:.75,wemby:.6,jokic:.8,lebron:1.35,durant:.65,ref0:.4,ref1:.4,coach0:.3,coach1:.3},   // the strong men have more of both, the officials less (everybody else 1)
   shake:{w:46,z:.30,k:.24,max:.011}};                                                  // soft tissue: spring (1/s), damping, how much of a jolt it feels, metres
 (()=>{ const L=BN.list, add=o=>{ o.i=BN.N+L.length; L.push(o); return o; };
   for(const s of [0,1]){ const a=s?32:10, l=s?60:54;

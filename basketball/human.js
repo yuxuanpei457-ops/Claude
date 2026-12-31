@@ -2,11 +2,11 @@
 // Every character: skin, uniform, shoes and bands, hair, eyes, brows. 66 bones bend the mesh; the game animates 22 joints and
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
-const HUM={lean:{maxiao:1.4,leiming:1.4,baotie:1.2,sga:.7,curry:.75,wemby:.75,ref0:.45,ref1:.35,coach0:.3,coach1:.3},   // how clearly muscles and veins show under the skin (everybody else 1.15)
-  ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:78,build:15,loaded:0,total:31.46e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+const HUM={lean:{maxiao:1.4,leiming:1.4,baotie:1.2,sga:.7,curry:.75,wemby:.75,jokic:.35,lebron:1.3,durant:.75,ref0:.45,ref1:.35,coach0:.3,coach1:.3},   // how clearly muscles and veins show under the skin (everybody else 1.15)
+  ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:78,build:15,loaded:0,total:36.23e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   NEW:new Set('gaoxiang maxiao songyu heqing hanxiao luyuan baotie chengfeng ouyang jiangbei leiming'.split(' ')),   // made anew for version 17, under a new file name: who has the other files does not load them again
-  KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'}};
+  KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming','约基奇':'jokic','詹姆斯':'lebron','杜兰特':'durant'}};
 
 // ---------- files ----------
 function humDense(b,o,n,kind){   // the numbers of dense() in tools/human/pack.py put back in order
@@ -518,7 +518,7 @@ function mouthMaterial(M){ const m=new THREE.MeshStandardMaterial({roughness:.34
   return humPatch(m,'mouth',{uOpen:X.uOpen,uSss:hU(new THREE.Vector3(.44,.38,.33))},'attribute vec4 aCol; varying vec4 vCol; varying vec3 vFw;','vCol=aCol; vFw=normalMatrix*(boneMatX*vec4(0.,.12,1.,0.)).xyz;','varying vec4 vCol; varying vec3 vFw; uniform float uOpen; uniform vec3 uSss;','diffuseColor.rgb=pow(vCol.rgb,vec3(2.2))*pow(vec3(mix(.25,1.,smoothstep(0.,.8,hAO))),vec3(.75,1.08,1.16))*mix(.05,.78,uOpen);   // the light in there has bounced off red walls; and teeth are ivory, not the white of paper: next to a lit face they were the brightest thing in the picture\n',{fx:X,grey:true,light:HUM_SKIN_LIGHT,normal:'normal=normalize(mix(normal,normalize(vFw),.62));',after:' reflectedLight.directDiffuse*=mix(.35,1.,hAO); reflectedLight.directSpecular*=uOpen; reflectedLight.indirectSpecular*=uOpen;'}); }
 // The photo of a star's head goes down to the middle of his neck. Behind and at the sides the neck is dark in it (2: less than half as light as his face), and from behind, the way the game mostly shows him, the head sat on the shoulders like something put on.
 // Lower edge of the head (in heights of the man), and how much lighter his neck has to be to have the colour of his body. Face, ears and hair stay the photo; only the black squares in the left ear of one of them are filled with the colour of the ear
-const NAPE={curry:[.8712,1.20,1.26,1.48],sga:[.8801,2.45,2.47,2.0],wemby:[.8833,1.10,1.18,1.36]};
+const NAPE={curry:[.8712,1.20,1.26,1.48],sga:[.8801,2.45,2.47,2.0],wemby:[.8833,1.10,1.18,1.36],jokic:[.8826,1,1,1],lebron:[.8818,1,1,1],durant:[.8790,1,1,1]};
 function starMaterial(M){ const u={tHead:hU(null),uTint:hU(new THREE.Vector3(...M.tint.map((t,i)=>t*HUM.S.meta.ref[i]))),tFur:hU(humTex('fur.png',{linear:true,repeat:true})),uSss:hU(new THREE.Vector3(.27,.12,.075)),uSweat:M.sweat||(M.sweat=hU(.2)),uSelf:hU(1),uNape:hU(new THREE.Vector3(NAPE[M.star][0],M.h*100,M.star==='wemby'?1:0)),uNapeC:hU(new THREE.Vector3(...NAPE[M.star].slice(1)))};   // aFade: the colour of the body's own skin there, and how much of the photo is seen
   u.tHead.value=humTex(`head_${M.star}.jpg`);
   const m=new THREE.MeshStandardMaterial({roughness:.6,metalness:0,skinning:true,side:THREE.DoubleSide,envMapIntensity:.50}); m.alphaToCoverage=true;   // both sides: the ears of these models have small holes, through which their own back shows, not the hair behind
@@ -805,7 +805,7 @@ function humLoadChar(key){
 }
 async function humLoad(){   // fails as a whole, and only where the real people cannot be used at all
   if(typeof DecompressionStream==='undefined') throw new Error('no gzip support');
-  const keys=Object.values(HUM.KEY).concat(['ref0','ref1','coach0','coach1']), mot=humGet('motion'), light=humGet('lod_60').catch(()=>null); mot.catch(()=>{}); HUM.S=await humGet('shared'); const folds=foldLoad(); await Promise.all(keys.map(humLoadChar)); humLighter(await light);
+  const keys=Object.values(HUM.KEY).concat(['ref0','ref1','coach0','coach1']), mot=humGet('motion'), light=humGet('lod_60').catch(()=>null), more=humGet('lod_new_1').catch(()=>null); mot.catch(()=>{}); HUM.S=await humGet('shared'); const folds=foldLoad(); await Promise.all(keys.map(humLoadChar)); humLighter(await light); humLighter(await more);   // the second file: the players added later (tools/human/graft)
   for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.star) starMaterial(M); else hairMaterial(M); if(M.strips) stripMaterial(M); } eyeMaterial(); suitMaterial(HUM.ch.ref0.M); suitMaterial(HUM.ch.ref1.M); suitMaterial(HUM.ch.coach0.M); suitMaterial(HUM.ch.coach1.M); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
   await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); motInit(await mot); await folds; await Promise.race([faceReady(),new Promise(f=>setTimeout(f,3000))]); HUM.ready=true;   // names and numbers are painted with the right typeface
 }

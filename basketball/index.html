@@ -192,6 +192,7 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
     </div>
     <div class="mrow">
       <button class="chip" id="openSet" aria-expanded="false">设置</button>
+      <button class="chip" id="openLine">阵容</button>
       <button class="chip" id="openGfx">画质</button>
       <button class="chip" id="openHelp" aria-expanded="false">操作说明</button>
       <button class="chip" id="openNews" aria-expanded="false" hidden><span id="ver"></span> · 更新内容</button><span id="loadTx"></span>
@@ -200,6 +201,9 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
     <div class="err" id="glErr" hidden>这台设备或浏览器不支持 3D（WebGL），无法运行。</div>
   </div>
   <div class="sheet" id="setSheet">
+    <div class="lbl">赤焰阵容（点谁，谁就排到最前面）</div>
+    <div class="chips" id="lineChips"></div>
+    <div class="gnote" id="lineInfo"></div>
     <div class="lbl">画质</div>
     <div class="chips gqChips"></div>
     <div class="lbl">帧率（每秒画面数）</div>
@@ -558,8 +562,8 @@ const TEAMS=[
    ]},
 ];
 TEAMS[0].players.push(
-  {name:'高翔',num:8,h:1.98,skin:'#d8a47a',hair:'#18110c',band:false,a:{three:84,mid:84,inside:77,speed:85,handle:79,def:78,reb:62,pass:76,dunk:76,block:50}},
-  {name:'马骁',num:21,h:2.06,skin:'#9a6644',hair:'#120c08',band:true,a:{three:70,mid:78,inside:85,speed:76,handle:66,def:83,reb:82,pass:70,dunk:85,block:74}});
+  {name:'杜兰特',num:35,h:2.08,skin:'#8a5a40',hair:'#18110c',band:false,a:{three:84,mid:84,inside:77,speed:85,handle:79,def:78,reb:62,pass:76,dunk:76,block:50}},
+  {name:'詹姆斯',num:23,h:2.06,skin:'#7d5039',hair:'#120c08',band:false,a:{three:70,mid:78,inside:85,speed:76,handle:66,def:83,reb:82,pass:70,dunk:85,block:74}});
 TEAMS[1].players.push(
   {name:'程锋',num:12,h:1.96,skin:'#e6bc94',hair:'#22170f',band:false,a:{three:89,mid:79,inside:75,speed:84,handle:78,def:77,reb:60,pass:78,dunk:72,block:48}},
   {name:'欧阳岳',num:33,h:2.08,skin:'#a87250',hair:'#0f0a06',band:false,a:{three:66,mid:81,inside:86,speed:74,handle:64,def:84,reb:84,pass:68,dunk:86,block:76}});
@@ -579,7 +583,7 @@ TEAMS[2]={name:'裁判',color:'#ececec',dark:'#121214',trim:'#121214',word:'',pl
 TEAMS.forEach((T,t)=>T.players.forEach((q,i)=>Object.assign(q,LOOKS[t][i])));
 TEAMS[0].bench=[
   {name:'宋屿',num:5,h:1.90,skin:'#e0b08a',hair:'#1a120c',band:false,style:'short',shot:'quick',wrist:true,a:{three:83,mid:79,inside:72,speed:86,handle:84,def:72,reb:50,pass:82,dunk:62,block:36,stam:86}},
-  {name:'贺擎',num:44,h:2.09,skin:'#8a5536',hair:'#0f0a06',band:false,style:'buzz',shot:'set',beard:true,a:{three:48,mid:71,inside:84,speed:68,handle:56,def:82,reb:86,pass:62,dunk:84,block:80,stam:78}}];
+  {name:'约基奇',num:15,h:2.09,skin:'#c99a80',hair:'#5a4632',band:false,style:'buzz',shot:'set',a:{three:48,mid:71,inside:84,speed:68,handle:56,def:82,reb:86,pass:62,dunk:84,block:80,stam:78}}];
 TEAMS[1].bench=[
   {name:'江北',num:9,h:1.93,skin:'#d4a07a',hair:'#20150e',band:true,style:'short',shot:'set',a:{three:83,mid:80,inside:72,speed:84,handle:80,def:74,reb:52,pass:80,dunk:64,block:38,stam:85}},
   {name:'雷鸣',num:42,h:2.10,skin:'#b07a55',hair:'#120c08',band:false,style:'afro',shot:'set',a:{three:48,mid:73,inside:85,speed:66,handle:55,def:83,reb:87,pass:60,dunk:86,block:82,stam:76}}];
@@ -3186,7 +3190,7 @@ const TOON={
   leiming:{...BASEF,w:0.8,hu:1.04,hair:HL(0.6),shell:0.15,curl:0.4,brows:6,eyes:'calm',mouth:'flat',beard:'stubble',iris:'#3a2412'},
 };
 const TOON_OF={'林川':'linchuan','周野':'zhouye','石磊':'shilei','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing',
-  '韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming'};
+  '韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming','约基奇':'heqing','詹姆斯':'maxiao','杜兰特':'gaoxiang'};
 function makeHead(p,T,hr,skin,hairM,trimM){
   const hp=new THREE.Group(); hp.rotation.order='YXZ';
   const tk=p.toon&&TOON[p.toon]?p.toon:TOON_OF[p.name]; if(tk&&TOON[tk]&&!p.ref){ p.toon=tk; toonHead(p,hp,hr,skin); if(p.band){ const band=new THREE.Mesh(new THREE.CylinderGeometry(hr*0.86,hr*0.86,hr*0.24,20,1,true),trimM); band.position.y=0.42*hr; band.rotation.x=-0.22; hp.add(band); } return hp; }
@@ -4388,6 +4392,11 @@ function start(mode){
 for(const [b,sh] of [['openSet','setSheet'],['openHelp','helpSheet'],['openNews','newsSheet']]) $(b).onclick=()=>{ const on=!$(sh).classList.contains('show'); for(const [x,y] of [['openSet','setSheet'],['openHelp','helpSheet'],['openNews','newsSheet']]){ const v=on&&y===sh; show(y,v); $(x).classList.toggle('sel',v); $(x).setAttribute('aria-expanded',v); } };
 newsInit();
 $('openGfx').onclick=()=>{ if(!$('setSheet').classList.contains('show')) $('openSet').click(); $('setSheet').scrollTop=0; };
+// Who of his own team plays: the first man for 1 v 1, the first three for 3 v 3, the first five for 5 v 5, the others sit on the bench
+function lineSet(names){ const T=TEAMS[0], all=T.players.concat(T.bench), L=names.map(n=>all.find(q=>q.name===n)).filter((q,i,a)=>q&&a.indexOf(q)===i); for(const q of all) if(!L.includes(q)) L.push(q); T.players=L.slice(0,5); T.bench=L.slice(5); lineChips(); }
+function lineChips(){ const L=TEAMS[0].players.concat(TEAMS[0].bench).map(q=>q.name), B=$('lineChips'); B.textContent=''; L.forEach((n,i)=>{ const b=document.createElement('button'); b.className='chip'+(i<3?' sel':''); b.textContent=(i+1)+' '+n; b.onclick=()=>{ lineSet([n,...L]); try{ localStorage.setItem('cs3_line',JSON.stringify([n,...L.filter(x=>x!==n)])); }catch(_){} }; B.append(b); }); $('lineInfo').textContent='3 V 3 上场：'+L.slice(0,3).join('、')+'；5 V 5 再加：'+L.slice(3,5).join('、')+'；替补：'+L.slice(5).join('、'); }
+{ let l=[]; try{ l=JSON.parse(localStorage.getItem('cs3_line')||'[]'); }catch(_){} lineSet(Array.isArray(l)?l:[]); }
+$('openLine').onclick=()=>{ if(!$('setSheet').classList.contains('show')) $('openSet').click(); $('setSheet').scrollTop=0; };
 $('startGame').onclick=()=>start('game3');
 $('start1v1').onclick=()=>start('game1');
 $('startFull').onclick=()=>start('full');
