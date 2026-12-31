@@ -806,7 +806,7 @@ function humLoadChar(key){
 }
 async function humLoad(){   // fails as a whole, and only where the real people cannot be used at all
   if(typeof DecompressionStream==='undefined') throw new Error('no gzip support');
-  const keys=Object.values(HUM.KEY).concat(['ref0','ref1','coach0','coach1']), mot=humGet('motion'), light=humGet('lod_60').catch(()=>null), more=humGet('lod_new_1').catch(()=>null); mot.catch(()=>{}); HUM.S=await humGet('shared'); const folds=foldLoad(); await Promise.all(keys.map(humLoadChar)); humLighter(await light); humLighter(await more);   // the second file: the players added later (tools/human/graft)
+  const keys=Object.values(HUM.KEY).concat(['ref0','ref1','coach0','coach1']), mot=humGet('motion'), light=humGet('lod_60').catch(()=>null), more=humGet('lod_new_2').catch(()=>null); mot.catch(()=>{}); HUM.S=await humGet('shared'); const folds=foldLoad(); await Promise.all(keys.map(humLoadChar)); humLighter(await light); humLighter(await more);   // the second file: the players added later (tools/human/graft)
   for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.star) starMaterial(M); else hairMaterial(M); if(M.strips) stripMaterial(M); } eyeMaterial(); suitMaterial(HUM.ch.ref0.M); suitMaterial(HUM.ch.ref1.M); suitMaterial(HUM.ch.coach0.M); suitMaterial(HUM.ch.coach1.M); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
   await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); motInit(await mot); await folds; await Promise.race([faceReady(),new Promise(f=>setTimeout(f,3000))]); HUM.ready=true;   // names and numbers are painted with the right typeface
 }
