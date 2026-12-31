@@ -201,9 +201,11 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
     <div class="err" id="glErr" hidden>这台设备或浏览器不支持 3D（WebGL），无法运行。</div>
   </div>
   <div class="sheet" id="setSheet">
-    <div class="lbl">赤焰阵容（点谁，谁就排到最前面）</div>
+    <div class="gnote">换阵容：先点一个人，再点另一个人，两人就对调</div>
+    <div class="lbl">赤焰 5 V 5 位置</div>
     <div class="chips" id="lineChips"></div>
-    <div class="gnote" id="lineInfo"></div>
+    <div class="lbl">赤焰 3 V 3 上场（第 1 个打单挑）</div>
+    <div class="chips" id="line3Chips"></div>
     <div class="lbl">画质</div>
     <div class="chips gqChips"></div>
     <div class="lbl">帧率（每秒画面数）</div>
@@ -368,48 +370,48 @@ table.box tr.best td{color:var(--gold);background:rgba(232,181,74,.10)}
 </div>
 
 <script src="lib/three.min.js"></script>
-<script src="type.js?v=79"></script>
-<script src="folds.js?v=79"></script>
-<script src="human.js?v=79"></script>
-<script src="bones.js?v=79"></script>
-<script src="face.js?v=79"></script>
-<script src="gait.js?v=79"></script>
-<script src="motion.js?v=79"></script>
-<script src="handling.js?v=79"></script>
-<script src="touch.js?v=79"></script>
-<script src="clash.js?v=79"></script>
-<script src="post.js?v=79"></script>
-<script src="rebound.js?v=79"></script>
-<script src="block.js?v=79"></script>
-<script src="dive.js?v=79"></script>
-<script src="fall.js?v=79"></script>
-<script src="defense.js?v=79"></script>
-<script src="calm.js?v=79"></script>
-<script src="team.js?v=79"></script>
-<script src="coach.js?v=79"></script>
-<script src="crowd.js?v=79"></script>
-<script src="gfx.js?v=79"></script>
-<script src="floor.js?v=79"></script>
-<script src="hall.js?v=79"></script>
-<script src="flow.js?v=79"></script>
-<script src="live.js?v=79"></script>
-<script src="hz.js?v=79"></script>
-<script src="look.js?v=79"></script>
-<script src="shutter.js?v=79"></script>
-<script src="cam.js?v=79"></script>
-<script src="cut.js?v=79"></script>
-<script src="hoop.js?v=79"></script>
-<script src="courtside.js?v=79"></script>
-<script src="sitter.js?v=79"></script>
-<script src="arena.js?v=79"></script>
-<script src="stage.js?v=79"></script>
-<script src="city.js?v=79"></script>
-<script src="hud.js?v=79"></script>
-<script src="replay.js?v=79"></script>
-<script src="react.js?v=79"></script>
-<script src="life.js?v=79"></script>
-<script src="sound.js?v=79"></script>
-<script src="news.js?v=79"></script>
+<script src="type.js?v=80"></script>
+<script src="folds.js?v=80"></script>
+<script src="human.js?v=80"></script>
+<script src="bones.js?v=80"></script>
+<script src="face.js?v=80"></script>
+<script src="gait.js?v=80"></script>
+<script src="motion.js?v=80"></script>
+<script src="handling.js?v=80"></script>
+<script src="touch.js?v=80"></script>
+<script src="clash.js?v=80"></script>
+<script src="post.js?v=80"></script>
+<script src="rebound.js?v=80"></script>
+<script src="block.js?v=80"></script>
+<script src="dive.js?v=80"></script>
+<script src="fall.js?v=80"></script>
+<script src="defense.js?v=80"></script>
+<script src="calm.js?v=80"></script>
+<script src="team.js?v=80"></script>
+<script src="coach.js?v=80"></script>
+<script src="crowd.js?v=80"></script>
+<script src="gfx.js?v=80"></script>
+<script src="floor.js?v=80"></script>
+<script src="hall.js?v=80"></script>
+<script src="flow.js?v=80"></script>
+<script src="live.js?v=80"></script>
+<script src="hz.js?v=80"></script>
+<script src="look.js?v=80"></script>
+<script src="shutter.js?v=80"></script>
+<script src="cam.js?v=80"></script>
+<script src="cut.js?v=80"></script>
+<script src="hoop.js?v=80"></script>
+<script src="courtside.js?v=80"></script>
+<script src="sitter.js?v=80"></script>
+<script src="arena.js?v=80"></script>
+<script src="stage.js?v=80"></script>
+<script src="city.js?v=80"></script>
+<script src="hud.js?v=80"></script>
+<script src="replay.js?v=80"></script>
+<script src="react.js?v=80"></script>
+<script src="life.js?v=80"></script>
+<script src="sound.js?v=80"></script>
+<script src="news.js?v=80"></script>
 <script>
 'use strict';
 // ===== PHYSICS CORE BEGIN =====
@@ -558,7 +560,7 @@ const TEAMS=[
    players:[
     {name:'韩啸',num:7,h:1.91,skin:'#d9a77c',hair:'#2a1c12',band:true,a:{three:88,mid:84,inside:74,speed:88,handle:88,def:74,reb:54,pass:86,dunk:60,block:38}},
     {name:'陆远',num:23,h:2.03,skin:'#8f5a38',hair:'#120c08',band:false,a:{three:79,mid:90,inside:86,speed:80,handle:76,def:82,reb:74,pass:72,dunk:88,block:64}},
-    {name:'包铁',num:50,h:2.13,skin:'#f0c9a2',hair:'#4a3020',band:false,a:{three:50,mid:72,inside:88,speed:64,handle:56,def:84,reb:90,pass:68,dunk:90,block:86}},
+    {name:'约基奇',num:15,h:2.11,skin:'#c99a80',hair:'#5a4632',band:false,a:{three:50,mid:72,inside:88,speed:64,handle:56,def:84,reb:90,pass:68,dunk:90,block:86}},
    ]},
 ];
 TEAMS[0].players.push(
@@ -583,12 +585,14 @@ TEAMS[2]={name:'裁判',color:'#ececec',dark:'#121214',trim:'#121214',word:'',pl
 TEAMS.forEach((T,t)=>T.players.forEach((q,i)=>Object.assign(q,LOOKS[t][i])));
 TEAMS[0].bench=[
   {name:'宋屿',num:5,h:1.90,skin:'#e0b08a',hair:'#1a120c',band:false,style:'short',shot:'quick',wrist:true,a:{three:83,mid:79,inside:72,speed:86,handle:84,def:72,reb:50,pass:82,dunk:62,block:36,stam:86}},
-  {name:'约基奇',num:15,h:2.09,skin:'#c99a80',hair:'#5a4632',band:false,style:'buzz',shot:'set',a:{three:48,mid:71,inside:84,speed:68,handle:56,def:82,reb:86,pass:62,dunk:84,block:80,stam:78}}];
+  {name:'贺擎',num:44,h:2.09,skin:'#8a5536',hair:'#0f0a06',band:false,style:'buzz',shot:'set',beard:true,a:{three:48,mid:71,inside:84,speed:68,handle:56,def:82,reb:86,pass:62,dunk:84,block:80,stam:78}}];
 TEAMS[1].bench=[
   {name:'江北',num:9,h:1.93,skin:'#d4a07a',hair:'#20150e',band:true,style:'short',shot:'set',a:{three:83,mid:80,inside:72,speed:84,handle:80,def:74,reb:52,pass:80,dunk:64,block:38,stam:85}},
   {name:'雷鸣',num:42,h:2.10,skin:'#b07a55',hair:'#120c08',band:false,style:'afro',shot:'set',a:{three:48,mid:73,inside:85,speed:66,handle:55,def:83,reb:87,pass:60,dunk:86,block:82,stam:76}}];
 const STAM_BASE=[88,82,76,84,78];   // endurance of starters by slot (guards last longer than bigs)
 TEAMS.slice(0,2).forEach(T=>T.players.forEach((q,i)=>{ if(q.a.stam===undefined) q.a.stam=STAM_BASE[i]; }));
+// 3 v 3: the first three of `three`, the rest looks on. 5 v 5: point guard, shooting guard, small forward, power forward, centre
+[['库里','亚历山大','詹姆斯','杜兰特','文班亚马'],['韩啸','程锋','陆远','欧阳岳','约基奇']].forEach((L,t)=>{ const T=TEAMS[t]; T.three=T.players.concat(T.bench); T.players=L.map(n=>T.three.find(q=>q.name===n)); });
 const DIFF=[{cpu:-12,user:4,react:0.34,aggr:0.6,noise:1.6,bite:0.12},{cpu:-3,user:0,react:0.22,aggr:1,noise:1.1,bite:0},{cpu:4,user:0,react:0.15,aggr:1.35,noise:0.85,bite:-0.08}];
 
 const PLAYS={motion:'自由进攻',pnr:'挡拆顺下',pnp:'挡拆外弹',iso:'单打',offscreen:'无球掩护'};
@@ -649,7 +653,7 @@ function newGame(mode){
   const d=DIFF[game.diff], cpu=BR.use&&game.diff?Math.max(0,d.cpu):d.cpu;   // with a coach they play at their real ratings
   const nT=game.mode==='practice'?1:2;
   for(let t=0;t<nT;t++) for(let i=0;i<game.size;i++){
-    const p=makePlayer(TEAMS[t].players[i],t,i,t===0?d.user:cpu);
+    const p=makePlayer((game.full?TEAMS[t].players:TEAMS[t].three)[i],t,i,t===0?d.user:cpu);
     p.rig=makeRig(p); game.players.push(p); game.teams[t].push(p);
   }
   game.bench=[[],[]];
@@ -4392,10 +4396,13 @@ function start(mode){
 for(const [b,sh] of [['openSet','setSheet'],['openHelp','helpSheet'],['openNews','newsSheet']]) $(b).onclick=()=>{ const on=!$(sh).classList.contains('show'); for(const [x,y] of [['openSet','setSheet'],['openHelp','helpSheet'],['openNews','newsSheet']]){ const v=on&&y===sh; show(y,v); $(x).classList.toggle('sel',v); $(x).setAttribute('aria-expanded',v); } };
 newsInit();
 $('openGfx').onclick=()=>{ if(!$('setSheet').classList.contains('show')) $('openSet').click(); $('setSheet').scrollTop=0; };
-// Who of his own team plays: the first man for 1 v 1, the first three for 3 v 3, the first five for 5 v 5, the others sit on the bench
-function lineSet(names){ const T=TEAMS[0], all=T.players.concat(T.bench), L=names.map(n=>all.find(q=>q.name===n)).filter((q,i,a)=>q&&a.indexOf(q)===i); for(const q of all) if(!L.includes(q)) L.push(q); T.players=L.slice(0,5); T.bench=L.slice(5); lineChips(); }
-function lineChips(){ const L=TEAMS[0].players.concat(TEAMS[0].bench).map(q=>q.name), B=$('lineChips'); B.textContent=''; L.forEach((n,i)=>{ const b=document.createElement('button'); b.className='chip'+(i<3?' sel':''); b.textContent=(i+1)+' '+n; b.onclick=()=>{ lineSet([n,...L]); try{ localStorage.setItem('cs3_line',JSON.stringify([n,...L.filter(x=>x!==n)])); }catch(_){} }; B.append(b); }); $('lineInfo').textContent='3 V 3 上场：'+L.slice(0,3).join('、')+'；5 V 5 再加：'+L.slice(3,5).join('、')+'；替补：'+L.slice(5).join('、'); }
-{ let l=[]; try{ l=JSON.parse(localStorage.getItem('cs3_line')||'[]'); }catch(_){} lineSet(Array.isArray(l)?l:[]); }
+// Who of his own team plays. LINE5: everybody in the order of the positions of 5 v 5, then the bench. LINE3: the same men in the order for 3 v 3 (the first three) and 1 v 1 (the first)
+function lineOrder(names,all){ const L=(Array.isArray(names)?names:[]).map(n=>all.find(q=>q.name===n)).filter((q,i,a)=>q&&a.indexOf(q)===i); for(const q of all) if(!L.includes(q)) L.push(q); return L; }
+function lineSet(five,three){ const T=TEAMS[0], all=T.players.concat(T.bench), F=lineOrder(five,all); T.players=F.slice(0,5); T.bench=F.slice(5); T.three=lineOrder(three,T.three); lineChips(); }
+function lineChips(){ const T=TEAMS[0], F=T.players.concat(T.bench).map(q=>q.name), H=T.three.map(q=>q.name);
+  const row=(id,L,tag,on,put)=>{ const B=$(id); let first=-1; B.textContent=''; L.forEach((n,i)=>{ const b=document.createElement('button'); b.className='chip'+(i<on?' sel':''); b.textContent=tag(i)+' '+n; b.onclick=()=>{ if(first<0){ first=i; b.style.outline='3px solid #fff'; return; } if(first===i){ first=-1; b.style.outline=''; return; } const o=L.slice(); [o[first],o[i]]=[o[i],o[first]]; put(o); try{ localStorage.setItem('cs3_line2',JSON.stringify({five:TEAMS[0].players.concat(TEAMS[0].bench).map(q=>q.name),three:TEAMS[0].three.map(q=>q.name)})); }catch(_){} }; B.append(b); }); };
+  row('lineChips',F,i=>POS_CN[i]||'替补',5,o=>lineSet(o,H)); row('line3Chips',H,i=>i<3?i+1+'':'替补',3,o=>lineSet(F,o)); }
+{ let l={}; try{ l=JSON.parse(localStorage.getItem('cs3_line2')||'{}')||{}; }catch(_){} lineSet(l.five,l.three); }
 $('openLine').onclick=()=>{ if(!$('setSheet').classList.contains('show')) $('openSet').click(); $('setSheet').scrollTop=0; };
 $('startGame').onclick=()=>start('game3');
 $('start1v1').onclick=()=>start('game1');

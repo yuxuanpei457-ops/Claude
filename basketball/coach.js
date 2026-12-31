@@ -110,7 +110,7 @@ function brFail(e){   // no answer: the built-in coach takes over; it is never a
 function brOpening(){   // in the menu, before anything is played: a first plan from what is known about both teams. The question is always the same, so the answer is kept for a while. The viewer is asked here whether the page may use Claude
   if(BR.openAsked||!BR.sample||!BR.use) return; BR.openAsked=true; BR.link='asking'; brStatus();
   const L=t=>brRoster(t,TEAMS[t].players.concat(TEAMS[t].bench||[]));
-  BR.sample.json(BR_RULES+`\n\n比赛还没开始，请给出开场安排。3v3 时每队前 3 人上场，全场时前 5 人上场。\n蓝队：\n${L(1)}\n红队：\n${L(0)}\n库里外线极准。say 写一句开场白。`,{modelTier:'default',effort:'low',cache:{gcTime:3600000}}).then(j=>{ BR.open=j; BR.link='ok'; brStatus(); if(game.mode==='game'&&!game.over&&BR.use&&!BR.log.length) brApply(j,'claude'); },e=>{ const c=e&&e.code; if(BR_OFF.has(c)) BR.link='off'; else { BR.link='ok'; brFail(e); } brStatus(); }).catch(e=>console.error(e));
+  BR.sample.json(BR_RULES+`\n\n比赛还没开始，请给出开场安排。全场时每队前 5 人上场，依次是控卫、分卫、小前、大前、中锋；3v3 时蓝队上 ${TEAMS[1].three.slice(0,3).map(q=>q.name).join('、')}，红队上 ${TEAMS[0].three.slice(0,3).map(q=>q.name).join('、')}。\n蓝队：\n${L(1)}\n红队：\n${L(0)}\n库里外线极准。say 写一句开场白。`,{modelTier:'default',effort:'low',cache:{gcTime:3600000}}).then(j=>{ BR.open=j; BR.link='ok'; brStatus(); if(game.mode==='game'&&!game.over&&BR.use&&!BR.log.length) brApply(j,'claude'); },e=>{ const c=e&&e.code; if(BR_OFF.has(c)) BR.link='off'; else { BR.link='ok'; brFail(e); } brStatus(); }).catch(e=>console.error(e));
 }
 function brInit(){
   try{ const v=localStorage.getItem('cs3_brain'); if(v!==null) BR.use=v==='1'; }catch(_){}
