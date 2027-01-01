@@ -55,7 +55,10 @@ function halfOut(p){   // true: this player has nothing to do with the play just
     const dx=x+(p.vx-b.vx)*HALF.T, dz=z+(p.vz-b.vz)*HALF.T;
     if(dx*dx+dz*dz<HALF.ball*HALF.ball) return false;
   }
-  for(const o of game.players) if(o!==p){ x=o.x-p.x; z=o.z-p.z; if(x*x+z*z<HALF.man*HALF.man) return false; }
+  for(const o of game.players) if(o!==p){ x=o.x-p.x; z=o.z-p.z; if(x*x+z*z<HALF.man*HALF.man) return false;
+    // Start full-rate work before a screen, hard cut or close-out arrives.
+    if(x*x+z*z<12){ const dx=x+(o.vx-p.vx)*HALF.T, dz=z+(o.vz-p.vz)*HALF.T;
+      if(dx*dx+dz*dz<HALF.man*HALF.man) return false; } }
   const e=camera3.matrixWorld.elements, g=p.rig.g.matrixWorld.elements, y=g[13]+1-e[13]; x=g[12]-e[12]; z=g[14]-e[14]; return x*x+y*y+z*z>HALF.cam*HALF.cam;
 }
 function halfKeep(R,t){ const P=R.p66, Q=R.q66; for(let i=0,o=0;i<66;i++){ const v=P[i], q=Q[i]; t[o++]=v.x; t[o++]=v.y; t[o++]=v.z; t[o++]=q._x; t[o++]=q._y; t[o++]=q._z; t[o++]=q._w; } }
@@ -65,14 +68,17 @@ function halfShow(R,b,a,u){   // what is drawn of him: the pose b, or so far (u)
     P[i].set(x,y,z); Q[i].set(qx,qy,qz,qw); }
 }
 function halfPose(o,dt,i,out){   // out: he has nothing to do with the play just now
-  const R=o.rig, M=R&&R.sk&&R.sk.boneMatrices; if(!M||!R.p66){ poseRig(o,dt); return; } const g=R.g, S=R.hf||(R.hf={k:i&1,t:0,ok:false,mix:false,late:0,out:0,a:new Float32Array(M.length),b:new Float32Array(M.length),pa:new Float32Array(462),pb:new Float32Array(462),x:0,y:0,z:0,w:0});
-  if(S.mix){ halfShow(R,S.pb,null,0); S.mix=false; }   // what was drawn half-way goes back to the pose itself
+  const R=o.rig, M=R&&R.sk&&R.sk.boneMatrices; if(!M||!R.p66){ poseRig(o,dt); return; } const g=R.g, S=R.hf||(R.hf={k:i&1,t:0,ok:false,mix:false,late:0,out:0,b:new Float32Array(M.length),pa:new Float32Array(462),pb:new Float32Array(462),x:0,y:0,z:0,w:0});
+  if(S.mix){ halfShow(R,S.pb,null,0); R.head.position.copy(R.p66[9]); R.head.quaternion.copy(R.q66[9]); S.mix=false; }   // what was drawn half-way goes back to the pose itself
   if(o.put||!HALF.on||!(dt>0)||dt>.1||game.mode!=='game'||CUT.on||!g.visible){ poseRig(o,dt+S.t); S.t=0; S.ok=false; S.late=S.out=0; return; }   // also when the camera stands in front of him
   S.out=out?S.out+dt:0; S.late=S.out>=HALF.wait?Math.min(1,S.late+dt/HALF.T):Math.max(0,S.late-dt/HALF.T); S.t+=dt;
   if(S.late>=1&&S.ok&&++S.k&1){ M.set(S.b); g.position.set(S.x,S.y,S.z); g.rotation.y=S.w; R.sk.dirty=true; return; }   // not his picture: the last pose as it is, that is one picture late
-  const T=S.t; poseRig(o,T); S.t=0; let t=S.a; S.a=S.b; S.b=t; t.set(M); t=S.pa; S.pa=S.pb; S.pb=t; halfKeep(R,t);
+  const T=S.t; poseRig(o,T); S.t=0; S.b.set(M); let t=S.pa; S.pa=S.pb; S.pb=t; halfKeep(R,t);
   const x=g.position.x, y=g.position.y, z=g.position.z, w=g.rotation.y, d=angDiff(S.w,w), u=S.ok&&S.late>0&&!o.put&&Math.hypot(x-S.x,z-S.z)<HALF.far&&Math.abs(d)<HALF.turn?Math.min(1,S.late*dt/T):0;   // u: so far back towards the pose before
-  if(u>0){ const a=S.a, b=S.b; for(let j=0;j<M.length;j++) M[j]=b[j]+(a[j]-b[j])*u; g.position.set(x+(S.x-x)*u,y+(S.y-y)*u,z+(S.z-z)*u); g.rotation.y=w-d*u; halfShow(R,S.pb,S.pa,u); S.mix=true; }
+  if(u>0){ g.position.set(x+(S.x-x)*u,y+(S.y-y)*u,z+(S.z-z)*u); g.rotation.y=w-d*u; halfShow(R,S.pb,S.pa,u);
+    // Keep the skin in step with the interpolated joints that the replay
+    // records. Mixing matrix coefficients thins a turning wrist or ankle.
+    humMatrices(R,o.h); R.head.position.copy(R.p66[9]); R.head.quaternion.copy(R.q66[9]); S.mix=true; }
   S.x=x; S.y=y; S.z=z; S.w=w; S.ok=true;
 }
 function refPose(r,dt,i){ halfPose(r,dt,i,!(game.jb||game.ball.holder===r)); }   // a referee is out of the play unless he tosses the ball up

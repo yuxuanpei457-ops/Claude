@@ -3,7 +3,7 @@
 // the rest (spine, twist of the limbs, fingers) follows from them.
 'use strict';
 const HUM={lean:{maxiao:1.4,leiming:1.4,baotie:1.2,sga:.7,curry:.75,wemby:.75,jokic:.35,lebron:1.3,durant:.75,ref0:.45,ref1:.35,coach0:.3,coach1:.3},   // how clearly muscles and veins show under the skin (everybody else 1.15)
-  ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:84,build:15,loaded:0,total:36.23e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
+  ready:false,failed:false,S:null,ch:{},tex:{},base:'assets/human/',rel:85,build:15,loaded:0,total:36.23e6,trouble:0,   // build: raise it with every new build of the files; total: bytes of all files; trouble: requests in a row that failed
   skins:{},
   NEW:new Set('gaoxiang maxiao songyu heqing hanxiao luyuan baotie chengfeng ouyang jiangbei leiming'.split(' ')),   // made anew for version 17, under a new file name: who has the other files does not load them again
   KEY:{'库里':'curry','亚历山大':'sga','文班亚马':'wemby','高翔':'gaoxiang','马骁':'maxiao','宋屿':'songyu','贺擎':'heqing','韩啸':'hanxiao','陆远':'luyuan','包铁':'baotie','程锋':'chengfeng','欧阳岳':'ouyang','江北':'jiangbei','雷鸣':'leiming','约基奇':'jokic','詹姆斯':'lebron','杜兰特':'durant'}};
@@ -39,7 +39,7 @@ async function humBytes(r,came){   // the body of an answer, counted while it ar
   const rd=r.body.getReader(), parts=[]; let n=0; for(;;){ const {done,value}=await rd.read(); if(done) break; parts.push(value); n+=value.length; came(value.length); }
   const o=new Uint8Array(n); let k=0; for(const p of parts){ o.set(p,k); k+=p.length; } return o.buffer;
 }
-// One file, opened by read(bytes), which throws if they are not whole. A line that breaks or falls silent is no reason to give up: the file is asked for again, for as long as it takes.
+// One file, opened by read(bytes), which throws if they are not whole. A line that breaks or falls silent is no reason to give up: the file is asked for again, with bounded retries so the queue cannot stall forever.
 // Only a file that is really not there, or cannot be read even when it is whole, ends the attempt.
 async function humFile(path,read){
   const c=await Promise.race([store(),new Promise(f=>setTimeout(f,3000,null))]), key='https://courtside.invalid/'+path;
@@ -48,7 +48,7 @@ async function humFile(path,read){
     const ac=new AbortController(); let quiet=0, got=0, b=null; const came=n=>{ got+=n; HUM.loaded+=n; clearTimeout(quiet); quiet=setTimeout(()=>ac.abort(),15000); };
     try{ came(0); const r=await fetch(path+'?v='+HUM.build+(i?'.'+i:''),{signal:ac.signal}); if(!r.ok){ if(r.status<500&&r.status!==408&&r.status!==429) bad++; throw new Error(path+' '+r.status); }
       b=await humBytes(r,came); clearTimeout(quiet); const v=await read(b); store().then(c=>c&&c.put(key,new Response(new Blob([b])))).catch(()=>{}); HUM.trouble=0; return v; }
-    catch(e){ clearTimeout(quiet); HUM.loaded-=got; if(b) bad++; if(bad>2) throw e; HUM.trouble++; await new Promise(f=>{ const t=setTimeout(f,Math.min(5000,500*2**i)); addEventListener('online',()=>{ clearTimeout(t); f(); },{once:true}); }); }
+    catch(e){ clearTimeout(quiet); HUM.loaded-=got; if(b) bad++; if(bad>2||i>=4) throw e; HUM.trouble++; await new Promise(f=>{ const t=setTimeout(f,Math.min(5000,500*2**i)); addEventListener('online',()=>{ clearTimeout(t); f(); },{once:true}); }); }
   } });
 }
 function humGet(name){ return humFile(HUM.base+name+'.json',async b=>humUnpack(await new Response(new Blob([b64Bytes(JSON.parse(new TextDecoder().decode(b)).gz)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); }
@@ -809,11 +809,21 @@ function humLoadChar(key){
       if(n==='hair'&&F.has('hair_f')){ g.setAttribute('aFur',new THREE.BufferAttribute(F.raw('hair_f'),4,true)); g.setAttribute('aHead',new THREE.BufferAttribute(F.raw('hair_h'),2,true)); beardTrim(g,F.meta); } if(n==='star') g.setAttribute('aFade',new THREE.BufferAttribute(F.raw('star_f'),4,true)); }
     if(key==='maxiao') TAT.src={g:C.geo.body,at:F.num('bind')}; bnChar(C,F); if(key.startsWith('ref')) suitWear(C); if(F.meta.strips) C.geo.strips=stripGeo(F); C.ready=true; return C; });
 }
-async function humLoad(){   // fails as a whole, and only where the real people cannot be used at all
+async function humLoad(){
   if(typeof DecompressionStream==='undefined') throw new Error('no gzip support');
-  const keys=Object.values(HUM.KEY).concat(['ref0','ref1','coach0','coach1']), mot=humGet('motion'), light=humGet('lod_60').catch(()=>null), more=humGet('lod_new_2').catch(()=>null); mot.catch(()=>{}); HUM.S=await humGet('shared'); const folds=foldLoad(); await Promise.all(keys.map(humLoadChar)); humLighter(await light); humLighter(await more);   // the second file: the players added later (tools/human/graft)
-  for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.star) starMaterial(M); else hairMaterial(M); if(M.strips) stripMaterial(M); } eyeMaterial(); suitMaterial(HUM.ch.ref0.M); suitMaterial(HUM.ch.ref1.M); suitMaterial(HUM.ch.coach0.M); suitMaterial(HUM.ch.coach1.M); faceMaterial(HUM.ch[keys[0]].M);   // asks for every picture
-  await Promise.all(Object.values(HUM.tex).map(t=>t.ready)); motInit(await mot); await folds; await Promise.race([faceReady(),new Promise(f=>setTimeout(f,3000))]); HUM.ready=true;   // names and numbers are painted with the right typeface
+  // Fetch the six starters and the motion database before off-court
+  // assets. The full set uses the same cache and file names as v84.
+  const first=TEAMS.slice(0,2).flatMap(t=>t.three.slice(0,3).map(d=>HUM.KEY[d.name])).filter(Boolean);
+  const keys=[...new Set([...first,'gaoxiang','maxiao','ref0','ref1',...Object.values(HUM.KEY),'coach0','coach1'])];
+  const mot=humGet('motion'); mot.catch(()=>{}); HUM.S=await humGet('shared');
+  const chars=keys.map(humLoadChar);
+  const light=humGet('lod_60').catch(()=>null), more=humGet('lod_new_2').catch(()=>null), folds=foldLoad();
+  await Promise.all(chars); humLighter(await light); humLighter(await more);
+  for(const k of keys){ const M=HUM.ch[k].M; skinMaterial(M); if(M.star) starMaterial(M); else hairMaterial(M); if(M.strips) stripMaterial(M); }
+  eyeMaterial(); for(const k of ['ref0','ref1','coach0','coach1']) suitMaterial(HUM.ch[k].M); faceMaterial(HUM.ch[keys[0]].M);
+  await Promise.all(Object.entries(HUM.tex).filter(([name])=>name!=='folds.jpg').map(([,t])=>t.ready));
+  await folds; await Promise.race([faceReady(),new Promise(f=>setTimeout(f,3000))]);
+  return await mot;
 }
 function humKey(p){ return p.coach?'coach'+p.team:p.ref?(p.idx?'ref1':'ref0'):HUM.KEY[p.name]; }
 function makeHumanRig(p){

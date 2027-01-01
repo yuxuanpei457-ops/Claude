@@ -169,6 +169,24 @@ function hdElbow(H,d,sd,o,cl,h,B,Q,pos,C,s,dt){   // H.ft: where the ball will b
   const S=_hs2.copy(B.off[cl+1]).multiplyScalar(h).applyQuaternion(Q[cl]).add(_hsS.copy(B.off[cl]).multiplyScalar(h).applyQuaternion(Q[3])).add(pos[3]), q=H.ft, l=Math.hypot(q[3],q[4],q[5])||1, y=C.y+(q[1]*h-q[4]/l*BALL_R)-.05*h-S.y, z=Math.max(.06*h,C.z+(q[2]*h-q[5]/l*BALL_R)-.02*h-S.z), a=Math.atan2(y,z); if(H.pa===undefined||H.pn||!(dt>0)){ H.pa=a; if(H.fv) H.fv.pa=0; H.pn=false; } else { const V_=H.fv||(H.fv={}); H.pa=tcFol(H.pa,V_.pa||0,a,HD_SH.turn,dt); V_.pa=_tcFv; }
   d.pole.x=sd*Math.max(.30,o[6]); d.pole.y=-Math.cos(H.pa)*.9; d.pole.z=Math.sin(H.pa)*.9;
 }
+// A short press changes a rising shot into a pump. The two paths can be
+// a forearm apart at that instant. Carry the last shoulder-relative pose
+// and its velocity into the feint, including the palm and elbow directions.
+function hdPumpJoin(H,F,o,dt){
+  const K=H.pulse||(H.pulse=new Float64Array(18));
+  if(!F){
+    for(let i=0;i<9;i++){
+      K[i+9]=H.enew||!(dt>0)?0:clamp((o[i]-K[i])/dt,-3,3);
+      K[i]=o[i];
+    }
+    H.fk=0; return;
+  }
+  if(H.enew){ H.fk=1; return; } // already faking when he took the ball
+  if(H.fk>=1) return;
+  H.fk+=dt/.125;
+  const u=clamp(H.fk,0,1), w=smooth(u), v=.125*u*(1-u)*(1-u);
+  for(let i=0;i<9;i++) o[i]=lerp(K[i],o[i],w)+v*K[9+i];
+}
 function hdShot(p,m,h,B,Q,pos,has,dt){
   const H=m.hs||(m.hs={w:[0,0],on:false,tr:9,b:new THREE.Vector3(),b1:new THREE.Vector3(),b0:[0,0,0],n:[new THREE.Vector3(),new THREE.Vector3()],D:_hdD(),fk:0,ft:[0,0,0,0,0,1]}), D=H.D, st=p.state, sh=st==='shoot'&&m.act==='shoot';
   if(!D.w){ D.w=[0,0]; D.two=false; D.lay=false; } const s=m.mir?1:-1, si=m.mir?0:1, ts0=p.shotW||0, C=hdMid(B,Q,pos,h,_hs1), up=sh&&has&&!p.released&&(p.t>=ts0-1e-4||m.ball.ph!==2);   // from when it is in his hands, which may be a moment sooner than planned
@@ -179,11 +197,11 @@ function hdShot(p,m,h,B,Q,pos,has,dt){
     if(p.pump){ const u=hdFakeUp(p.pump.t), x=p.t-H.tg, r=smooth(x/(.09+(p.shotP||0))), g=x*Math.exp(-22*x)/h; H.pfu=u; const o=_hsP; for(let i=0;i<3;i++){ const a=lerp(H.b0[i]+(H.v0?H.v0[i]*g:0),q[i],r); o[i]=lerp(a,[e[0]*.8,.06,.20][i],u); }
       const v=[-.45,.45,.60], w=[-.12,.72,.62], a=[.55,-.45,-.45], b=[ex,-.75,.30]; for(let i=0;i<3;i++){ o[3+i]=lerp(v[i],w[i],u); o[6+i]=lerp(a[i],b[i],u); } }
     else { const by=clamp((.10-H.b0[2])/.14,0,1), K=[hdKey(0,0,H.b0,-.62,.05,.45,.60,-.40,-.50),...(by>.3?[hdKey(5,kp*.52,[lerp(H.b0[0],q[0],.30),lerp(H.b0[1],q[1],.45),lerp(H.b0[2],q[2],.80)],-.62,.00,.52,.58,-.42,-.48)]:[]),hdKey(1,kp,q,-.60,-.02,.62,.55,-.45,-.45),hdKey(2,ts,e,-.12,.80,.52,ex,-.70,.45),...(beat?[hdKey(3,te,[e[0],e[1]+HD_SH.creep,e[2]-.004],-.10,.84,.46,ex,-.62,.55)]:[])], Z=hdKey(4,1,X,-.03,.62,.76,ex*.8,-.40,.60); K.t=K.m=1; K.v0=H.v0?[H.v0[0]*T/h,H.v0[1]*T/h,H.v0[2]*T/h]:null; Z[10]=0; Z[11]=(HD_SH.up*v-vj)*T/h; Z[12]=HD_SH.fwd*v*T/h; motPath(K,Z,clamp((p.t-t0+HD_SH.see)/T,0,1),_hsP); for(let i=0;i<6;i++) H.ft[i]=_hsP[i]; motPath(K,Z,Math.max(0,(p.t-t0)/T),_hsP); H.jo=null; if(H.jh>=0&&p.t-t0<kp*T){ const a=_hsP[0], b=_hsP[1], c=_hsP[2], J=H.ja||(H.ja=[0,0,0]); motPath(K,Z,kp,_hsP); J[0]=_hsP[0]-a; J[1]=_hsP[1]-b; J[2]=_hsP[2]-c; motPath(K,Z,Math.max(0,(p.t-t0)/T),_hsP); H.jo=J; } const lt=p.t-t0-T; if(lt>0){ const a=.020*(1-Math.exp(-lt/.020))*T**-1; _hsP[1]+=Z[11]*a; _hsP[2]+=Z[12]*a; } }   // who lets go too late has his arm stretched already: it runs out up there, it does not stop dead
-    const o=_hsP; if(p.pump) for(let i=0;i<6;i++) H.ft[i]=o[i]; H.b1.copy(H.b); H.b.set(C.x+s*o[0]*h,C.y+o[1]*h,C.z+o[2]*h); { const g=1-smooth((Math.abs(o[1]-.015)-.02)/.19); H.b.z+=Math.max(0,.225-o[2])*g*h; }   // past the shoulder it goes a little further out, so that the wrist does not have to go through it
+    const o=_hsP; hdPumpJoin(H,p.pump,o,dt); if(p.pump) for(let i=0;i<6;i++) H.ft[i]=o[i]; H.b1.copy(H.b); H.b.set(C.x+s*o[0]*h,C.y+o[1]*h,C.z+o[2]*h); { const g=1-smooth((Math.abs(o[1]-.015)-.02)/.19); H.b.z+=Math.max(0,.225-o[2])*g*h; }   // past the shoulder it goes a little further out, so that the wrist does not have to go through it
     const k=p.pump?H.pfu:clamp((p.t-t0)/T,0,1);
     const lv=S.gh==='both'?.86:S.gh==='up'?.76:.64; if(!H.of) H.of=[new THREE.Vector3(),new THREE.Vector3()];   // the ball rolls off the fingers of the shooting hand; the other one lets go of it before that, each man at his own moment
     for(let i=0;i<2;i++){ const d=D[i], sd=i?-1:1, me=i===si, n=H.n[i], f=p.pump?0:me?smooth((k-.80)/.20):smooth((k-lv)/(1-lv)), O=H.of[i]; if(me) n.set(s*o[3],o[4],o[5]); else n.set(-sd*.95,lerp(-.02,.16,k),lerp(.12,.30,k)); n.normalize(); { const g=H.g0&&H.g0[i], u=g?(p.t-H.tg)/Math.min(HD_GS,T*.4):1; if(u<1) motArc(_hsJ2.set(g[0],g[1],g[2]),_hs2.copy(n),smooth(u),_hsV.set(-sd*.86,-.5,.1),n); }   // a hand that has the ball stays on it and slides round it to where he shoots from
-      if(me) O.set(0,-n.z*.042*h*f,n.y*.042*h*f); else O.set(sd*.045*h*f,-.085*h*f,.010*h*f); if(H.jo&&i===H.jh&&!p.pump){ O.x+=s*H.jo[0]*h; O.y+=H.jo[1]*h; O.z+=H.jo[2]*h; }   // the hand that does not have it yet goes to where it will get it, and does not run after it
+      if(me) O.set(0,-n.z*.042*h*f,n.y*.042*h*f); else O.set(sd*.045*h*f,-.085*h*f,.010*h*f); if(H.jo&&i===H.jh){ const k=p.pump?1-smooth(H.fk):1; O.x+=s*H.jo[0]*h*k; O.y+=H.jo[1]*h*k; O.z+=H.jo[2]*h*k; }   // the hand that does not have it yet goes to where it will get it, and does not run after it
       d.n.x=n.x; d.n.y=n.y; d.n.z=n.z; d.palm.x=H.b.x-n.x*BALL_R*.985+O.x; d.palm.y=H.b.y-n.y*BALL_R*.985+O.y; d.palm.z=H.b.z-n.z*BALL_R*.985+O.z; d.el=me?HD_SH.el:.9; if(me){ hdElbow(H,d,sd,o,i?10:6,h,B,Q,pos,C,s,dt); } else { d.pole.x=sd*lerp(.60,.75,k); d.pole.y=lerp(-.55,-.40,k); d.pole.z=lerp(-.40,.40,k); } }
     for(let i=0;i<2;i++){ H.w[i]=dt>0?Math.min(1,H.w[i]+dt/(i===H.jh?Math.max(H.it,kp*T*.95):H.it)):1; D.w[i]=smooth(H.w[i]); } { const e0=H.enew?null:H.e; H.enew=false; H.e=[0,1].map(i=>[(D[i].palm.x-C.x)/h,(D[i].palm.y-C.y)/h,(D[i].palm.z-C.z)/h]); if(dt>0) H.ev=[0,1].map(i=>[0,1,2].map(a=>e0?clamp((H.e[i][a]-e0[i][a])/dt,-4.6,4.6):0)); } return D;
   }
@@ -195,7 +213,7 @@ function hdShot(p,m,h,B,Q,pos,has,dt){
   const low=T=>{ for(let i=0;i<2;i++) H.w[i]=Math.max(0,H.w[i]-dt/T); };
   if(!(H.tr<9)||has||!H.e||!(st==='shoot'||st==='idle')||p.fall>0) low(.16); else { H.tr+=dt; const stay=p.y>.03||st==='shoot'||H.tr<H.fol; if(!stay) low(.50); }
   if(!H.e){ for(let i=0;i<2;i++) D.w[i]=smooth(H.w[i]); return D; }
-  if(!(H.tr<9)){ const q=Math.exp(-dt*14); for(let i=0;i<2;i++){ const d=D[i], e=H.e[i], v=H.ev&&H.ev[i]; if(v) for(let k=0;k<3;k++){ e[k]+=v[k]*dt; v[k]*=q; } d.palm.x=C.x+e[0]*h; d.palm.y=C.y+e[1]*h; d.palm.z=C.z+e[2]*h; D.w[i]=smooth(H.w[i]); } return D; }   // a fake, or the ball knocked out of his hands: they go on from where they are, there is no follow-through
+  if(!(H.tr<9)){ const q=Math.exp(-dt*14), travel=(1-q)/14; for(let i=0;i<2;i++){ const d=D[i], e=H.e[i], v=H.ev&&H.ev[i]; if(v) for(let k=0;k<3;k++){ e[k]+=v[k]*travel; v[k]*=q; } d.palm.x=C.x+e[0]*h; d.palm.y=C.y+e[1]*h; d.palm.z=C.z+e[2]*h; D.w[i]=smooth(H.w[i]); } return D; }   // a fake, or the ball knocked out of his hands: they go on from where they are, there is no follow-through
   const a=1-Math.exp(-H.tr*16), b=smooth(H.tr/.42), g=H.gh, f=smooth((H.tr-.12)/.50), c=smooth((H.tr-.08)/.45); for(let i=0;i<2;i++){ const d=D[i], sd=i?-1:1, e=H.e[i], me=i===H.s; let x=e[0], y=e[1], z=e[2]; if(me){ if(H.ev){ const v=H.ev[i], W=15, go=(p0,p1,u)=>p1+(p0-p1+(u+W*(p0-p1))*H.tr)*Math.exp(-W*H.tr), q=smooth(H.tr/.20); const E=H.fe||HD_DEF.fe; x=go(x,sd*E[0],v[0]); y=go(y,E[1],v[1])-.02*b-.060*f; z=go(z,E[2],v[2])+.040*f; d.n.x=sd*-.05; d.n.y=lerp(.62,-.35,q)-.45*f; d.n.z=lerp(.76,.85,q)-.20*f; } else { x+=(sd*.085-x)*a*.6; y+=(.375-y)*a-.03*b-.075*f; z+=(.205-z)*a+.045*f; d.n.x=sd*-.05; d.n.y=lerp(.45,-.35,a)-.45*f; d.n.z=.85-.20*f; } d.pole.x=sd*.35; d.pole.y=-.45; d.pole.z=.45; }
     else { const O=g==='both'?[.11,.300,.210]:g==='up'?[.150,.235,.190]:[.170,.100,.205]; x+=(sd*O[0]-x)*b; y+=(O[1]-y)*b; z+=(O[2]-z)*b; { const q=g==='both'?.35:1; x+=sd*.045*c*q; y-=.19*c*q; z+=.015*c*q; } d.n.x=-sd*.90; d.n.y=.10-.35*c; d.n.z=.35; d.pole.x=sd*.65; d.pole.y=-.60; d.pole.z=.15; }
     d.palm.x=C.x+x*h; d.palm.y=C.y+y*h; d.palm.z=C.z+z*h; D.w[i]=smooth(H.w[i]); }
