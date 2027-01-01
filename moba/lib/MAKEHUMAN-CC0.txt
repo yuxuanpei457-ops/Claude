@@ -1,0 +1,17 @@
+MakeHuman base mesh and morph targets
+=====================================
+
+The ten hero models in moba/assets/ start from the MakeHuman base human mesh
+and its body and face morph targets. Faces were reshaped, and all hair,
+clothing, armour, weapons and textures were made for this game by the scripts
+in moba/tools/atelier/.
+
+The MakeHuman team released these assets under CC0 1.0 Universal
+(public domain dedication):
+
+  https://static.makehumancommunity.org/about/license.html
+  https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+No attribution is required. This note is here so that the source is clear.
+Everything else in moba/assets/ (minions, monsters, buildings, plants, ground)
+was modelled and painted by the scripts and contains no outside material.
